@@ -13,8 +13,8 @@
 	inside: near the corners of the house, and in one that is lower than the camera.
 
 	A layer over the picture makes it a little darker and greyer, and one large soft beam above the camera
-	is the clouds, so no property that lighting commands or the experience use is touched. The glow of
-	a storm takes seconds to come and go, and is left out for players who asked for less motion.
+	is the clouds, so no property that lighting commands or the experience use is touched. The lightning of a storm is
+	an effect of its own, see Lightning.
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -28,8 +28,8 @@ local Device = require(Client.Core.Device)
 local EffectRunner = require(Client.EffectRunner)
 local Kinds = require(script.Kinds)
 local Layer = require(script.Layer)
-local Motion = require(Client.Theme.Motion)
 local New = require(Client.Core.New)
+local Picture = require(script.Picture)
 local Roofs = require(script.Roofs)
 local Scope = require(Client.Core.Scope)
 local Sound = require(script.Sound)
@@ -67,10 +67,21 @@ local SHORTEST = 0.05
 local CLOUD_HEIGHT = 180
 local CLOUD_SIZE = 10000
 local CLOUD_TEXTURE = "rbxasset://textures/particles/explosion01_implosion_main.dds"
---- Seconds in which the picture changes, and in which lightning comes and goes.
+--- How solid the texture is from its edge to its middle, as parts of that way and of the middle. It is the same
+--- in both directions, so one can be drawn by the texture and the other by Transparency.
+local CLOUD_PROFILE = {
+	{ 0, 0 },
+	{ 0.3, 0.015 },
+	{ 0.4, 0.05 },
+	{ 0.5, 0.13 },
+	{ 0.6, 0.28 },
+	{ 0.7, 0.52 },
+	{ 0.8, 0.77 },
+	{ 0.9, 0.94 },
+	{ 1, 1 },
+}
+--- Seconds in which the picture changes.
 local FADE_SECONDS = 2
-local GLOW_IN = 0.8
-local GLOW_OUT = 1.8
 local RENDER_STEP = "KeystoneWeather"
 
 --- Corners of a tile, in halves of it from the middle.
@@ -140,6 +151,14 @@ return function(params: { [string]: any }): () -> ()
 		Saturation = kind.Saturation,
 		TintColor = kind.Tint,
 	})
+	if params.Kind == "Storm" then
+		scope:Delay(FADE_SECONDS + 0.1, function()
+			Picture.Lend(layer, kind.Tint)
+			scope:Add(function()
+				Picture.TakeBack(layer)
+			end)
+		end)
+	end
 
 	local folder: Folder = New(remains, "Folder", { Name = "KeystoneWeather" })
 	local function newPart(name: string, size: Vector3): Part
@@ -206,34 +225,58 @@ return function(params: { [string]: any }): () -> ()
 	end
 
 	local sky = newPart("Sky", Vector3.one)
-	local clouds: Beam = New(remains, "Beam", {
-		Texture = CLOUD_TEXTURE,
-		TextureMode = Enum.TextureMode.Stretch,
-		TextureLength = 1,
-		TextureSpeed = 0,
-		Color = ColorSequence.new(kind.Cloud),
-		Transparency = NumberSequence.new(1),
-		LightInfluence = 1,
-		FaceCamera = true,
-		-- Light and haze may be worked out only where segments meet, and most of it is far away.
-		Segments = 20,
-		Width0 = CLOUD_SIZE,
-		Width1 = CLOUD_SIZE,
-		Attachment0 = New(remains, "Attachment", {
-			Position = Vector3.new(-CLOUD_SIZE / 2, 0, 0),
+	local function newCloud(from: number, to: number, extra: New.Properties?): Beam
+		return New(remains, "Beam", {
+			Texture = CLOUD_TEXTURE,
+			TextureMode = Enum.TextureMode.Stretch,
+			TextureLength = 1,
+			TextureSpeed = 0,
+			Color = ColorSequence.new(kind.Cloud),
+			Transparency = NumberSequence.new(1),
+			LightInfluence = 1,
+			FaceCamera = true,
+			-- Light and haze may be worked out only where segments meet, and most of it is far away.
+			Segments = 20,
+			Width0 = CLOUD_SIZE,
+			Width1 = CLOUD_SIZE,
+			Attachment0 = New(remains, "Attachment", {
+				Position = Vector3.new(from * CLOUD_SIZE, 0, 0),
+				Parent = sky,
+			}),
+			Attachment1 = New(remains, "Attachment", {
+				Position = Vector3.new(to * CLOUD_SIZE, 0, 0),
+				Parent = sky,
+			}),
 			Parent = sky,
-		}),
-		Attachment1 = New(remains, "Attachment", {
-			Position = Vector3.new(CLOUD_SIZE / 2, 0, 0),
-			Parent = sky,
-		}),
-		Parent = sky,
-	})
+		}, nil, extra)
+	end
+	local clouds: { Beam } = {}
+	if kind.IsSplit then
+		for index, side in { -0.5, 0.5 } do
+			-- All along it shows the middle of the texture, and Transparency does the rest.
+			clouds[index] = newCloud(side, 0, { TextureLength = 0.001, Segments = 10 })
+			clouds[index]:SetTextureOffset(0.5)
+		end
+	else
+		clouds[1] = newCloud(-0.5, 0.5)
+	end
+	local function coverSky(share: number)
+		local solid = share * (1 - kind.CloudTransparency)
+		local transparency = NumberSequence.new(1 - solid)
+		if kind.IsSplit then
+			local points: { NumberSequenceKeypoint } = {}
+			for index, point in CLOUD_PROFILE do
+				points[index] = NumberSequenceKeypoint.new(point[1], 1 - solid * point[2])
+			end
+			transparency = NumberSequence.new(points)
+		end
+		for _, cloud in clouds do
+			cloud.Transparency = transparency
+		end
+	end
 	--- From 0 to 1, since sequences can't be tweened.
 	local cover: NumberValue = New(remains, "NumberValue", { Value = 0 })
-	remains:Connect(cover.Changed, function(value: number)
-		clouds.Transparency = NumberSequence.new(1 - value * (1 - kind.CloudTransparency))
-	end)
+	remains:Connect(cover.Changed, coverSky)
 	fade(cover, FADE_SECONDS, { Value = 1 })
 
 	local lean = CFrame.Angles(0, 0, math.rad(kind.Wind))
@@ -559,26 +602,12 @@ return function(params: { [string]: any }): () -> ()
 	-- Fullbright promises to show everything.
 	local function showLayer()
 		layer.Enabled = not EffectRunner.Has("Fullbright")
-		clouds.Enabled = layer.Enabled
+		for _, cloud in clouds do
+			cloud.Enabled = layer.Enabled
+		end
 	end
 	remains:Connect(player:GetAttributeChangedSignal(EffectRunner.GetAttribute("Fullbright")), showLayer)
 	showLayer()
-
-	if kind.Glow and kind.GlowPause then
-		local pause: NumberRange, glow: number = kind.GlowPause, kind.Glow
-		local random = Random.new()
-		scope:Add(task.spawn(function()
-			while true do
-				task.wait(random:NextNumber(pause.Min, pause.Max))
-				sound.Thunder()
-				if not Motion.Reduced:get() then
-					fade(layer, GLOW_IN, { Brightness = kind.Brightness + glow })
-					task.wait(GLOW_IN)
-					fade(layer, GLOW_OUT, { Brightness = kind.Brightness })
-				end
-			end
-		end))
-	end
 
 	return function()
 		scope:Destroy()

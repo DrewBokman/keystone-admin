@@ -25,9 +25,9 @@ export type Kind = {
 	--- The clouds: their colour, and how much of the sky shows through where they are thickest.
 	Cloud: Color3,
 	CloudTransparency: number,
-	--- Lightning far away: how much brighter it gets, slowly, and the seconds between.
-	Glow: number?,
-	GlowPause: NumberRange?,
+	--- Whether there is lightning in front of them. They hang close above the camera, so Roblox may take them for closer
+	--- than that and paint them over it. In two halves with their middles far away it can't.
+	IsSplit: boolean,
 }
 
 local rgb = Color3.fromRGB
@@ -131,6 +131,7 @@ local Rain: Kind = {
 	Tint = rgb(232, 238, 246),
 	Cloud = rgb(118, 125, 136),
 	CloudTransparency = 0.25,
+	IsSplit = false,
 }
 
 local Snow: Kind = {
@@ -161,6 +162,7 @@ local Snow: Kind = {
 	Tint = rgb(238, 243, 252),
 	Cloud = rgb(196, 203, 214),
 	CloudTransparency = 0.2,
+	IsSplit = false,
 }
 
 local Storm: Kind = {
@@ -176,8 +178,7 @@ local Storm: Kind = {
 	Tint = rgb(222, 230, 242),
 	Cloud = rgb(54, 59, 68),
 	CloudTransparency = 0.08,
-	Glow = 0.07,
-	GlowPause = NumberRange.new(9, 20),
+	IsSplit = true,
 }
 
 return { Rain = Rain, Snow = Snow, Storm = Storm } :: { [string]: Kind }

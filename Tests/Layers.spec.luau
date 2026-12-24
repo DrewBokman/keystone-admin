@@ -46,10 +46,12 @@ local EXEMPT = {
 	["Effects/Disco"] = true,
 	["Effects/Fireworks/Look"] = true,
 	["Effects/Fullbright"] = true,
+	["Effects/Lightning/Look"] = true,
 	["Effects/Nuke/Look"] = true,
 	["Effects/Tornado/Look"] = true,
 	["Effects/Weather/init"] = true,
 	["Effects/Weather/Kinds"] = true,
+	["Effects/Weather/Picture"] = true,
 }
 
 local problems = {}

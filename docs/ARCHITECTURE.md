@@ -263,6 +263,15 @@ finds ground and says whether someone can be thrown somewhere, and `Services/Har
 what a tornado does to people. Leave the light, haze and clouds of the game alone, as the tornado does. The nuke bends
 some of them, and two shows that did so at once would take each other's values for the game's own.
 
+The lightning of `;storm` goes on without an end, so `Shared/LightningTimeline.luau` plans it a minute at a time, each
+from the seed and the number of that minute. Whoever joins after hours needs only that one. The storm is around the
+middle of where people are, and it repeats every `REPEAT` studs, so someone far from everybody has lightning as well.
+It is also what keeps it from becoming a strobe: flashes never overlap, and strokes have a gap that allows three in a
+second at most. A change there has to keep that, and `Tests/Lightning.spec.luau` measures it. Other shows have flashes
+of their own, each within the same limit but not all together. So lightning doesn't flash while one of those in
+`FLASHING` in `Effects/Lightning/init.luau` runs, and a new show with flashes belongs there. Devices find out by
+themselves what a bolt strikes, away from every character, so a place can differ where the map is still streaming in.
+
 **An option with other spellings.** `Also` in an argument of type `option` maps what people may type as well to one of the
 options, and `Words` says a few words about each, which completion and the panel show.
 

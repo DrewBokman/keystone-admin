@@ -796,7 +796,7 @@ end)
 
 ---------------------------------------------------------------------------------------------- the world
 
-test("weather fades in and out, is dull under a roof, and thunder follows the glow", function()
+test("weather fades in and out, is dull under a roof, and a storm has thunder", function()
 	local here = start()
 	for _, name in { "StormRain", "StormWind", "SnowWind" } do
 		here.world.soundLengths[content(name, here.list)] = 28
@@ -823,7 +823,9 @@ test("weather fades in and out, is dull under a roof, and thunder follows the gl
 	local hasThundered = false
 	for _ = 1, 270 do
 		here.world:run(0.1)
-		hasThundered = hasThundered or heard(here).Thunder ~= nil
+		for name in heard(here) do
+			hasThundered = hasThundered or string.find(name, "^Thunder") ~= nil
+		end
 	end
 	assert(hasThundered, "it doesn't thunder")
 	run(here, here.owner, "snow")

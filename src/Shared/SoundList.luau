@@ -249,8 +249,35 @@ local List: { Entry } = {
 		Overlap = 13.5,
 	},
 	{
+		Name = "ThunderCrack",
+		Use = "Lightning strikes close by",
+		Group = "Weather",
+		Files = {
+			{ Id = 9120021818, Title = "Thunder Sharp Striking Rumbling Crackling 1 (SFX)" },
+			{ Id = 9120022060, Title = "Thunder Sharp Striking Rumbling Crackling 3 (SFX)" },
+			{ Id = 9120020146, Title = "Thunder Lightning 1 (SFX)" },
+		},
+		Volume = 0.8,
+		Vary = 0.08,
+		Most = 2,
+	},
+	{
+		Name = "ThunderRoll",
+		Use = "Lightning at some distance or in the clouds, seconds after it is seen",
+		Group = "Weather",
+		Files = {
+			{ Id = 9120016021, Title = "Thunder Cracks Big Rumbling Blasts Booming 2 (SFX)" },
+			{ Id = 9120016256, Title = "Thunder Cracks Big Rumbling Blasts Booming 3 (SFX)" },
+			{ Id = 9120021794, Title = "Thunder Sharp Booming Strikes Rumbling 4 (SFX)" },
+		},
+		Volume = 0.8,
+		Speed = 0.9,
+		Vary = 0.1,
+		Most = 2,
+	},
+	{
 		Name = "Thunder",
-		Use = "Far away, some seconds after the glow of a storm",
+		Use = "Lightning far away, many seconds after it is seen",
 		Group = "Weather",
 		Files = {
 			{ Id = 9120017922, Title = "Thunder Distant Boom Thud Rapid Hits 16 (SFX)" },
@@ -259,6 +286,7 @@ local List: { Entry } = {
 		},
 		Volume = 1.2,
 		Vary = 0.12,
+		Most = 2,
 	},
 	{
 		Name = "SnowWind",

@@ -197,7 +197,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;restorelighting` | Undoes every change to light, time, fog and gravity. | `restoreworld` | `world.restorelighting` | Admin |
 | `;snow` | Makes it snow for everyone, until clearweather. |  | `world.snow` | Admin |
 | `;stopmusic` | Stops the music started with music. | `unmusic` | `world.stopmusic` | Admin |
-| `;storm` | Brings heavy rain with wind and a distant glow, until clearweather. |  | `world.storm` | Admin |
+| `;storm` | Brings heavy rain with wind, lightning and thunder, until clearweather. |  | `world.storm` | Admin |
 | `;time <time>` | Sets the time of day. |  | `world.time` | Admin |
 
 ## Tools

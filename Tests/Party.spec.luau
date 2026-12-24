@@ -1618,49 +1618,23 @@ test("weather looks for few roofs, most of all while the camera stands still", f
 	world:assertNoErrors()
 end)
 
-test("a storm glows slowly and rarely, and not with reduced motion", function()
+test("the picture that weather makes stays as it is in a storm, since lightning has its own", function()
 	local world, people = start()
 	local client = world:bootClient(people.bob)
 	world:run(1)
 	succeed(world, people.admin, "storm")
 	world:run(3)
-	local function watch(seconds)
-		return client:run(function()
-			return world.game.Lighting.KeystoneWeather
-		end), seconds
+	for _ = 1, 30 * 20 do
+		world:step(1 / 20)
+		near(
+			client:run(function()
+				return world.game.Lighting.KeystoneWeather.Brightness
+			end),
+			-0.09,
+			"the brightness of the picture",
+			0.002
+		)
 	end
-	local layer = watch(0)
-	local function measure(seconds)
-		local highest, glows, fastest = -1, 0, 0
-		local isUp, last = false, layer.Brightness
-		for _ = 1, seconds * 30 do
-			world:step(1 / 30)
-			local value = client:run(function()
-				return layer.Brightness
-			end)
-			fastest = math.max(fastest, math.abs(value - last) * 30)
-			last = value
-			highest = math.max(highest, value)
-			if value > -0.05 and not isUp then
-				isUp = true
-				glows += 1
-			elseif value < -0.08 then
-				isUp = false
-			end
-		end
-		return highest, glows, fastest
-	end
-	client:run(function()
-		return layer.Brightness
-	end)
-	local highest, glows, fastest = measure(60)
-	assert(glows >= 2 and glows <= 7, `it glowed {glows} times in a minute`)
-	assert(highest < 0, `it got as bright as {highest}`)
-	assert(fastest < 0.3, `it changed by {fastest} a second`)
-	client:set(world.game:GetService("GuiService"), "ReducedMotionEnabled", true)
-	world:run(4)
-	highest = measure(40)
-	near(highest, -0.09, "the brightness with reduced motion", 0.002)
 	world:assertNoErrors()
 end)
 

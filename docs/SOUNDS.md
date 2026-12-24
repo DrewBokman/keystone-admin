@@ -83,7 +83,9 @@ teleports; and everything that lasts and that people would soon be tired of, suc
 | Rain | rain | 1516791621 Rain Effect |
 | StormRain | The rain of a storm | 9112858837 Rain Very Hard Splattery Rain Fall 1 (SFX) |
 | StormWind | The wind of a storm | 9120014775 Thunder Airy Whomps Calm Sudden Bursts 9 (SFX) |
-| Thunder | Far away, some seconds after the glow of a storm | 9120017922 Thunder Distant Boom Thud Rapid Hits 16 (SFX)<br>9120016245 Thunder Distant Boom Thud Rapid Hits 2 (SFX)<br>9120018172 Thunder Distant Boom Thud Rapid Hits 20 (SFX) |
+| ThunderCrack | Lightning strikes close by | 9120021818 Thunder Sharp Striking Rumbling Crackling 1 (SFX)<br>9120022060 Thunder Sharp Striking Rumbling Crackling 3 (SFX)<br>9120020146 Thunder Lightning 1 (SFX) |
+| ThunderRoll | Lightning at some distance or in the clouds, seconds after it is seen | 9120016021 Thunder Cracks Big Rumbling Blasts Booming 2 (SFX)<br>9120016256 Thunder Cracks Big Rumbling Blasts Booming 3 (SFX)<br>9120021794 Thunder Sharp Booming Strikes Rumbling 4 (SFX) |
+| Thunder | Lightning far away, many seconds after it is seen | 9120017922 Thunder Distant Boom Thud Rapid Hits 16 (SFX)<br>9120016245 Thunder Distant Boom Thud Rapid Hits 2 (SFX)<br>9120018172 Thunder Distant Boom Thud Rapid Hits 20 (SFX) |
 | SnowWind | The wind of snow | 9113203785 Attic Wind Whistley Cold Hollow 1 (SFX) |
 
 ### Fireworks

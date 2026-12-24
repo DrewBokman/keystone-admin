@@ -18,6 +18,12 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+-- This starts as soon as it arrives, which can be before the modules do.
+script.Parent.Parent:WaitForChild("Shape")
+while #script.Parent:GetDescendants() < (script.Parent:GetAttribute("Size") :: number? or 0) do
+	script.Parent.DescendantAdded:Wait()
+end
+
 local Body = require(script.Parent.Body)
 local Cloth = require(script.Parent.Cloth)
 local Levels = require(script.Parent.Levels)

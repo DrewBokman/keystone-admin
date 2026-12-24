@@ -9,6 +9,9 @@ Only the server. A client can send anything at any time, so nothing it says is t
 commands and lists that its own role can use. For any other command it gets the same answer as for one that doesn't
 exist.
 
+Roblox may start a client script before what is next to it has arrived. So the server writes on each of those copies how
+many descendants it has, as the attribute `Size`, and `Client/Main.client.luau` requires nothing until all are there.
+
 Two remotes connect the sides, both made in `Server/Network.luau`:
 
 | Remote | Direction | Carries |
@@ -84,7 +87,7 @@ parameters are untrusted. Every action in the interface is a command.
 **An add-on**, for something that not everyone wants. It is a ModuleScript in a folder called `Addons` inside Keystone, and
 returns a table with `Start(replicated)`. `Loader.server.luau` calls that once when the server starts, with the folder
 that players are about to get, and that call is all Keystone knows of add-ons. `Start` has to return at once: put what
-takes time into `task.spawn`. One that waits is reported, and players get Keystone without what it adds later. Keep settings, client code and texts in the
+takes time into `task.spawn`. A client script in it has to wait for the modules next to it, as SmartCape's does. One that waits is reported, and players get Keystone without what it adds later. Keep settings, client code and texts in the
 add-on, and put nothing into that folder when it is turned off. `addons/SmartCape` is one. `Tests/Standard.spec.luau`
 makes sure that nothing of it gets into Keystone's own model.
 

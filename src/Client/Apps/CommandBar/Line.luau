@@ -63,8 +63,8 @@ export type Line = {
 	--- Shows why a command failed and leaves the rest of the line to be corrected.
 	Fail: (problem: string, rest: string) -> (),
 	Clear: () -> (),
-	--- Keeps a line that wasn't run, so that Up brings it back.
-	Abandon: () -> (),
+	--- Keeps a line that wasn't run, so that Up brings it back. Without one that is what is typed.
+	Abandon: (text: string?) -> (),
 }
 
 --- Whether accepting a suggestion does something.
@@ -313,8 +313,8 @@ return function(scope: Scope.Scope, open: State.State<boolean>): Line
 		Clear = function()
 			set("", 1)
 		end,
-		Abandon = function()
-			local text = string.match(content:get().Text, "^%s*(.-)%s*$") :: string
+		Abandon = function(unfinished)
+			local text = string.match(unfinished or content:get().Text, "^%s*(.-)%s*$") :: string
 			if text ~= "" then
 				abandoned = if table.find(Runner.History:get(), text) then nil else text
 			end

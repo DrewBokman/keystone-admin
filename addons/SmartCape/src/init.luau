@@ -44,7 +44,10 @@ function SmartCape.Start(replicated: Instance)
 	folder:SetAttribute("Collisions", collides)
 	folder:SetAttribute("MostCapes", most)
 	script.Shape:Clone().Parent = folder
-	script.Client:Clone().Parent = folder
+	local client = script.Client:Clone()
+	-- Lets it wait until all of it has arrived.
+	client:SetAttribute("Size", #client:GetDescendants())
+	client.Parent = folder
 	folder.Parent = replicated
 
 	-- Takes a moment. Until then capes move without it.

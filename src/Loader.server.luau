@@ -20,9 +20,12 @@ replicated.Name = "Keystone"
 
 Main.Start(replicated)
 
-Keystone.Shared:Clone().Parent = replicated
-Keystone.Themes:Clone().Parent = replicated
-Keystone.Client:Clone().Parent = replicated
+for _, tree in { Keystone.Shared, Keystone.Themes, Keystone.Client } :: { Instance } do
+	local copy = tree:Clone()
+	-- Lets the client wait until all of it has arrived, see Client/Main.client.luau.
+	copy:SetAttribute("Size", #copy:GetDescendants())
+	copy.Parent = replicated
+end
 
 -- Add-ons are ModuleScripts in a folder called Addons. There are none unless someone puts them there.
 -- Each may add to what players get. One that fails or waits doesn't keep the rest from them. See

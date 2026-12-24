@@ -161,8 +161,13 @@ end
 --- Runs a line of commands. From is the middle of what was pressed on the screen, for a question
 --- to grow out of. Yields. Showing the replies is up to the caller: see Runner.Report.
 --- Returns nil when there was nothing to run or the player changed their mind. With a question that is
---- asked in any case, and nothing else.
-function Runner.Send(input: string, from: Vector2?, question: Question?): { Types.CommandResult }?
+--- asked in any case, and nothing else. OnSend is called once nothing but the server is waited for.
+function Runner.Send(
+	input: string,
+	from: Vector2?,
+	question: Question?,
+	onSend: (() -> ())?
+): { Types.CommandResult }?
 	input = string.match(input, "^%s*(.*)$") :: string
 	if not hasCode(input) then
 		input = string.match(input, "^(.-)%s*$") :: string
@@ -171,6 +176,9 @@ function Runner.Send(input: string, from: Vector2?, question: Question?): { Type
 		return nil
 	end
 	remember(input)
+	if onSend then
+		onSend()
+	end
 
 	Runner.Pending:set(Runner.Pending:get() + 1)
 	local results = Net.Run(input)

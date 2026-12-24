@@ -6,6 +6,15 @@ if not game:IsLoaded() then
 end
 
 local Client = script.Parent
+
+-- This starts as soon as it arrives, which can be before the modules do.
+for _, name in { "Shared", "Themes", "Client" } do
+	local tree = Client.Parent:WaitForChild(name)
+	while #tree:GetDescendants() < (tree:GetAttribute("Size") :: number? or 0) do
+		tree.DescendantAdded:Wait()
+	end
+end
+
 local Capes = require(Client.Capes)
 local Code = require(Client.Stores.Code)
 local CommandBar = require(Client.Apps.CommandBar)

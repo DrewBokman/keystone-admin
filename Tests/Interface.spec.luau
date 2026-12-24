@@ -69,6 +69,44 @@ end
 
 ------------------------------------------------------------------------------------------------ motion
 
+test("the client waits for its modules, whatever order they arrive in", function()
+	local world = Harness.new({ creatorId = 1 })
+	world:bootServer()
+	local player = world:addPlayer({ Name = "Ada", UserId = 1 })
+	local keystone = world.game.ReplicatedStorage.Keystone
+	-- Takes everything but the script away, and gives it back piece by piece while the script runs.
+	local missing = {}
+	local function take(root)
+		for _, child in root:GetChildren() do
+			if child.Name ~= "Main" then
+				take(child)
+				table.insert(missing, { Child = child, Parent = root })
+				child.Parent = nil
+			end
+		end
+	end
+	take(keystone.Client)
+	take(keystone.Shared)
+	take(keystone.Themes)
+	for _, name in { "Shared", "Themes" } do
+		table.insert(missing, { Child = keystone[name], Parent = keystone })
+		keystone[name].Parent = nil
+	end
+	local client = world:bootClient(player)
+	world:run(0.5)
+	world:assertNoErrors()
+	for index = #missing, 1, -1 do
+		assert(not client:gui():FindFirstChild("KeystoneLauncher"), "started too early")
+		missing[index].Child.Parent = missing[index].Parent
+		if index % 10 == 0 then
+			world:run(1 / 60)
+		end
+	end
+	world:run(1)
+	world:assertNoErrors()
+	assert(client:gui():FindFirstChild("KeystoneLauncher"), "it never started")
+end)
+
 test("springs swing past a little, settle, and then nothing runs", function()
 	local world, client, get = start()
 	local Motion, Scope = get("Theme/Motion"), get("Core/Scope")

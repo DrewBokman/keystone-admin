@@ -9,9 +9,9 @@
 
 	Line.luau explains what the keys do. The line is only sent as text: the server reads it again.
 
-	A line that worked closes the bar, which turns into the toast that says so. With Ctrl held it
-	stays open for the next one. After an error it stays open with the text, without the commands
-	before the failed one, which have already run.
+	Running a line closes the bar at once, and a toast says what came of it. When a command failed,
+	Up brings the line back, without the commands before it, which have already run. With Ctrl held
+	the bar stays open for the next line, and a line that failed stays in it.
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -143,7 +143,7 @@ end
 return Theme.component("CommandBar", function(scope: Scope.Scope, options: Options)
 	local layer, open = options.Layer, Windows.BarOpen
 	local line = Line(scope, open)
-	--- A line was sent, or is waiting for the player to agree to it.
+	--- The line waits for the player to agree to it, or for the server while the bar stays open.
 	local busy = State.value(false)
 	local running = State.computed(scope, { busy, Questions.Current }, function(isBusy, question)
 		return isBusy and question == nil
@@ -641,31 +641,22 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 
 	-------------------------------------------------------------------------------------- running
 
-	--- Shows what the server answered. The bar may have been closed or changed meanwhile, or
-	--- built again by the very command that was run, so this goes by the stores.
-	local function finish(text: string, results: { any }, keepOpen: boolean)
-		local from = if scope:IsDestroyed() then nil else Measure.center(window.Root)
+	--- Shows what the server answered. The bar may have been closed, opened again or changed
+	--- meanwhile, or built again by the very command that was run, so this goes by the stores.
+	local function finish(text: string, results: { any }, stayed: boolean, from: Vector2?)
 		local last = results[#results]
-		local isSame = Windows.BarOpen:get() and Windows.BarText:get() == text
+		local prefix = Session.Catalog:get().Interface.Prefix
+		local rest = if last.Ok then "" else Edits.Without(text, prefix, #results - 1, Session.FindArgs)
+		local isSame = stayed and Windows.BarOpen:get() and Windows.BarText:get() == text
 		if not isSame or (scope:IsDestroyed() and not last.Ok) then
 			Runner.Report(results, from)
+			line.Abandon(rest)
 		elseif last.Ok then
 			Runner.Report(results, from)
-			if keepOpen and not scope:IsDestroyed() then
-				line.Clear()
-			else
-				-- Shrinks to where the toast comes from.
-				Windows.BarFrom:set(from)
-				Windows.CloseBar()
-			end
+			Windows.BarText:set("")
 		else
-			local worked = table.move(results, 1, #results - 1, 1, {})
-			Runner.Report(worked, from)
-			local prefix = Session.Catalog:get().Interface.Prefix
-			line.Fail(
-				last.Message or "That didn't work.",
-				Edits.Without(text, prefix, #worked, Session.FindArgs)
-			)
+			Runner.Report(table.move(results, 1, #results - 1, 1, {}), from)
+			line.Fail(last.Message or "That didn't work.", rest)
 			window.Shake()
 			focusSoon()
 		end
@@ -676,13 +667,24 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 			return
 		end
 		local text = line.Content:get().Text
+		local from = Measure.center(window.Root)
 		busy:set(true)
 		task.spawn(function()
-			local results = Runner.Send(text, Measure.center(window.Root))
-			busy:set(false)
+			local results = Runner.Send(text, from, nil, function()
+				if not keepOpen then
+					-- Another line can be run while the server still works on this one.
+					busy:set(false)
+					-- Shrinks to where the toast will come from.
+					Windows.BarFrom:set(from)
+					Windows.CloseBar()
+				end
+			end)
+			if keepOpen or not results then
+				busy:set(false)
+			end
 			if results and #results > 0 then
-				finish(text, results, keepOpen)
-			else
+				finish(text, results, keepOpen, from)
+			elseif keepOpen or not results then
 				focusSoon()
 			end
 		end)

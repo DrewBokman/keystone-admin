@@ -386,15 +386,20 @@ test("whoever joins in the middle sees the rest, and nobody sees it after its en
 	local updates = told(world, cal)
 	assert(#updates >= 1, "nobody told Cal")
 	expect(updates[1].Params.At, told(world, people.bob)[1].Params.At, "the moment")
-	world:run(4)
-	client:run(function()
-		local lit = 0
-		for _, trail in world.game.Workspace.KeystoneFireworks:GetDescendants() do
-			lit += if trail:IsA("Trail") and trail.Enabled then 1 else 0
-		end
-		assert(lit > 10, `Cal sees {lit} stars`)
-	end)
-	world:run(28)
+	-- There may be few just between two bursts.
+	local most = 0
+	for _ = 1, 20 do
+		world:run(0.25)
+		client:run(function()
+			local lit = 0
+			for _, trail in world.game.Workspace.KeystoneFireworks:GetDescendants() do
+				lit += if trail:IsA("Trail") and trail.Enabled then 1 else 0
+			end
+			most = math.max(most, lit)
+		end)
+	end
+	assert(most > 10, `Cal sees {most} stars`)
+	world:run(27)
 	expect(baseOn(world, client), nil, "what Cal still sees")
 	local dee = world:addPlayer({ Name = "Dee", UserId = 41 })
 	world:run(0.5)

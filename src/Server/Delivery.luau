@@ -204,8 +204,11 @@ local function newContainer(): ScreenGui
 end
 
 --- Tells when staff's part hasn't started on a device after a while. Something may be wrong that nobody thought of, and
---- the device could be unable to say so.
-local function awaitStart(player: Player)
+--- the device could be unable to say so, or never have asked for anything.
+function Delivery.AwaitStart(player: Player)
+	if not Disguise.IsOn() then
+		return
+	end
 	local mark = {}
 	starting[player] = mark
 	task.delay(START_SECONDS, function()
@@ -214,9 +217,9 @@ local function awaitStart(player: Player)
 		end
 		starting[player] = nil
 		warn(
-			`[Keystone] The command bar and the panel haven't started for {player.Name}, {START_SECONDS} seconds after `
-				.. "they were sent. Commands in the chat work without them. If they don't come either when this player "
-				.. "rejoins, set Config.Hidden = false."
+			`[Keystone] The command bar and the panel haven't started for {player.Name} within {START_SECONDS} seconds. `
+				.. "Commands in the chat work without them. If they don't come either when this player rejoins, set "
+				.. "Config.Hidden = false."
 		)
 		Network.Toast(
 			player,
@@ -277,7 +280,7 @@ local function send(player: Player, roots: { string }, bundle: string, losses: n
 		place(player, gui)
 	end
 	if bundle == "staff" and not losses then
-		awaitStart(player)
+		Delivery.AwaitStart(player)
 	end
 	-- Before anything that needs it. The device keeps what comes after it until all of it is there.
 	Network.Push(player, "parts", { Names = { container.Name } })

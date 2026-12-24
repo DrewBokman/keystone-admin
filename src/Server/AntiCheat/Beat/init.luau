@@ -780,7 +780,8 @@ local EVADING: Oddity = {
 	Id = "Evading",
 	Text = "has a device that only answers now and then, or too late",
 	Shared = "players have devices that only answer now and then, or too late",
-	Needed = MIN_OTHERS,
+	-- A game that causes it does so to everyone, and then there isn't even one like that.
+	Needed = 1,
 	Has = function(other)
 		local now = os.clock()
 		if Liveness.IsEvading(other.State, now) then

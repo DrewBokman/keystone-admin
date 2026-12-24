@@ -33,9 +33,9 @@ any request that isn't for them the answer "Not available."
 - That Roblox brings what the server puts into PlayerGui to the device hasn't been seen in a real game yet. So a container
   that never came, or that was removed there twice, is put into Keystone's folder in ReplicatedStorage, and so is
   everything that this player gets later. Others could look into it there. The server's output says so, once for each player.
-- `Client/Main.client.luau` tells the server when staff's part runs. If it doesn't within 3 minutes (1 in Studio), or a
-  container was lost too often, the output and a message on the device say to set `Config.Hidden = false`. That message and
-  commands in the chat are in what everyone gets.
+- `Client/Main.client.luau` tells the server when staff's part runs. If it doesn't within 3 minutes of joining (1 in
+  Studio), also because nothing on the device starts at all, or a container was lost too often, the output and a message on
+  the device say to set `Config.Hidden = false`. That message and commands in the chat need only what everyone gets.
 - What ends an effect doesn't wait for containers, and takes back starts of the same effect that still do.
 - `Client/Shell/Interface.luau` makes the layers of the interface again when something removes them from PlayerGui.
 - The device copies the modules to where they belong in the tree. So `script.Parent` works as usual, and a container isn't
@@ -45,7 +45,8 @@ any request that isn't for them the answer "Not available."
 - `Shared/Disguise.luau` gives names that say nothing, others in every server. **Whatever others can see gets its name from
   `Disguise.Get("KeystoneTitle")`**, on both sides. `Core/New` does it by itself for names that start with Keystone.
 - `Config.Hidden = false` turns all of that off and puts everything into ReplicatedStorage under its own name. The specs run
-  that way unless they say `hidden = true`. `KEYSTONE_HIDDEN=1` turns it on for all, for those that don't use paths.
+  that way unless they say `hidden = true`. `KEYSTONE_HIDDEN=1` turns it on for those that don't say, and lets them find
+  things by their readable names anyway. The code under test isn't helped like that, see `Tests/Harness/Renamed.luau`.
 
 This makes Keystone harder to look into, and protects nothing by itself. What does is that the server checks every request.
 

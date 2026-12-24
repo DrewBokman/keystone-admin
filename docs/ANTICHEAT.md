@@ -123,8 +123,8 @@ once. It gives no points, because a very bad connection does the same. Answers t
 
 **When several players have the same trouble**, it is more likely the game: a script that keeps clearing PlayerGui, or phones
 on which something doesn't run. Then nobody is named. Everyone who gets alerts is told how many there are, every half an
-hour at most, and it is on the page of each. The same goes for a device that only answers now and then while fewer than
-three others in the server answer well.
+hour at most, and it is on the page of each. A device that only answers now and then is also only on its player's page when
+nobody else in the server has one that answers well.
 
 **When a script notices that it is being tampered with** in two different ways, it says so, throws its key away and stops.
 Nothing else happens on the device. Staff see it, and 5 minutes later it is the same as silence, with the same text and

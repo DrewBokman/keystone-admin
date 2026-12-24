@@ -102,7 +102,7 @@ local tree = {
 		Label = "Label",
 		SegmentedControl = "SegmentedControl",
 	},
-	Core = { Batch = "Batch", Input = "Input", Keystone = "Keystone", New = "New", State = "State" },
+	Core = { Batch = "Batch", Input = "Input", Host = "Host", New = "New", State = "State" },
 	Theme = { Motion = "Motion", Sounds = "Sounds" },
 	Shell = { Geometry = "Geometry", Workspace = {} },
 }
@@ -146,7 +146,7 @@ modules.Label = function(scope, props)
 	return modules.New(scope, "TextLabel", props)
 end
 
-modules.Keystone = { launcher = function() end, onLauncherChanged = function() end }
+modules.Host = { launcher = function() end, onLauncherChanged = function() end }
 modules.Batch = function(_, _, run)
 	return run
 end

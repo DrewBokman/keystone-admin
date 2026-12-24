@@ -186,7 +186,7 @@ local tree = {
 	Core = {
 		Batch = "Batch",
 		Input = "Input",
-		Keystone = "Keystone",
+		Host = "Host",
 		New = "New",
 		Scope = "Scope",
 		Sequence = "Sequence",
@@ -249,7 +249,7 @@ modules.Window = load("Core/Window", tree.Core)
 modules.Batch = load("Core/Batch", tree.Core)
 modules.Scope = load("Core/Scope", tree.Core)
 
-modules.Keystone = {
+modules.Host = {
 	launcher = function()
 		return nil
 	end,

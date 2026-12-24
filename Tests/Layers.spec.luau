@@ -13,7 +13,17 @@ local ALLOWED = {
 	Capes = { "Core", "Stores" },
 	Shell = { "Core", "Theme", "Components", "Stores", "Sounds" },
 	Apps = { "Core", "Theme", "Components", "Stores", "Shell" },
-	Effects = { "Core", "Theme", "Components", "Stores", "Sounds", "LocalCharacter", "MoveInput" },
+	-- EffectRunner says which other effects are on.
+	Effects = {
+		"Core",
+		"Theme",
+		"Components",
+		"Stores",
+		"Sounds",
+		"LocalCharacter",
+		"MoveInput",
+		"EffectRunner",
+	},
 }
 
 -- Literals that belong in a theme: { pattern, what it is }

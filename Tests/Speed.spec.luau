@@ -263,7 +263,9 @@ test("a new list only goes to those who have a command for it", function()
 	expect(catalogs[owner.Name].Commands[1].Name, "aardvark", "the owner's first command")
 	for _, player in { helper, others[1] } do
 		assert(catalogs[player.Name], `{player.Name} got no new catalog`)
-		assert(catalogs[player.Name].Commands[1].Name ~= "aardvark", `{player.Name} was told of the command`)
+		-- Players without a role are told of no commands at all.
+		local first = catalogs[player.Name].Commands[1]
+		assert(not first or first.Name ~= "aardvark", `{player.Name} was told of the command`)
 	end
 	command(world, owner, "aardvark")
 

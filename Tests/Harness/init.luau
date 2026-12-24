@@ -30,6 +30,7 @@ local process = require("@lune/process")
 
 local Context = require("@self/Context")
 local Datatypes = require("@self/Datatypes")
+local Renamed = require("@self/Renamed")
 local World = require("@self/World")
 
 require("@self/Services/Async")
@@ -60,7 +61,8 @@ Harness.typeof = Datatypes.typeof
 ---   addons         { [name] = folder } to mount in an Addons folder of it, relative to the repository root
 ---   configure      function(config) called with what Config.luau returned, before scripts see it
 ---   hidden         leaves Config.Hidden on, as it is for games. Specs run without it by default, so that they can look
----                  at things by name. KEYSTONE_HIDDEN=1 in the environment turns it on for all of them
+---                  at things by name. KEYSTONE_HIDDEN=1 in the environment turns it on for all that don't say, and
+---                  has them find things by their readable names anyway, see Renamed.luau
 ---   viewport       Vector2, default 1280 x 720
 ---   platform       "desktop", "touch" or "gamepad": the default for clients
 ---   isStudio, creatorId, creatorType, gameId, placeId, privateServerId, privateServerOwnerId, maxPlayers
@@ -80,15 +82,20 @@ Harness.typeof = Datatypes.typeof
 function Harness.new(options)
 	local all = table.clone(options or {})
 	local configure = all.configure
+	local isForced = all.hidden == nil and process.env.KEYSTONE_HIDDEN == "1"
 	all.configure = function(config)
-		if not all.hidden and process.env.KEYSTONE_HIDDEN ~= "1" then
+		if not all.hidden and not isForced then
 			config.Hidden = false
 		end
 		if configure then
 			configure(config)
 		end
 	end
-	return World.new(all)
+	local world = World.new(all)
+	if isForced then
+		Renamed.follow(world)
+	end
+	return world
 end
 
 --- The folder in ReplicatedStorage that everyone gets, whatever it is called.
@@ -99,6 +106,11 @@ function Harness.tree(world)
 		end
 	end
 	error("tree: the server has not made it, or hasn't been booted")
+end
+
+--- The name that something has in this world: Harness.nameOf(world, "KeystoneTitle"). The same without hidden names.
+function Harness.nameOf(world, readable: string): string
+	return world:require(world.root.proxy.Shared.Disguise).Get(readable)
 end
 
 --- What clients talk to Keystone through: { Folder, Request, Push }. Use this rather than a path, so that

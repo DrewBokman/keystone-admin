@@ -592,6 +592,13 @@ local function findChild(record, name)
 	return nil
 end
 
+--- What a spec that knows nothing of hidden names means by one, when there is nothing with it: the child that has the name
+--- which this stands for in this world. Only for specs, since the code under test has to ask for the right one.
+local function findRenamed(record, name)
+	local find = record.world.findRenamed
+	return if find then find(record, name, findChild) else nil
+end
+
 local function fullName(record)
 	if record.class.name == "DataModel" then
 		return record.props.Name
@@ -659,7 +666,7 @@ local function index(self, key)
 			`{key} is a callback member of {record.class.name}; you can only set the callback value, get is not available`
 		)
 	end
-	local child = type(key) == "string" and findChild(record, key)
+	local child = type(key) == "string" and (findChild(record, key) or findRenamed(record, key))
 	if child then
 		return child.proxy
 	end
@@ -1233,7 +1240,7 @@ local instanceMethods = {
 		return list(record, true)
 	end,
 	FindFirstChild = function(record, _, name, recursive)
-		return proxyOf(search(record, recursive, named(name)))
+		return proxyOf(search(record, recursive, named(name)) or findRenamed(record, name))
 	end,
 	FindFirstDescendant = function(record, _, name)
 		return proxyOf(search(record, true, named(name)))
@@ -1294,8 +1301,13 @@ local instanceMethods = {
 			end
 		end
 	end,
-	GetAttribute = function(record, _, name)
-		return attributesOf(record)[name]
+	GetAttribute = function(record, world, name)
+		local attributes = attributesOf(record)
+		local value = attributes[name]
+		if value == nil and world.rename then
+			return attributes[world.rename(name)]
+		end
+		return value
 	end,
 	GetAttributes = function(record)
 		return attributesOf(record)

@@ -189,6 +189,13 @@ end
 local function onJoin(player: Player)
 	Log.Add("joins", player, "Joined")
 	Chat.Watch(player)
+	-- Also when their device never gets as far as asking for something.
+	task.spawn(function()
+		local role = Permissions.AwaitRole(player)
+		if player.Parent == Players and not connected[player] and needsPanel(player, role) then
+			Delivery.AwaitStart(player)
+		end
+	end)
 end
 
 --- Starts everything. The folder is the replicated one that clients can see.

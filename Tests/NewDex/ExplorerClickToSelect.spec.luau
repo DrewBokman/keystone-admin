@@ -63,7 +63,7 @@ local Players = {
 local UserInputService = { InputBegan = signal(), TouchTap = signal() }
 local Enum = { UserInputType = { MouseButton1 = "MouseButton1", Touch = "Touch" } }
 
-local folder = { Core = { Keystone = "Keystone" } }
+local folder = { Core = { Host = "Host" } }
 local ClickToSelect = Helpers.load("src/Server/Dex/Dex_Client/main_NewDex/Apps/Explorer/ClickToSelect.luau", {
 	Enum = Enum,
 	game = {
@@ -73,7 +73,7 @@ local ClickToSelect = Helpers.load("src/Server/Dex/Dex_Client/main_NewDex/Apps/E
 	},
 	script = { Parent = { Parent = { Parent = folder } } },
 	require = function(module)
-		assert(module == "Keystone")
+		assert(module == "Host")
 		return {
 			isWindow = function(layer)
 				return layer.Name == "KeystonePanel"

@@ -73,14 +73,24 @@ local function run(here, player, text)
 	return last.Message
 end
 
+--- The names in the list of sounds by those that they have in this world.
+local function readable(here)
+	local list = {}
+	for _, entry in here.list.List do
+		list[Harness.nameOf(here.world, `Keystone{entry.Name}`)] = entry.Name
+	end
+	return list
+end
+
 --- Everything of Keystone that is playing on Bob's device, by name.
 local function heard(here)
+	local known = readable(here)
 	return here.client:run(function()
 		local found = {}
 		for _, root in { here.world.game.SoundService, here.world.game.Workspace } do
 			for _, sound in root:GetDescendants() do
-				if sound:IsA("Sound") and sound.Playing and string.find(sound.Name, "^Keystone") then
-					local name = string.sub(sound.Name, 9)
+				if sound:IsA("Sound") and sound.Playing and known[sound.Name] then
+					local name = known[sound.Name]
 					found[name] = found[name] or {}
 					table.insert(found[name], sound)
 				end
@@ -119,11 +129,12 @@ end
 
 --- Counts the sounds that exist on Bob's device, without those kept ready.
 local function count(here)
+	local known = readable(here)
 	return here.client:run(function()
 		local number = 0
 		for _, root in { here.world.game.SoundService, here.world.game.Workspace } do
 			for _, sound in root:GetDescendants() do
-				if sound:IsA("Sound") and string.find(sound.Name, "^Keystone") then
+				if sound:IsA("Sound") and known[sound.Name] then
 					number += 1
 				end
 			end

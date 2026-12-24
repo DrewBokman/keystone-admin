@@ -175,10 +175,15 @@ local function same(before, after)
 end
 
 --- A snapshot without what sounds that are playing hang from, which has to be in the terrain.
-local function withoutSounds(seen)
+local function withoutSounds(world, seen)
+	local sounds = {}
+	for name in world:require(world.root.proxy.Shared.SoundList).ByName do
+		sounds[Harness.nameOf(world, `Keystone{name}`)] = true
+	end
 	local rest = {}
 	for path, value in seen do
-		if not string.find(path, "%.Terrain%.KeystoneTornado%u") then
+		local name = string.match(path, "%.Terrain%.(%w+)")
+		if not (name and sounds[name]) then
 			rest[path] = value
 		end
 	end
@@ -209,6 +214,10 @@ end
 local function pusher(player, name)
 	local attachment = rootOf(player):FindFirstChild(name)
 	return attachment and attachment:FindFirstChildOfClass("LinearVelocity")
+end
+--- Whether an effect is on for somebody. With hidden names no attribute says so.
+local function isOn(world, player, name)
+	return table.find(world:require(world.root.proxy.Server.Effects).GetNames(player), name) ~= nil
 end
 local function shield(player)
 	return player.Character:FindFirstChildOfClass("ForceField")
@@ -585,7 +594,7 @@ test(
 				highest, furthest = math.max(highest, place.Y), math.max(furthest, place.Magnitude)
 				local push = pusher(bob, "KeystoneWhirl")
 				if push then
-					assert(bob:GetAttribute("Keystone_Whirl"), "a push without its attribute")
+					assert(isOn(world, bob, "Whirl"), "a push without its effect")
 					local field = shield(bob)
 					assert(field and not field.Visible, "no force field, or one that is seen")
 					fastest = math.max(fastest, push.VectorVelocity.Magnitude)
@@ -596,7 +605,7 @@ test(
 				end
 				-- The other one stands where it only pulls: towards the middle and around it.
 				local gust = pusher(mod, "KeystoneWind")
-				assert(gust and mod:GetAttribute("Keystone_Wind"), "no wind")
+				assert(gust and isOn(world, mod, "Wind"), "no wind")
 				local pull = gust.Parent:GetAttribute("Pull")
 				assert(pull.Z < 0 and pull.X > 0 and pull.Y == 0, `the wind is {pull}`)
 				assert(pull.Magnitude <= force.Pull + force.Drift, `the wind is {pull}`)
@@ -1196,7 +1205,7 @@ test("lighting, haze and clouds are never touched, so a nuke, weather and comman
 	local original = snapshot(client, { lighting, world.game.Workspace.Terrain })
 	succeed(world, people.owner, "tornado e3")
 	world:run(15)
-	same(original, withoutSounds(snapshot(client, { lighting, world.game.Workspace.Terrain })))
+	same(original, withoutSounds(world, snapshot(client, { lighting, world.game.Workspace.Terrain })))
 	succeed(world, people.owner, "time 20 && fog 300 && rain")
 	succeed(world, people.owner, "nuke bob small")
 	world:run(14)
@@ -1493,9 +1502,10 @@ test("it takes less of the screen while a nuke or weather is there", function()
 		end)
 	end
 	local alone = rate()
+	local nuke = Harness.nameOf(world, "KeystoneNuke")
 	local other = client:run(function()
 		local part = client:env().Instance.new("Part")
-		part.Name = "KeystoneNuke"
+		part.Name = nuke
 		part.Parent = world.game.Workspace
 		return part
 	end)
@@ -1536,10 +1546,16 @@ end)
 
 --- What is heard of it on a device, by name.
 local function heard(world, client)
+	local names = {}
+	for name in world:require(world.root.proxy.Shared.SoundList).ByName do
+		if string.find(name, "^Tornado.") then
+			names[Harness.nameOf(world, `Keystone{name}`)] = name
+		end
+	end
 	return client:run(function()
 		local found = {}
 		for _, sound in world.game.Workspace:GetDescendants() do
-			local name = string.match(sound.Name, "^Keystone(Tornado.+)")
+			local name = names[sound.Name]
 			if name and sound:IsA("Sound") and sound.Playing then
 				found[name] = sound.Volume
 			end

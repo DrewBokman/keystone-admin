@@ -657,6 +657,46 @@ test("a device on which staff's part fails to start is told to the owner", funct
 	assert(succeed(world, player, "fly me"))
 end)
 
+test("a device on which nothing starts is told to the owner, once and only for staff", function()
+	for _, hidden in { true, false } do
+		local world = Harness.new({
+			hidden = hidden,
+			creatorId = OWNER,
+			configure = function(config)
+				config.AntiCheat.Client = false
+			end,
+		})
+		world:bootServer()
+		local player = world:addPlayer({ Name = "Olivia", UserId = OWNER })
+		world:addPlayer({ Name = "Bob", UserId = BOB })
+		world:run(400, 1 / 10)
+		local advice = adviceOf(world)
+		-- Without hiding there is nothing to turn off.
+		assert(#advice == (if hidden then 1 else 0), `{#advice} times, hidden: {hidden}`)
+		assert(not hidden or string.find(advice[1], "haven't started for Olivia", 1, true), advice[1])
+		world:chat(player, ";kick bob")
+		world:run(1)
+		assert(#world.kicks == 1, "a command in the chat did nothing")
+	end
+end)
+
+test("it is also told for whoever may change the settings without having a role", function()
+	local world = Harness.new({
+		hidden = true,
+		creatorId = OWNER,
+		configure = function(config)
+			config.AntiCheat.Client = false
+			config.InGameSettings.Users = { BOB }
+		end,
+	})
+	world:bootServer()
+	world:addPlayer({ Name = "Bob", UserId = BOB })
+	world:addPlayer({ Name = "Ann", UserId = ANN })
+	world:run(400, 1 / 10)
+	local advice = adviceOf(world)
+	assert(#advice == 1 and string.find(advice[1], "haven't started for Bob", 1, true), `{#advice} times`)
+end)
+
 test("what ends an effect doesn't wait for modules, and what starts one isn't done after its end", function()
 	local world, players, clients = start({ "Olivia", "Bob" })
 	succeed(world, players.Olivia, "fly bob")

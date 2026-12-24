@@ -144,7 +144,9 @@ local function watch(world, players, seconds)
 		for _, player in players do
 			local found = pusher(player)
 			if found and not pushes[player] then
-				assert(player:GetAttribute("Keystone_Blast"), "a push without its attribute")
+				-- With hidden names no attribute says so.
+				local names = world:require(world.root.proxy.Server.Effects).GetNames(player)
+				assert(table.find(names, "Blast"), "a push without its effect")
 				pushes[player] = found.VectorVelocity
 			end
 		end

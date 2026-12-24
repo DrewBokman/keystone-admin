@@ -23,6 +23,11 @@ local function getWarnings(world)
 	return warnings
 end
 
+--- How often a device says something that it says once: with hidden names its output is silent, since players can open it.
+local function onceOnDevice(world): number
+	return if Harness.nameOf(world, "Keystone") == "Keystone" then 1 else 0
+end
+
 --- Names and classes of everything that a function returns the root of, as one side sees it.
 local function list(root): string
 	local lines = {}
@@ -227,6 +232,7 @@ for name, case in
 		["without its bones on devices"] = {
 			losesSkinning = "devices",
 			says = { "This device can't show the mesh of capes", "it has no bones" },
+			isOnDevice = true,
 		},
 	}
 do
@@ -245,8 +251,9 @@ do
 		CapeWorld.walk(world, client, character, CFrame.new(0, 3, 0), 16, 1)
 
 		local warnings = getWarnings(world)
-		expect(#warnings, if case.says then 1 else 0, `{name}: the number of warnings`)
-		for _, words in case.says or {} do
+		local isSaid = case.says and (not case.isOnDevice or onceOnDevice(world) == 1)
+		expect(#warnings, if isSaid then 1 else 0, `{name}: the number of warnings`)
+		for _, words in if isSaid then case.says else {} do
 			assert(string.find(warnings[1], words, 1, true), `{name}: "{words}" is not in "{warnings[1]}"`)
 		end
 		for _, words in case.saysNot or {} do
@@ -382,9 +389,11 @@ test(
 				expect(meshes + hidden, 0, `{name}: the meshes, and how invisible the strips are`)
 			end
 			local warnings = getWarnings(world)
-			expect(#warnings, 1, `{name}: the number of warnings`)
-			assert(string.find(warnings[1], "This device can't show the mesh of capes", 1, true), warnings[1])
-			assert(string.find(warnings[1], case.says, 1, true), warnings[1])
+			expect(#warnings, onceOnDevice(world), `{name}: the number of warnings`)
+			for _, warning in warnings do
+				assert(string.find(warning, "This device can't show the mesh of capes", 1, true), warning)
+				assert(string.find(warning, case.says, 1, true), warning)
+			end
 			world:clearErrors()
 
 			world.missingContent[case.missing or ""] = nil

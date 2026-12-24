@@ -15,6 +15,7 @@ for _, name in { "Shared", "Themes", "Client" } do
 	end
 end
 
+local AntiCheat = require(Client.Stores.AntiCheat)
 local Capes = require(Client.Capes)
 local Code = require(Client.Stores.Code)
 local CommandBar = require(Client.Apps.CommandBar)
@@ -49,6 +50,7 @@ Interface.Start({ CommandBar = CommandBar, Panel = Panel })
 Net.On("catalog", Session.SetCatalog)
 Net.On("role", People.SetRole)
 Net.On("code", Code.Receive)
+Net.On("anticheat", AntiCheat.Receive)
 Net.On("effect", EffectRunner.Apply)
 Net.On("effectData", EffectRunner.Receive)
 for _, effect in hello.Effects do

@@ -30,6 +30,12 @@ return {
 			SyntaxText = "#1A1F22",
 			SyntaxInvalid = "#B4382E",
 			SyntaxGhost = "#6B757C",
+			Series1 = "#257DE0",
+			Series2 = "#D9591A",
+			Series3 = "#009A7C",
+			Series4 = "#B87E00",
+			Series5 = "#D94F86",
+			Series6 = "#6A4CE2",
 		},
 		Surface = {
 			-- Light surfaces need less of a shadow, and look dirty when too much shows through.

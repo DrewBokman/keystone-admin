@@ -1292,6 +1292,115 @@ test("a tag that a client changes is only changed for that client", function()
 	end)
 end)
 
+------------------------------------------------------------------------------ devices that aren't trusted
+
+test("the server doesn't hear of movement that a client simulates, but its own writes fire", function()
+	for _, all in { false, true } do
+		local world, ada, client = start({ movementFiresSignals = all })
+		world:execute([[
+			local root = game:GetService("Players").Ada.Character.HumanoidRootPart
+			_G.fired = { CFrame = 0, Position = 0 }
+			for name in _G.fired do
+				root:GetPropertyChangedSignal(name):Connect(function()
+					_G.fired[name] += 1
+				end)
+			end
+		]])
+		client:execute([[
+			_G.heard = 0
+			game:GetService("Players").LocalPlayer.Character.HumanoidRootPart:GetPropertyChangedSignal("CFrame"):Connect(function()
+				_G.heard += 1
+			end)
+		]])
+		local fired, root = world:env()._G.fired, ada.Character.HumanoidRootPart
+		world:moveCharacter(ada, Vector3.new(40, 3, 0)):step()
+		same(root.Position, Vector3.new(40, 3, 0))
+		same(ada.Character.Head.Position.X, 40)
+		same(fired.CFrame, if all then 1 else 0)
+		same(fired.Position, if all then 1 else 0)
+		same(client:env()._G.heard, 1)
+		world:execute([[
+			game:GetService("Players").Ada.Character:PivotTo(CFrame.new(0, 3, 0))
+		]])
+		world:step()
+		same(fired.CFrame, if all then 2 else 1)
+		same(fired.Position, if all then 2 else 1)
+		same(client:env()._G.heard, 2)
+		world:assertNoErrors()
+	end
+end)
+
+test("ping can be set for the world, for a player and while they play", function()
+	local world = new({ ping = 0.2 })
+	local ada = world:addPlayer({ Name = "Ada" })
+	local bob = world:addPlayer({ Name = "Bob", ping = 0.4 })
+	same(ada:GetNetworkPing(), 0.2)
+	same(bob:GetNetworkPing(), 0.4)
+	world:setPing(bob, 0.1)
+	same(bob:GetNetworkPing(), 0.1)
+	same(new():addPlayer({ Name = "Cy" }):GetNetworkPing(), 0.05)
+end)
+
+test("LocalScripts run from a PlayerGui, and those in an Actor have modules of their own", function()
+	local world = Harness.new({ src = "Tests/Harness/Fixtures/Pieces", name = "Pieces" }):bootServer()
+	local ada = world:addPlayer({ Name = "Ada" })
+	local bob = world:addPlayer({ Name = "Bob" })
+	local first, second = world:bootClient(ada), world:bootClient(bob)
+	world:run(0.5)
+	local tree = world.game.ServerScriptService.Pieces.Pieces
+	same(tree.Body.ClassName, "LocalScript")
+	same(tree.Engine.ClassName, "Actor")
+	same(tree.Engine.Engine.ClassName, "LocalScript")
+
+	-- Each script adds one to the counter that it required. Two share a VM, the third has its own.
+	first:run(function()
+		local pieces = first:gui().Pieces
+		same(pieces.Link:GetAttribute("Actor"), "none")
+		same(pieces.Engine.Engine:GetAttribute("Actor"), "Engine")
+		same(pieces.Link:GetAttribute("Count") + pieces.Body:GetAttribute("Count"), 3)
+		same(pieces.Engine.Engine:GetAttribute("Count"), 1)
+	end)
+	assert(second:run(function()
+		return ada:FindFirstChild("PlayerGui") == nil
+	end))
+	world:assertNoErrors()
+end)
+
+test("the console tells which script an error is from, or that there is none", function()
+	local world, _, client = start()
+	client:execute([[
+		_G.lines, _G.errors = {}, {}
+		game:GetService("LogService").MessageOut:Connect(function(message, kind)
+			table.insert(_G.lines, `{kind.Name}: {message}`)
+		end)
+		game:GetService("ScriptContext").Error:Connect(function(message, _, origin)
+			table.insert(_G.errors, { Message = message, Script = origin })
+		end)
+	]])
+	local seen = client:env()._G
+	client:console("hello"):console("boom", "error")
+	same(table.concat(seen.lines, ", "), "MessageOutput: hello, MessageError: boom")
+	same(#seen.errors, 1)
+	same(seen.errors[1].Message, "boom")
+	same(seen.errors[1].Script, nil)
+	world:assertNoErrors()
+
+	local module = world.game.ReplicatedStorage.App.Shared.Counter
+	client:env().task.spawn(client:require(module).add, {})
+	world:flush()
+	same(#seen.errors, 2)
+	same(seen.errors[2].Script, module)
+	world:clearErrors()
+end)
+
+test("remotes are found without naming where they are", function()
+	local world, ada = start({ name = "App" })
+	local remotes = Harness.remotes(world)
+	same(remotes.Push.ClassName, "RemoteEvent")
+	same(world:invokeRemote(ada, remotes.Request, "greet"), "Hello, Ada")
+	assert(not pcall(Harness.remotes, new()))
+end)
+
 test("a missing layout or typo in a test helper is reported", function()
 	local world, _, client = start()
 	assert(not pcall(client.type, client, client:gui().Menu.Panel, "not a text box"))

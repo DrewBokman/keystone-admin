@@ -51,6 +51,19 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;warn <players> <reason>` | Shows players a warning and keeps a record of it. Asks first for a group. |  | `moderation.warn` | Helper |
 | `;warnings <user>` | Shows someone's warnings. | `warns` | `moderation.warnings` | Helper |
 
+## Anti-cheat
+
+| Command | What it does | Other names | Permission | Who |
+| --- | --- | --- | --- | --- |
+| `;acalerts <on>` | Turns the notices of the anti-cheat on or off for you, in this server. |  | `anticheat.alerts` | Moderator |
+| `;acanswer <check> <answer>` | Answers what the anti-cheat asked about a check: whether it saw a feature of your game or cheating. |  | `anticheat.configure` | Admin |
+| `;acclear <player>` | Sets a player's anti-cheat score to 0, and lets go of them if they are held. What was found stays, marked as cleared. Asks first. |  | `anticheat.manage` | Admin |
+| `;acmode <check> <mode>` | Sets how far a check may go in this place. "on" lets it act without learning first, and "default" undoes both. |  | `anticheat.configure` | Admin |
+| `;acstatus` | Shows what each check of the anti-cheat does here, and how far it is with learning. |  | `anticheat.view` | Moderator |
+| `;allow <player> [minutes]` | Turns the movement checks off for a player for a while. With 0 minutes they are on again. |  | `anticheat.manage` | Admin |
+| `;doctor` | Looks at how the game is set up, and says what the anti-cheat can't protect. |  | `anticheat.configure` | Admin |
+| `;why <player>` | Shows what the anti-cheat found about a player, and what they are allowed right now. |  | `anticheat.view` | Moderator |
+
 ## Roles
 
 | Command | What it does | Other names | Permission | Who |

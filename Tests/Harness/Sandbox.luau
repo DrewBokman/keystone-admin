@@ -326,18 +326,36 @@ function Sandbox.globals(world, side)
 	if not side.globals then
 		side.globals = baseGlobals(world, side)
 		side.globals.require = function(target)
-			return Sandbox.require(side, target, nil)
+			return Sandbox.require(side, target)
 		end
 	end
 	return side.globals
 end
 
-local function load(side, record)
+--- What one VM of a side has for itself: its module cache, `shared` and `_G`.
+local function vmOf(side, vm)
+	local state = side.modules[vm]
+	if not state then
+		local globals = Sandbox.globals(side.world, side)
+		state = {
+			cache = {},
+			shared = if vm == "main" then globals.shared else {},
+			_G = if vm == "main" then globals._G else {},
+		}
+		side.modules[vm] = state
+	end
+	return state
+end
+
+local function load(side, record, vm)
 	local environment = table.clone(Sandbox.globals(record.world, side))
+	local own = vmOf(side, vm)
+	environment.shared, environment._G = own.shared, own._G
 	environment.script = record.proxy
 	environment.require = function(target)
-		return Sandbox.require(side, target, record)
+		return Sandbox.require(side, target, record, vm)
 	end
+	side.scripts[Instances.fullName(record)] = record
 	return luau.load(compile(record.source), {
 		debugName = "=" .. Instances.fullName(record),
 		environment = environment,
@@ -384,8 +402,8 @@ local function resolvePath(side, path, from)
 	return current
 end
 
---- require(), with one module cache per side.
-function Sandbox.require(side, target, from)
+--- require(), with one module cache per VM: a module that is used inside and outside of an Actor runs twice.
+function Sandbox.require(side, target, from, vm)
 	local record
 	if type(target) == "string" and from then
 		record = resolvePath(side, target, from)
@@ -399,16 +417,18 @@ function Sandbox.require(side, target, from)
 	end
 
 	local world = record.world
-	local entry = side.modules[record]
+	vm = vm or "main"
+	local cache = vmOf(side, vm).cache
+	local entry = cache[record]
 	if not entry then
 		if not record.source then
 			throw(`Harness: {Instances.fullName(record)} has no source to require`)
 		end
 		entry = { state = "running", thread = coroutine.running() }
-		side.modules[record] = entry
+		cache[record] = entry
 		local trace = ""
 		local ok, results = xpcall(function()
-			return table.pack(load(side, record)())
+			return table.pack(load(side, record, vm)())
 		end, function(problem)
 			trace = Context.traceback()
 			return problem
@@ -449,7 +469,7 @@ end
 --- Starts a Script or LocalScript in its own thread.
 function Sandbox.run(side, record)
 	record.world.scheduler:spawn(side, function()
-		load(side, record)()
+		load(side, record, Instances.actorOf(record) or "main")()
 	end)
 end
 

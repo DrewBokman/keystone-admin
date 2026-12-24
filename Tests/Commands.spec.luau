@@ -248,6 +248,15 @@ local LINES = {
 	"joinlogs",
 	-- Data
 	"eraseuser 50",
+	-- Anti-cheat
+	"acstatus",
+	"why bob",
+	"acalerts off",
+	"acclear bob",
+	"allow bob 5",
+	"acmode speed watch",
+	"acanswer walls feature",
+	"doctor",
 	-- Developer
 	"dex",
 	"undex",
@@ -313,6 +322,15 @@ test("every command works for the owner, with everyone's client running", functi
 
 	-- For "cleartools", which removes tools that lie around.
 	world.game.ServerStorage.Sword:Clone().Parent = world.game.Workspace
+	-- For "acanswer", which needs a question. The "acmode" before it reads what is saved.
+	local server = world.game.ServerScriptService.Keystone.Server
+	local Learning, Store = world:require(server.AntiCheat.Learning), world:require(server.Store)
+	world:await(Store.Update, "anticheat/4999", function()
+		local document = Learning.new()
+		local lesson = { Teachers = 40, Seconds = 0, Counts = { all = 30 }, Shared = { all = 3 } }
+		Learning.Teach(document, "Walls", lesson, 1)
+		return document
+	end)
 
 	local Filter = world:require(world.game.ServerScriptService.Keystone.Server.Filter)
 	for _, line in LINES do

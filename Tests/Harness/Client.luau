@@ -324,6 +324,13 @@ function Client:type(textBox, text)
 	return self
 end
 
+--- Puts a line on this client's console as injected code would: LogService and ScriptContext tell of it, and
+--- there is no script behind it. kind is "print", "warn" or "error".
+function Client:console(message, kind)
+	self.world:console(self.side, message, kind)
+	return self
+end
+
 --- Everything needed to paint this client's screen. See Snapshot.luau.
 function Client:snapshotGui()
 	return Snapshot.capture(self.world, self.side)

@@ -15,6 +15,7 @@ local PATH = "docs/COMMANDS.md"
 local CATEGORIES = {
 	"General",
 	"Moderation",
+	"Anti-cheat",
 	"Roles",
 	"Logs",
 	"Character",

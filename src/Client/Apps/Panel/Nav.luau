@@ -3,7 +3,8 @@
 	Switches between the pages. It is a sidebar next to the page, a narrow rail on a phone held
 	sideways, and a row of tabs within reach of the thumb on a phone held upright.
 
-	The mark behind the current page glides to the next one.
+	The mark behind the current page glides to the next one. Pages that have no room among the tabs are behind the last
+	one, which stays marked while one of them is open.
 ]]
 
 local Client = script.Parent.Parent.Parent
@@ -44,7 +45,11 @@ Nav.Size = { side = 176, rail = 76, bottom = 60 } :: { [string]: number }
 
 --- Most a tab at the bottom takes when there are only a few.
 local MAX_TAB = 120
+--- Most tabs that fit next to each other at the bottom without cutting a label.
+local MAX_TABS = 5
 local RAIL_ITEM = 48
+--- Space above the first page of the rail.
+local RAIL_TOP = 4
 --- The mark behind the icon of a tab at the bottom.
 local PILL = Vector2.new(52, 28)
 
@@ -158,7 +163,7 @@ end
 local function column(scope: Scope.Scope, options: Options)
 	local isRail = options.Style == "rail"
 	local gap = if isRail then 0 else 4
-	local top = if isRail then 4 else Context.HEADER
+	local top = if isRail then RAIL_TOP else Context.HEADER
 	local inset = if isRail then 6 else 8
 	local height: State.State<number> = if isRail then State.value(RAIL_ITEM) else Theme.Control
 	local list: ScrollingFrame = New(scope, "ScrollingFrame", {
@@ -257,7 +262,28 @@ local function row(scope: Scope.Scope, options: Options)
 	end
 end
 
-function Nav.Create(scope: Scope.Scope, options: Options)
+--- How many pages a style has room for in a window of a height, so that no label is cut and none is out of sight.
+function Nav.Fits(style: Style, height: number): number
+	if style == "bottom" then
+		return MAX_TABS
+	elseif style == "rail" then
+		return math.max(2, math.floor((height - RAIL_TOP) / RAIL_ITEM))
+	end
+	return math.huge
+end
+
+function Nav.Create(scope: Scope.Scope, given: Options)
+	local tabs, rest = Pages.ToTabs(given.Pages, given.Context.Tabs:get())
+	local options = table.clone(given)
+	options.Pages = tabs
+	options.Current = State.computed(scope, { given.Current }, function(current)
+		for _, page in rest do
+			if page.Id == current then
+				return Pages.More.Id
+			end
+		end
+		return current
+	end)
 	if options.Style == "bottom" then
 		row(scope, options)
 	else

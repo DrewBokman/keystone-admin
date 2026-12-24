@@ -24,7 +24,8 @@ export type Form = {
 
 local Panel = {}
 
---- "players", "commands", "code", "bans", "logs", "roles" or "settings". Empty until the first visit.
+--- "players", "anticheat", "commands", "code", "bans", "logs", "roles" or "settings", or "more" for the list of those
+--- without a tab on a phone. Empty until the first visit.
 Panel.Page = State.value("")
 --- How far the player dragged the window from the middle.
 Panel.Moved = State.value(Vector2.zero)

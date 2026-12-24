@@ -6,7 +6,8 @@
 	which only pass on targets below the caller and text that went through the filter.
 
 	What is saved:
-		user/<id>  the warnings, mute and latest ban of one person
+		user/<id>  the warnings, mute and latest ban of one person, and the code of their last kick by the
+		           anti-cheat, for 30 days
 		bans       a list of recent bans for the panel. Roblox enforces bans, this only shows them.
 	Staff are saved by user ID only. What has ended or is too old goes with the next change, and Erase
 	removes someone altogether.
@@ -69,8 +70,11 @@ export type Ban = {
 	At: number,
 	Expires: number?,
 }
+--- A kick by the anti-cheat: its code, when it was, and when this is forgotten, both in Unix time. What led to it
+--- is never saved.
+export type AntiCheatKick = { Code: string, At: number, Until: number }
 --- The saved document of one person.
-export type Record = { Warnings: { Warning }, Mute: Mute?, Ban: Ban? }
+export type Record = { Warnings: { Warning }, Mute: Mute?, Ban: Ban?, AntiCheat: AntiCheatKick? }
 
 --- Saved is false while a mute only exists in this server.
 type ActiveMute = { Mute: Mute, Saved: boolean }
@@ -168,6 +172,10 @@ local function readRecord(saved: any): Record
 	local mute, ban = readEntry(source.Mute), readEntry(source.Ban)
 	record.Mute = if isActive(mute) then mute else nil
 	record.Ban = if isActive(ban) then ban else nil
+	local kick = source.AntiCheat
+	if type(kick) == "table" and type(kick.Until) == "number" and kick.Until > os.time() then
+		record.AntiCheat = kick
+	end
 	return record
 end
 
@@ -221,6 +229,17 @@ function Moderation.Kick(player: Player, headline: string, reason: string?): boo
 	local message = if reason then `{headline}\n\nReason: {reason}` else headline
 	player:Kick(withAppeal(message, KICK_MESSAGE_BYTES))
 	return true
+end
+
+--- Saves the code and date of a kick by the anti-cheat for so many seconds. Returns whether it worked. Yields.
+function Moderation.SaveAntiCheatKick(userId: number, code: string, seconds: number): boolean
+	local now = os.time()
+	return (
+		changeRecord(userId, function(record)
+			record.AntiCheat = { Code = code, At = now, Until = now + seconds }
+			return true
+		end)
+	)
 end
 
 -- Warnings
@@ -439,9 +458,10 @@ end
 -- Bans
 
 --- Bans someone from the whole experience, in the server or not. Returns whether Roblox accepted
---- it, and whether it could also be saved for the ban list. Yields.
+--- it, and whether it could also be saved for the ban list. Without an executor it is a ban by the anti-cheat,
+--- which only Config.AntiCheat.Ban turns on. Yields.
 function Moderation.Ban(
-	executor: Player,
+	executor: Player?,
 	user: { UserId: number, Name: string },
 	reason: string?,
 	seconds: number
@@ -450,7 +470,7 @@ function Moderation.Ban(
 		UserId = user.UserId,
 		Name = user.Name,
 		Reason = reason,
-		By = executor.UserId,
+		By = if executor then executor.UserId else Names.ANTI_CHEAT,
 		At = os.time(),
 		Expires = expiryAfter(seconds),
 	}
@@ -461,7 +481,7 @@ function Moderation.Ban(
 			Duration = if seconds == Duration.PERMANENT then -1 else math.ceil(seconds),
 			DisplayReason = withAppeal(reason or BAN_REASON, BAN_DISPLAY_BYTES),
 			PrivateReason = truncate(
-				`By {executor.Name} ({ban.By}). {reason or "No reason given."}`,
+				`By {if executor then `{executor.Name} ({ban.By})` else "the anti-cheat"}. {reason or "No reason given."}`,
 				BAN_PRIVATE_BYTES
 			),
 			ExcludeAltAccounts = not Settings.Moderation.BanAltAccounts,

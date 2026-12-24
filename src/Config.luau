@@ -40,7 +40,16 @@ Config.Roles = {
 		Level = 500,
 		Color = "#E5736B",
 		Inherits = "moderator",
-		Permissions = { "roles.*", "server.*", "world.*", "tools.*", "fun.*", "moderation.*", "logs.*" },
+		Permissions = {
+			"roles.*",
+			"server.*",
+			"world.*",
+			"tools.*",
+			"fun.*",
+			"moderation.*",
+			"logs.*",
+			"anticheat.*",
+		},
 		Members = { Users = {}, Groups = {} },
 	},
 	{
@@ -49,7 +58,14 @@ Config.Roles = {
 		Level = 200,
 		Color = "#5BA8F5",
 		Inherits = "helper",
-		Permissions = { "moderation.*", "character.*", "movement.*", "teleport.*" },
+		Permissions = {
+			"moderation.*",
+			"character.*",
+			"movement.*",
+			"teleport.*",
+			"anticheat.view",
+			"anticheat.alerts",
+		},
 		Members = { Users = {}, Groups = {} },
 	},
 	{
@@ -158,6 +174,37 @@ Config.Moderation = {
 	--- Keep staff who used ;invisible hidden from lower ranks as well: esp, track, inspect, trace,
 	--- hitboxes, view, goto and send don't show them or lead to them. false lets those find everyone.
 	HideInvisibleStaff = true,
+}
+
+--[[
+	Finds and stops cheating. Works as it is.
+
+	Most checks first watch your game for a while and only act once they know what is normal in it.
+	;acstatus shows how far they are. See docs/ANTICHEAT.md.
+
+	Every check can be:
+	  "off"      not looked at
+	  "watch"    counted, shown in ;why, nothing happens
+	  "notice"   staff are told
+	  "correct"  also undone, such as by putting the player back
+	  "kick"     may also lead to a kick, together with other signs
+	Requests that break the rules of API.Guard are refused whatever is set here.
+]]
+Config.AntiCheat = {
+	Enabled = true,
+	--- Changes to single checks, e.g. { Speed = "kick", Walls = "off" }. Names are in ;acstatus.
+	Checks = {},
+	--- Points before staff are told and before a kick. A kick always needs two different kinds of signs.
+	NoticeAt = 30,
+	KickAt = 80,
+	--- Kick for movement alone as well, at 60 points. Only for games without client-side sprinting,
+	--- dashing or launching.
+	KickForMovement = false,
+	--- Ban for 7 days when somebody is kicked by score twice in 30 days. Nothing else ever bans.
+	Ban = false,
+	--- Never checked, by user ID and by the Id of a role. Staff don't need this: what Keystone lets them do is
+	--- already allowed.
+	Exempt = { Users = {}, Roles = {} },
 }
 
 --[[

@@ -63,6 +63,9 @@ local MAX_OPTION = 40
 local RANDOM = "random"
 local random = Random.new()
 
+--- What the anti-cheat allows people who slide or stumble, and for how long after it.
+local STUMBLES: Effects.Allows = { Limits = { Speed = 40, FreeAir = true }, Tail = 5 }
+
 --- The latest start of dizziness for each player, so that an older one doesn't end it.
 local dizziness: { [Player]: {} } = {}
 
@@ -137,7 +140,7 @@ end
 local function makeDizzy(player: Player, seconds: number)
 	local token = {}
 	dizziness[player] = token
-	Effects.StartOnBoth(player, "Dizzy", applyStars, { Seconds = seconds })
+	Effects.StartOnBoth(player, "Dizzy", applyStars, { Seconds = seconds }, STUMBLES)
 	task.delay(seconds, function()
 		if dizziness[player] == token then
 			dizziness[player] = nil
@@ -261,7 +264,7 @@ local definitions: { Registry.Definition } = {
 		},
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
-				Effects.StartOnClient(player, "Slippery")
+				Effects.StartOnClient(player, "Slippery", nil, nil, STUMBLES)
 			end)
 			return `Made the ground slippery for {names}.`
 		end,

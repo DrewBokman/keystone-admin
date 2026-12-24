@@ -3,6 +3,7 @@
 
 local Client = script.Parent.Parent.Parent
 local Actions = require(script.Parent.Actions)
+local AntiCheatSection = require(script.Parent.AntiCheat.Section)
 local ActionGroup = require(script.Parent.ActionGroup)
 local Avatar = require(Client.Components.Avatar)
 local Button = require(Client.Components.Button)
@@ -354,16 +355,17 @@ return function(scope: Scope, context: Context.Context, userId: number, parent: 
 	end
 
 	warnings(scope, column, 2, context, profile, target, reload)
+	AntiCheatSection(scope, context, userId, column, 3)
 	MoreActions(scope, {
 		Name = tostring(userId),
 		Offer = offer,
 		Target = target,
 		OnRan = reload,
 		Parent = column,
-		Order = 3,
+		Order = 4,
 	})
 
-	local facts = Parts.Section(scope, column, 4, "About")
+	local facts = Parts.Section(scope, column, 5, "About")
 	local isKnown = State.computed(scope, { profile }, function(data)
 		return data ~= nil
 	end)

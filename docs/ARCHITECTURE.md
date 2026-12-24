@@ -19,6 +19,8 @@ Two remotes connect the sides, both made in `Server/Network.luau`:
 | `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex` |
 | `Push` | server to client | messages, new catalogs, effects to start and stop |
 
+There are two more RemoteEvents, `Channel` and `Relay`. Nothing uses them, so whoever calls one is trying everything.
+
 Requests are limited in rate and in how many can run at once. `dex` only answers players for whom the server has opened
 Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decides what stays out of its reach.
 
@@ -42,6 +44,35 @@ fails, the player has the role that could be proven, never a higher one.
 it once. It makes those objects on the server. Roblox doesn't document them for a single client, and
 [messages for ones made there reach everyone](https://devforum.roblox.com/t/3176993).
 
+## The anti-cheat
+
+Everything is in `Server/AntiCheat`. [ANTICHEAT.md](ANTICHEAT.md) is about using it.
+
+```text
+Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
+     \       \       |       |      /      /
+      Score.Add  ->  Calibration: may this check act here?  ->  points
+                                                                  |
+                              Notices (staff, log)  <-------------+------------->  Actions (kick)
+```
+
+- A check only describes what it saw, as an incident. It never decides about a player.
+- `Checks.luau` has every check with its points and how far it may go. Some stay on watch until `Checks.LiveTested` says
+  that they were tried in Roblox.
+- `Calibration` learns what is normal in the place. `Score` adds up points that fade. `Actions` needs two kinds of signs.
+- What it learned is saved once per place. `Marks` counts different players over many servers without keeping who they were.
+- `Movement/Model.luau` judges movement without touching the game, so it can be tested with recorded tracks.
+- `Movement/Allowances.luau` knows what Keystone itself lets people do. It only requires types, so that `Characters` and
+  `Effects` can use it.
+- `Beat` is where checks on players' devices would report to. It does nothing yet.
+
+**Every effect that moves people declares its limits**, and nothing moves a character without announcing it:
+
+- `Effects.Start*` takes `Allows`, such as `{ Limits = { Speed = 60, FreeAir = true }, Tail = 5 }`: up to 60 studs per second
+  and in the air, and for 5 seconds after it ends. The names in `MOVING` in `Effects.luau` can't start without it.
+- `Characters.Teleport` announces where somebody is put. Use it instead of `PivotTo`.
+- What changes WalkSpeed, JumpPower, HipHeight or gravity on the server needs neither. The checks read those.
+
 ## Files
 
 | | |
@@ -52,6 +83,7 @@ it once. It makes those objects on the server. Roblox doesn't document them for 
 | `src/Server` | The parts above, `Store` (saved data), `Bus` (messages between servers), `Effects`, `Filter` (typed text), `Names`, `Chat`, `Log`. |
 | `src/Server/Commands` | One file per category. Each returns a list of definitions. |
 | `src/Server/Services` | What several commands share, such as moderation, teleporting and warps. |
+| `src/Server/AntiCheat` | See above. |
 | `src/Server/Dex` | The explorer, kept apart from everything else. |
 | `src/Server/Code` | Runs code that people type, when it is turned on. See [CODE.md](CODE.md). `Lumen` is what runs it. |
 | `src/Shared` | Used by both sides: the parser, autocomplete, wording, flight. |
@@ -71,7 +103,8 @@ every command and what undoes it, which is `un<name>` unless you tell it otherwi
 behind.
 
 **Something that lasts.** Use `Effects.Start(player, name, apply)`. It is applied again after a respawn, cleaned up when
-the player leaves, and shown as the attribute `Keystone_<name>`.
+the player leaves, and shown as the attribute `Keystone_<name>`. If it moves people, add it to `MOVING` in `Effects.luau`
+and pass what it allows, or the anti-cheat puts them back. `Tests/AntiCheat.spec.luau` runs every command with all checks on.
 
 **Something on the player's own device**, such as movement or the camera. Add `Client/Effects/<Name>.luau`, which returns
 `function(params)` that starts it and returns a function that stops it, and start it with `Effects.StartOnClient`. There

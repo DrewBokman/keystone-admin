@@ -1,0 +1,207 @@
+--!strict
+--- Looks at how the experience is set up, for ;doctor.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPack = game:GetService("StarterPack")
+local Workspace = game:GetService("Workspace")
+
+local Server = script.Parent.Parent
+local Calibration = require(script.Parent.Calibration)
+local Checks = require(script.Parent.Checks)
+local Guard = require(script.Parent.Guard)
+local Network = require(Server.Network)
+local Settings = require(Server.Settings)
+local Types = require(script.Parent.Types)
+
+type Finding = Types.Finding
+
+local Doctor = {}
+
+--- Instances that are looked at before the server gets a moment for something else.
+local CHUNK = 2000
+--- Names in one line, and characters in one.
+local MAX_NAMES = 8
+local MAX_LENGTH = 60
+
+--- Studs along both sides from which something loose can be stood on by several people.
+local LARGE = 8
+
+--- What the place taught about speed that slopes and a bad connection don't explain.
+local SPRINT_FACTOR = 1.2
+
+--- Made by Roblox, for its old chat.
+local OLD_CHAT = "DefaultChatSystemChatEvents"
+
+local ORDER: { [string]: number } = { problem = 1, note = 2, ok = 3 }
+
+--- What needs a guard and is used by players. By what it is called in the report.
+type Unguarded = { [string]: { string } }
+
+--- Names can contain anything that a script puts there.
+local function getPath(instance: Instance): string
+	local path = string.gsub(instance:GetFullName(), "%c+", " ")
+	return if utf8.len(path) and #path > MAX_LENGTH then `...{string.sub(path, -MAX_LENGTH)}` else path
+end
+
+local function listNames(names: { string }): string
+	table.sort(names)
+	local shown = table.concat(names, ", ", 1, math.min(#names, MAX_NAMES))
+	return if #names > MAX_NAMES then `{shown} and {#names - MAX_NAMES} more` else shown
+end
+
+local function getKind(instance: Instance): string?
+	if instance:IsA("BaseRemoteEvent") or instance:IsA("RemoteFunction") then
+		return "Remotes"
+	elseif instance:IsA("ProximityPrompt") then
+		return "Prompts"
+	elseif instance:IsA("ClickDetector") then
+		return "Click detectors"
+	end
+	return nil
+end
+
+--- Whether something large is loose and Roblox decides who simulates it. That is then the device of whoever is near, so
+--- it can move it, and everybody who stands on it.
+local function isLoose(instance: Instance): boolean
+	if not instance:IsA("BasePart") or instance.Anchored or instance.AssemblyRootPart ~= instance then
+		return false
+	end
+	local size = instance.Size
+	return math.min(size.X, size.Z) >= LARGE
+		and instance.CanCollide
+		and instance:CanSetNetworkOwnership()
+		and instance:GetNetworkOwnershipAuto()
+end
+
+--- What has no guard by kind, and the names of what is large and loose.
+local function look(): (Unguarded, { string })
+	local found: Unguarded = {}
+	local loose: { string } = {}
+	local seen = 0
+	local folder = Network.GetFolder()
+	for _, container in { ReplicatedStorage, StarterPack, Workspace } :: { Instance } do
+		for _, instance in container:GetDescendants() do
+			seen += 1
+			if seen % CHUNK == 0 then
+				task.wait()
+			end
+			if container == Workspace and isLoose(instance) then
+				table.insert(loose, getPath(instance))
+			end
+			local kind = getKind(instance)
+			if
+				kind
+				and not Guard.IsGuarded(instance)
+				and not (folder and instance:IsDescendantOf(folder))
+				and not instance:FindFirstAncestor(OLD_CHAT)
+			then
+				local names = found[kind] or {}
+				found[kind] = names
+				table.insert(names, getPath(instance))
+			end
+		end
+	end
+	return found, loose
+end
+
+--- What is worth knowing, problems first: remotes and prompts without Guard, Server Authority, checks that can't
+--- act and why. Only reads names and changes nothing. Yields when there is a lot to look through.
+function Doctor.Report(): { Finding }
+	local findings = Guard.GetFindings()
+	local function add(kind: "ok" | "note" | "problem", text: string, id: string?)
+		table.insert(findings, { Kind = kind, Text = text, Id = id })
+	end
+
+	if not Settings.AntiCheat.Enabled then
+		add("problem", "The anti-cheat is off: Enabled is false in Config.AntiCheat. Guard works without it.")
+	end
+
+	local unguarded, loose = look()
+	if not next(unguarded) then
+		add("ok", "Every remote, prompt and click detector that was found has a guard.")
+	end
+	for kind, names in unguarded do
+		add(
+			"note",
+			if kind == "Remotes"
+				then `Remotes without a guard: {listNames(names)}. Those that players' devices call have to check everything themselves.`
+				else `{kind} without a guard: {listNames(names)}. They can be used from anywhere.`
+		)
+	end
+
+	if #loose > 0 then
+		add(
+			"note",
+			`Large and loose: {listNames(loose)}. The device of whoever is near moves them, so the anti-cheat doubts what `
+				.. "happens on them. Call SetNetworkOwner(nil) on those that people ride."
+		)
+	end
+
+	if Workspace.AuthorityMode == Enum.AuthorityMode.Server then
+		add("ok", "Server Authority is on, so players' devices don't decide where their characters are.")
+	else
+		add(
+			"note",
+			"Server Authority is off, so players' devices decide where their characters are. Keystone looks for "
+				.. "movement that isn't possible, but turning it on prevents it. See AuthorityMode of Workspace."
+		)
+	end
+
+	local factor = Calibration.GetFactor()
+	if factor >= SPRINT_FACTOR and not Calibration.GetNormal().Speed then
+		add(
+			"note",
+			string.format(
+				"Players here move up to %.1f times as fast as the server's WalkSpeed, probably by a sprint script on "
+					.. "their devices. Give its top speed to API.AntiCheat.SetNormal, or set WalkSpeed on the server.",
+				factor
+			)
+		)
+	end
+
+	local learning: { string } = {}
+	local untested: { string } = {}
+	for id, check in Checks.All do
+		if check.Later or check.MaxMode == "watch" then
+			continue
+		end
+		local status = Calibration.GetStatus(id)
+		if status.Suspended then
+			add(
+				"problem",
+				`"{check.Name}" is paused here, because it went off for several players at once.`,
+				`suspended {id}`
+			)
+		end
+		if status.Question then
+			add("problem", `{check.Name}: {status.Question}`, `question {id}`)
+		end
+		if Checks.GetLimit(id) ~= check.MaxMode then
+			table.insert(untested, check.Name)
+		elseif status.Reason then
+			add("note", `{check.Name}: {status.Reason}`)
+		elseif status.Mode ~= "off" and not status.Armed then
+			table.insert(learning, check.Name)
+		end
+	end
+	if #learning > 0 then
+		add(
+			"note",
+			`Still learning what is normal here, so they don't act yet: {listNames(learning)}.`,
+			"learning"
+		)
+	end
+	if #untested > 0 then
+		add("note", `Held back until they have been tried in Roblox with two devices: {listNames(untested)}.`)
+	end
+
+	table.sort(findings, function(a: Finding, b: Finding)
+		if a.Kind ~= b.Kind then
+			return ORDER[a.Kind] < ORDER[b.Kind]
+		end
+		return a.Text < b.Text
+	end)
+	return findings
+end
+
+return Doctor

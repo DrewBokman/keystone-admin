@@ -18,7 +18,13 @@ local Types = require(Server.Parent.Shared.Types)
 type Context = Registry.Context
 
 --- A command that grants a client effect without parameters.
-local function grant(name: string, effect: string, noun: string, description: string): Registry.Definition
+local function grant(
+	name: string,
+	effect: string,
+	noun: string,
+	description: string,
+	allows: Effects.Allows
+): Registry.Definition
 	return {
 		Name = name,
 		Category = "Movement",
@@ -28,7 +34,7 @@ local function grant(name: string, effect: string, noun: string, description: st
 		},
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
-				Effects.StartOnClient(player, effect)
+				Effects.StartOnClient(player, effect, nil, nil, allows)
 			end)
 			return `Gave {names} {noun}.`
 		end,
@@ -102,7 +108,13 @@ local definitions: { Registry.Definition } = {
 			return `Set the flying speed of {Format.Players(flying)} to {Format.Number(speed)} studs per second.`
 		end,
 	},
-	grant("noclip", "Noclip", "noclip", "Lets players walk and fly through things."),
+	grant(
+		"noclip",
+		"Noclip",
+		"noclip",
+		"Lets players walk and fly through things.",
+		{ Limits = { Walls = true } }
+	),
 	CharacterActions.Removal({
 		Name = "clip",
 		Aliases = { "unnoclip" },
@@ -111,7 +123,13 @@ local definitions: { Registry.Definition } = {
 		Effect = "Noclip",
 		Noun = "noclip",
 	}),
-	grant("infinitejump", "InfiniteJump", "infinite jump", "Lets players jump again in the air."),
+	grant(
+		"infinitejump",
+		"InfiniteJump",
+		"infinite jump",
+		"Lets players jump again in the air.",
+		{ Limits = { FreeAir = true } }
+	),
 	CharacterActions.Removal({
 		Name = "uninfinitejump",
 		Category = "Movement",
@@ -129,7 +147,7 @@ local definitions: { Registry.Definition } = {
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Stop(player, "Fly")
-				Effects.StartOnClient(player, "Float")
+				Effects.StartOnClient(player, "Float", nil, nil, { Limits = { FreeAir = true, Rise = 3 } })
 			end)
 			return `Gave {names} float.`
 		end,

@@ -3,11 +3,11 @@
 	game has to be as it was before: every instance and property, on the server and on two devices, and
 	everything that listens or waits.
 
-	Arguments are made up from their types, so a new command is covered without touching this file unless
-	it needs a special line or has an undo command that isn't called "un" and its name.
+	The lines are in CommandLines.luau.
 ]]
 
 local Api = require("./Harness/Api")
+local CommandLines = require("./CommandLines")
 local Harness = require("./Harness")
 local Instances = require("./Harness/Instances")
 
@@ -16,122 +16,9 @@ local Vector3 = Harness.types.Vector3
 local test = Harness.test
 
 local OWNER, BOB, ANN = 1, 30, 31
-local HAT = 1001
+local HAT = CommandLines.HAT
 --- Longest wait for what ends by itself, in seconds.
 local SETTLE = 40
-
---- Values for arguments, by type. Numbers come from their limits.
-local VALUES = {
-	players = "bob",
-	player = "bob",
-	user = "bob",
-	color = "red",
-	text = "Hello there",
-	string = "Hello",
-	boolean = "on",
-	duration = "1h",
-	role = "helper",
-	team = "blue",
-	theme = "paper",
-	tool = "sword",
-	warp = "home",
-}
-
---- Lines for commands whose arguments mean more than their type.
-local LINES = {
-	help = "help kick",
-	time = "time 18:30",
-	music = "music 1837",
-	offset = "offset 1 0 1",
-	position = "position 5 3 5",
-	hat = `hat bob {HAT}`,
-	poll = "poll Which map? | Desert | Forest",
-	choose = "choose pizza, pasta",
-	conga = "conga me bob",
-	become = "become bob Offline",
-	ban = "ban Offline 7d Cheating",
-	unban = "unban Offline",
-	baninfo = "baninfo Offline",
-	jumppower = "jumppower bob 80",
-	size = "size bob 2",
-	health = "health bob 60",
-	damage = "damage bob 10",
-	fov = "fov 90",
-	launch = "launch bob 50",
-	gravity = "gravity 100",
-	copytools = "copytools bob me",
-	send = "send bob ann",
-	swap = "swap bob ann",
-}
-
---- What takes a command back, where that isn't "un" and its name.
-local UNDO = {
-	speed = "resetstats bob",
-	jumppower = "resetstats bob",
-	hipheight = "resetstats bob",
-	damage = "heal bob",
-	health = "respawn bob",
-	kill = "respawn bob",
-	removehats = "respawn bob",
-	sit = "jump bob",
-	team = "team bob red",
-	give = "removetools bob",
-	copytools = "removetools me && removetools bob",
-	invisible = "visible bob",
-	explode = "respawn bob",
-	flyspeed = "unfly bob",
-	setwarp = "removewarp hello",
-	time = "restorelighting",
-	day = "restorelighting",
-	night = "restorelighting",
-	brightness = "restorelighting",
-	ambient = "restorelighting",
-	fog = "restorelighting",
-	nofog = "restorelighting",
-	gravity = "restorelighting",
-	musicvolume = "musicvolume 50",
-	rain = "clearweather",
-	snow = "clearweather",
-	storm = "clearweather",
-	bighead = "unheadsize bob",
-	countdown = "stopcountdown",
-	nuke = "stopnuke",
-	poll = "endpoll",
-	vote = "endpoll",
-	setrole = "removerole bob",
-	temprole = "removerole bob",
-	theme = "theme graphite",
-}
-
---- What has to be going on before a command does anything.
-local BEFORE = {
-	flyspeed = "fly bob",
-	resetstats = "speed bob 30",
-	removetools = "give bob sword",
-	copytools = "give bob sword",
-	["return"] = "bring bob",
-	clearfx = "hearts bob && dance bob && giant bob",
-	vote = "poll Shall we?",
-	stopcountdown = "countdown 30",
-	stopnuke = "nuke bob",
-	endpoll = "poll Shall we?",
-	restorelighting = "fog 100",
-	clearweather = "rain",
-	stopmusic = "music 1837",
-	removewarp = "setwarp home",
-	warp = "setwarp home",
-	removerole = "setrole bob helper",
-	unwarn = "warn bob Too loud && warn bob Too loud",
-}
-
---- Takes back what BEFORE did, for commands that don't.
-local AFTER = { warp = "removewarp home" }
-
---- Bodies of the older kind can't be stretched.
-local ONLY_R15 = { width = true, unwidth = true, paper = true, unpaper = true }
-
---- These send people or the whole server away. Tests/Commands.spec.luau runs them.
-local AWAY = { kick = true, place = true, rejoin = true, shutdown = true }
 
 --- Undone by nothing, and not part of the world: they only leave a record or a message.
 local function configure(config)
@@ -501,55 +388,12 @@ local function countThreads(world): number
 	return count
 end
 
---- A line for a command, with an argument for everything it takes.
-local function write_line(command): string
-	if LINES[command.Name] then
-		return LINES[command.Name]
-	end
-	local words = { command.Name }
-	for _, arg in command.Args do
-		local value = VALUES[arg.Type]
-		if arg.Type == "option" then
-			value = arg.Options[#arg.Options]
-		elseif arg.Type == "number" or arg.Type == "integer" then
-			value = arg.Default or tostring(math.clamp(2, arg.Min or -math.huge, arg.Max or math.huge))
-		elseif arg.Type == "command" then
-			value = "kick"
-		end
-		assert(
-			value,
-			`{command.Name} has an argument of the type {arg.Type}, which this test has no value for`
-		)
-		table.insert(words, value)
-	end
-	return table.concat(words, " ")
-end
-
---- The commands with their undo, as a catalog tells them.
-local function plan(catalog)
-	local byName = {}
-	for _, command in catalog.Commands do
-		byName[command.Name] = command
-		for _, alias in command.Aliases do
-			byName[alias] = command
-		end
-	end
-	local function undoOf(name: string): string?
-		if UNDO[name] then
-			return UNDO[name]
-		end
-		local undo = byName[`un{name}`]
-		return if undo then write_line(undo) else nil
-	end
-	return byName, undoOf
-end
-
 for _, body in { "R15", "R6" } do
 	test(`every command can be taken back without a trace, {body}`, function()
 		local world, people, clients = start(body)
 		local request = world.game.ReplicatedStorage.Keystone.Request
 		local catalog = world:invokeRemote(people.owner, request, "hello").Catalog
-		local byName, undoOf = plan(catalog)
+		local byName, undoOf = CommandLines.plan(catalog)
 		-- What starts it, for commands that undo.
 		local starts = {}
 		for _, command in catalog.Commands do
@@ -572,7 +416,7 @@ for _, body in { "R15", "R6" } do
 		local baseline = nil
 		local threads = 0
 		for _, command in catalog.Commands do
-			if AWAY[command.Name] or (body == "R6" and ONLY_R15[command.Name]) then
+			if CommandLines.AWAY[command.Name] or (body == "R6" and CommandLines.ONLY_R15[command.Name]) then
 				continue
 			end
 			place(people)
@@ -592,13 +436,13 @@ for _, body in { "R15", "R6" } do
 				world:run(0.4)
 			end
 
-			local before = BEFORE[command.Name]
+			local before = CommandLines.BEFORE[command.Name]
 			if before then
 				attempt(before)
 			elseif starts[command.Name] then
-				attempt(write_line(starts[command.Name]))
+				attempt(CommandLines.write(starts[command.Name]))
 			end
-			local line = write_line(command)
+			local line = CommandLines.write(command)
 			attempt(line)
 			covered += 1
 			local undo = undoOf(command.Name)
@@ -608,8 +452,8 @@ for _, body in { "R15", "R6" } do
 				world:run(0.4)
 				attempt(undo)
 			end
-			if AFTER[command.Name] then
-				attempt(AFTER[command.Name])
+			if CommandLines.AFTER[command.Name] then
+				attempt(CommandLines.AFTER[command.Name])
 			end
 
 			local problem = settle(world, sides, baseline)
@@ -735,7 +579,7 @@ for _, body in { "R15", "R6" } do
 			local world, people, clients = start(body)
 			local request = world.game.ReplicatedStorage.Keystone.Request
 			local catalog = world:invokeRemote(people.owner, request, "hello").Catalog
-			local _, undoOf = plan(catalog)
+			local _, undoOf = CommandLines.plan(catalog)
 			local sides = { world.server, clients[1].side, clients[2].side }
 			for _, line in { "fog 100", "restorelighting" } do
 				run(world, people.owner, line)
@@ -805,7 +649,7 @@ for _, body in { "R15", "R6" } do
 		local world, people, clients = start(body)
 		local catalog =
 			world:invokeRemote(people.owner, world.game.ReplicatedStorage.Keystone.Request, "hello").Catalog
-		local _, undoOf = plan(catalog)
+		local _, undoOf = CommandLines.plan(catalog)
 		for _, line in { "fog 100", "restorelighting" } do
 			run(world, people.owner, line)
 		end
@@ -869,7 +713,7 @@ test("no command works without its permission, or on someone of the same or a hi
 	local baseline = lookAll(world, sides)
 	local denied, protected = 0, 0
 	for _, command in registered(world) do
-		local line = write_line(command)
+		local line = CommandLines.write(command)
 		if not Permissions.Has(people.bob, command.Permission) then
 			local ok, message = run(world, people.bob, line)
 			assert(not ok and string.find(message, "There is no command", 1, true), `"{line}": {message}`)
@@ -935,7 +779,7 @@ test("odd arguments are refused or used, and never break a command", function()
 	local world, people = start("R15")
 	local tried = 0
 	for _, command in registered(world) do
-		if AWAY[command.Name] then
+		if CommandLines.AWAY[command.Name] then
 			continue
 		end
 		local words = { command.Name }
@@ -953,7 +797,7 @@ test("odd arguments are refused or used, and never break a command", function()
 				tried += 1
 			end
 			-- The next one is reached with a good value for this one.
-			local good = string.split(write_line(command), " ")[index + 1]
+			local good = string.split(CommandLines.write(command), " ")[index + 1]
 			if not good then
 				break
 			end
@@ -984,7 +828,7 @@ test("everything on 40 people at once stays within limits, and ends", function()
 	world:run(5)
 	local catalog =
 		world:invokeRemote(people.owner, world.game.ReplicatedStorage.Keystone.Request, "hello").Catalog
-	local _, undoOf = plan(catalog)
+	local _, undoOf = CommandLines.plan(catalog)
 	local baseline = lookAll(world, { world.server })
 
 	--- Gives everyone everything that a condition picks, looks at it, and takes it back.

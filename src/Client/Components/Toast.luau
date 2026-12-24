@@ -1,10 +1,11 @@
 --!strict
 --[[
 	The look of one toast: a mark that draws itself, the words, and a line that shows the time
-	left. Shell/Toasts.luau places it, moves it and takes it away.
+	left. Shell/Toasts.luau places it, moves it and takes it away. Actions are buttons under the words.
 ]]
 
 local Client = script.Parent.Parent
+local Button = require(script.Parent.Button)
 local Icon = require(script.Parent.Icon)
 local Label = require(script.Parent.Label)
 local Motion = require(Client.Theme.Motion)
@@ -22,6 +23,7 @@ export type Options = {
 	Text: string,
 	--- How many times the message came.
 	Count: State.State<number>,
+	Actions: { { Label: string, OnActivated: () -> () } }?,
 	Props: New.Properties?,
 }
 
@@ -29,6 +31,8 @@ export type Toast = {
 	Root: GuiObject,
 	--- The line for the time left. Its width is set from 1 to 0, in scale.
 	Time: Frame,
+	--- The buttons of the Actions.
+	Buttons: { GuiObject },
 }
 
 local ICONS: { [string]: Icon.Name } =
@@ -94,6 +98,31 @@ return Theme.component("Toast", function(scope: Scope.Scope, options: Options): 
 		Props = { Name = "Text", LayoutOrder = 2, Parent = words },
 	})
 
+	local buttons: { GuiObject } = {}
+	for index, action in options.Actions or {} do
+		table.insert(
+			buttons,
+			Button(scope, {
+				Label = action.Label,
+				OnActivated = action.OnActivated,
+				-- Messages must not take the selection of a gamepad.
+				Props = { Name = action.Label, LayoutOrder = index, Selectable = false },
+			}) :: GuiObject
+		)
+	end
+	if #buttons > 0 then
+		local below: Frame = New(scope, "Frame", {
+			Name = "Below",
+			LayoutOrder = 3,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.fromScale(1, 0),
+			Parent = words,
+		}, { Shape.padding(scope, 1.5, 0, 0, 0), Shape.row(scope, 2, { Wraps = true }) })
+		for _, button in buttons do
+			button.Parent = below
+		end
+	end
+
 	local surface = Surface(scope, {
 		Class = "TextButton",
 		-- Windows are looked at for longer, so they keep their blur when there is too much.
@@ -129,5 +158,5 @@ return Theme.component("Toast", function(scope: Scope.Scope, options: Options): 
 		end),
 		Parent = surface.Body,
 	}, { time })
-	return { Root = surface.Root, Time = time }
+	return { Root = surface.Root, Time = time, Buttons = buttons }
 end, { "Root", "Time" })

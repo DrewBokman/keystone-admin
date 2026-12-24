@@ -47,6 +47,13 @@ return {
 			SyntaxText = "#ECEFF1",
 			SyntaxInvalid = "#E5736B",
 			SyntaxGhost = "#7D878F",
+			--- Kinds of things in a chart, in this order. Neighbours can be told apart without seeing red or green.
+			Series1 = "#338CED",
+			Series2 = "#E76624",
+			Series3 = "#00A888",
+			Series4 = "#D28E05",
+			Series5 = "#E24D8B",
+			Series6 = "#9887EF",
 		},
 		Fonts = {
 			Regular = Font.new(SANS, Enum.FontWeight.Regular),

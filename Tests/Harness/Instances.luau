@@ -17,7 +17,7 @@
 	  methods.Class.Name = function(record, world, ...)
 	  getters.Class.Name = function(record, world)
 	  setters.Class.Name = function(record, value, world)      stores the value itself, if anywhere
-	  changed.Class.Name = function(record, value, old, world) runs after a property changed
+	  changed.Class.Name = function(record, value, old, world, audience) runs after a property changed
 	  created.Class = function(record, world)
 	  parented.Class = function(record, world, parent, old)
 ]]
@@ -268,7 +268,7 @@ function Instances.notify(record, name, value, old, audience)
 	end
 	local hook = lookup("changed", record.class, name)
 	if hook then
-		hook(record, value, old, record.world)
+		hook(record, value, old, record.world, audience)
 	end
 	record.world:propertyChanged(record, name)
 end
@@ -284,6 +284,10 @@ local SIMULATED = {
 	MoveDirection = true,
 }
 
+-- Movement arrives from the simulation of a client without telling the scripts of anyone else. That it is so
+-- on the server is only known from other developers, so options.movementFiresSignals turns it around.
+local MOVEMENT = { CFrame = true, AssemblyLinearVelocity = true, AssemblyAngularVelocity = true }
+
 local function replicates(record, name, side)
 	if not SIMULATED[name] or not side.player or record.world:isServerAuthority() then
 		return false
@@ -297,7 +301,8 @@ end
 local function store(record, name, value)
 	local side = Context.side
 	local stored = if value == nil then NIL else value
-	if side and side.kind == "client" and record.side ~= side and not replicates(record, name, side) then
+	local isForeign = side ~= nil and side.kind == "client" and record.side ~= side
+	if isForeign and not replicates(record, name, side) then
 		if read(record, name, side) == value then
 			return false
 		end
@@ -319,7 +324,8 @@ local function store(record, name, value)
 	if old == value then
 		return false
 	end
-	Instances.notify(record, name, value, old)
+	local isQuiet = isForeign and MOVEMENT[name] and not record.world.options.movementFiresSignals
+	Instances.notify(record, name, value, old, if isQuiet then side else nil)
 	return true
 end
 Instances.store = store
@@ -739,6 +745,15 @@ function Instances.isDescendantOf(record, ancestor): boolean
 		current = current.parent
 	end
 	return false
+end
+
+--- The Actor that an instance is, or is in. Its scripts share a VM of their own.
+function Instances.actorOf(record)
+	local current = record
+	while current and current.class.name ~= "Actor" do
+		current = current.parent
+	end
+	return current
 end
 
 --- Calls back for the record's descendants, depth first, parents before children.
@@ -1225,8 +1240,9 @@ local instanceMethods = {
 	GetFullName = function(record)
 		return fullName(record)
 	end,
-	GetActor = function()
-		return nil
+	GetActor = function(record)
+		local actor = Instances.actorOf(record)
+		return if actor then actor.proxy else nil
 	end,
 	Clone = function(record)
 		return proxyOf(Instances.clone(record, Context.side))

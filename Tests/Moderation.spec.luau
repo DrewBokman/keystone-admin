@@ -608,7 +608,7 @@ test("logs are filtered, searchable and follow the permissions of their commands
 	run(world, hugo, "kick nobody badword")
 
 	local chat = query(world, ann, "logs", { Kind = "chat" })
-	assert(#chat.Kinds == 3 and chat.Entries[1].Text == "a ####### appears" and chat.Entries[1].Name == "Bob")
+	assert(#chat.Kinds == 4 and chat.Entries[1].Text == "a ####### appears" and chat.Entries[1].Name == "Bob")
 	local commands = query(world, ann, "logs", {})
 	assert(commands.Entries[1].Text == "kick nobody #######" and commands.Entries[1].Ok == false)
 	assert(#query(world, ann, "logs", { Kind = "joins", Search = "BOB" }).Entries == 2)

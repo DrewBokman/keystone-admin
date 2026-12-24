@@ -8,7 +8,10 @@ local Players = game:GetService("Players")
 
 local Names = {}
 
-local known: { [number]: string } = {}
+--- Stands for the anti-cheat in the place of a user ID.
+Names.ANTI_CHEAT = -1
+
+local known: { [number]: string } = { [Names.ANTI_CHEAT] = "Anti-cheat" }
 
 --- Usernames by user ID, for as many IDs as you like. 0 is someone who was erased. Never fails: without an
 --- answer from Roblox the ID stands in for the name. Yields.

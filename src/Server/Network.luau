@@ -25,6 +25,7 @@ local MAX_ACTIVE = 8
 type Allowance = { Burst: number, Rate: number, MaxActive: number }
 type Bucket = { Tokens: number, Updated: number, Active: number }
 type Handler = (player: Player, ...any) -> any
+type Observer = (player: Player, kind: string) -> ()
 
 --- What each kind of request costs from the player's allowance.
 local COSTS: { [string]: number } = { hello = 1, run = 1, query = 0.5, dex = 1, code = 1 }
@@ -39,6 +40,7 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 }
 
 local handlers: { [string]: Handler } = {}
+local observers: { Observer } = {}
 --- For kinds that only exist for some players.
 local filters: { [string]: (player: Player) -> boolean } = {}
 --- By player, then by kind for those with their own allowance. "" is shared by all others.
@@ -89,7 +91,16 @@ function Network.Handle(kind: string, handler: Handler, isFor: ((player: Player)
 	filters[kind] = isFor
 end
 
+--- Calls a function for every request before anything about it is checked, so also for those that are refused. The
+--- kind is empty when there is no such kind. The function has to be quick and may not yield or fail.
+function Network.Observe(observer: Observer)
+	table.insert(observers, observer)
+end
+
 local function onRequest(player: Player, kind: unknown, ...: unknown): any
+	for _, observer in observers do
+		observer(player, if type(kind) == "string" and handlers[kind] then kind else "")
+	end
 	if type(kind) ~= "string" or not handlers[kind] or (filters[kind] and not filters[kind](player)) then
 		return { Ok = false, Message = "Unknown request." }
 	end
@@ -153,7 +164,8 @@ function Network.Start(folder: Instance)
 	request.Name = "Request"
 	request.OnServerInvoke = onRequest
 
-	-- Push has no server handler on purpose: clients only ever talk through Request.
+	-- Clients only ever talk through Request. Nothing acts on what comes in through Push: the anti-cheat listens
+	-- there, because only a cheat uses it that way.
 	pushRemote.Parent = folder
 	request.Parent = folder
 

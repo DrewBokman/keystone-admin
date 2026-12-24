@@ -60,6 +60,8 @@ local VERBS: { [string]: string } = {
 	setrole = "Set role",
 	temprole = "Set role",
 	removerole = "Take role away",
+	allow = "Allow for a while",
+	acclear = "Clear score",
 }
 
 --- Commands that the server refuses to use on oneself.
@@ -80,6 +82,8 @@ local NOT_ON_ME: { [string]: boolean } = {
 	setrole = true,
 	temprole = true,
 	removerole = true,
+	allow = true,
+	acclear = true,
 }
 
 --- Commands that only do something in one state of a player, which is a field of the target.

@@ -70,10 +70,17 @@ local function button(scope: Scope.Scope, options: any): TextButton
 end
 
 --- One line that starts with a word, like the output of a program.
-local function toast(scope: Scope.Scope, options: any): { Root: GuiObject, Time: Frame }
+local function toast(scope: Scope.Scope, options: any): { Root: GuiObject, Time: Frame, Action: GuiObject? }
 	local surface = Surface(scope, { Class = "TextButton", BlurRank = 0, Props = options.Props })
 	surface.Root.AutomaticSize = Enum.AutomaticSize.Y
 	local words = if options.Title then `{options.Title}: {options.Text}` else options.Text
+	local action = if options.Action
+		then button(scope, {
+			Label = options.Action.Label,
+			OnActivated = options.Action.OnActivated,
+			Props = { Name = "Action", LayoutOrder = 2, Selectable = false },
+		})
+		else nil
 	New(scope, "Frame", {
 		Name = "Content",
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -90,7 +97,9 @@ local function toast(scope: Scope.Scope, options: any): { Root: GuiObject, Time:
 		}),
 		New(scope, "Frame", { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.Y }, {
 			Shape.fill(scope),
-			Label(scope, { Text = words, Wrapped = true, Props = { Name = "Text" } }),
+			Shape.column(scope, 1),
+			Label(scope, { Text = words, Wrapped = true, Props = { Name = "Text", LayoutOrder = 1 } }),
+			action or New(scope, "Folder", {}),
 		}),
 		Label(scope, {
 			Text = State.computed(scope, { options.Count }, function(times)
@@ -120,7 +129,7 @@ local function toast(scope: Scope.Scope, options: any): { Root: GuiObject, Time:
 		Size = UDim2.new(1, 0, 0, 2),
 		Parent = surface.Body,
 	}, { time })
-	return { Root = surface.Root, Time = time }
+	return { Root = surface.Root, Time = time, Action = action }
 end
 
 return {

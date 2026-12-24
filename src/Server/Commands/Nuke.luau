@@ -55,6 +55,8 @@ local PUSH_SECONDS = 0.3
 --- Studs per second outwards and up, for someone in the middle. It falls to nothing where the blast ends.
 local PUSH_OUT = 62
 local PUSH_UP = 34
+--- What the anti-cheat leaves to those who are pushed, also until they have landed and stopped.
+local BLAST_ALLOWS: Effects.Allows = { Limits = { Speed = PUSH_OUT + PUSH_UP, FreeAir = true }, Tail = 5 }
 --- The weakest push that is worth it.
 local LEAST_PUSH = 0.08
 --- How hard they are pushed, in studs per second squared.
@@ -144,7 +146,8 @@ end
 --[[
 	PUSHES PLAYERS. This is the only place where the nuke moves anyone, and an anti-cheat has to know it: for
 	PUSH_SECONDS they have the effect "Blast", with the attribute Keystone_Blast, and get up to PUSH_OUT studs per
-	second outwards and PUSH_UP upwards. They keep flying for a moment after it.
+	second outwards and PUSH_UP upwards. They keep flying for a moment after it. Keystone's own allows that with
+	BLAST_ALLOWS.
 
 	The push is a constraint, because the player's own device simulates the character.
 ]]
@@ -182,7 +185,7 @@ local function push(player: Player, parts: Characters.Parts, out: Vector3, stren
 		return function()
 			attachment:Destroy()
 		end
-	end, false)
+	end, false, BLAST_ALLOWS)
 	task.delay(PUSH_SECONDS, Effects.Stop, player, BLAST)
 end
 

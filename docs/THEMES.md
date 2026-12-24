@@ -72,9 +72,9 @@ return {
 ```
 
 `Terminal.luau` is a larger example. These can be replaced: Announcements, Avatar, Button, Checkbox, Chip, ChipRow,
-Choices, CommandBar, Confirm, Countdown, Counter, EmptyState, Icon, IconButton, KeyHint, Label, Launcher, Listing,
-Marker, Panel, Poll, Scroller, Skeleton, Spinner, Surface, Tabs, TextField, Toast, Toasts and VirtualList. The options
-of each are described at the top of its module in `src/Client`.
+Choices, CommandBar, Confirm, Countdown, Counter, EmptyState, Icon, IconButton, KeyHint, Label, Launcher, Legend,
+Listing, Marker, Meter, Panel, Poll, Scroller, Skeleton, Sparkline, Spinner, Surface, Tabs, TextField, Toast, Toasts and
+VirtualList. The options of each are described at the top of its module in `src/Client`.
 
 ## Tokens
 
@@ -108,6 +108,7 @@ Colours are written as `"#RRGGBB"`.
 | `SyntaxText` | Reasons and other text. |
 | `SyntaxInvalid` | What can't be understood. |
 | `SyntaxGhost` | The suggested rest of a command. |
+| `Series1`, `Series2`, `Series3`, `Series4`, `Series5`, `Series6` | Kinds of things in a chart, such as the parts of a score. Neighbours have to be easy to tell apart. |
 | `Selected` | Background of what is selected. Mixed from `Base` and `Accent` unless it is set. |
 
 | Others | |

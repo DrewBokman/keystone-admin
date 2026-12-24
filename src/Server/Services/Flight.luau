@@ -20,6 +20,8 @@ local Settings = require(Server.Settings)
 local EFFECT = "Fly"
 --- Effects that hold a player up in other ways and would be in the way of flight.
 local REPLACED = { "Float", "Launch" }
+--- How much faster than its speed a flight can look from the server, when it catches up after a pause.
+local SPEED_SLACK = 1.3
 
 type State = {
 	Speed: number,
@@ -42,6 +44,11 @@ local lastId = 0
 local function mayFly(role: Permissions.Role): boolean
 	local command = Registry.Find("fly")
 	return command ~= nil and Permissions.RoleHas(role, command.Permission)
+end
+
+--- What a flight allows. The anti-cheat keeps it up for a moment after the flight, until the player has slowed down.
+local function getAllows(speed: number): Effects.Allows
+	return { Limits = { Any = true, Speed = speed * SPEED_SLACK } }
 end
 
 local function takeOff(player: Player, parts: Characters.Parts, state: State, id: number): () -> ()
@@ -82,7 +89,7 @@ function FlightService.Start(player: Player, giver: Player, speed: number, nocli
 	local id = lastId
 	local started = Effects.StartOnBoth(player, EFFECT, function(parts)
 		return takeOff(player, parts, state, id)
-	end, { Id = id })
+	end, { Id = id }, getAllows(speed))
 	if started then
 		states[player] = state
 	end
@@ -95,6 +102,7 @@ function FlightService.SetSpeed(player: Player, speed: number): boolean
 	if not state or not Effects.Has(player, EFFECT) then
 		return false
 	end
+	Effects.SetAllows(player, EFFECT, getAllows(speed))
 	state.Speed = speed
 	if state.Rig then
 		Flight.Configure(state.Rig, speed, state.Noclip)

@@ -52,6 +52,8 @@ local STEPS_AHEAD = 2
 local MAX_DROP = 12
 --- A humanoid gives up on its way after 8 seconds unless it is told again.
 local REMIND_SECONDS = 4
+--- For the anti-cheat: nobody who is led along decides where they walk.
+local ALLOWS: Effects.Allows = { Limits = { Any = true } }
 
 local Conga = {}
 
@@ -202,7 +204,7 @@ local function join(player: Player, line: Line)
 				parts.Humanoid:MoveTo(parts.Root.Position)
 			end
 		end
-	end, false)
+	end, false, ALLOWS)
 end
 
 --- Lines people up behind a leader. They leave the line they were in, the leader too, and the

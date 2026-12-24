@@ -37,7 +37,7 @@ export type Entry = {
 	Note: string?,
 }
 
-export type LogName = "commands" | "chat" | "joins"
+export type LogName = "commands" | "chat" | "joins" | "anticheat"
 
 --- What to add besides who and what.
 export type More = {
@@ -61,11 +61,12 @@ local MAX_CODE = 4000000
 --- The command log keeps code, and what people without a role try, apart. So nobody can push out a more
 --- important entry by typing nonsense.
 local logs: { [string]: { Entry } } =
-	{ commands = {}, commandsWithCode = {}, minorCommands = {}, chat = {}, joins = {} }
+	{ commands = {}, commandsWithCode = {}, minorCommands = {}, chat = {}, joins = {}, anticheat = {} }
 local PARTS: { [LogName]: { string } } = {
 	commands = { "commands", "commandsWithCode", "minorCommands" },
 	chat = { "chat" },
 	joins = { "joins" },
+	anticheat = { "anticheat" },
 }
 
 local lastId = 0

@@ -35,7 +35,10 @@ local function newSide(world, kind, player)
 		kind = kind,
 		name = kind,
 		player = player,
+		-- Per VM, what its modules returned. The main one goes by "main", others by their Actor.
 		modules = {},
+		-- The scripts that have run, by full name.
+		scripts = {},
 		dead = false,
 		-- What a client shows outside of the DataModel.
 		chat = {},
@@ -402,7 +405,7 @@ end
 --- Requires a module on the server, in the module cache that its scripts share.
 function World:require(module)
 	return self:awaitAs(self.server, function()
-		return Sandbox.require(self.server, module, nil)
+		return Sandbox.require(self.server, module)
 	end)
 end
 

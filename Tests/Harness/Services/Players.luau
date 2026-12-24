@@ -59,6 +59,7 @@ function World:addPlayer(options)
 	player.user = user
 	player.joinData = options.joinData or {}
 	player.spawnOnJoin = options.spawn ~= false
+	player.ping = options.ping
 
 	local side = self:newClientSide(player)
 	side.viewport = options.viewport or self.viewport
@@ -83,6 +84,12 @@ function World:addPlayer(options)
 		self.scheduler:flush()
 	end
 	return player.proxy
+end
+
+--- Sets what GetNetworkPing gives for a player, in seconds.
+function World:setPing(player, seconds)
+	Instances.record(player).ping = seconds
+	return self
 end
 
 --- Lets a player leave, whether by choice, kick or crash.
@@ -324,8 +331,8 @@ Instances.define("methods", "Player", {
 	GetJoinData = function(record)
 		return table.clone(record.joinData)
 	end,
-	GetNetworkPing = function()
-		return 0.05
+	GetNetworkPing = function(record, world)
+		return record.ping or world.options.ping or 0.05
 	end,
 	HasAppearanceLoaded = function(record)
 		return record.appearanceLoaded == true

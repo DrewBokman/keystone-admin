@@ -400,11 +400,40 @@ function World:record(kind, message, side)
 		fire(self.services.LogService, "MessageOut", side, message, MESSAGE_TYPES[kind])
 	end
 end
+
+--- The script an error comes from, found by the name in front of a line number. Nil when it is from none.
+local function scriptBehind(side, message, traceback)
+	for line in string.gmatch(`{message}\n{traceback or ""}`, "[^\n]+") do
+		local name = line:match("^%s*(.-):%d+")
+		if name and side.scripts[name] then
+			return side.scripts[name].proxy
+		end
+	end
+	return nil
+end
+
+--- Prints something on a side's console that no script of the experience is behind, such as what injected code
+--- causes. Nothing of it lands in world.errors.
+function World:console(side, message, kind)
+	self:record(kind or "print", message, side)
+	if kind == "error" and self.services.ScriptContext then
+		fire(self.services.ScriptContext, "Error", side, message, "", nil)
+	end
+	self:flush()
+end
+
 local report = World.report
 function World:report(kind, message, traceback, side)
 	report(self, kind, message, traceback, side)
 	if kind == "error" and side and self.services.ScriptContext then
-		fire(self.services.ScriptContext, "Error", side, message, traceback, nil)
+		fire(
+			self.services.ScriptContext,
+			"Error",
+			side,
+			message,
+			traceback,
+			scriptBehind(side, message, traceback)
+		)
 	end
 end
 

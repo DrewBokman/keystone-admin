@@ -19,6 +19,7 @@ local Client = script.Parent.Parent.Parent
 local Choices = require(Client.Components.Choices)
 local Each = require(Client.Core.Each)
 local Form = require(script.Parent.Form)
+local Measure = require(Client.Core.Measure)
 local New = require(Client.Core.New)
 local Panel = require(Client.Stores.Panel)
 local Reveal = require(Client.Components.Reveal)
@@ -44,6 +45,11 @@ export type Options = {
 	Parent: Instance,
 	Order: number,
 }
+
+--- How long after a form opened it is kept on the screen.
+local FOLLOW_SECONDS = 0.6
+--- Space that stays between it and the edge.
+local MARGIN = 12
 
 return function(scope: Scope.Scope, options: Options): Frame
 	local prefix = `{options.Name} `
@@ -114,5 +120,24 @@ return function(scope: Scope.Scope, options: Options): Frame
 		end,
 		Props = { LayoutOrder = 2, Parent = root },
 	})
+
+	--- A form that opens near the end of the screen is scrolled to while it grows. After that, where it is stays up to
+	--- the player.
+	local openedAt = -math.huge
+	scope:Add(open:onChange(function(id)
+		openedAt = if id ~= "" then os.clock() else -math.huge
+	end))
+	scope:Connect(root:GetPropertyChangedSignal("AbsoluteSize"), function()
+		local column = root:FindFirstAncestorWhichIsA("ScrollingFrame")
+		if not column or os.clock() - openedAt > FOLLOW_SECONDS then
+			return
+		end
+		local above = root.AbsolutePosition.Y - column.AbsolutePosition.Y
+		local below = above + root.AbsoluteSize.Y - column.AbsoluteWindowSize.Y
+		local distance = math.min(above, below) - MARGIN * (if above < below then 1 else -1)
+		if distance > 0 then
+			column.CanvasPosition += Vector2.new(0, distance / Measure.scale(column))
+		end
+	end)
 	return root
 end

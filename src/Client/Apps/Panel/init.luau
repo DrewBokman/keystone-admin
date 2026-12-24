@@ -1,6 +1,6 @@
 --!strict
 --[[
-	The panel: players, commands, code, bans, logs, roles and settings, as far as the player may see
+	The panel: players, the anti-cheat, commands, code, bans, logs, roles and settings, as far as the player may see
 	them. Everything it does is a command, and everything it shows comes from the catalog, the
 	server's read-only queries or the game itself.
 
@@ -11,6 +11,7 @@
 local UserInputService = game:GetService("UserInputService")
 
 local Client = script.Parent.Parent
+local AntiCheat = require(script.AntiCheat)
 local Bans = require(script.Bans)
 local Code = require(script.Code)
 local Commands = require(script.Commands)
@@ -21,7 +22,9 @@ local Floating = require(Client.Shell.Floating)
 local Header = require(script.Header)
 local IconButton = require(Client.Components.IconButton)
 local Logs = require(script.Logs)
+local More = require(script.More)
 local Nav = require(script.Nav)
+local Measure = require(Client.Core.Measure)
 local New = require(Client.Core.New)
 local Pages = require(script.Pages)
 local Panel = require(Client.Stores.Panel)
@@ -43,12 +46,14 @@ type Builder = (scope: Scope.Scope, context: Context.Context, parent: Frame) -> 
 
 local BUILDERS: { [string]: Builder } = {
 	players = Players,
+	anticheat = AntiCheat,
 	commands = Commands,
 	code = Code,
 	bans = Bans,
 	logs = Logs,
 	roles = Roles,
 	settings = Settings,
+	more = More,
 }
 
 --- Part of the screen that the window takes, and between how many pixels.
@@ -67,17 +72,6 @@ local LOW_SCREEN = 500
 local TICK = 20
 --- Leaving a text field and closing the window with the same press of Escape would be too much.
 local ESCAPE_PAUSE = 0.1
-
---- Pages that this player has any use for.
-local function allowedPages(): { Pages.Page }
-	local pages = {}
-	for _, page in Pages.All do
-		if Pages.IsAllowed(page.Id, Session.Catalog:get()) then
-			table.insert(pages, page)
-		end
-	end
-	return pages
-end
 
 --- Escape closes the window unless it was meant for something else, and Ctrl+F goes to the search.
 local function bindKeys(scope: Scope.Scope, context: Context.Context)
@@ -204,7 +198,17 @@ local function fill(
 		},
 	})
 
-	local pages = State.computed(scope, { Session.Catalog }, allowedPages)
+	-- The body gets lower with a keyboard, which is no reason to move the pages around.
+	local function count()
+		if Device.KeyboardHeight:get() == 0 then
+			context.Tabs:set(Nav.Fits(style:get(), Measure.size(window.Body).Y))
+		end
+	end
+	count()
+	scope:Connect(window.Body:GetPropertyChangedSignal("AbsoluteSize"), count)
+	scope:Add(style:onChange(count))
+
+	local pages = State.computed(scope, { Session.Catalog }, Pages.Allowed)
 	local navScope = scope:Child()
 	local function buildNav()
 		navScope:Clear()
@@ -241,6 +245,7 @@ local function fill(
 	end
 	buildNav()
 	scope:Add(style:onChange(buildNav))
+	scope:Add(context.Tabs:onChange(buildNav))
 	--- The catalog is sent again for reasons that don't change the pages.
 	local shown = pages:get()
 	scope:Add(pages:onChange(function(new)
@@ -317,6 +322,10 @@ return Theme.component("Panel", function(scope: Scope.Scope, options: Options)
 				return if keyboard > 0 and viewport.Y < LOW_SCREEN then 0 else Context.HEADER
 			end
 		),
+		Low = State.computed(scope, { Device.Viewport }, function(viewport: Vector2)
+			return viewport.Y < LOW_SCREEN
+		end),
+		Tabs = State.value(math.huge),
 		Open = open,
 		Now = State.value(Words.now()),
 		Search = State.value(nil :: TextBox?),
@@ -346,7 +355,7 @@ return Theme.component("Panel", function(scope: Scope.Scope, options: Options)
 		end
 		tick()
 		if Panel.Page:get() == "" then
-			Panel.Page:set(allowedPages()[1].Id)
+			Panel.Page:set(Pages.Allowed(Session.Catalog:get())[1].Id)
 		end
 		if not isFilled then
 			isFilled = true

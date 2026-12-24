@@ -20,20 +20,35 @@
 			end,
 		})
 
+	API.Guard checks requests, hits, prompts and touches before your scripts act on them, and API.AntiCheat is for
+	telling the anti-cheat about your game. docs/ANTICHEAT.md shows how to use both.
+
 	This can't be required from the client.
 ]]
 
 local Server = script.Parent.Server
+local AntiCheat = require(Server.AntiCheat.ForScripts)
 local Arguments = require(Server.Arguments)
 local Characters = require(Server.Characters)
 local Dispatcher = require(Server.Dispatcher)
 local Effects = require(Server.Effects)
 local Filter = require(Server.Filter)
+local Guard = require(Server.AntiCheat.Guard)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Types = require(script.Parent.Shared.Types)
 
 local API = {}
+
+--- Rules for remotes, prompts, clicks, touches, hits and hazards. Works whether or not the anti-cheat is on.
+API.Guard = Guard
+
+--- Tells the anti-cheat what is normal, and tells you what it found.
+API.AntiCheat = AntiCheat
+
+--- Fires when a player gets one of Keystone's effects and when it ends: the player, its name, such as "Fly", and
+--- whether they have it now.
+API.EffectChanged = Effects.Changed
 
 --- Adds a command. Its permission is "<category>.<name>" unless you give another.
 function API.AddCommand(definition: Registry.Definition)
@@ -57,7 +72,7 @@ function API.HasPermission(player: Player, permission: string): boolean
 end
 
 --- Whether Keystone has given a player an effect such as "Fly" or "Noclip". Use this to keep
---- an anti-cheat from acting on staff. It can't be faked by the client.
+--- another anti-cheat from acting on staff; Keystone's own knows. It can't be faked by the client.
 function API.HasEffect(player: Player, name: string): boolean
 	return Effects.Has(player, name)
 end

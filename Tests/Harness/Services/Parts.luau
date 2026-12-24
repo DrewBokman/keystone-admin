@@ -139,10 +139,10 @@ Instances.define("getters", "BasePart", {
 })
 Instances.define("changed", "BasePart", {
 	-- Moving a part also announces the properties derived from its CFrame.
-	CFrame = function(record, value, old)
+	CFrame = function(record, value, old, _, audience)
 		for _, derived in { "Position", "Orientation", "Rotation" } do
 			if derived ~= "Position" or value.Position ~= old.Position then
-				Instances.notify(record, derived, Instances.get(record, derived), nil)
+				Instances.notify(record, derived, Instances.get(record, derived), nil, audience)
 			end
 		end
 	end,
@@ -182,19 +182,22 @@ end
 Instances.define("methods", "BasePart", {
 	SetNetworkOwner = function(record, _, player)
 		checkOwnership(record)
-		assemblyRoot(record).networkOwner = player
+		local root = assemblyRoot(record)
+		-- Without a player it is the server's, and stays so.
+		root.networkOwner, root.isOwnerFixed = player, true
 	end,
 	SetNetworkOwnershipAuto = function(record)
 		checkOwnership(record)
-		assemblyRoot(record).networkOwner = nil
+		local root = assemblyRoot(record)
+		root.networkOwner, root.isOwnerFixed = nil, nil
 	end,
 	GetNetworkOwner = function(record, world)
 		checkOwnership(record)
 		local root = assemblyRoot(record)
-		return root.networkOwner or world:playerOfCharacter(root.parent)
+		return root.networkOwner or (if root.isOwnerFixed then nil else world:playerOfCharacter(root.parent))
 	end,
 	GetNetworkOwnershipAuto = function(record)
-		return assemblyRoot(record).networkOwner == nil
+		return not assemblyRoot(record).isOwnerFixed
 	end,
 	CanSetNetworkOwnership = function(record)
 		return not isAnchored(record), if isAnchored(record) then "Anchored" else nil
@@ -226,6 +229,21 @@ Instances.define("methods", "BasePart", {
 			end
 		end)
 		return joints
+	end,
+	-- As many as there are anywhere in the world, since they needn't be near the part.
+	GetNoCollisionConstraints = function(record)
+		local constraints, top = {}, record
+		while top.parent do
+			top = top.parent
+		end
+		Instances.descend(top, function(child)
+			if Api.isA(child.class, "NoCollisionConstraint") then
+				if child.props.Part0 == record.proxy or child.props.Part1 == record.proxy then
+					table.insert(constraints, child.proxy)
+				end
+			end
+		end)
+		return constraints
 	end,
 	IsGrounded = isAnchored,
 	BreakJoints = breakJoints,
@@ -539,6 +557,17 @@ local function sweepSphere(origin, radius, unit, length, part)
 	local contact = closest(centre)
 	return best, cframe:VectorToWorldSpace((centre - contact).Unit), cframe:PointToWorldSpace(contact)
 end
+
+-- There is no terrain, so nothing is in it, however large the region.
+Instances.define("methods", "Terrain", {
+	ReadVoxelChannels = function(_, _, _, _, channels)
+		local result = { Size = Vector3.one }
+		for _, channel in channels do
+			result[channel] = { { { 0 } }, Size = Vector3.one }
+		end
+		return result
+	end,
+})
 
 Instances.define("methods", "WorldRoot", {
 	BulkMoveTo = function(_, _, parts, frames, _mode)
@@ -912,6 +941,20 @@ World.extend({
 		}, workspace)
 	end,
 })
+
+--- Moves a player's character the way their own device does, honest or not: the server sees the new position
+--- without being told. Takes a CFrame for the root, or a position that keeps its rotation.
+function World:moveCharacter(player, target)
+	local record = Instances.record(player)
+	local side = assert(self:clientOf(record), "moveCharacter: the player is not in the game")
+	local character = assert(Instances.record(read(record, "Character")), "moveCharacter: no character")
+	local root = assert(Instances.childNamed(character, "HumanoidRootPart"), "moveCharacter: no root")
+	if Datatypes.typeof(target) == "Vector3" then
+		target = read(root, "CFrame").Rotation + target
+	end
+	Context.with(side, setCFrame, root, target)
+	return self
+end
 
 --- Fires Touched on both parts, as if they had collided.
 function World:touch(first, second)

@@ -8,11 +8,15 @@ local RunService = game:GetService("RunService")
 
 local Keystone = script.Parent.Parent
 local Config = require(Keystone.Config) :: any
+local Checks = require(script.Parent.AntiCheat.Checks)
+local CheckTypes = require(script.Parent.AntiCheat.Types)
 local CodeLimits = require(Keystone.Shared.CodeLimits)
 local Flight = require(Keystone.Shared.Flight)
 
 --- The theme that is used when the configured one doesn't exist.
 local DEFAULT_THEME = "Graphite"
+--- The lowest score that may lead to a kick. No kind of sign gives more than this alone.
+local MIN_KICK_AT = 60
 --- Leaves room for a reason in the 400 characters that Roblox allows for a ban.
 local MAX_APPEAL_BYTES = 200
 
@@ -294,6 +298,69 @@ local function readAppealText(container: any): string
 	return text
 end
 
+--- The modes that single checks of the anti-cheat were given, by the name of the check.
+local function readChecks(container: any): { [string]: CheckTypes.Mode }
+	local modes: { [string]: CheckTypes.Mode } = {}
+	for name, value in field(container, "AntiCheat.", "Checks", {} :: any) do
+		local path = `AntiCheat.Checks.{tostring(name)}`
+		local id = if type(name) == "string" then Checks.Find(name) else nil
+		local mode = Checks.ParseMode(value)
+		if not id then
+			problem(path, "there is no such check. ;acstatus lists them.")
+		elseif Checks.All[id].Later then
+			problem(path, "this check isn't built yet, so the setting does nothing.")
+		elseif not mode then
+			problem(
+				path,
+				`must be one of "{table.concat(Checks.Modes, '", "')}". Using "{Checks.All[id].Mode}".`
+			)
+		else
+			local strictest = Checks.All[id].MaxMode
+			if not Checks.IsAtLeast(strictest, mode) then
+				problem(path, `can be "{strictest}" at most. Using that.`)
+				mode = strictest
+			end
+			local limit = Checks.GetLimit(id)
+			if not Checks.IsAtLeast(limit, mode) then
+				problem(path, `stays at "{limit}" for now, because more hasn't been tried in Roblox yet.`)
+			end
+			modes[id] = mode
+		end
+	end
+	return modes
+end
+
+--- Who the anti-cheat leaves alone. Roles have to be among those that were read before.
+local function readExempt(
+	container: any,
+	roles: { RoleConfig }
+): { Users: { [number]: boolean }, Roles: { [string]: boolean } }
+	local source = field(container, "AntiCheat.", "Exempt", {} :: any)
+	local users: { [number]: boolean } = {}
+	for _, userId in field(source, "AntiCheat.Exempt.", "Users", {} :: any) do
+		if type(userId) == "number" then
+			users[userId] = true
+		else
+			problem("AntiCheat.Exempt.Users", `{tostring(userId)} is not a user ID. Entry ignored.`)
+		end
+	end
+	local exempt: { [string]: boolean } = {}
+	for _, id in field(source, "AntiCheat.Exempt.", "Roles", {} :: any) do
+		local wanted = string.lower(tostring(id))
+		local exists = false
+		for _, role in roles do
+			exists = exists or role.Id == wanted
+		end
+		if exists then
+			exempt[wanted] = true
+		else
+			problem("AntiCheat.Exempt.Roles", `there is no role with the Id "{tostring(id)}". Entry ignored.`)
+		end
+	end
+	return { Users = users, Roles = exempt }
+end
+
+local antiCheat = field(Config, "", "AntiCheat", {} :: any)
 local code = field(Config, "", "CodeExecution", {} :: any)
 local interface = field(Config, "", "Interface", {} :: any)
 local moderation = field(Config, "", "Moderation", {} :: any)
@@ -336,8 +403,17 @@ for name, override in field(Config, "", "Commands", {} :: any) do
 	end
 end
 
+local roles = readRoles()
+
+local kickAt = numberField(antiCheat, "AntiCheat.", "KickAt", 80, MIN_KICK_AT)
+local noticeAt = numberField(antiCheat, "AntiCheat.", "NoticeAt", 30, 1)
+if noticeAt > kickAt then
+	problem("AntiCheat.NoticeAt", `is above KickAt, so staff would only hear of a kick. Using 30.`)
+	noticeAt = 30
+end
+
 local Settings = {
-	Roles = readRoles(),
+	Roles = roles,
 	CreatorIsOwner = field(Config, "", "CreatorIsOwner", true),
 	StudioIsOwner = field(Config, "", "StudioIsOwner", true),
 	Commands = commandOverrides,
@@ -368,6 +444,17 @@ local Settings = {
 		AppealText = readAppealText(moderation),
 		BanAltAccounts = field(moderation, "Moderation.", "BanAltAccounts", true),
 		HideInvisibleStaff = field(moderation, "Moderation.", "HideInvisibleStaff", true),
+	},
+	--- What single checks do is up to AntiCheat/Calibration, which also knows what was changed in game.
+	AntiCheat = {
+		Enabled = field(antiCheat, "AntiCheat.", "Enabled", true),
+		--- Only those that Config changes, by the name of the check.
+		Checks = readChecks(antiCheat),
+		NoticeAt = noticeAt,
+		KickAt = kickAt,
+		KickForMovement = field(antiCheat, "AntiCheat.", "KickForMovement", false),
+		Ban = field(antiCheat, "AntiCheat.", "Ban", false),
+		Exempt = readExempt(antiCheat, roles),
 	},
 	--- Whether people can run code. Server/Code also needs the Lumen folder, so ask Code.IsOn.
 	CodeExecution = {

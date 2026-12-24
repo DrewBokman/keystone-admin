@@ -411,6 +411,7 @@ test("no command acts on someone who outranks the caller", function()
 		"view.player",
 		"warnings.user",
 		"whois.player",
+		"why.player",
 	}
 	local seen = {}
 	local checked = 0
@@ -563,18 +564,20 @@ test("the event that carries messages to clients does nothing in the other direc
 	end
 	world:run(1)
 	assert(players.Cleo.Parent and players.Bob:GetAttribute("Keystone_Fly") == nil)
-	-- Two remotes and nothing else that could be called.
-	local count = 0
+	-- Two remotes and the anti-cheat's two decoys, and nothing else that could be called.
+	local names = {}
 	for _, instance in remotes(world):GetDescendants() do
 		if
 			instance:IsA("RemoteEvent")
 			or instance:IsA("RemoteFunction")
 			or instance:IsA("BindableFunction")
 		then
-			count += 1
+			table.insert(names, instance.Name)
 		end
 	end
-	assert(count == 2 and env.workspace)
+	table.sort(names)
+	local found = table.concat(names, " ")
+	assert(found == "Channel Push Relay Request" and env.workspace, found)
 	world:assertNoErrors()
 end)
 

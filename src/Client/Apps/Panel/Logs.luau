@@ -1,7 +1,8 @@
 --!strict
---- What was run, said, and who came and went.
+--- What was run, said, who came and went, and what the anti-cheat found.
 
 local Client = script.Parent.Parent.Parent
+local AntiCheat = require(Client.Stores.AntiCheat)
 local Button = require(Client.Components.Button)
 local Context = require(script.Parent.Context)
 local Each = require(Client.Core.Each)
@@ -63,6 +64,12 @@ local KINDS: { [string]: Kind } = {
 		Icon = "People",
 		Title = "Nobody came or went yet",
 		Text = "Players who join and leave show up here.",
+	},
+	anticheat = {
+		Label = "Anti-cheat",
+		Icon = "Shield",
+		Title = "Nothing was found yet",
+		Text = "What the anti-cheat finds and does shows up here.",
 	},
 }
 
@@ -153,6 +160,18 @@ local function details(scope: Scope.Scope, context: Context.Context, entry: Entr
 					end)
 				end,
 				Props = { LayoutOrder = 1 },
+			}) :: Instance
+		)
+	end
+	if Panel.LogKind:get() == "anticheat" and AntiCheat.IsAllowed() then
+		table.insert(
+			tools,
+			Button(scope, {
+				Label = "Why",
+				OnActivated = function()
+					AntiCheat.Open(entry.UserId)
+				end,
+				Props = { Name = "Why", LayoutOrder = 0 },
 			}) :: Instance
 		)
 	end
@@ -284,7 +303,8 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 						kind:set(id)
 					end)
 				end,
-				Stretch = true,
+				-- More than three take the room that their names need.
+				Stretch = #items <= 3,
 				Props = ListPage.Field(entry.Scope, context, list),
 			})
 			return nil

@@ -63,6 +63,8 @@ Harness.typeof = Datatypes.typeof
 ---   platform       "desktop", "touch" or "gamepad": the default for clients
 ---   isStudio, creatorId, creatorType, gameId, placeId, privateServerId, privateServerOwnerId, maxPlayers
 ---   authorityMode  "Server" for a place with server authority. By default clients simulate their character
+---   ping           what GetNetworkPing gives, default 0.05 seconds. Also an option of addPlayer
+---   movementFiresSignals  tells the server's property signals of movement that a client simulated as well
 ---   startTime      Unix time of the first moment, default 2026-01-01
 ---   resetsPoses    whether devices put every joint and bone of characters back in each frame, as animations may
 ---   latency        seconds that web calls take, default 0.05
@@ -75,6 +77,14 @@ Harness.typeof = Datatypes.typeof
 ---                  failing, for code that reads every property there is
 function Harness.new(options)
 	return World.new(options)
+end
+
+--- What clients talk to Keystone through: { Folder, Request, Push }. Use this rather than a path, so that
+--- a spec doesn't depend on where the remotes are.
+function Harness.remotes(world)
+	local folder = world:service("ReplicatedStorage"):FindFirstChild(world.root.props.Name)
+	assert(folder, "remotes: the server has not made any, or hasn't been booted")
+	return { Folder = folder, Request = folder.Request, Push = folder.Push }
 end
 
 ------------------------------------------------------------------------------------------- test runner

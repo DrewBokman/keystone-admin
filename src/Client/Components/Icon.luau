@@ -42,6 +42,7 @@ export type Name =
 	| "Code"
 	| "Play"
 	| "Stop"
+	| "Shield"
 
 export type Options = {
 	Name: Name,
@@ -273,6 +274,16 @@ local DRAW: { [string]: (pen: Pen) -> () } = {
 	end,
 	Stop = function(pen)
 		pen.Outline(3.5, 3.5, 9, 9, 2)
+	end,
+	Shield = function(pen)
+		pen.Line(8, 1.75, 2.5, 3.75)
+		pen.Line(2.5, 3.75, 2.5, 8)
+		pen.Line(2.5, 8, 4, 11.5)
+		pen.Line(4, 11.5, 8, 14.5)
+		pen.Line(8, 14.5, 12, 11.5)
+		pen.Line(12, 11.5, 13.5, 8)
+		pen.Line(13.5, 8, 13.5, 3.75)
+		pen.Line(13.5, 3.75, 8, 1.75)
 	end,
 	More = function(pen)
 		for _, x in { 1.5, 6.75, 12 } do

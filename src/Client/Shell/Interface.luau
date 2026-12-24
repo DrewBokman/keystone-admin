@@ -16,6 +16,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
 local Client = script.Parent.Parent
+local AntiCheatNotices = require(Client.Stores.AntiCheatNotices)
 local Announcements = require(script.Parent.Announcements)
 local AnnouncementStore = require(Client.Stores.Announcements)
 local Confirm = require(script.Parent.Confirm)
@@ -155,7 +156,14 @@ function Interface.Start(apps: Apps)
 		Confirm(shell, { Layer = confirm })
 	end))
 
-	Net.On("toast", ToastStore.Show)
+	Net.On("toast", function(toast: any)
+		-- A notice of the anti-cheat says who it is about.
+		if toast.UserId then
+			AntiCheatNotices.Show(toast)
+		else
+			ToastStore.Show(toast)
+		end
+	end)
 	Net.On("announce", AnnouncementStore.Show)
 	Net.On("listing", Windows.ShowListing)
 	Net.On("poll", PollStore.Update)

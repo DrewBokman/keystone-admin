@@ -21,8 +21,9 @@ local FILTER_WORKERS = 10
 
 --- The command that opens each log. Whoever may use it may also read that log, so changing its
 --- permission in Config.luau covers the panel too.
-local COMMAND_FOR: { [string]: string } = { commands = "logs", chat = "chatlogs", joins = "joinlogs" }
-local KINDS: { Log.LogName } = { "commands", "chat", "joins" }
+local COMMAND_FOR: { [string]: string } =
+	{ commands = "logs", chat = "chatlogs", joins = "joinlogs", anticheat = "why" }
+local KINDS: { Log.LogName } = { "commands", "chat", "joins", "anticheat" }
 
 --- Text that passed the filter, by log entry. Forgotten together with the entry.
 local filtered: { [Log.Entry]: string } = setmetatable({}, { __mode = "k" }) :: any
@@ -37,7 +38,8 @@ end
 --- Whether an entry can contain words someone made up. Commands without free text don't need
 --- the filter, which would otherwise hide user IDs and other numbers.
 local function hasFreeText(kind: string, entry: Log.Entry): boolean
-	if kind == "joins" then
+	-- The anti-cheat only writes in Keystone's own words, and those of the experience's own scripts.
+	if kind == "joins" or kind == "anticheat" then
 		return false
 	elseif kind == "chat" or not entry.Ok then
 		return true
@@ -144,7 +146,7 @@ end
 	Query "logs"
 
 	Params:
-		Kind    "commands" (default), "chat" or "joins"
+		Kind    "commands" (default), "chat", "joins" or "anticheat"
 		Search  text to look for in names and messages, optional
 
 	Returns:
@@ -155,7 +157,7 @@ end
 			Time    Unix time
 			UserId  who it is about
 			Name    their username
-			Text    what they typed or said, or "Joined" and "Left"
+			Text    what they typed or said, "Joined" and "Left", or what the anti-cheat found or did
 			Ok      for commands only: whether it worked
 			CutId   when Text is only the beginning: for the query "logentry", which has the rest
 			Missing characters after Text that weren't kept
@@ -167,8 +169,8 @@ end
 Queries.Define("logs", {
 	Permission = "logs.logs",
 	Read = function(player, params)
-		local kind: Log.LogName = if params.Kind == "chat" or params.Kind == "joins"
-			then params.Kind
+		local kind: Log.LogName = if type(params.Kind) == "string" and COMMAND_FOR[params.Kind]
+			then params.Kind :: any
 			else "commands"
 		local search: string? = nil
 		if type(params.Search) == "string" and #params.Search <= MAX_SEARCH then

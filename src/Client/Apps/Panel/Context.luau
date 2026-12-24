@@ -10,6 +10,10 @@ export type Context = {
 	--- Height of the headers. 0 on a phone held sideways while its keyboard is up, because there is
 	--- hardly room for the field and what it finds.
 	Top: State.State<number>,
+	--- Whether the screen is low, such as a phone held sideways. Lists have hardly any room below several fields then.
+	Low: State.State<boolean>,
+	--- How many pages the navigation has room for.
+	Tabs: State.State<number>,
 	--- Whether the window is open. Pages load their data when it opens.
 	Open: State.State<boolean>,
 	--- The time on the server, a few times a minute while the window is open.

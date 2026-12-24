@@ -87,6 +87,19 @@ also let edit the experience in Studio.
 `;run` and `;runclient` run code that you type, for example `;run 1 + 1`. They are off until you turn them on, since they
 give full control of the live game: see [docs/CODE.md](docs/CODE.md).
 
+## Anti-cheat
+
+Keystone watches movement and requests on the server: speed, flying, teleporting, going through walls, throwing players
+around, and requests that break rules you set. It runs no checks on players' devices. It is on from the start, but most
+checks only watch until they know what is normal in your game. Then players are put back, and staff are told.
+
+- **It doesn't stop every cheat**, and can't see some at all, such as help with aiming.
+- **Your own remotes need a line of code each.** `Keystone.Guard` checks calls, hits and prompts before your scripts do.
+- **It watches first.** To let a check act right away in a small game, press "Let it act now" in the Checks tab.
+
+The panel's Anti-cheat page shows who stands out, why, and how far each check is. [docs/ANTICHEAT.md](docs/ANTICHEAT.md) has the
+rest: Guard, your own dashes and teleports, false alarms, and what to try before you rely on it.
+
 ## Your part
 
 Keystone uses Roblox's own kicks, bans, mutes and text filter. Some things only you can do.
@@ -131,7 +144,8 @@ scripts. It lists what is left: a ban stays with Roblox until you lift it, and s
 who banned. If you changed `Config.DataStoreName`, use that name.
 
 **What Keystone saves:** the user IDs, names and roles of staff; warnings, mutes and bans with their reason, their time and the
-user ID of who gave them; the theme you chose; warps; and saved scripts with the user ID of who changed them last. Warnings
+user ID of who gave them; the code and date of a kick by the anti-cheat, for 30 days; what the anti-cheat learned about your
+game, without names or user IDs; the theme you chose; warps; and saved scripts with the user ID of who changed them last. Warnings
 go after `Config.Moderation.WarningDays`, and what has ended goes too, with the next change to the same person. Chat,
 commands and joins are kept only while a server runs. Nothing is sent outside Roblox.
 
@@ -160,7 +174,7 @@ Keystone.AddCommand({
 ```
 
 It is completed, checked and logged like any other command. `HasPermission`, `GetRole`, `HasEffect`, `Teleport`,
-`Run`, `SubmitText` and `AddArgumentType` are described in `src/API.luau`.
+`Run`, `SubmitText`, `AddArgumentType`, `EffectChanged`, `Guard` and `AntiCheat` are described in `src/API.luau`.
 
 ## Add-ons
 
@@ -176,8 +190,8 @@ Extras that you only have if you want them. They aren't in `Keystone.rbxm`, and 
   it in a test place first.
 - **Movement runs on the player's device.** Roblox lets each player simulate their own character, so flying, noclip,
   infinite jump, float and the camera commands do too. The server starts and stops them, and a client can't ask for
-  them. An exploiter can still move as they like without Keystone. It is not an anti-cheat, but yours can ask
-  `Keystone.HasEffect(player, "Fly")` to leave staff alone.
+  them. A cheat can still move as it likes at first: the anti-cheat notices it afterwards. If you use another one, it can
+  ask `Keystone.HasEffect(player, "Fly")` to leave staff alone.
 - **Glass behind windows is only on in Studio at first.** It uses Roblox's `UIBlur`, which is still in beta. Set
   `Config.Interface.Blur` to `true` once you have seen it work in your experience. Without it windows are solid, and
   dialogs still blur the scene behind them.

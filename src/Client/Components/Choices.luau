@@ -28,6 +28,8 @@ export type Item = {
 	Label: string,
 	--- A role's or team's colour.
 	Dot: Color3?,
+	--- Written in the colour for what is hard to undo.
+	Danger: boolean?,
 }
 
 export type Options = {
@@ -131,6 +133,7 @@ local function pill(
 			}, { Shape.corner(scope, "Round") }),
 			Label(scope, {
 				Text = label,
+				Color = if entry.Item:get().Danger then "Danger" else nil,
 				Font = "Medium",
 				Size = "Small",
 				Props = { LayoutOrder = 2, TextTransparency = transparency },

@@ -31,6 +31,10 @@ export type Options = {
 	Commands: State.State<{ Command }>,
 	--- Shows what commands are called rather than what they do, for long lists. Off by default.
 	ByName: boolean?,
+	--- Whether these are hard to undo, which their colour says. Off by default.
+	Danger: boolean?,
+	--- A last button that doesn't run anything, such as for showing more of them. Not there while the label is "".
+	Extra: { Label: State.State<string>, OnPressed: () -> () }?,
 	--- See Components/Choices.luau.
 	Even: boolean?,
 	Target: State.State<Actions.Target>,
@@ -40,22 +44,35 @@ export type Options = {
 	Order: number,
 }
 
+--- In front of the label of the Extra, as its ID. No command starts like this.
+local EXTRA = "extra "
+
 return function(scope: Scope.Scope, options: Options): Frame
 	local text = State.computed(scope, { options.Target }, function(target: Actions.Target)
 		return target.Text
 	end)
+	local extra = options.Extra
+	local extraLabel: State.State<string> = if extra then extra.Label else State.value("")
 	return FormPicker(scope, {
 		Name = options.Name,
-		Items = State.computed(scope, { options.Commands }, function(commands): { Choices.Item }
-			local items = {}
-			for _, command: Command in commands do
-				table.insert(items, {
-					Id = command.Name,
-					Label = if options.ByName then command.Name else Actions.Verb(command),
-				})
+		Items = State.computed(
+			scope,
+			{ options.Commands, extraLabel },
+			function(commands, last): { Choices.Item }
+				local items: { Choices.Item } = {}
+				for _, command: Command in commands do
+					table.insert(items, {
+						Id = command.Name,
+						Label = if options.ByName then command.Name else Actions.Verb(command),
+						Danger = options.Danger,
+					})
+				end
+				if last ~= "" then
+					table.insert(items, { Id = EXTRA .. last, Label = last })
+				end
+				return items
 			end
-			return items
-		end),
+		),
 		Even = options.Even,
 		Form = function(name)
 			local command = Session.FindCommand(name)
@@ -64,6 +81,10 @@ return function(scope: Scope.Scope, options: Options): Frame
 				else nil
 		end,
 		OnPressed = function(name, from)
+			if extra and string.sub(name, 1, #EXTRA) == EXTRA then
+				extra.OnPressed()
+				return
+			end
 			local command = Session.FindCommand(name)
 			if not command then
 				return

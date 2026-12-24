@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 
 local Keystone = script.Parent.Parent
+local AntiCheat = require(script.Parent.AntiCheat)
 local Arguments = require(script.Parent.Arguments)
 local Bus = require(script.Parent.Bus)
 local Chat = require(script.Parent.Chat)
@@ -169,6 +170,7 @@ function Main.Start(replicated: Folder)
 	end)
 
 	Network.Start(replicated)
+	AntiCheat.Start()
 end
 
 return Main

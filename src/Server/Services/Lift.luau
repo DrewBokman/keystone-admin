@@ -3,9 +3,10 @@
 	Pushes and carries characters upwards, for launch, rocket, bounce and moongravity.
 
 	Every force that Keystone puts on someone's character for fun comes from here, and lasts as
-	long as an effect: "Launch", "Bounce" or "MoonGravity". An anti-cheat only needs to know those
-	three. The forces are constraints. They replicate, so the player's own device, which simulates
-	the character, follows them, and the player can still steer.
+	long as an effect: "Launch", "Bounce" or "MoonGravity". What each of them allows is known to
+	Keystone's anti-cheat, and another one only needs to know those three. The forces are constraints.
+	They replicate, so the player's own device, which simulates the character, follows them, and the
+	player can still steer.
 ]]
 
 local Workspace = game:GetService("Workspace")
@@ -64,6 +65,10 @@ local BOUNCE_PAUSE = 0.25
 local MOON = 1 / 6
 --- Seconds between adjustments to a new weight, such as that of a tool.
 local WEIGH_INTERVAL = 0.5
+--- For the anti-cheat: studs per second over ground that someone can get from bouncing into something.
+local BOUNCE_SPEED = 40
+--- Seconds until someone who was pushed moves as usual again.
+local CALM = 5
 
 local Lift = {}
 
@@ -211,7 +216,7 @@ function Lift.Launch(player: Player, launch: Launch): boolean
 			end
 			task.delay(PROTECTION, shield.Destroy, shield)
 		end
-	end, false)
+	end, false, { Limits = { Speed = launch.Speed, FreeAir = true }, Tail = CALM })
 	return true
 end
 
@@ -247,7 +252,7 @@ function Lift.Bounce(player: Player)
 			running = false
 			attachment:Destroy()
 		end
-	end)
+	end, nil, { Limits = { Speed = BOUNCE_SPEED, FreeAir = true }, Tail = CALM })
 end
 
 --- The mass of a character with what it holds, but without the vehicle it may sit in.
@@ -293,7 +298,7 @@ function Lift.MoonGravity(player: Player)
 			task.cancel(weighing)
 			attachment:Destroy()
 		end
-	end)
+	end, nil, { Limits = { FreeAir = true } })
 end
 
 return Lift

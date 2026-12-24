@@ -24,6 +24,7 @@ local Guard = require(script.Guard)
 local ServerContext = require(script.ServerContext)
 
 local Server = script.Parent
+local Allowances = require(Server.AntiCheat.Movement.Allowances)
 local Log = require(Server.Log)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
@@ -608,6 +609,8 @@ function Dex.Open(player: Player): (boolean, string?)
 		end
 	end
 	Guard.ProtectCopy(copy)
+	-- Dex can change anything on their device, their own character included.
+	Allowances.Allow(player, "dex", { Any = true }, "Dex")
 	sessions[player] = { Id = id, Copy = copy, Clipboard = {}, LastNotice = -math.huge }
 	copy.Parent = playerGui
 	return true, nil
@@ -621,6 +624,7 @@ function Dex.Close(player: Player): boolean
 		return false
 	end
 	sessions[player] = nil
+	Allowances.Revoke(player, "dex")
 	flushLog(player, session)
 	emptyClipboard(session)
 	ServerContext.remove(player)

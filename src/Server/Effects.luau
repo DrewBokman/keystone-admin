@@ -11,16 +11,29 @@
 	to ask for an effect, and each active one is an attribute on the Player ("Keystone_Fly") that
 	an anti-cheat can check on the server. Attributes can be read by everyone, so effects that others
 	shouldn't know of, such as watching players, are started as hidden and have none.
+
+	Whatever lets a player move in ways that they couldn't otherwise has to say so when it is started, as
+	Allows. Keystone's own anti-cheat would take it for cheating. It knows before the player's device does.
 ]]
 
 local Players = game:GetService("Players")
 
+local Allowances = require(script.Parent.AntiCheat.Movement.Allowances)
+local AntiCheatTypes = require(script.Parent.AntiCheat.Types)
 local Characters = require(script.Parent.Characters)
 local Network = require(script.Parent.Network)
+local Signal = require(script.Parent.Parent.Shared.Signal)
 
 type Cleanup = () -> ()
 --- Applies the effect to a freshly spawned or current character. May return a cleanup function.
 export type Apply = (parts: Characters.Parts, player: Player) -> Cleanup?
+--- How an effect lets its player move beyond the usual: speed and height, staying in the air, going through walls,
+--- or all of it. Teleports aren't part of it, since those go through Characters.Teleport.
+export type Allows = {
+	Limits: AntiCheatTypes.Limits,
+	--- Seconds that it goes on after the effect, such as sliding. At least one, or three for all of it.
+	Tail: number?,
+}
 
 type Active = {
 	--- The server's half.
@@ -31,14 +44,40 @@ type Active = {
 	KeepOnRespawn: boolean,
 	--- Whether it has no attribute, because nobody else should know of it.
 	Hidden: boolean?,
+	Allows: Allows?,
+}
+
+--- Effects that move people, which can't be started without Allows.
+local MOVING: { [string]: boolean } = {
+	Blast = true,
+	Bounce = true,
+	Conga = true,
+	Dizzy = true,
+	Float = true,
+	Fly = true,
+	InfiniteJump = true,
+	Launch = true,
+	MoonGravity = true,
+	Noclip = true,
+	Slippery = true,
+	Trip = true,
 }
 
 local Effects = {}
+
+--- Fires when a player gets an effect and when it ends: the player, its name and whether they have it now. Starting
+--- one again is both. Not for hidden ones.
+Effects.Changed = Signal.new() :: Signal.Signal<Player, string, boolean>
 
 local active: { [Player]: { [string]: Active } } = {}
 
 local function attributeName(name: string): string
 	return `Keystone_{name}`
+end
+
+--- What the anti-cheat knows an effect's allowance as.
+local function allowanceKey(name: string): string
+	return `effect {name}`
 end
 
 local function cleanUp(effect: Active)
@@ -76,19 +115,31 @@ function Effects.Stop(player: Player, name: string): boolean
 	if not effect.Hidden then
 		player:SetAttribute(attributeName(name), nil)
 	end
+	if effect.Allows then
+		Allowances.Revoke(player, allowanceKey(name), effect.Allows.Tail)
+	end
 	if effect.Params then
 		Network.Push(player, "effect", { Name = name, Enabled = false, Params = {} })
+	end
+	if not effect.Hidden then
+		Effects.Changed:Fire(player, name, false)
 	end
 	return true
 end
 
 local function start(player: Player, name: string, effect: Active): boolean
+	if MOVING[name] and not effect.Allows then
+		error(`The effect {name} moves players, so it has to be started with what it allows.`, 3)
+	end
 	if player.Parent ~= Players then
 		return false
 	end
 	Effects.Stop(player, name)
 	active[player] = active[player] or {}
 	active[player][name] = effect
+	if effect.Allows then
+		Allowances.Allow(player, allowanceKey(name), effect.Allows.Limits, name)
+	end
 	if not effect.Hidden then
 		player:SetAttribute(attributeName(name), true)
 	end
@@ -96,35 +147,70 @@ local function start(player: Player, name: string, effect: Active): boolean
 	if effect.Params then
 		Network.Push(player, "effect", { Name = name, Enabled = true, Params = effect.Params })
 	end
+	if not effect.Hidden then
+		Effects.Changed:Fire(player, name, true)
+	end
 	return true
 end
 
 --- Starts an effect that the server applies. Replaces an active one with the same name.
---- By default it comes back after a respawn.
-function Effects.Start(player: Player, name: string, applyEffect: Apply, keepOnRespawn: boolean?): boolean
-	return start(player, name, { Apply = applyEffect, KeepOnRespawn = keepOnRespawn ~= false })
+--- By default it comes back after a respawn. Allows is for those that move people.
+function Effects.Start(
+	player: Player,
+	name: string,
+	applyEffect: Apply,
+	keepOnRespawn: boolean?,
+	allows: Allows?
+): boolean
+	return start(
+		player,
+		name,
+		{ Apply = applyEffect, KeepOnRespawn = keepOnRespawn ~= false, Allows = allows }
+	)
 end
 
 --- Starts an effect that runs on the player's device, implemented in Client/Effects/<name>.luau.
---- The client keeps it through respawns until it is told to stop. A hidden one has no attribute.
+--- The client keeps it through respawns until it is told to stop. A hidden one has no attribute. Allows is
+--- for those that move people.
 function Effects.StartOnClient(
 	player: Player,
 	name: string,
 	params: { [string]: any }?,
-	hidden: boolean?
+	hidden: boolean?,
+	allows: Allows?
 ): boolean
-	return start(player, name, { Params = params or {}, KeepOnRespawn = true, Hidden = hidden })
+	return start(
+		player,
+		name,
+		{ Params = params or {}, KeepOnRespawn = true, Hidden = hidden, Allows = allows }
+	)
 end
 
 --- Starts an effect with both halves. The server applies its own first and again after every
---- respawn, while the client keeps running with the same parameters.
+--- respawn, while the client keeps running with the same parameters. Allows is for those that move people.
 function Effects.StartOnBoth(
 	player: Player,
 	name: string,
 	applyEffect: Apply,
-	params: { [string]: any }
+	params: { [string]: any },
+	allows: Allows?
 ): boolean
-	return start(player, name, { Apply = applyEffect, Params = params, KeepOnRespawn = true })
+	return start(
+		player,
+		name,
+		{ Apply = applyEffect, Params = params, KeepOnRespawn = true, Allows = allows }
+	)
+end
+
+--- Changes what an effect allows while it is running, such as a new speed. Returns false when it isn't.
+function Effects.SetAllows(player: Player, name: string, allows: Allows): boolean
+	local effect = active[player] and active[player][name]
+	if not effect then
+		return false
+	end
+	effect.Allows = allows
+	Allowances.Allow(player, allowanceKey(name), allows.Limits, name)
+	return true
 end
 
 --- Client effects to resume, for a client that has just connected.

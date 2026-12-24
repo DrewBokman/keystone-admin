@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 
 local Server = script.Parent.Parent
+local Allowances = require(Server.AntiCheat.Movement.Allowances)
 local Arguments = require(Server.Arguments)
 local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
@@ -18,6 +19,8 @@ type Parts = Characters.Parts
 
 --- Seconds after which someone who was tripped gets back up.
 local TRIP_SECONDS = 2.5
+--- What the anti-cheat allows them: the fall pushes them forwards, and they may roll down something.
+local TRIP_ALLOWS: Effects.Allows = { Limits = { Speed = 40, FreeAir = true }, Tail = 5 }
 --- Seconds between the end of a flight and sitting down.
 local SIT_DELAY = 0.3
 --- Effects that resetstats ends.
@@ -139,7 +142,7 @@ local falls: { [Player]: {} } = {}
 local function trip(player: Player)
 	local fall = {}
 	falls[player] = fall
-	Effects.StartOnClient(player, "Trip")
+	Effects.StartOnClient(player, "Trip", nil, nil, TRIP_ALLOWS)
 	task.delay(TRIP_SECONDS, function()
 		if falls[player] == fall then
 			falls[player] = nil
@@ -157,10 +160,11 @@ local function applyStun(parts: Parts): () -> ()
 end
 
 --- Scales a character and moves it so that its feet stay about where they were.
-local function scaleTo(parts: Parts, scale: number)
+local function scaleTo(player: Player, parts: Parts, scale: number)
 	local growth = scale / parts.Character:GetScale()
 	-- The root of a standard character is one and a half times its own height above the ground.
 	local rise = parts.Root.Size.Y * 1.5 * (growth - 1)
+	Allowances.Moved(player, parts.Root.Position + Vector3.new(0, rise, 0), "size")
 	parts.Character:ScaleTo(scale)
 	if rise > 0 then
 		parts.Character:PivotTo(parts.Character:GetPivot() + Vector3.new(0, rise, 0))
@@ -223,6 +227,18 @@ end
 type Look = { Own: HumanoidDescription, Wanted: HumanoidDescription, Busy: boolean }
 local looks: { [Humanoid]: Look } = {}
 
+--- Tells the anti-cheat that a body changes, which moves it a little without anyone walking.
+local function noteMoved(humanoid: Humanoid)
+	local character = humanoid.Parent
+	local player = if character and character:IsA("Model")
+		then Players:GetPlayerFromCharacter(character)
+		else nil
+	local root = humanoid.RootPart
+	if player and root then
+		Allowances.Moved(player, root.Position, "avatar")
+	end
+end
+
 --- Puts another avatar on a character, or its own when none is given. The latest call wins.
 local function wear(humanoid: Humanoid, borrowed: HumanoidDescription?)
 	local look = looks[humanoid]
@@ -244,6 +260,7 @@ local function wear(humanoid: Humanoid, borrowed: HumanoidDescription?)
 			-- Avatars are built at normal size, so a scaled character shrinks for a moment.
 			local character = humanoid.Parent
 			local scale = if character and character:IsA("Model") then character:GetScale() else 1
+			noteMoved(humanoid)
 			local ok, problem = pcall(function()
 				if scale ~= 1 then
 					(character :: Model):ScaleTo(1)
@@ -253,6 +270,7 @@ local function wear(humanoid: Humanoid, borrowed: HumanoidDescription?)
 			if scale ~= 1 and (character :: Model):GetScale() == 1 then
 				(character :: Model):ScaleTo(scale)
 			end
+			noteMoved(humanoid)
 			if not ok and humanoid:IsDescendantOf(game) then
 				warn(`[Keystone] Could not change an avatar: {problem}`)
 			end
@@ -606,9 +624,9 @@ local definitions: { Registry.Definition } = {
 				end
 				Effects.Start(player, "Size", function(parts)
 					local original = parts.Character:GetScale()
-					scaleTo(parts, original * scale)
+					scaleTo(player, parts, original * scale)
 					return function()
-						scaleTo(parts, original)
+						scaleTo(player, parts, original)
 					end
 				end)
 			end)

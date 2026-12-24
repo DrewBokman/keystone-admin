@@ -3,7 +3,7 @@
 	Places toasts, moves them, and takes them away after a time that suits their length.
 
 	They grow out of what caused them and land in a stack, which makes room and closes gaps.
-	The time waits while the pointer is on one. A click, tap or swipe sends it off.
+	The time waits while the pointer is on one, and some have none. A click, tap or swipe sends it off.
 
 	They sit at the bottom right with a mouse. With touch the bottom corners hold the movement
 	controls, so there they are in the middle of the edge that has room, see Room. They never
@@ -118,6 +118,12 @@ local function createTimer(scope: Scope.Scope, seconds: number, bar: Frame, onEn
 	return timer
 end
 
+local function isOver(object: GuiObject, input: InputObject): boolean
+	local corner = Vector2.new(input.Position.X, input.Position.Y) - object.AbsolutePosition
+	local size = object.AbsoluteSize
+	return corner.X >= 0 and corner.Y >= 0 and corner.X <= size.X and corner.Y <= size.Y
+end
+
 type Place = "Bottom right" | "Bottom" | "Top"
 
 --- Aside is how far those in the middle are moved, in pixels.
@@ -147,11 +153,24 @@ local function createToast(
 		return item.Count
 	end)
 	local card: Toast.Toast
+	local actions = {}
+	for index, action in toast.Actions do
+		actions[index] = {
+			Label = action.Label,
+			OnActivated = function()
+				local latest = entry.Item:get().Actions[index] or action
+				local from = Measure.center(card.Root)
+				Toasts.Dismiss(id)
+				latest.OnActivated(from)
+			end,
+		}
+	end
 	card = Toast(scope, {
 		Kind = toast.Kind,
 		Title = toast.Title,
 		Text = toast.Text,
 		Count = count,
+		Actions = actions,
 		Props = {
 			Name = "Card",
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -204,10 +223,11 @@ local function createToast(
 	local timer = createTimer(scope, secondsFor(toast), card.Time, function()
 		Toasts.Dismiss(id)
 	end)
+	card.Time.Visible = not toast.Stays
 	--- A mouse pointer is on it, or it is being swiped. Either stops the time.
 	local over, held = false, false
 	local function resume()
-		if entry.Present:get() and not over and not held then
+		if entry.Present:get() and not toast.Stays and not over and not held then
 			timer.Resume()
 		end
 	end
@@ -228,6 +248,11 @@ local function createToast(
 		end
 		held = true
 		timer.Pause()
+		--- Its buttons take care of a press by themselves.
+		local isOnButton = false
+		for _, button in card.Buttons do
+			isOnButton = isOnButton or isOver(button, input)
+		end
 		--- Towards the edge as well when it is in the middle of one. The other way it resists.
 		local function limit(delta: Vector2): Vector2
 			if not centered then
@@ -242,7 +267,7 @@ local function createToast(
 			OnEnd = function(delta, velocity)
 				held = false
 				local way, speed = limit(delta), limit(velocity)
-				if way.Magnitude < Input.TAP_DISTANCE then
+				if way.Magnitude < Input.TAP_DISTANCE and not isOnButton then
 					Toasts.Dismiss(id)
 				elseif way.Magnitude > SWIPE_DISTANCE or speed.Magnitude > SWIPE_SPEED then
 					swiped:To(way + way.Unit * WIDTH, { Speed = 14, Bounce = 0 })
@@ -256,6 +281,9 @@ local function createToast(
 		})
 	end)
 	scope:Add(count:onChange(function()
+		if toast.Stays then
+			return
+		end
 		timer.Restart()
 		if over or held then
 			timer.Pause()

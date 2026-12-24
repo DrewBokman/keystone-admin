@@ -125,7 +125,17 @@ return function(scope, content: Frame, context)
 			end
 			-- They might have opened another script
 			if current:get() == edited then
-				current:set({ Name = chosen, Revision = (revision or 0) + 1, Saved = source })
+				if revision then
+					revision += 1
+				else
+					-- Only the server knows the first one. If this isn't what was just saved, 0 has the
+					-- next save refused instead of replacing it.
+					local saved = scripts:Read(chosen)
+					revision = if saved and Highlighter.normalize(saved.Source) == source
+						then saved.Revision
+						else 0
+				end
+				current:set({ Name = chosen, Revision = revision, Saved = source })
 			end
 			return nil
 		end

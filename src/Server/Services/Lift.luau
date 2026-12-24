@@ -109,12 +109,7 @@ local function roomAbove(parts: Parts, height: number): number
 end
 
 --- Waits until someone is back on the ground. Returns false when they never will be.
-local function awaitLanding(
-	parts: Parts,
-	start: CFrame,
-	isRunning: () -> boolean,
-	push: () -> ()
-): boolean
+local function awaitLanding(parts: Parts, start: CFrame, isRunning: () -> boolean, push: () -> ()): boolean
 	local last = parts.Root.Position
 	local resting = 0
 	while isRunning() do

@@ -81,8 +81,12 @@ also let edit the experience in Studio.
 - Everything else in that server is theirs. They can read ServerStorage and the server's console, change or delete the
   map, scripts and values such as money, delete lower ranked players and show text that Roblox hasn't filtered.
 - That can reach people above them indirectly, for example through gravity, and it can make the server lag or crash.
-- Dex can't run new code or change other servers, but your own scripts may save what was changed here.
+- Dex can't change other servers, but your own scripts may save what was changed here. It can't run new code either,
+  unless you [turn that on](docs/CODE.md).
 - Changes go into the command log, which only holds the newest entries.
+
+`;run` and `;runclient` run code that you type, for example `;run 1 + 1`. They are off until you turn them on, since they
+give full control of the live game: see [docs/CODE.md](docs/CODE.md).
 
 ## Adding commands
 

@@ -45,6 +45,7 @@ fails, the player has the role that could be proven, never a higher one.
 | `src/Server/Commands` | One file per category. Each returns a list of definitions. |
 | `src/Server/Services` | What several commands share, such as moderation, teleporting and warps. |
 | `src/Server/Dex` | The explorer, kept apart from everything else. |
+| `src/Server/Code` | Runs code that people type, when it is turned on. See [CODE.md](CODE.md). `Lumen` is what runs it. |
 | `src/Shared` | Used by both sides: the parser, autocomplete, wording, flight. |
 | `src/Client` | The interface, see [UI.md](UI.md), and `Effects`. |
 | `src/Themes` | See [THEMES.md](THEMES.md). |
@@ -55,7 +56,8 @@ fails, the player has the role that could be proven, never a higher one.
 **A command.** Add a definition to a file in `Server/Commands`; the header of `Server/Registry.luau` shows one. Leave
 `Scope` alone for anything that acts on someone. Text that others will see goes through `Filter`. Mark commands that are
 hard to undo as `Dangerous`, or as `AsksForGroups` if they are only risky for many players at once. Then add a line to
-`Tests/Commands.spec.luau` and run `lune run scripts/commands.luau`.
+`Tests/Commands.spec.luau` and run `lune run scripts/commands.luau`. `Tests/Clean.spec.luau` runs every command and what
+undoes it, which is `un<name>` unless you tell it otherwise there, and fails when anything stays behind.
 
 **Something that lasts.** Use `Effects.Start(player, name, apply)`. It is applied again after a respawn, cleaned up when
 the player leaves, and shown as the attribute `Keystone_<name>`.
@@ -67,4 +69,5 @@ is no request for a client to start one.
 **Data for the panel.** `Queries.Define(name, { Permission = ..., Read = ... })`. A query never changes anything, and its
 parameters are untrusted. Every action in the interface is a command.
 
-**Another kind of request.** Don't. A second way in would need every check above again.
+**Another kind of request.** Don't. A second way in would need every check above again. The one other kind there is, `code`,
+only takes reports from a device about code that the server sent there, and starts nothing.

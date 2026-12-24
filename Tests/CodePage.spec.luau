@@ -47,6 +47,10 @@ local function request(world, player, ...)
 	return world:invokeRemote(player, world.game.ReplicatedStorage.Keystone.Request, ...)
 end
 
+local function revisionOf(world, player, name)
+	return request(world, player, "query", { Name = "codescript", Params = { Name = name } }).Data.Script.Revision
+end
+
 local function run(world, player, line)
 	world:run(1)
 	local response = request(world, player, "run", line)
@@ -142,7 +146,7 @@ test("the editor in Dex runs, saves and refuses to overwrite", function()
 	assert(box.Text == "return 'from' .. ' the server'", box.Text)
 
 	-- Someone else is faster.
-	run(world, players.Bea, "updatescript Shared 1 return 'newer'")
+	run(world, players.Bea, `updatescript Shared {revisionOf(world, players.Bea, "Shared")} return 'newer'`)
 	box.Text = "return 5"
 	world:run(1)
 	press(world, client, "Save")
@@ -264,12 +268,13 @@ test("code is written, run and saved on the page", function()
 	local saved = request(world, players.Olive, "query", { Name = "codescript", Params = { Name = "Sum" } })
 	assert(saved.Data.Script.Source == "print('one', '<b>two</b>')\nreturn 1 + 1")
 
+	local first = saved.Data.Script.Revision
 	paste(world, client, "return 5")
 	see(client, "Changed, not saved")
 	click(world, client, "Save")
 	see(client, "Saved by Olive")
 	saved = request(world, players.Olive, "query", { Name = "codescript", Params = { Name = "Sum" } })
-	assert(saved.Data.Script.Source == "return 5" and saved.Data.Script.Revision == 2)
+	assert(saved.Data.Script.Source == "return 5" and saved.Data.Script.Revision == first + 1)
 	world:assertNoErrors({ allowWarnings = true })
 	world:shutdown()
 end)
@@ -294,7 +299,7 @@ test("someone else's newer version is pointed out and never overwritten", functi
 	openPage(world, client, players.Olive)
 	click(world, client, "Shared")
 	paste(world, client, "return 'mine'")
-	run(world, players.Bea, "updatescript Shared 1 return 'theirs'")
+	run(world, players.Bea, `updatescript Shared {revisionOf(world, players.Bea, "Shared")} return 'theirs'`)
 	click(world, client, "Save")
 	see(client, "was changed by someone else")
 	world:run(16)
@@ -438,6 +443,18 @@ test("on a phone it is a list first, and the editor stays when the keyboard is u
 	client:resize(Vector2.new(844, 390))
 	world:run(1)
 	assert(part(client, "CodeEditor").AbsoluteSize.Y > 60, part(client, "CodeEditor").AbsoluteSize.Y)
+
+	-- And the output takes its place until it is closed, or a line of it is pressed.
+	client:run(function()
+		editorBox(client):ReleaseFocus()
+	end)
+	world:run(1)
+	paste(world, client, "local x = 1\nerror('no')")
+	click(world, client, "Run")
+	see(client, "no")
+	assert(not part(client, "CodeEditor"))
+	click(world, client, "error")
+	assert(part(client, "CodeEditor").AbsoluteSize.Y > 60)
 	world:assertNoErrors({ allowWarnings = true })
 	world:shutdown()
 end)

@@ -31,6 +31,8 @@ export type Area = { Left: number, Top: number, Right: number, Bottom: number }
 
 --- Pixels between two labels.
 local GAP = 2
+--- Fewest pixels that a label moves on to get past another one.
+local STEP = 0.01
 --- Pixels a label may be away from where it should be.
 local REACH = 110
 
@@ -88,7 +90,10 @@ function Placement.solve(items: { Item }, area: Area, obstacles: { Area }): { Pl
 			if not top or not bottom then
 				return y, false
 			end
-			y = if direction < 0 then top - GAP else bottom + GAP + item.Height
+			-- Always further on. Rounding could otherwise end at the same spot again and again.
+			y = if direction < 0
+				then math.min(top - GAP, y - STEP)
+				else math.max(bottom + GAP + item.Height, y + STEP)
 			if y - item.Height < area.Top or y > area.Bottom then
 				return nil, true
 			elseif math.abs(y - start) > reach then

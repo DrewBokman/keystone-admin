@@ -765,6 +765,45 @@ test("labels move up, turn around at the top and are counted when there is no ro
 	expect(places[2].Y, 200, "a label of someone behind a card")
 end)
 
+test("a crowd of labels finds places in time, wherever it stands", function()
+	local world, _, client = start()
+	local placement = client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Overlay.Placement)
+	local area = { Left = 8, Top = 8, Right = 1272, Bottom = 712 }
+	local random = world:env().Random.new(1)
+	local reads = 0
+	for _ = 1, 40 do
+		local items = {}
+		for index = 1, 40 do
+			-- Sizes and places that rounding is hard on, most of them at the top of the screen.
+			local item = {
+				Y = random:NextNumber(0, 60),
+				Height = random:NextNumber(20, 40),
+				Width = random:NextNumber(60, 120),
+				AtEdge = index % 2 == 0,
+			}
+			items[index] = setmetatable({}, {
+				__index = function(_, key)
+					reads += 1
+					assert(reads < 2e6, "it goes on forever")
+					return if key == "X" then 640 + index else item[key]
+				end,
+			})
+		end
+		reads = 0
+		local places = placement.solve(items, area, {})
+		for index, place in places do
+			for other = 1, index - 1 do
+				local covers = not place.Hidden
+					and not places[other].Hidden
+					and place.Y - items[index].Height < places[other].Y
+					and places[other].Y - items[other].Height < place.Y
+				assert(not covers, "two labels cover each other")
+			end
+		end
+	end
+	world:assertNoErrors()
+end)
+
 ---------------------------------------------------------------------------------------- invisible staff
 
 --- Helga with Olga, who owns the experience and stands 20 studs in front of her.

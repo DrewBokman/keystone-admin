@@ -199,4 +199,32 @@ return {
 			capture(client, "keyboard")
 		end,
 	},
+	{
+		name = "code-sideways",
+		viewport = Harness.types.Vector2.new(844, 390),
+		platform = "touch",
+		run = function(Harness, capture)
+			local world, client, _, run, press = start(Harness)
+			open(world, client, run)
+			press(nil, "Count parts")
+			world:run(1)
+			capture(client, "editor")
+			toolbar(world, client, "Run")
+			capture(client, "output")
+		end,
+	},
+	{
+		name = "code-motion",
+		run = function(Harness, _, film)
+			local world, client, _, run, press = start(Harness)
+			open(world, client, run)
+			press(nil, "Count parts")
+			world:run(1)
+			client:click(find(client, "Toolbar"):FindFirstChild("Run", true))
+			film(client, "output", { seconds = 0.6 })
+			world:run(1)
+			client:click(find(client, "runs"))
+			film(client, "tab", { seconds = 0.4 })
+		end,
+	},
 }

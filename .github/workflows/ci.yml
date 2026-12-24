@@ -24,5 +24,7 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Keystone
-          path: Keystone.rbxm
+          path: |
+            Keystone.rbxm
+            Keystone-NoLumen.rbxm
           if-no-files-found: error

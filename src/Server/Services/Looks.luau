@@ -72,7 +72,7 @@ local function notice(instance: Instance, property: string, slot: Slot)
 	if typeof(current) == "Vector3" then
 		local scale = getScale(instance)
 		local growth = scale / slot.Scale
-		if growth ~= 1 and current:FuzzyEq(slot.Shown * growth, 1e-3) then
+		if growth ~= 1 and (current :: Vector3):FuzzyEq(slot.Shown * growth, 1e-3) then
 			slot.Original *= growth
 			for _, wish in slot.Wishes do
 				wish.Value *= growth

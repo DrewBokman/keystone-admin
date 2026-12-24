@@ -403,7 +403,7 @@ add({
 			Name = "revision",
 			Type = "integer",
 			Description = "The revision that your code is based on. The Code page shows it",
-			Min = 1,
+			Min = 0,
 		},
 		CODE,
 	},

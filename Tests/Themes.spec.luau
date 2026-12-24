@@ -198,8 +198,11 @@ test("the guide has examples that work and every token and component", function(
 		end
 	end
 	local listed = string.match(guide, "These can be replaced:(.-)%.%s")
-	for _, folder in { "Components", "Shell", "Apps/CommandBar", "Apps/Panel" } do
+	for _, folder in { "Components", "Shell", "Apps/CommandBar", "Apps/Panel", "Apps/Panel/Code" } do
 		for _, file in fs.readDir(`src/Client/{folder}`) do
+			if not fs.isFile(`src/Client/{folder}/{file}`) then
+				continue
+			end
 			local source = fs.readFile(`src/Client/{folder}/{file}`)
 			local name = string.match(source, 'Theme%.component%("(%w+)"')
 			assert(not name or string.find(listed, name, 1, true), `{name} is missing`)

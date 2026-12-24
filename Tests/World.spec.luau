@@ -515,6 +515,29 @@ test("fullbright only touches the caller's screen", function()
 	world:assertNoErrors()
 end)
 
+test("fullbright gives back the haze that fog took away meanwhile", function()
+	local world, game = start({
+		setup = function(world, game)
+			create(world, "Atmosphere", { Density = 0.3, Parent = game.Lighting })
+		end,
+	})
+	local admin = world:addPlayer({ Name = "Adam", UserId = ADMIN })
+	local atmosphere = Instances.record(game.Lighting.Atmosphere)
+	local view = world:clientOf(Instances.record(admin))
+	world:bootClient(admin)
+	world:run(1)
+	succeed(world, admin, "fullbright && fog 100")
+	world:run(0.2)
+	succeed(world, admin, "restorelighting")
+	world:run(0.2)
+	assert(Instances.read(atmosphere, "Density", view) == 0, "the haze is back too early")
+	succeed(world, admin, "unfullbright")
+	world:run(0.2)
+	local density = Instances.read(atmosphere, "Density", view)
+	assert(math.abs(density - 0.3) < 1e-3, `the density is {density}`)
+	world:assertNoErrors()
+end)
+
 ------------------------------------------------------------------------------------------------ tools
 
 test("tools are found, given, copied and removed", function()

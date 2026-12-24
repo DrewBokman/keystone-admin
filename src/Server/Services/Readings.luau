@@ -27,13 +27,22 @@ local USUAL_R6_SIZES: { [string]: Vector3 } = {
 local ENLARGED = 1.6
 --- Parts needed before their median says how large the whole character is.
 local ENOUGH_PARTS = 5
+--- Seconds for which the list of characters that rays pass through is used again.
+local SOLID_SECONDS = 0.05
 
 export type PartSize = { Size: Vector3, Enlarged: boolean }
 
 local Readings = {}
 
---- For rays that only hit what characters can stand on or run into.
+local solidParams: RaycastParams? = nil
+local solidSince = -math.huge
+
+--- For rays that only hit what characters can stand on or run into. Shared by everyone who asks at
+--- about the same time, so don't change it, and ask again for later rays.
 function Readings.SolidParams(): RaycastParams
+	if solidParams and os.clock() - solidSince < SOLID_SECONDS then
+		return solidParams
+	end
 	local characters: { Instance } = {}
 	for _, player in Players:GetPlayers() do
 		if player.Character then
@@ -44,6 +53,7 @@ function Readings.SolidParams(): RaycastParams
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = characters
 	params.RespectCanCollide = true
+	solidParams, solidSince = params, os.clock()
 	return params
 end
 

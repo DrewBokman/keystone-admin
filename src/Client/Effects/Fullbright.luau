@@ -39,8 +39,12 @@ return function(_params: { [string]: any }): () -> ()
 		end)
 	end
 
+	--- Commands about fog take an atmosphere out and put it back. It is held through that, and what it
+	--- shows then isn't its real density.
+	local held: { [Instance]: boolean } = {}
 	local function holdAtmosphere(instance: Instance)
-		if instance:IsA("Atmosphere") then
+		if instance:IsA("Atmosphere") and not held[instance] then
+			held[instance] = true
 			hold(instance, "Density", 0)
 		end
 	end

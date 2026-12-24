@@ -735,7 +735,7 @@ test("saved scripts are shared, kept, and run only when someone asks", function(
 	assert(#query(other, others.Olive, "code").Data.Runs == 0, "it ran by itself")
 
 	-- As whoever runs it, with its own limits.
-	local result = expect(other, others.Bea, "runscript double", 'ran\n"Bea"')
+	local result = expect(other, others.Bea, 'runscript "double jump"', 'ran\n"Bea"')
 	assert(read(other, others.Bea, result.Runs[1]).Limits.Timeout == 9)
 	expect(other, others.Bea, 'placescript "Double jump" client')
 	expect(other, others.Bea, 'renamescript "Double jump" "Jump 2"')
@@ -764,8 +764,18 @@ test("two people can't overwrite each other's changes", function()
 	-- A server that hasn't heard of a change yet is refused as well.
 	local other, others = newServer({ datastores = world.datastores })
 	other:run(1)
-	expect(world, players.Olive, `updatescript a 3 return 4`)
-	refuse(other, others.Olive, `updatescript a 3 return 5`, "changed by someone else")
+	expect(world, players.Olive, `updatescript a {mine.Revision + 2} return 4`)
+	refuse(other, others.Olive, `updatescript a {mine.Revision + 2} return 5`, "changed by someone else")
+
+	-- Neither is a new script replaced by someone who still has an older one of the same name open.
+	world:run(5)
+	expect(world, players.Bea, "delscript a")
+	expect(world, players.Bea, "savescript a return 'new'")
+	refuse(world, players.Olive, `updatescript a {mine.Revision + 3} return 6`, "changed by someone else")
+	-- And the beginning of a name doesn't stand for another script.
+	expect(world, players.Bea, "savescript abc return 1")
+	expect(world, players.Bea, "delscript a")
+	refuse(world, players.Olive, "delscript a", 'Did you mean "abc"?')
 	world:shutdown()
 	other:shutdown()
 end)
@@ -808,10 +818,11 @@ test("saved scripts have caps, and names that can be shown", function()
 	refuse(world, players.Olive, "savescript c 1", "at most 2 saved scripts")
 	refuse(world, players.Olive, "copyscript a c", "at most 2 saved scripts")
 	Scripts.MAX_TOTAL = 20
+	local revision = query(world, players.Olive, "codescript", { Name = "a" }).Data.Script.Revision
 	refuse(
 		world,
 		players.Olive,
-		`updatescript a 1 {string.rep("x", 30)}`,
+		`updatescript a {revision} {string.rep("x", 30)}`,
 		"can't be longer than 20 characters"
 	)
 	world:shutdown()
@@ -856,6 +867,23 @@ test("hostile parameters don't break the queries about code", function()
 	assert(mistake.Line == 2 and mistake.Message ~= "")
 	assert(query(world, players.Olive, "codecheck", { Source = "return 1" }).Data.Mistake == nil)
 	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
+test("docs/CODE.md names every command and preset", function()
+	local text = require("@lune/fs").readFile("docs/CODE.md")
+	local world = newServer()
+	for _, command in world:require(server(world).Registry).GetAll() do
+		if string.find(command.Permission, "^developer%.") and command.Permission ~= "developer.dex" then
+			assert(
+				string.find(text, `| \`{command.Name}[ \`]`) or string.find(text, `, \`{command.Name} `),
+				command.Name
+			)
+		end
+	end
+	for _, preset in world:require(world.game.ServerScriptService.Keystone.Shared.CodeLimits).Presets do
+		assert(string.find(text, `| \`{preset.Id}\``), preset.Id)
+	end
 	world:shutdown()
 end)
 

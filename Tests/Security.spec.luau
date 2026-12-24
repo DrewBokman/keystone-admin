@@ -7,7 +7,7 @@ local Harness = require("./Harness")
 local test = Harness.test
 
 local OWNER, ADMIN, MODERATOR, PEER, HELPER = 1, 2, 3, 4, 5
-local KINDS = { "hello", "run", "query", "dex" }
+local KINDS = { "hello", "run", "query", "dex", "code" }
 
 --- A server with someone of every rank, two of them moderators, and two ordinary players.
 local function newServer(options)

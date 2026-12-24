@@ -8,6 +8,7 @@ local Server = script.Parent.Parent
 local Effects = require(Server.Effects)
 local Format = require(Server.Format)
 local Network = require(Server.Network)
+local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Visibility = require(Server.Services.Visibility)
 
@@ -82,6 +83,24 @@ Visibility.Changed:Connect(function()
 				`{watch.Target.DisplayName} can't be viewed right now, so your camera is back on you.`,
 				"info"
 			)
+		end
+	end
+end)
+
+--- Effects that people give themselves, with the command that starts each.
+local OWN_EFFECTS: { [string]: string } =
+	{ View = "view", Freecam = "freecam", Fov = "fov", Fullbright = "fullbright" }
+
+-- Whoever loses a command loses what ends its effect too.
+Permissions.RoleChanged:Connect(function(player)
+	for effect, name in OWN_EFFECTS do
+		local command = Registry.Find(name)
+		if Effects.Has(player, effect) and command and not Permissions.Has(player, command.Permission) then
+			if effect == "View" then
+				stopView(player)
+			else
+				Effects.Stop(player, effect)
+			end
 		end
 	end
 end)

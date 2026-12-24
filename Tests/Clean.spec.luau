@@ -340,7 +340,12 @@ local function useR6(world)
 			MeshType = Enum.MeshType.Head,
 			Scale = Vector3.new(1.25, 1.25, 1.25),
 		}, parts.Head)
-		Instances.build(self, "Decal", { Name = "face", Texture = "rbxasset://textures/face.png" }, parts.Head)
+		Instances.build(
+			self,
+			"Decal",
+			{ Name = "face", Texture = "rbxasset://textures/face.png" },
+			parts.Head
+		)
 		model.props.PrimaryPart = root.proxy
 
 		local humanoid = Instances.build(self, "Humanoid", {
@@ -462,7 +467,8 @@ local function settle(world, sides, before): string?
 		for index, side in sides do
 			local difference = compare(before[index], look(world, side))
 			if difference then
-				problem = `{if side.kind == "client" then side.player.props.Name else "the server"} sees that\n        {difference}`
+				problem =
+					`{if side.kind == "client" then side.player.props.Name else "the server"} sees that\n        {difference}`
 				break
 			end
 		end
@@ -506,7 +512,10 @@ local function write_line(command): string
 		elseif arg.Type == "command" then
 			value = "kick"
 		end
-		assert(value, `{command.Name} has an argument of the type {arg.Type}, which this test has no value for`)
+		assert(
+			value,
+			`{command.Name} has an argument of the type {arg.Type}, which this test has no value for`
+		)
 		table.insert(words, value)
 	end
 	return table.concat(words, " ")
@@ -790,7 +799,8 @@ end
 for _, body in { "R15", "R6" } do
 	test(`nothing stays of someone who leaves in the middle of everything, {body}`, function()
 		local world, people, clients = start(body)
-		local catalog = world:invokeRemote(people.owner, world.game.ReplicatedStorage.Keystone.Request, "hello").Catalog
+		local catalog =
+			world:invokeRemote(people.owner, world.game.ReplicatedStorage.Keystone.Request, "hello").Catalog
 		local _, undoOf = plan(catalog)
 		for _, line in { "fog 100", "restorelighting" } do
 			run(world, people.owner, line)
@@ -807,7 +817,8 @@ for _, body in { "R15", "R6" } do
 				run(world, people.owner, (string.gsub(line, "WHO", "bob")))
 				world:run(0.05)
 				local undo = undoOf(name)
-				if undo and not string.find(line, "WHO") then
+				-- Marks wait for them to come back, until they are taken away.
+				if undo and (name == "track" or not string.find(line, "WHO")) then
 					table.insert(others, undo)
 				end
 			end
@@ -953,6 +964,9 @@ end)
 
 ---------------------------------------------------------------------------------------- a full server
 
+--- These look for the ground below someone all the time, which takes the harness long.
+local CARRIES = { launch = true, rocket = true, bounce = true, conga = true }
+
 test("everything on 40 people at once stays within limits, and ends", function()
 	local world, people = start("R15")
 	for index = 1, 37 do
@@ -964,50 +978,61 @@ test("everything on 40 people at once stays within limits, and ends", function()
 		run(world, people.owner, line)
 	end
 	world:run(5)
-	local catalog = world:invokeRemote(people.owner, world.game.ReplicatedStorage.Keystone.Request, "hello").Catalog
+	local catalog =
+		world:invokeRemote(people.owner, world.game.ReplicatedStorage.Keystone.Request, "hello").Catalog
 	local _, undoOf = plan(catalog)
 	local baseline = lookAll(world, { world.server })
 
-	local undos = {}
-	for _, line in CHAOS do
-		local name = string.match(line, "^%S+")
-		if REPLACES[name] or name == "clearfx" or name == "swap" or string.find(name, "jail") then
-			continue
-		end
-		run(world, people.owner, (string.gsub(line, "WHO", "all")))
-		local undo = undoOf(name)
-		if undo then
-			table.insert(undos, (string.gsub(undo, " bob$", " all")))
-		end
-	end
-	world:run(1)
-
-	local counts = { ParticleEmitter = 0, Light = 0, Rigs = 0, Copies = 0 }
-	for _, instance in world.game.Workspace:GetDescendants() do
-		for class in counts do
-			if class ~= "Rigs" and class ~= "Copies" and instance:IsA(class) then
-				counts[class] += 1
+	--- Gives everyone everything that a condition picks, looks at it, and takes it back.
+	local function giveAll(isWanted: (name: string) -> boolean, inspect: () -> ())
+		local undos = {}
+		for _, line in CHAOS do
+			local name = string.match(line, "^%S+")
+			if
+				REPLACES[name]
+				or name == "clearfx"
+				or name == "swap"
+				or string.find(name, "jail")
+				or not isWanted(name)
+			then
+				continue
+			end
+			run(world, people.owner, (string.gsub(line, "WHO", "all")))
+			local undo = undoOf(name)
+			if undo then
+				table.insert(undos, (string.gsub(undo, " bob$", " all")))
 			end
 		end
-		counts.Rigs += if instance.Name == "KeystoneDisco" then 1 else 0
-		counts.Copies += if instance.Name == "KeystoneCopy" then 1 else 0
+		world:run(1)
+		inspect()
+		for _, line in undos do
+			run(world, people.owner, line)
+		end
 	end
-	assert(counts.Rigs <= 6, `{counts.Rigs} sets of lights`)
-	assert(counts.Copies <= 10, `{counts.Copies} copies`)
-	-- 40 lights of the light command, and those of the disco.
-	assert(counts.Light <= 40 + 6 * 5, `{counts.Light} lights`)
 
-	local before = #world.traffic
-	world:run(5)
-	local perSecond = (#world.traffic - before) / 5
-	assert(perSecond < 40, `{perSecond} messages a second`)
-
-	for _, line in undos do
-		run(world, people.owner, line)
-	end
-	run(world, people.owner, "resetstats all && jump all")
+	giveAll(function(name)
+		return not CARRIES[name]
+	end, function()
+		local lights, rigs, copies = 0, 0, 0
+		for _, instance in world.game.Workspace:GetDescendants() do
+			lights += if instance:IsA("Light") then 1 else 0
+			rigs += if instance.Name == "KeystoneDisco" then 1 else 0
+			copies += if instance.Name == "KeystoneCopy" then 1 else 0
+		end
+		assert(rigs > 0 and rigs <= 6, `{rigs} sets of lights`)
+		assert(copies <= 10, `{copies} copies`)
+		-- Those of the light command, and those of the disco.
+		assert(lights <= 40 + 6 * 5, `{lights} lights`)
+		local before = #world.traffic
+		world:run(5)
+		local perSecond = (#world.traffic - before) / 5
+		assert(perSecond < 40, `{perSecond} messages a second`)
+	end)
+	giveAll(function(name)
+		return CARRIES[name] == true
+	end, function() end)
+	run(world, people.owner, "resetstats all && heal all && jump all")
 	world:run(8)
-	run(world, people.owner, "heal all")
 	local problem = settle(world, { world.server }, baseline)
 	assert(not problem, problem)
 	world:assertNoErrors({ allowWarnings = true })
@@ -1020,7 +1045,19 @@ test("someone who loses their role loses what they were watching with it", funct
 	world:run(5)
 	local sides = { clients[2].side }
 	local baseline = lookAll(world, sides)
-	for _, line in { "esp", "track ann", "inspect ann", "trace ann", "hitboxes", "xray", "view ann" } do
+	for _, line in
+		{
+			"esp",
+			"track ann",
+			"inspect ann",
+			"trace ann",
+			"hitboxes",
+			"xray",
+			"fov 20",
+			"fullbright",
+			"view ann",
+		}
+	do
 		local ok, message = run(world, people.bob, line)
 		assert(ok, `"{line}": {message}`)
 	end

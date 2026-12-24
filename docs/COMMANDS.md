@@ -2,7 +2,8 @@
 
 <!-- Written by scripts/commands.luau. Change the commands and run it again instead of editing this file. -->
 
-`<name>` has to be filled in and `[name]` can be left out. Players that are left out mean you.
+`<name>` has to be filled in and `[name]` can be left out. Players that are left out mean you, except
+for `;esp`, `;hitboxes` and `;conga`, which then take everyone else.
 "Asks first" means that the command bar and the panel ask for confirmation, and "for a group" that they
 only do so for words such as `all`.
 
@@ -137,11 +138,11 @@ also turn a command off, move it to another permission or give it a cooldown.
 
 | Command | What it does | Other names | Permission | Who |
 | --- | --- | --- | --- | --- |
-| `;esp [players] [style]` | Shows players through walls, with their name, health, tool and distance, or everyone else when you name nobody. Only you see it. |  | `camera.esp` | Helper |
+| `;esp [players] [style]` | Shows everyone else, or the players you name, through walls with their name, health, tool and distance. Only you see it. |  | `camera.esp` | Helper |
 | `;fov <degrees>` | Sets your field of view. The usual value is 70. |  | `camera.fov` | Helper |
 | `;freecam` | Moves the camera on its own while your character stays put. | `fc` | `camera.freecam` | Helper |
 | `;fullbright` | Lights up everything on your own screen. | `fb` | `camera.fullbright` | Helper |
-| `;hitboxes [players]` | Shows the real size of players' body parts, and which ones are enlarged, or everyone else's when you name nobody. Only you see it. |  | `camera.hitboxes` | Helper |
+| `;hitboxes [players]` | Shows the real size of everyone else's body parts, or of the players you name, and which ones are enlarged. Only you see it. |  | `camera.hitboxes` | Helper |
 | `;inspect <player>` | Shows a small card with a player's speed, height, health, ping and more, as the server sees them. |  | `camera.inspect` | Helper |
 | `;resetfov` | Puts your field of view back to what it was. | `unfov` | `camera.resetfov` | Helper |
 | `;trace <player> [seconds]` | Draws the path a player takes, to spot flying, teleporting and walking through walls. Only you see it. |  | `camera.trace` | Helper |

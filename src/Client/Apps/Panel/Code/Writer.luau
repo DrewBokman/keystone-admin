@@ -40,6 +40,9 @@ local SIDE = 3
 --- Part of the view that the output takes, and its smallest height in pixels.
 local OUTPUT_PART = 0.28
 local OUTPUT_LEAST = 120
+--- In a view this low, such as that of a phone held sideways, there is room for the code or for the
+--- output, but not for both.
+local LOW_VIEW = 320
 
 --- Finds what is wrong in the code while it is written.
 local function watchProblems(scope: Scope.Scope): State.State<{ Diagnostic }>
@@ -105,6 +108,22 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 	local isTyping = State.computed(scope, { Device.KeyboardHeight }, function(keyboard)
 		return keyboard > 0
 	end)
+	local room = State.value(Measure.size(parent).Y)
+	scope:Connect(parent:GetPropertyChangedSignal("AbsoluteSize"), function()
+		room:set(Measure.size(parent).Y)
+	end)
+	local hasOutput = State.computed(scope, { Code.Status, isTyping }, function(status, typing)
+		return status ~= "" and not typing
+	end)
+	local hasCode = State.computed(scope, { hasOutput, room }, function(output, height)
+		return not output or height >= LOW_VIEW
+	end)
+	local function closeOutput()
+		State.batch(function()
+			Code.Output:set({})
+			Code.Status:set("")
+		end)
+	end
 	local hasTop = State.computed(scope, { context.Top }, function(top)
 		return top > 0
 	end)
@@ -334,8 +353,14 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 		Props = { LayoutOrder = 6, Size = UDim2.fromScale(1, 0), Parent = column },
 	})
 	Shape.fill(scope).Parent = editor.Container
+	scope:Add(hasCode:observe(function(has)
+		editor.Container.Visible = has
+	end))
 
 	local function goTo(line: number)
+		if not hasCode:get() then
+			closeOutput()
+		end
 		editor.GoTo(line)
 	end
 
@@ -393,7 +418,9 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 		Size = State.computed(scope, { Theme.Control }, function(height)
 			return UDim2.new(1, 0, 0, height)
 		end),
-		Visible = hasTop,
+		Visible = State.computed(scope, { hasTop, hasCode }, function(top, code)
+			return top and code
+		end),
 		Parent = column,
 	}, {
 		Shape.row(scope, 2),
@@ -418,22 +445,22 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 
 	-- What came of running it.
 	Reveal(scope, {
-		Open = State.computed(scope, { Code.Status, isTyping }, function(status, typing)
-			return status ~= "" and not typing
-		end),
+		Open = hasOutput,
 		Build = function(own, content)
 			local body: Frame = New(own, "Frame", {
 				Name = "Body",
 				LayoutOrder = 2,
 				BackgroundColor3 = Theme.color("Raised"),
 				BackgroundTransparency = 0,
+				Size = State.computed(own, { room, Theme.Control }, function(height, control)
+					local part = math.max(OUTPUT_LEAST, height * OUTPUT_PART)
+					if height < LOW_VIEW then
+						-- All that the toolbar and the heading leave
+						part = height - control * 2 - 28
+					end
+					return UDim2.new(1, 0, 0, math.max(40, math.floor(part)))
+				end),
 			}, { Shape.corner(own, "Control"), Shape.stroke(own) })
-			local function resize()
-				local height = math.max(OUTPUT_LEAST, Measure.size(parent).Y * OUTPUT_PART)
-				body.Size = UDim2.new(1, 0, 0, math.floor(height))
-			end
-			own:Connect(parent:GetPropertyChangedSignal("AbsoluteSize"), resize)
-			resize()
 			Shape.column(own, 0).Parent = content
 			Shape.padding(own, 0, 0.25, 3, 0.25).Parent = content
 			New(own, "Frame", {
@@ -458,12 +485,7 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 				IconButton(own, {
 					Icon = "Close",
 					Label = "Close the output",
-					OnActivated = function()
-						State.batch(function()
-							Code.Output:set({})
-							Code.Status:set("")
-						end)
-					end,
+					OnActivated = closeOutput,
 					Props = { LayoutOrder = 3 },
 				}) :: Instance,
 			})

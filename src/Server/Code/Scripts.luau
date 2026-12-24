@@ -109,24 +109,20 @@ function Scripts.GetAll(): { Script }
 	return all
 end
 
---- Finds a script by its name or a unique beginning of it. Returns nil and the reason otherwise.
+--- Finds a script by its name, or returns nil and the reason. The beginning of a name isn't enough: with
+--- the script that was meant gone, it could stand for another one that is then run or deleted.
 function Scripts.Find(text: string): (Script?, string?)
 	local lowered = string.lower(text)
 	if saved[lowered] then
 		return saved[lowered], nil
 	end
-	local found: { Script } = {}
+	if not isLoaded then
+		return nil, "The saved scripts haven't loaded yet. Try again in a moment."
+	end
 	for _, entry in Scripts.GetAll() do
 		if lowered ~= "" and string.sub(string.lower(entry.Name), 1, #lowered) == lowered then
-			table.insert(found, entry)
+			return nil, `There is no saved script called "{text}". Did you mean "{entry.Name}"?`
 		end
-	end
-	if #found == 1 then
-		return found[1], nil
-	elseif #found > 1 then
-		return nil, `"{text}" could be {found[1].Name} or {found[2].Name}. Type more of the name.`
-	elseif not isLoaded then
-		return nil, "The saved scripts haven't loaded yet. Try again in a moment."
 	end
 	return nil, `There is no saved script called "{text}".`
 end
@@ -199,7 +195,8 @@ function Scripts.Add(author: Player, name: string, source: string, from: Script?
 			Limits = if from then from.Limits else nil,
 			By = author.UserId,
 			At = os.time(),
-			Revision = 1,
+			-- A new number, for when someone still has an older script of this name open.
+			Revision = os.time(),
 		}
 		return checkRoom(list, key, source)
 	end)

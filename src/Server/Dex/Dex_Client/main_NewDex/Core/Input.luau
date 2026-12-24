@@ -42,11 +42,23 @@ function Input.pointer(): Vector2
 	return UserInputService:GetMouseLocation() - game:GetService("GuiService"):GetGuiInset()
 end
 
+-- Ctrl, and the command key of a Mac, which has more than one name.
+local CTRL_KEYS = {
+	Enum.KeyCode.LeftControl,
+	Enum.KeyCode.RightControl,
+	Enum.KeyCode.LeftSuper,
+	Enum.KeyCode.RightSuper,
+	Enum.KeyCode.LeftMeta,
+	Enum.KeyCode.RightMeta,
+}
+
 function Input.isCtrlDown(): boolean
-	return UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
-		or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
-		or UserInputService:IsKeyDown(Enum.KeyCode.LeftMeta)
-		or UserInputService:IsKeyDown(Enum.KeyCode.RightMeta)
+	for _, key in CTRL_KEYS do
+		if UserInputService:IsKeyDown(key) then
+			return true
+		end
+	end
+	return false
 end
 
 function Input.isShiftDown(): boolean

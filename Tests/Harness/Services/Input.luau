@@ -256,6 +256,99 @@ local function editText(side, record, text, cursor)
 	end)
 end
 
+--- Every place the caret can stand at in a text box, with x and y on the screen. See Layout.caretStops.
+local function caretStops(world, side, record)
+	return Context.with(side, function()
+		world:ensureLayout(record)
+		local corner, size = Instances.get(record, "AbsolutePosition"), Instances.get(record, "AbsoluteSize")
+		local font = read(record, "FontFace")
+		local wrapped, textSize = read(record, "TextWrapped"), read(record, "TextSize")
+		local spec = {
+			text = read(record, "Text"),
+			family = font.Family,
+			weight = font.Weight.Value,
+			style = font.Style.Name,
+			size = textSize,
+			lineHeight = read(record, "LineHeight"),
+			boxWidth = size.X,
+			wrapWidth = if wrapped then size.X else nil,
+		}
+		local stops = Layout.caretStops(spec, read(record, "TextXAlignment").Name)
+		local last = stops[#stops]
+		local vertical = read(record, "TextYAlignment").Name
+		local part = if vertical == "Center" then 0.5 elseif vertical == "Bottom" then 1 else 0
+		local top = corner.Y + (size.Y - (last.y + last.height)) * part
+		local moved = {}
+		for index, stop in stops do
+			moved[index] = {
+				position = stop.position,
+				line = stop.line,
+				x = corner.X + stop.x,
+				y = top + stop.y,
+				height = stop.height,
+			}
+		end
+		return moved
+	end)
+end
+
+--- The place nearest to a point: on the line at its height, or the first or last one.
+local function nearestStop(stops, point)
+	local line = 1
+	for _, stop in stops do
+		if stop.y <= point.Y then
+			line = stop.line
+		end
+	end
+	local nearest
+	for _, stop in stops do
+		if
+			stop.line == line and (not nearest or math.abs(stop.x - point.X) < math.abs(nearest.x - point.X))
+		then
+			nearest = stop
+		end
+	end
+	return nearest
+end
+
+--- Puts the caret of the focused box somewhere. From is where a selection starts, or nil for none.
+local function moveCaret(side, record, position, from)
+	Context.with(side, function()
+		store(record, "SelectionStart", if from and from ~= position then from else -1)
+		store(record, "CursorPosition", position)
+	end)
+end
+
+--- Where the character at a byte of a text box begins on the screen, as { Position, Height }, whether the text
+--- is hidden or not.
+function World:caretPlace(side, record, position)
+	for _, stop in caretStops(self, side, record) do
+		if stop.position == position then
+			return { Position = Vector2.new(stop.x, stop.y), Height = stop.height }
+		end
+	end
+	return throw(`no character of the text begins at byte {position}`)
+end
+
+--- Where Roblox itself draws the caret of a box: { Position, Height, HasSelection }, or nil when it draws none.
+--- It draws the caret and the selection with the text, so neither shows for text that is hidden.
+function World:drawnCaret(side, record)
+	if inputOf(side).focus ~= record then
+		return nil
+	end
+	local transparency, cursor, selection = Context.with(side, function()
+		return read(record, "TextTransparency"),
+			read(record, "CursorPosition"),
+			read(record, "SelectionStart")
+	end)
+	if transparency >= 1 or cursor < 1 then
+		return nil
+	end
+	local place = self:caretPlace(side, record, cursor)
+	place.HasSelection = selection > 0 and selection ~= cursor
+	return place
+end
+
 --- Tells scripts that the on-screen keyboard of a touch device came up or went away.
 local function noteKeyboard(world, side, visible)
 	if side.platform == "touch" then
@@ -293,7 +386,8 @@ local function release(world, side, submitted, object)
 	fire(service(world, "UserInputService"), "TextBoxFocusReleased", side, record.proxy)
 end
 
-local function capture(world, side, record)
+--- Focuses a box. The caret goes to a point on the screen, or to the end without one.
+local function capture(world, side, record, point)
 	local input = inputOf(side)
 	if input.focus == record then
 		return
@@ -308,6 +402,9 @@ local function capture(world, side, record)
 		end
 		store(record, "CursorPosition", #read(record, "Text") + 1)
 	end)
+	if point then
+		moveCaret(side, record, nearestStop(caretStops(world, side, record), point).position)
+	end
 	noteKeyboard(world, side, true)
 	fire(record, "Focused", side)
 	fire(service(world, "UserInputService"), "TextBoxFocused", side, record.proxy)
@@ -431,8 +528,41 @@ local function editKey(world, side, keyCode, object)
 	local text = read(record, "Text", side)
 	local cursor = read(record, "CursorPosition", side)
 	local selection = read(record, "SelectionStart", side)
-	local control = isDown(side, "LeftControl", "RightControl", "LeftMeta", "RightMeta")
+	local control =
+		isDown(side, "LeftControl", "RightControl", "LeftMeta", "RightMeta", "LeftSuper", "RightSuper")
 	local name = keyCode.Name
+	--- Moves the caret, and with Shift the end of the selection.
+	local function move(position)
+		local from = if isDown(side, "LeftShift", "RightShift")
+			then (if selection > 0 then selection else cursor)
+			else nil
+		moveCaret(side, record, position, from)
+	end
+	--- Moves to the line some lines below, or to the start or end of the text when there is none.
+	local function moveLines(by)
+		local stops = caretStops(world, side, record)
+		local current
+		for _, stop in stops do
+			if stop.position == cursor then
+				current = stop
+			end
+		end
+		local line = current.line + by
+		if line < 1 then
+			move(1)
+		elseif line > stops[#stops].line then
+			move(#text + 1)
+		else
+			local nearest
+			for _, stop in stops do
+				local isNearer = not nearest or math.abs(stop.x - current.x) < math.abs(nearest.x - current.x)
+				if stop.line == line and isNearer then
+					nearest = stop
+				end
+			end
+			move(nearest.position)
+		end
+	end
 	if name == "Return" or name == "KeypadEnter" then
 		if read(record, "MultiLine", side) then
 			world:insertText(side, "\n")
@@ -454,13 +584,18 @@ local function editKey(world, side, keyCode, object)
 			editText(side, record, text:sub(1, cursor - 1) .. text:sub(after), cursor)
 		end
 	elseif name == "Left" then
-		editText(side, record, text, math.max(1, cursor - 1))
+		move(if cursor > 1 then utf8.offset(text, -1, cursor) or cursor - 1 else 1)
 	elseif name == "Right" then
-		editText(side, record, text, math.min(#text + 1, cursor + 1))
+		move(if cursor <= #text then utf8.offset(text, 2, cursor) or #text + 1 else cursor)
+	elseif name == "Up" or name == "Down" then
+		if read(record, "MultiLine", side) then
+			moveLines(if name == "Up" then -1 else 1)
+		end
 	elseif name == "Home" then
-		editText(side, record, text, 1)
+		local before = string.match(string.sub(text, 1, cursor - 1), "[^\n]*$")
+		move(cursor - #before)
 	elseif name == "End" then
-		editText(side, record, text, #text + 1)
+		move(cursor + #string.match(text, "^[^\n]*", cursor))
 	elseif control and name == "A" then
 		Context.with(side, function()
 			store(record, "SelectionStart", 1)
@@ -526,6 +661,14 @@ function World:inputKeyDown(side, keyCode, processed)
 			self:flush()
 		end
 	end
+end
+
+--- What a key that is held down does again and again to the focused text box. Scripts get no event for it.
+function World:inputKeyRepeat(side, keyCode)
+	local input = inputOf(side)
+	assert(input.focus and input.keys[keyCode], "inputKeyRepeat: the key isn't held in a text box")
+	editKey(self, side, keyCode, input.keys[keyCode])
+	self:flush()
 end
 
 --- A gamepad's A button presses what GuiService.SelectedObject points at.
@@ -655,6 +798,11 @@ function World:inputMove(side, point)
 		fire(record, "InputChanged", side, object.proxy)
 	end
 	input.hovered = over
+	local selecting = input.selecting
+	if selecting and input.focus == selecting.record then
+		local stop = nearestStop(caretStops(self, side, selecting.record), point)
+		moveCaret(side, selecting.record, stop.position, selecting.from)
+	end
 	local _, sunk = receivers(self, side)
 	fire(service(self, "UserInputService"), "InputChanged", side, object.proxy, sunk)
 	if input.mouseObject then
@@ -693,7 +841,14 @@ function World:inputPress(side, which)
 			setGuiState(target, Enum.GuiState.Press)
 			fire(target, `{prefix}Down`, side, input.mouse.X, input.mouse.Y)
 		elseif isTextBox(target) and which ~= "Right" then
-			capture(self, side, target)
+			if input.focus == target then
+				moveCaret(side, target, nearestStop(caretStops(self, side, target), input.mouse).position)
+			else
+				capture(self, side, target, input.mouse)
+			end
+			if which == "Left" and input.focus == target then
+				input.selecting = { record = target, from = read(target, "CursorPosition", side) }
+			end
 		end
 	end
 	if not sunk then
@@ -719,6 +874,7 @@ function World:inputRelease(side, which)
 		return
 	end
 	input.buttons[kind] = nil
+	input.selecting = nil
 	object = mouseInput(self, side, kind, InputState.End)
 	local list, sunk = receivers(self, side)
 	for _, record in list do

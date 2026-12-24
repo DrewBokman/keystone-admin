@@ -2,6 +2,7 @@
 -- Settings reset when Dex is closed
 
 local Checkbox = require(script.Parent.Parent.Components.Checkbox)
+local Corner = require(script.Parent.Parent.Components.Corner)
 local Label = require(script.Parent.Parent.Components.Label)
 local Motion = require(script.Parent.Parent.Theme.Motion)
 local New = require(script.Parent.Parent.Core.New)
@@ -35,11 +36,62 @@ local DEFINITIONS = {
 			{ Name = "MaxAttributes", Text = "Attributes shown", Type = "number", Min = 1, Max = 500 },
 		},
 	},
+	{
+		Category = "ScriptEditor",
+		Title = "Script editor",
+		Extension = "CodeExecution",
+		Settings = {
+			{
+				Name = "SuggestWhileTyping",
+				Text = "Suggest while typing",
+				Tip = "Shows suggestions as you type. Off, press Ctrl+Space for them.",
+				Type = "boolean",
+			},
+			{
+				Name = "InlineSuggestions",
+				Text = "Show the suggestion after the caret",
+				Tip = "Shows the rest of the chosen suggestion faded after the caret. Tab fills it in.",
+				Type = "boolean",
+			},
+			{
+				Name = "AutoEnd",
+				Text = "Add end after blocks",
+				Tip = "Enter after a line that starts a block, such as if, for or function, adds its end.",
+				Type = "boolean",
+			},
+			{
+				Name = "AutoCloseBrackets",
+				Text = "Close brackets",
+				Tip = "Typing an opening bracket adds the closing one.",
+				Type = "boolean",
+			},
+			{
+				Name = "AutoCloseQuotes",
+				Text = "Close quotes",
+				Tip = "Typing a quote adds the closing one.",
+				Type = "boolean",
+			},
+			{
+				Name = "IndentGuides",
+				Text = "Show indent guides",
+				Tip = "Draws a faint line at each level of indentation.",
+				Type = "boolean",
+			},
+		},
+	},
 }
 
 local ROW_HEIGHT = 32
+-- Pixels for the control on the right of a row
+local FIELD = 140
+local CHECKBOX = 28
+-- Seconds the pointer rests on a setting before its explanation shows, and pixels between the two
+local TIP_DELAY = 0.4
+local TIP_GAP = 4
 
---- context: Settings, Opened (State) and OnChanged(category, name)
+--- context: Settings, Opened (State), OnChanged(category, name) and Extensions, the folder with the extensions that
+--- this copy of Dex has. The settings of one that it lacks are left out. Resting the pointer on a setting with a Tip
+--- shows that.
 return function(scope, content: Frame, context)
 	local list = New(scope, "ScrollingFrame", {
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -55,6 +107,68 @@ return function(scope, content: Frame, context)
 			PaddingRight = UDim.new(0, 14),
 		}),
 	})
+	local tipText = Label(scope, {
+		Name = "TipText",
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.fromScale(1, 0),
+		TextSize = Theme.Text.Small,
+		TextTruncate = Enum.TextTruncate.None,
+		TextWrapped = true,
+	})
+	local tip = New(scope, "Frame", {
+		Name = "Tip",
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Theme.color("SurfaceRaised"),
+		BackgroundTransparency = 0,
+		Visible = false,
+		ZIndex = 10,
+		Parent = content,
+	}, {
+		New(scope, "UIPadding", {
+			PaddingBottom = UDim.new(0, 6),
+			PaddingLeft = UDim.new(0, 8),
+			PaddingRight = UDim.new(0, 8),
+			PaddingTop = UDim.new(0, 6),
+		}),
+		tipText,
+	})
+	Corner(scope, tip, "Small", "Border")
+	-- The row whose explanation shows, or will once the pointer has rested on it
+	local tipFor: GuiObject? = nil
+	local function hideTip()
+		tipFor = nil
+		tip.Visible = false
+	end
+	local function explain(frame: GuiObject, text: string)
+		scope:Connect(frame.MouseEnter, function()
+			tipFor = frame
+			task.delay(TIP_DELAY, function()
+				if tipFor ~= frame or scope:IsDestroyed() then
+					return
+				end
+				tipText.Text = text
+				local place, height = frame.AbsolutePosition - content.AbsolutePosition, frame.AbsoluteSize.Y
+				tip.Position = UDim2.fromOffset(place.X, place.Y + height + TIP_GAP)
+				tip.Size = UDim2.fromOffset(frame.AbsoluteSize.X, 0)
+				tip.Visible = true
+				-- Above the setting where it doesn't fit below, which is known once it has its size
+				task.defer(function()
+					local bottom = place.Y + height + TIP_GAP + tip.AbsoluteSize.Y
+					if tipFor == frame and bottom > content.AbsoluteSize.Y then
+						tip.Position = UDim2.fromOffset(place.X, place.Y - TIP_GAP - tip.AbsoluteSize.Y)
+					end
+				end)
+			end)
+		end)
+		scope:Connect(frame.MouseLeave, function()
+			if tipFor == frame then
+				hideTip()
+			end
+		end)
+	end
+	-- Scrolling moves the setting away from its explanation
+	scope:Connect(list:GetPropertyChangedSignal("CanvasPosition"), hideTip)
+
 	local order = 0
 	local function row(height)
 		order += 1
@@ -70,9 +184,10 @@ return function(scope, content: Frame, context)
 			Parent = row(36),
 		})
 	end
-	local function setting(text)
+	--- room is what the control on the right needs.
+	local function setting(text, room: number)
 		local frame = row(ROW_HEIGHT)
-		Label(scope, { Size = UDim2.new(1, -140, 1, 0), Text = text, Parent = frame })
+		Label(scope, { Size = UDim2.new(1, -room, 1, 0), Text = text, Parent = frame })
 		return frame
 	end
 	local function checkbox(frame, value, onToggled)
@@ -94,18 +209,24 @@ return function(scope, content: Frame, context)
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.fromScale(1, 0.5),
 			Size = UDim2.fromOffset(130, 26),
-			Parent = setting("Theme"),
+			Parent = setting("Theme", FIELD),
 		},
 	})
-	checkbox(setting("Animations"), Motion.Enabled, function(enabled)
+	checkbox(setting("Animations", CHECKBOX), Motion.Enabled, function(enabled)
 		Motion.Enabled:set(enabled)
 	end)
 
 	for _, section in DEFINITIONS do
 		local values = context.Settings[section.Category]
-		heading(section.Category)
+		if section.Extension and not context.Extensions:FindFirstChild(section.Extension) then
+			continue
+		end
+		heading(section.Title or section.Category)
 		for _, definition in section.Settings do
-			local frame = setting(definition.Text)
+			local frame = setting(definition.Text, if definition.Type == "boolean" then CHECKBOX else FIELD)
+			if definition.Tip then
+				explain(frame, definition.Tip)
+			end
 			local function change(value)
 				values[definition.Name] = value
 				context.OnChanged(section.Category, definition.Name)

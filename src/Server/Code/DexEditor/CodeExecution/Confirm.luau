@@ -1,19 +1,24 @@
 --!nonstrict
 local Dex = script:FindFirstAncestor("main_NewDex") :: any
+local Shared = (game:GetService("ReplicatedStorage") :: any).Keystone.Shared
 
 local Dialog = require(Dex.Components.Dialog)
+local Text = require(Shared.CodeEditor.Text)
 
---- Only asks the first time
+local WARNING = "Only run code that you understand and trust. It can damage your game or account."
+
+--- Asks before code runs, showing it line by line as it will run. Only asks the first time.
 return function(scope, context, source: string, where: string, onConfirmed: () -> ())
 	local executor = context.Executor
 	if executor.Confirmed then
 		onConfirmed()
 		return
 	end
+	local shown, lines = Text.preview(source)
 	Dialog(scope, context.Overlay, {
 		Title = `Run code on the {string.lower(where)}?`,
-		Message = "Only run code that you understand and trust. It can damage your game or account.",
-		Code = (string.gsub(source, "%s%s%s%s%s+", "    ")), -- Don't let spaces hide code
+		Message = if lines > 1 then `{WARNING} This code has {lines} lines.` else WARNING,
+		Code = shown,
 		SubmitText = "Run",
 		OnSubmit = function()
 			executor.Confirmed = true

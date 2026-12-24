@@ -610,6 +610,35 @@ function Layout.measureText(
 	return Vector2.new(width, height)
 end
 
+--- A place a caret can stand at: before the byte `position`, on a line, in the units of the spec.
+export type CaretStop = { position: number, line: number, x: number, y: number, height: number }
+
+--- Every place a caret can stand at in this text, in order: before each character and at the end. For text
+--- without rich text. xAlignment is "Left", "Center" or "Right".
+function Layout.caretStops(spec: TextSpec, xAlignment: string?): { CaretStop }
+	local glyphs = shape(spec, spec.size)
+	local lines = breakLines(glyphs, spec.wrapWidth or INF)
+	local part = if xAlignment == "Center" then 0.5 elseif xAlignment == "Right" then 1 else 0
+	local stops: { CaretStop } = {}
+	local position, y = 1, 0
+	for index, line in lines do
+		local following = lines[index + 1]
+		local height = lineSize(glyphs, line, spec.size) * (spec.lineHeight or 1)
+		local width = if line.last >= line.first
+			then glyphs.sums[line.last + 1] - glyphs.sums[line.first]
+			else 0
+		local left = if spec.boxWidth then (spec.boxWidth - width) * part else 0
+		-- Up to the line break or the spaces that wrapping leaves out, or up to the end of the text.
+		for at = line.first, if following then following.first - 1 else glyphs.count + 1 do
+			local x = math.min((glyphs.sums[at] or 0) - glyphs.sums[line.first], width)
+			table.insert(stops, { position = position, line = index, x = left + x, y = y, height = height })
+			position += #(glyphs.chars[at] or "")
+		end
+		y += height
+	end
+	return stops
+end
+
 -- Node tree -----------------------------------------------------------------------------------------------------
 
 type Dim = { s: number, o: number }

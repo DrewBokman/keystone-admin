@@ -334,13 +334,13 @@ local function newResolver(tokens, info, cursor, provider)
 	return setmetatable({ Tokens = tokens, Info = info, Cursor = cursor, Provider = provider }, Resolver)
 end
 
--- Finds the declaration visible at the cursor
+-- Finds the declaration visible at the cursor. A local isn't visible in its own value.
 function Resolver:Declaration(name)
 	local found = nil
 	for _, declaration in self.Info.Declarations do
 		if
 			declaration.Name == name
-			and declaration.Start < self.Cursor
+			and (declaration.Visible or declaration.Start) < self.Cursor
 			and (declaration.ScopeFinish == nil or self.Cursor <= declaration.ScopeFinish)
 		then
 			found = declaration
@@ -508,23 +508,25 @@ function Resolver:Steps(steps, depth)
 	return value
 end
 
-function Resolver:Members(value)
+local function membersOf(value, provider)
 	if value.Kind == "Library" then
 		return Globals.Libraries[value.Name] or {}
 	elseif value.Kind == "Type" then
 		return Globals.Types[value.Name] or {}
 	elseif value.Kind == "Array" then
 		return {}
-	elseif self.Provider.Members then
-		return self.Provider.Members(value) or {}
+	elseif provider.Members then
+		return provider.Members(value) or {}
 	end
 	return {}
 end
 
--- Lower is better, nil is no match
+-- Lower is better, nil is no match. What's typed exactly comes first.
 local function score(label: string, typed: string): number?
 	if typed == "" then
 		return 3
+	elseif label == typed then
+		return -1
 	elseif string.sub(label, 1, #typed) == typed then
 		return 0
 	end
@@ -546,6 +548,26 @@ local function score(label: string, typed: string): number?
 	return 4
 end
 
+-- Suggestions picked lately, by label: when one was picked, counted in picks. They come first among
+-- suggestions that match as well, so a name used a lot is at hand.
+local recent = {}
+local picks = 0
+local MAX_RECENT = 300
+
+--- Notes that a suggestion was picked
+function Completion.remember(label: string)
+	picks += 1
+	recent[label] = picks
+	-- Forget the oldest once there are too many
+	if picks % MAX_RECENT == 0 then
+		for name, pick in recent do
+			if pick <= picks - MAX_RECENT then
+				recent[name] = nil
+			end
+		end
+	end
+end
+
 local function rank(candidates, typed)
 	local seen, ranked = {}, {}
 	for _, item in candidates do
@@ -561,6 +583,10 @@ local function rank(candidates, typed)
 	table.sort(ranked, function(a, b)
 		if a.Score ~= b.Score then
 			return a.Score < b.Score
+		end
+		local pickA, pickB = recent[a.Label] or 0, recent[b.Label] or 0
+		if pickA ~= pickB then
+			return pickA > pickB
 		end
 		local orderA, orderB = KIND_ORDER[a.Kind] or 5, KIND_ORDER[b.Kind] or 5
 		if orderA ~= orderB then
@@ -578,16 +604,37 @@ local function rank(candidates, typed)
 end
 
 --[[
+	Returns the suggestions for a typed word, or nil if the word is already the best one.
+	Then Enter ends the line or runs the code instead of picking the same word again.
+]]
+local function suggestions(items, typed: string, from: number, explicit: boolean?)
+	local best = items[1]
+	if best and best.Label == typed and not best.Insert and (not explicit or #items == 1) then
+		return nil
+	end
+	return { Items = items, From = from }
+end
+
+--- What was read of the code before the last word that suggestions were asked for: it is the same for every
+--- letter of that word, and reading long code takes a while.
+local lastRead = { Before = nil, Tokens = nil, Info = nil }
+--- Words that change how the code before them is read.
+local CHANGING = { type = true, export = true, continue = true }
+
+--[[
 	Returns { Items, From }, or nil if there's nothing to suggest
-	Explicit suggests even if nothing is typed yet
+	options.Explicit suggests even if nothing is typed yet, or if the typed word is already a suggestion
+	options.Info is what Linter.lint returned for the code, if it's already known
+	options.Globals are more names of globals, such as the ones the code assigns after the cursor
 ]]
 function Completion.complete(
 	source: string,
 	cursor: number,
 	provider,
-	options: { Explicit: boolean?, Info: any? }?
+	options: { Explicit: boolean?, Info: any?, Globals: { [string]: any }? }?
 )
 	provider = provider or {}
+	local explicit = options and options.Explicit
 	local before = string.sub(source, 1, cursor - 1)
 	local typed = string.match(before, "[%w_]*$")
 	local from = cursor - #typed
@@ -595,19 +642,32 @@ function Completion.complete(
 		return nil
 	end
 
-	local all = Lexer.tokenize(before)
+	local head = string.sub(before, 1, from - 1)
+	local isPlain = typed ~= "" and not Lexer.Keywords[typed] and not CHANGING[typed]
+	local isRead = isPlain and lastRead.Before == head
+	local all = if isRead then {} else Lexer.tokenize(before)
 	local last = all[#all]
-	local tokens = {}
+	--- Without comments, and without the typed word further down.
+	local tokens = if isRead then lastRead.Tokens else {}
 	for _, token in all do
 		if token.Kind ~= "Comment" then
 			table.insert(tokens, token)
 		end
 	end
-	local info = options and options.Info or select(2, Linter.lint(source))
-	local resolver = newResolver(tokens, info, cursor, provider)
+	-- Only the code before the cursor matters for what's visible there, and its tokens are already known
+	local info = options and options.Info or if isRead then lastRead.Info else nil
+	local function resolve(steps)
+		info = info or select(2, Linter.lint(before, { Tokens = all }))
+		return newResolver(tokens, info, cursor, provider):Steps(steps)
+	end
 
-	-- Nothing in comments, only method strings in strings
-	if last and last.Kind == "Comment" and (last.Unfinished or not string.find(last.Text, "^%-%-%[")) then
+	-- Nothing in comments, only method strings in strings. A line comment ends at its line break.
+	local isLongComment = last and string.find(last.Text, "^%-%-%[=*%[") ~= nil
+	if
+		last
+		and last.Kind == "Comment"
+		and (last.Unfinished or (not isLongComment and last.Finish == #before))
+	then
 		return nil
 	elseif last and last.Kind == "String" and last.Unfinished and last.Finish == #before then
 		local quote = string.sub(last.Text, 1, 1)
@@ -623,13 +683,13 @@ function Completion.complete(
 			if separator.Text == ":" or separator.Text == "." then
 				local start = chainStart(tokens, count - 4)
 				local steps = start and readChain(tokens, start, count - 4)
-				owner = steps and resolver:Steps(steps)
+				owner = steps and resolve(steps)
 				method = name.Text
 			end
 		elseif open and open.Text == "[" then
 			local start = chainStart(tokens, count - 2)
 			local steps = start and readChain(tokens, start, count - 2)
-			owner = steps and resolver:Steps(steps)
+			owner = steps and resolve(steps)
 			method = "["
 		end
 		local strings = owner and provider.Strings(owner, method)
@@ -644,8 +704,18 @@ function Completion.complete(
 		return { Items = rank(candidates, partial), From = last.Start + 1 }
 	end
 
-	if typed ~= "" then
+	if typed ~= "" and not isRead then
 		table.remove(tokens)
+	end
+	info = info or select(2, Linter.lint(before, { Tokens = all }))
+	if isPlain and not isRead and not (options and options.Info) then
+		-- What is visible up to the end still is when the word gets longer
+		for _, declaration in info.Declarations do
+			if declaration.ScopeFinish and declaration.ScopeFinish >= cursor then
+				declaration.ScopeFinish = nil
+			end
+		end
+		lastRead = { Before = head, Tokens = tokens, Info = info }
 	end
 	local previous = tokens[#tokens]
 
@@ -655,13 +725,13 @@ function Completion.complete(
 		if start then
 			steps, after = readChain(tokens, start, #tokens - 1)
 		end
-		local value = steps and after == #tokens and resolver:Steps(steps)
+		local value = steps and after == #tokens and resolve(steps)
 		if not value then
 			return nil
 		end
 		local methodsOnly = previous.Text == ":"
 		local candidates = {}
-		for _, member in resolver:Members(value) do
+		for _, member in membersOf(value, provider) do
 			local callable = member.Kind == "Function" or member.Kind == "Method"
 			if callable or not methodsOnly then
 				local item = { Label = member.Name, Kind = member.Kind, Detail = member.Detail }
@@ -676,10 +746,10 @@ function Completion.complete(
 				table.insert(candidates, item)
 			end
 		end
-		return { Items = rank(candidates, typed), From = from }
+		return suggestions(rank(candidates, typed), typed, from, explicit)
 	end
 
-	if typed == "" and not (options and options.Explicit) then
+	if (typed == "" and not explicit) or Globals.Missing[typed] then
 		return nil
 	elseif
 		previous and (previous.Text == "local" or previous.Text == "function" or previous.Text == "for")
@@ -693,13 +763,18 @@ function Completion.complete(
 	local declarations = info.Declarations
 	for index = #declarations, 1, -1 do
 		local declaration = declarations[index]
-		local visible = declaration.Start < from
-			and (declaration.ScopeFinish == nil or cursor <= declaration.ScopeFinish)
+		-- The typed word may itself be what ends the statement that declares a local
+		local visible = (
+			if declaration.Visible then declaration.Visible <= from else declaration.Start < from
+		) and (declaration.ScopeFinish == nil or cursor <= declaration.ScopeFinish)
 		if visible then
 			table.insert(candidates, { Label = declaration.Name, Kind = declaration.Kind, Detail = "local" })
 		end
 	end
 	for name in info.Globals do
+		table.insert(candidates, { Label = name, Kind = "Global", Detail = "global" })
+	end
+	for name in options and options.Globals or {} do
 		table.insert(candidates, { Label = name, Kind = "Global", Detail = "global" })
 	end
 	for name, kind in Globals.Values do
@@ -711,12 +786,7 @@ function Completion.complete(
 	for word in Lexer.Keywords do
 		table.insert(candidates, { Label = word, Kind = "Keyword" })
 	end
-	local items = rank(candidates, typed)
-	-- Already fully typed
-	if #items == 1 and items[1].Label == typed then
-		return nil
-	end
-	return { Items = items, From = from }
+	return suggestions(rank(candidates, typed), typed, from, explicit)
 end
 
 return Completion

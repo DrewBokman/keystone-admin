@@ -7,32 +7,25 @@ local Choices = require(Client.Components.Choices)
 local Code = require(Client.Stores.Code)
 local CodeEditor = require(Client.Parent.Shared.CodeEditor)
 local CodeLimits = require(Client.Parent.Shared.CodeLimits)
+local Completion = require(Client.Parent.Shared.Luau.Completion)
 local Context = require(script.Parent.Parent.Context)
 local Device = require(Client.Core.Device)
 local IconButton = require(Client.Components.IconButton)
-local Interaction = require(Client.Components.Interaction)
 local Kit = require(script.Parent.Kit)
 local Label = require(Client.Components.Label)
 local Measure = require(Client.Core.Measure)
 local New = require(Client.Core.New)
 local Output = require(script.Parent.Output)
 local PlayerPicker = require(script.Parent.Players)
+local Problems = require(script.Parent.Problems)
 local Reveal = require(Client.Components.Reveal)
 local Scope = require(Client.Core.Scope)
-local Session = require(Client.Stores.Session)
 local Shape = require(Client.Components.Shape)
 local State = require(Client.Core.State)
 local TextField = require(Client.Components.TextField)
 local Theme = require(Client.Theme)
-local Words = require(script.Parent.Parent.Words)
 
-type Diagnostic = {
-	Severity: "Error" | "Warning" | "Info",
-	Message: string,
-	Line: number,
-	Column: number,
-	FromCompiler: boolean?,
-}
+type Diagnostic = Problems.Diagnostic
 
 --- Seconds without another key press before the code is looked at: here, and by the server.
 local LINT_DELAY = 0.2
@@ -46,8 +39,11 @@ local OUTPUT_LEAST = 120
 --- output, but not for both.
 local LOW_VIEW = 320
 
---- Finds what is wrong in the code while it is written.
-local function watchProblems(scope: Scope.Scope): State.State<{ Diagnostic }>
+--- Finds what is wrong in the code while it is written. onGlobals hears which globals it assigns.
+local function watchProblems(
+	scope: Scope.Scope,
+	onGlobals: (globals: { [string]: any }) -> ()
+): State.State<{ Diagnostic }>
 	local assistant = Code.Assistant()
 	local linted = State.value({} :: { Diagnostic })
 	local compiled = State.value(nil :: Diagnostic?)
@@ -56,7 +52,9 @@ local function watchProblems(scope: Scope.Scope): State.State<{ Diagnostic }>
 		waiting:Clear()
 		compiled:set(nil)
 		waiting:Delay(LINT_DELAY, function()
-			linted:set((assistant:Lint(source)))
+			local found, info = assistant:Lint(source)
+			linted:set(found)
+			onGlobals(info.Globals)
 		end)
 		waiting:Delay(CHECK_DELAY, function()
 			-- Asking yields, and by then this wait may be over.
@@ -80,38 +78,6 @@ local function watchProblems(scope: Scope.Scope): State.State<{ Diagnostic }>
 		end
 		return all
 	end)
-end
-
---- The first error, or else the first warning.
-local function worst(problems: { Diagnostic }): Diagnostic?
-	local found: Diagnostic? = nil
-	for _, problem in problems do
-		if problem.Severity == "Error" then
-			return problem
-		elseif not found and problem.Severity == "Warning" then
-			found = problem
-		end
-	end
-	return found
-end
-
---- Characters that code can have. The server says that, and refuses more.
-local function maxLength(): number
-	return Session.Catalog:get().Interface.MaxCodeLength or math.huge
-end
-
-local function isTooLong(length: number): boolean
-	return length > maxLength()
-end
-
---- What limits are called in one or two words.
-local function nameOf(limits: CodeLimits.Limits?): string
-	local current, maximum = Code.GetLimits(limits)
-	if not current or not maximum then
-		return "Limits"
-	end
-	local preset = CodeLimits.PresetOf(current, maximum)
-	return `Limits: {if preset then preset.Label else "your own"}`
 end
 
 return function(scope: Scope.Scope, context: Context.Context, parent: Frame, naming: State.State<boolean>)
@@ -350,16 +316,26 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 	New(scope, "Frame", { LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 8), Parent = column })
 
 	-- The code.
-	local problems = watchProblems(scope)
+	-- What the code assigns further down is suggested too.
+	local globals: { [string]: any } = {}
+	local problems = watchProblems(scope, function(found)
+		globals = found
+	end)
+	local settings = table.clone(Code.Editing:get())
 	local caret = State.value("Line 1")
-	local editor: any = CodeEditor(scope, Kit.new(context.Layer), {
+	local editor: any = (CodeEditor :: any)(scope, Kit.new(context.Layer), {
 		Text = Code.Text,
+		Document = Code.Document,
 		Diagnostics = problems,
 		Overlay = context.Layer,
 		Placeholder = `print("Hello")`,
 		Complete = function(source: string, cursor: number, explicit: boolean?)
-			return Code.Assistant():Complete(source, cursor, explicit)
+			return Code.Assistant():Complete(source, cursor, explicit, globals)
 		end,
+		OnAccept = function(item: { Label: string })
+			Completion.remember(item.Label)
+		end,
+		Settings = settings,
 		OnCaret = function(line: number, position: number)
 			caret:set(`Line {line}, {position}`)
 		end,
@@ -378,6 +354,12 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 		Props = { LayoutOrder = 6, Size = UDim2.fromScale(1, 0), Parent = column },
 	})
 	Shape.fill(scope).Parent = editor.Container
+	scope:Add(Code.Editing:onChange(function(changed)
+		for name, isOn in changed do
+			settings[name] = isOn
+		end
+		editor.Refresh()
+	end))
 	scope:Add(hasCode:observe(function(has)
 		editor.Container.Visible = has
 	end))
@@ -389,92 +371,13 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 		editor.GoTo(line)
 	end
 
-	-- What is wrong, the limits and where the caret is.
-	local shown = State.computed(scope, { problems }, worst)
-	local count = State.computed(scope, { problems }, function(all)
-		local errors, warnings = 0, 0
-		for _, problem in all do
-			errors += if problem.Severity == "Error" then 1 else 0
-			warnings += if problem.Severity == "Warning" then 1 else 0
-		end
-		return errors + warnings
-	end)
-	local problemButton: TextButton = New(scope, "TextButton", {
-		Name = "Problem",
-		LayoutOrder = 1,
-		Size = UDim2.fromScale(0, 1),
-		SelectionImageObject = Shape.selection(scope, "Chip"),
-		Interactable = State.computed(scope, { shown }, function(problem)
-			return problem ~= nil
-		end),
-		On = {
-			Activated = function()
-				local problem = shown:get()
-				if problem then
-					editor.GoTo(problem.Line, problem.Column)
-				end
-			end,
-		},
-	}, {
-		Shape.fill(scope),
-		Label(scope, {
-			Text = State.computed(scope, { shown, count, Code.Text }, function(problem, many, text)
-				if isTooLong(#text) then
-					return `{Words.count(#text - maxLength(), "character")} too long`
-				elseif not problem then
-					return if text == ""
-						then ""
-						elseif #text > CodeLimits.MAX_CHECKED then "Too long to check and colour"
-						elseif #text > CodeLimits.MAX_HIGHLIGHTED then "No problems found, too long to colour"
-						else "No problems found"
-				end
-				local more = if many > 1 then ` ({many - 1} more)` else ""
-				return `Line {problem.Line}: {problem.Message}{more}`
-			end),
-			Size = "Small",
-			Color = State.computed(
-				scope,
-				{ shown, Code.Text, Theme.color("Danger"), Theme.color("Warning"), Theme.color("Secondary") },
-				function(problem, text, danger, warning, rest): Color3
-					if isTooLong(#text) then
-						return danger
-					end
-					return if not problem then rest elseif problem.Severity == "Error" then danger else warning
-				end
-			),
-			Props = { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0) },
-		}) :: Instance,
-	})
-	Interaction.wash(scope, problemButton)
-	New(scope, "Frame", {
-		Name = "Status",
-		LayoutOrder = 7,
-		Size = State.computed(scope, { Theme.Control }, function(height)
-			return UDim2.new(1, 0, 0, height)
-		end),
-		Visible = State.computed(scope, { hasTop, hasCode }, function(top, code)
+	Problems(scope, column, {
+		Problems = problems,
+		Caret = caret,
+		Editor = editor,
+		IsShown = State.computed(scope, { hasTop, hasCode }, function(top, code)
 			return top and code
 		end),
-		Parent = column,
-	}, {
-		Shape.row(scope, 2),
-		problemButton,
-		Label(scope, {
-			Text = caret,
-			Size = "Small",
-			Color = "Secondary",
-			Props = { Name = "Caret", LayoutOrder = 2 },
-		}) :: Instance,
-		Button(scope, {
-			Label = State.computed(scope, { Code.Limits, Code.Overview.Data }, function(limits)
-				return nameOf(limits)
-			end),
-			Variant = "ghost",
-			OnActivated = function()
-				Code.View:set("details")
-			end,
-			Props = { Name = "Limits", LayoutOrder = 3 },
-		}) :: Instance,
 	})
 
 	-- What came of running it.
@@ -540,7 +443,7 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 			})
 			body.Parent = content
 		end,
-		Props = { Name = "Result", LayoutOrder = 8, Parent = column },
+		Props = { Name = "Result", LayoutOrder = 9, Parent = column },
 	})
-	New(scope, "Frame", { LayoutOrder = 9, Size = UDim2.new(1, 0, 0, 4), Parent = column })
+	New(scope, "Frame", { LayoutOrder = 10, Size = UDim2.new(1, 0, 0, 4), Parent = column })
 end

@@ -16,6 +16,7 @@ local Rows = {}
 --- A saved script. Context: Current (a state of { Name }), OnOpened(entry) and OnRun(entry).
 function Rows.Script(scope, item, container, context)
 	local button = New(scope, "TextButton", {
+		Name = "ScriptRow",
 		Size = UDim2.new(1, 0, 1, -2),
 		Parent = container,
 		On = {
@@ -28,6 +29,7 @@ function Rows.Script(scope, item, container, context)
 	Interaction(scope, button)
 	-- The script being edited
 	local highlight = New(scope, "Frame", {
+		Name = "Highlight",
 		BackgroundColor3 = Theme.color("Selected"),
 		BackgroundTransparency = 0,
 		Size = UDim2.fromScale(1, 1),
@@ -37,6 +39,7 @@ function Rows.Script(scope, item, container, context)
 	})
 	Corner(scope, highlight, "Small")
 	local name = Label(scope, {
+		Name = "ScriptName",
 		Position = UDim2.fromOffset(8, 0),
 		Size = UDim2.new(1, -40, 1, 0),
 		Parent = button,
@@ -46,6 +49,7 @@ function Rows.Script(scope, item, container, context)
 			context.OnRun(item:get())
 		end,
 		Props = {
+			Name = "RunButton",
 			Position = UDim2.new(1, -26, 0, 1),
 			Size = UDim2.fromOffset(22, 22),
 			Text = "▶",
@@ -67,6 +71,7 @@ end
 --- A problem with the code. Context: OnSelected(problem).
 function Rows.Problem(scope, item, container, context)
 	local button = New(scope, "TextButton", {
+		Name = "ProblemRow",
 		Size = UDim2.fromScale(1, 1),
 		Parent = container,
 		On = {
@@ -77,12 +82,14 @@ function Rows.Problem(scope, item, container, context)
 	})
 	Interaction(scope, button)
 	local symbol = Label(scope, {
+		Name = "Severity",
 		Position = UDim2.fromOffset(8, 0),
 		Size = UDim2.new(0, 14, 1, 0),
 		TextSize = Theme.Text.Small,
 		Parent = button,
 	})
 	local place = Label(scope, {
+		Name = "Location",
 		Font = Enum.Font.Code,
 		Position = UDim2.fromOffset(24, 0),
 		Size = UDim2.new(0, 70, 1, 0),
@@ -91,6 +98,7 @@ function Rows.Problem(scope, item, container, context)
 		Parent = button,
 	})
 	local message = Label(scope, {
+		Name = "Message",
 		Position = UDim2.fromOffset(96, 0),
 		Size = UDim2.new(1, -104, 1, 0),
 		TextSize = Theme.Text.Small,

@@ -7,16 +7,16 @@ local SegmentedControl = require(script.Parent.Parent.Components.SegmentedContro
 local State = require(script.Parent.Parent.Core.State)
 local TextField = require(script.Parent.Parent.Components.TextField)
 local Theme = require(script.Parent.Parent.Theme)
+local Toolbar = require(script.Toolbar)
 local VirtualList = require(script.Parent.Parent.Components.VirtualList)
 
-local TOP = 38
 local FOOTER = 8
 local DETAIL = 96
 local FILTERS = {
-	{ Text = "Output", Types = { Enum.MessageType.MessageOutput } },
-	{ Text = "Info", Types = { Enum.MessageType.MessageInfo } },
-	{ Text = "Warn", Types = { Enum.MessageType.MessageWarning } },
-	{ Text = "Error", Types = { Enum.MessageType.MessageError } },
+	{ Text = "Output", Short = "Out", Types = { Enum.MessageType.MessageOutput } },
+	{ Text = "Info", Short = "Info", Types = { Enum.MessageType.MessageInfo } },
+	{ Text = "Warn", Short = "Warn", Types = { Enum.MessageType.MessageWarning } },
+	{ Text = "Error", Short = "Err", Types = { Enum.MessageType.MessageError } },
 }
 
 --- Returns what extensions can use
@@ -26,6 +26,7 @@ return function(scope, content: Frame, context)
 	local textSize = State.value(14)
 	local selected = State.value(nil)
 	local shown = State.value({})
+	local top = State.value(Toolbar.ROW_HEIGHT + 10) -- Where the list starts, below the toolbar
 	local filters = {}
 	for _, filter in FILTERS do
 		filters[filter.Types[1]] = State.value(true)
@@ -65,52 +66,70 @@ return function(scope, content: Frame, context)
 
 	local bar = New(scope, "Frame", {
 		Position = UDim2.fromOffset(8, 4),
-		Size = UDim2.new(1, -16, 0, TOP - 10),
+		Size = UDim2.new(1, -16, 0, Toolbar.ROW_HEIGHT),
 		Parent = content,
 	})
-	SegmentedControl(scope, {
+	local switch = SegmentedControl(scope, {
 		Choices = { "Client", "Server" },
 		Value = view,
 		OnSelected = function(name)
 			view:set(name)
 		end,
-		Props = { Size = UDim2.new(0, 130, 1, 0), Parent = bar },
+		Props = { Size = UDim2.fromOffset(Toolbar.SWITCH_WIDTH, Toolbar.ROW_HEIGHT), Parent = bar },
 	})
-	local x = 136
-	for _, filter in FILTERS do
+	local filterGroup = New(scope, "Frame", { Parent = bar })
+	local filterButtons = {}
+	for index, filter in FILTERS do
 		local state = filters[filter.Types[1]]
-		IconButton(scope, {
+		filterButtons[index] = IconButton(scope, {
 			Active = state,
 			OnActivated = function()
 				state:set(not state:get())
 			end,
-			Props = {
-				Position = UDim2.fromOffset(x, 2),
-				Size = UDim2.fromOffset(48, 24),
-				Text = filter.Text,
-				Parent = bar,
-			},
+			Props = { Text = filter.Text, Parent = filterGroup },
 		})
-		x += 48
 	end
 	local filterField = TextField(scope, {
 		Clearable = true,
 		Placeholder = "Filter",
 		Text = query,
-		Props = {
-			Position = UDim2.fromOffset(x + 6, 2),
-			Size = UDim2.new(1, -x - 12 - 104, 0, Theme.Control),
-			Parent = bar,
-		},
+		Props = { Parent = bar },
 	})
+	local buttonGroup = New(scope, "Frame", { Parent = bar })
+	local buttonsWidth = 104
+
+	--- Places everything in the toolbar, on more rows when the window is narrow.
+	local function layout()
+		local parts, rows, compact = Toolbar.arrange(bar.AbsoluteSize.X, buttonsWidth)
+		local function place(object: GuiObject, part, y: number, height: number)
+			object.Position = UDim2.fromOffset(part.X, part.Row * Toolbar.ROW_PITCH + y)
+			object.Size = UDim2.fromOffset(part.Width, height)
+		end
+		place(switch, parts.Switch, 0, Toolbar.ROW_HEIGHT)
+		place(filterGroup, parts.Filters, 2, 24)
+		local filterWidth = if compact then Toolbar.COMPACT_FILTER_WIDTH else Toolbar.FILTER_WIDTH
+		for index, button in filterButtons do
+			button.Position = UDim2.fromOffset((index - 1) * filterWidth, 0)
+			button.Size = UDim2.fromOffset(filterWidth, 24)
+			button.Text = if compact then FILTERS[index].Short else FILTERS[index].Text
+		end
+		place(filterField, parts.Field, 2, Theme.Control)
+		place(buttonGroup, parts.Buttons, 2, 24)
+		local height = rows * Toolbar.ROW_PITCH - (Toolbar.ROW_PITCH - Toolbar.ROW_HEIGHT)
+		bar.Size = UDim2.new(1, -16, 0, height)
+		top:set(height + 10)
+	end
+	scope:Connect(bar:GetPropertyChangedSignal("AbsoluteSize"), layout)
+	layout()
+
 	local function corner(text, offset, width, onActivated)
 		return IconButton(scope, {
 			OnActivated = onActivated,
 			Props = {
-				Position = UDim2.new(1, offset, 0, 2),
+				Position = UDim2.new(1, offset, 0, 0),
 				Size = UDim2.fromOffset(width, 24),
 				Text = text,
-				Parent = bar,
+				Parent = buttonGroup,
 			},
 		})
 	end
@@ -127,13 +146,13 @@ return function(scope, content: Frame, context)
 	local listArea = New(scope, "Frame", {
 		BackgroundColor3 = Theme.color("Field"),
 		BackgroundTransparency = 0,
-		Position = UDim2.fromOffset(8, TOP),
 		Parent = content,
 	})
-	scope:Add(State.computed(scope, { selected, footer }, function(entry, height)
-		return height + (if entry then DETAIL else 0)
-	end):observe(function(bottom)
-		listArea.Size = UDim2.new(1, -16, 1, -TOP - bottom)
+	scope:Add(State.computed(scope, { selected, footer, top }, function(entry, height, start)
+		return { Start = start, Bottom = height + (if entry then DETAIL else 0) }
+	end):observe(function(room)
+		listArea.Position = UDim2.fromOffset(8, room.Start)
+		listArea.Size = UDim2.new(1, -16, 1, -room.Start - room.Bottom)
 	end))
 	-- Row height depends on text size, so the list has to be rebuilt
 	local listScope = scope:Child()
@@ -198,7 +217,6 @@ return function(scope, content: Frame, context)
 		Parent = detail,
 	})
 
-	local buttonsWidth = 104
 	return {
 		Content = content,
 		View = view,
@@ -206,7 +224,7 @@ return function(scope, content: Frame, context)
 		--- Adds a button to the toolbar, left of the others.
 		AddButton = function(text: string, width: number, onActivated: () -> ()): TextButton
 			buttonsWidth += width + 4
-			filterField.Size = UDim2.new(1, -x - 12 - buttonsWidth, 0, Theme.Control)
+			layout()
 			return corner(text, -buttonsWidth, width, onActivated)
 		end,
 	}

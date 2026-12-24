@@ -2,8 +2,8 @@
 --!nolint DeprecatedApi
 --[[
 	Suggestions and problems for a code editor on a client. It looks at the instances that this client has,
-	and at the classes it is given, which only Dex knows. The server compiles the code to find mistakes that
-	the linter doesn't.
+	and at the classes it is given: those of Classes, or Dex's own. The server compiles the code to find
+	mistakes that the linter doesn't.
 ]]
 
 local Players = game:GetService("Players")
@@ -51,12 +51,15 @@ local function valueType(described)
 end
 
 --- Compile asks the server for the first mistake in some code. It yields and returns { Line, Message },
---- { Throttled } or nil. The classes are Dex's API data, or left out.
-function Assist.new(compile: (source: string) -> any?, api: any?)
-	local self = setmetatable(
-		{ _compile = compile, _api = api or { Classes = {} }, _members = {}, _lookup = {}, _checks = {} },
-		Assist
-	)
+--- { Throttled } or nil. api has the classes; see Classes.
+function Assist.new(compile: (source: string) -> any?, api: any)
+	local self = setmetatable({
+		_compile = compile,
+		_api = api,
+		_members = {},
+		_lookup = {},
+		_checks = {},
+	}, Assist)
 	self.Provider = {
 		Global = function(name)
 			return self:_global(name)
@@ -324,9 +327,11 @@ function Assist:Lint(source: string)
 	return Linter.lint(source, { IsGlobal = isGlobal })
 end
 
---- Returns suggestions at a position; see Luau/Completion.
-function Assist:Complete(source: string, cursor: number, explicit: boolean?)
-	local ok, result = pcall(Completion.complete, source, cursor, self.Provider, { Explicit = explicit })
+--- Returns suggestions at a position; see Luau/Completion. globals are more global names to suggest, such as
+--- the Globals that the caller's last Lint of the whole code found, since only the code before the cursor is read.
+function Assist:Complete(source: string, cursor: number, explicit: boolean?, globals: { [string]: any }?)
+	local options = { Explicit = explicit, Globals = globals }
+	local ok, result = pcall(Completion.complete, source, cursor, self.Provider, options)
 	if not ok then
 		task.spawn(error, result, 0) -- Report it but don't break typing
 		return nil
@@ -356,11 +361,16 @@ function Assist:CheckSyntax(source: string, owner: any)
 	if self._checks[owner] ~= request or type(result) ~= "table" or result.Throttled then
 		return nil
 	end
-	local line, message = tonumber(result.Line), tostring(result.Message)
+	local line = tonumber(result.Line)
 	if not line then
 		return nil
 	end
-	-- The compiler only gives the line
+	return Assist.problemAt(source, line, tostring(result.Message))
+end
+
+--- A compiler error in source as a diagnostic: the compiler only gives the line, so it covers that line
+--- from its first character that isn't a space. A line past the end is the last line.
+function Assist.problemAt(source: string, line: number, message: string)
 	local position, current = 1, 1
 	while current < line do
 		local newline = string.find(source, "\n", position, true)
@@ -382,6 +392,16 @@ function Assist:CheckSyntax(source: string, owner: any)
 		Column = start - position + 1,
 		FromCompiler = true,
 	}
+end
+
+--- The diagnostic for why running source failed, when the reason is that it doesn't compile: it then reads like
+--- "Line 3: Expected ...". nil for any other reason.
+function Assist.failedRunProblem(source: string, reason: string)
+	local line, message = string.match(reason, "^Line (%d+): (.+)$")
+	if not line then
+		return nil
+	end
+	return Assist.problemAt(source, tonumber(line) :: number, message)
 end
 
 return Assist

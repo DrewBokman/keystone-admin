@@ -6,6 +6,7 @@ local Shared = (game:GetService("ReplicatedStorage") :: any).Keystone.Shared
 
 local Assist = require(Shared.Luau.Assist)
 local CommandBar = require(script.CommandBar)
+local Layout = require(script.ScriptEditor.Layout)
 local Executor = require(script.Stores.Executor)
 local ScriptEditor = require(script.ScriptEditor)
 local Scripts = require(script.Stores.Scripts)
@@ -14,6 +15,29 @@ local State = require(Dex.Core.State)
 
 return function(dex)
 	local incoming, editorOpen = State.value(nil), State.value(false)
+	local window
+
+	--- Opens the console, or brings it to the front. The first time, before it has a place of its own, it opens
+	--- where it covers as little of the script editor as it can.
+	local function showConsole()
+		local console = dex.Console.Window
+		local frame = window.Frame
+		local isNew = console.LastPosition == nil and not console.Docked:get() and not console.Open:get()
+		local gui = frame:FindFirstAncestorOfClass("ScreenGui")
+		if isNew and gui then
+			local at, screen = frame.AbsolutePosition - gui.AbsolutePosition, gui.AbsoluteSize
+			local area = {
+				X = at.X,
+				Y = at.Y,
+				Width = frame.AbsoluteSize.X,
+				Height = frame.AbsoluteSize.Y,
+			}
+			local size = console.FloatSize
+			console.LastPosition = Vector2.new(Layout.beside(area, size.X, size.Y, screen.X, screen.Y))
+		end
+		console.Show()
+	end
+
 	local context = {
 		CodeAssist = Assist.new(function(source: string)
 			local ok, result = Server.invoke("CheckSyntax", source)
@@ -25,12 +49,12 @@ return function(dex)
 		View = dex.Console.View,
 		Open = editorOpen,
 		Incoming = incoming,
-		ShowConsole = function()
-			dex.Console.Window.Open:set(true)
-		end,
+		ShowConsole = showConsole,
+		AddUnloadCheck = dex.AddUnloadCheck,
+		AddSettingsListener = dex.AddSettingsListener,
 	}
 
-	local window = dex.AddWindow({
+	window = dex.AddWindow({
 		Title = "Script Editor",
 		Size = Vector2.new(820, 520),
 		Build = function(scope, content)
@@ -42,7 +66,7 @@ return function(dex)
 	end))
 
 	CommandBar(dex.Scope, dex.Console, context, function(code: string?)
-		window.Open:set(true)
+		window.Show()
 		if code then
 			incoming:set({ Code = code })
 		end

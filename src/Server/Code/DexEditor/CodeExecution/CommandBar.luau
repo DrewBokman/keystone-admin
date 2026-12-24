@@ -2,8 +2,10 @@
 local UserInputService = game:GetService("UserInputService")
 
 local Dex = script:FindFirstAncestor("main_NewDex") :: any
+local Shared = (game:GetService("ReplicatedStorage") :: any).Keystone.Shared
 
 local CodeField = require(script.Parent.Components.CodeField)
+local Completion = require(Shared.Luau.Completion)
 local Confirm = require(script.Parent.Confirm)
 local Label = require(Dex.Components.Label)
 local Menu = require(Dex.Components.Menu)
@@ -12,6 +14,7 @@ local Theme = require(Dex.Theme)
 
 local BAR = 40
 local PROBLEM = 20
+local RESTORE = 2 -- Seconds after which code that fails doesn't come back into the bar
 local CHECK_DELAY = 0.6 -- Seconds without typing before the server checks the code
 
 --- context is the same one the script editor gets
@@ -19,6 +22,27 @@ return function(scope, console, context, openEditor)
 	local executor, assist, view, content =
 		context.Executor, context.CodeAssist, console.View, console.Content
 	local code = State.value("")
+	-- Why the last code didn't run, shown under the bar until the code changes
+	local runProblem = State.value(nil)
+
+	--- Hears why what ran failed, and shows it under the bar. source is the code that was typed. When it fails at
+	--- once it comes back, if the bar is still empty, so that it can be fixed.
+	local function whenFailed(where: string, what: string, source: string?)
+		local started = os.clock()
+		return function(reason: string, line: number?)
+			if scope:IsDestroyed() then
+				return
+			end
+			if source and code:get() == "" and os.clock() - started < RESTORE then
+				code:set(source)
+			end
+			local at = if line and not source then ` at line {line}` else ""
+			runProblem:set({
+				Severity = "Error",
+				Message = `Running {what} on the {string.lower(where)} failed{at}: {reason}`,
+			})
+		end
+	end
 
 	local function runSaved(entry)
 		local where = view:get()
@@ -28,14 +52,17 @@ return function(scope, console, context, openEditor)
 				console.Write(where, problem, Enum.MessageType.MessageError)
 			elseif not scope:IsDestroyed() then
 				Confirm(scope, context, saved.Source, where, function()
-					task.spawn(executor.RunSaved, executor, saved.Name, where, saved.Revision)
+					runProblem:set(nil)
+					local onFailed = whenFailed(where, `"{saved.Name}"`)
+					task.spawn(executor.RunSaved, executor, saved.Name, where, saved.Revision, onFailed)
 				end)
 			end
 		end)
 	end
 
 	local scriptsButton
-	local function openScripts()
+	--- Opens the menu of saved scripts. problem is why the list couldn't be loaded again.
+	local function openScripts(problem: string?)
 		local items = {}
 		for _, entry in context.Scripts.List:get() do
 			table.insert(items, {
@@ -46,7 +73,9 @@ return function(scope, console, context, openEditor)
 				end,
 			})
 		end
-		if #items == 0 then
+		if problem then
+			table.insert(items, { Text = problem, Disabled = true })
+		elseif #items == 0 then
 			table.insert(items, { Text = "No saved scripts", Disabled = true })
 		end
 		table.insert(items, { Divider = true })
@@ -65,18 +94,25 @@ return function(scope, console, context, openEditor)
 			Width = 240,
 		})
 	end
+
 	console.AddButton("Editor", 52, function()
 		local source = code:get()
 		openEditor(if string.match(source, "^%s*$") then nil else source)
 	end)
+	local loadingScripts = false
 	scriptsButton = console.AddButton("Scripts", 60, function()
+		if loadingScripts then
+			return
+		end
+		loadingScripts = true
+		scriptsButton.Text = "..."
 		task.spawn(function()
+			-- Others may have changed them since
 			local problem = context.Scripts:Load()
-			if problem then
-				console.Write(view:get(), problem, Enum.MessageType.MessageError)
-			end
+			loadingScripts = false
 			if not scope:IsDestroyed() then
-				openScripts()
+				scriptsButton.Text = "Scripts"
+				openScripts(problem)
 			end
 		end)
 	end)
@@ -91,19 +127,27 @@ return function(scope, console, context, openEditor)
 		return all
 	end)
 	local checkScope = scope:Child()
+	-- The globals the code assigns, from the last lint, so completion can suggest those assigned further on
+	local lastGlobals = nil
 	scope:Add(code:onChange(function(source)
-		lintProblems:set((assist:Lint(source)))
+		runProblem:set(nil)
+		local found, info = assist:Lint(source)
+		lintProblems:set(found)
+		lastGlobals = info and info.Globals
 		compileProblem:set(nil)
 		checkScope:Clear()
 		checkScope:Add(task.delay(CHECK_DELAY, function()
-			local found = assist:CheckSyntax(source, "Console")
+			local compiled = assist:CheckSyntax(source, "Console")
 			if code:get() == source then
-				compileProblem:set(found)
+				compileProblem:set(compiled)
 			end
 		end))
 	end))
-	-- Skip unused locals, they're normal in one line
-	local shownProblem = State.computed(scope, { problems }, function(found)
+	-- A failed run first. Skip unused locals, they're normal in one line.
+	local shownProblem = State.computed(scope, { problems, runProblem }, function(found, failed)
+		if failed then
+			return failed
+		end
 		local worst = nil
 		for _, problem in found do
 			if problem.Severity == "Error" then
@@ -123,6 +167,7 @@ return function(scope, console, context, openEditor)
 	end))
 
 	Label(scope, {
+		Name = "Problem",
 		Font = Enum.Font.Code,
 		Position = UDim2.new(0, 12, 1, -BAR - PROBLEM + 2),
 		Size = UDim2.new(1, -24, 0, PROBLEM - 2),
@@ -142,12 +187,21 @@ return function(scope, console, context, openEditor)
 	local box, field
 	local _
 	_, box, field = CodeField(scope, {
-		Placeholder = "Run code (Ctrl+Space for suggestions)",
+		Placeholder = State.computed(scope, { view }, function(where)
+			return `Run code on the {string.lower(where)} (Ctrl+Space for suggestions)`
+		end),
+		-- Where the code runs
+		Badge = State.computed(scope, { view }, function(where)
+			return { Text = where, Color = if where == "Server" then "Warning" else "TextMuted" }
+		end),
 		Text = code,
 		Overlay = context.Overlay,
 		Diagnostics = problems,
 		Complete = function(source, cursor, explicit)
-			return assist:Complete(source, cursor, explicit)
+			return assist:Complete(source, cursor, explicit, lastGlobals)
+		end,
+		OnAccept = function(item)
+			Completion.remember(item.Label)
 		end,
 		OnSubmit = function()
 			local source, where = code:get(), view:get()
@@ -156,7 +210,7 @@ return function(scope, console, context, openEditor)
 			end
 			Confirm(scope, context, source, where, function()
 				code:set("")
-				task.spawn(executor.Run, executor, source, where)
+				task.spawn(executor.Run, executor, source, where, nil, whenFailed(where, "code", source))
 				task.defer(function()
 					if not scope:IsDestroyed() then
 						box:CaptureFocus()
@@ -164,17 +218,24 @@ return function(scope, console, context, openEditor)
 				end)
 			end)
 		end,
+		-- Several lines would be joined into one here, so they go to the script editor
+		OnMultiline = function(pasted)
+			box:ReleaseFocus()
+			openEditor(pasted)
+		end,
 		Props = {
+			Name = "CommandBar",
 			Position = UDim2.new(0, 8, 1, -BAR + 6),
 			Size = UDim2.new(1, -16, 0, BAR - 12),
 			Parent = content,
 		},
 	})
 
-	local browsed = nil
+	-- The history entry shown, and what was typed before browsing started
+	local browsed, draft = nil, nil
 	scope:Add(code:onChange(function(text)
 		if text ~= browsed then
-			browsed = nil
+			browsed, draft = nil, nil
 			executor:StopBrowsing()
 		end
 	end))
@@ -183,8 +244,17 @@ return function(scope, console, context, openEditor)
 			return
 		end
 		local step = (input.KeyCode == Enum.KeyCode.Up and 1) or (input.KeyCode == Enum.KeyCode.Down and -1)
+		if step == 1 and browsed == nil then
+			draft = code:get()
+		end
 		local earlier = step and executor:Browse(step)
-		if earlier then
+		if earlier == "" and draft then
+			-- Back past the newest entry: what was being typed, which also stops browsing
+			local typed = draft
+			browsed, draft = nil, nil
+			code:set(typed)
+			box.CursorPosition = #box.Text + 1
+		elseif earlier then
 			browsed = earlier
 			code:set(earlier)
 			box.CursorPosition = #box.Text + 1

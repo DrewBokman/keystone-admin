@@ -89,7 +89,49 @@ local function sortedNames(entries)
 	return names
 end
 
+--- Lists the methods or events of a class. The compact API description lacks what methods return and events pass,
+--- so those fields are missing here.
+local function listMembers(kind, className, filter)
+	filter = filterOf(filter)
+	local current = Api.classes[className]
+	if not current then
+		return nil
+	end
+	local result = {}
+	while current do
+		for _, name in sortedNames(current.own) do
+			local member = rawget(current.own, name)
+			local allowed = permits[member.read]
+			if member.kind == kind and not member.notScriptable and allowed then
+				if filter.Security:Contains(allowed) then
+					local parameters = {}
+					for _, param in member.params or {} do
+						table.insert(parameters, { Name = param.name, Type = typeOf(param) })
+					end
+					table.insert(result, {
+						Name = name,
+						Owner = current.name,
+						Parameters = if kind == "method" then parameters else nil,
+						Display = if filter.ExcludeDisplay
+							then nil
+							else { DeprecationMessage = if member.deprecated then "Deprecated" else nil },
+						Permits = if kind == "method" then { Call = allowed } else { Connect = allowed },
+					})
+				end
+			end
+		end
+		current = if filter.ExcludeInherited then nil else current.super
+	end
+	return result
+end
+
 Instances.define("methods", "ReflectionService", {
+	GetMethodsOfClass = function(_, _, className, filter)
+		return listMembers("method", className, filter)
+	end,
+	GetEventsOfClass = function(_, _, className, filter)
+		return listMembers("event", className, filter)
+	end,
 	GetClasses = function(_, _, filter)
 		filter = filterOf(filter)
 		local result = {}
@@ -142,8 +184,5 @@ Instances.define("methods", "ReflectionService", {
 		return result
 	end,
 })
-
--- The compact API description lacks what methods return and events pass, so asking for those stays
--- unsupported.
 
 return nil

@@ -113,6 +113,36 @@ to go.
 One person can have 100 pieces of code running at once and everyone together 200. Someone who sends a lot of long code in
 a short time has to wait some seconds, because the server stands still while it compiles.
 
+## The editor
+
+The page **Code** and Dex have the same editor: in Dex it is the window Script Editor, and the line at the bottom of the
+console works like it too.
+
+- It suggests names while you type, or with Ctrl+Space: variables, globals, members of libraries such as `string`,
+  services, and the properties, functions, events and children of an instance as far as it can tell what that is. It
+  doesn't know what is in tables of your own. The rest of the chosen name shows after the caret. Tab or Enter takes it,
+  the arrow keys choose another, and Escape closes the list. What you picked lately comes first until you leave.
+- Enter takes the chosen name also when it only contains what you typed, such as `GetChildren` for `gc`. Type a space or
+  press Escape first for a new line instead. After a word that is right already, Enter just starts a new line.
+- A picked function gets `()`, with the caret between them.
+- Ctrl+/ makes the selected lines comments, or code again. Ctrl+Enter or F5 runs the code, and Ctrl+S saves it.
+- It closes brackets, quotes and blocks for you. Enter after `if ready` or `for _, part in parts` also adds the missing
+  `then` or `do`.
+- Tab and Shift+Tab indent and outdent the selected lines, and Backspace in front of a line's text removes a whole level.
+  Faint lines show the levels.
+- Ctrl+Z undoes, and Ctrl+Y or Ctrl+Shift+Z does it again. On a Mac, use the command key. Without a keyboard there are
+  **Undo** and **Redo**: on the page behind the button with three dots below the code, in Dex behind the one in the
+  toolbar. On the page this works until you open another script, also after a look at the details.
+- **Beautify** lays the code out again. **Minify** removes comments, puts everything on one line and shortens the names of
+  local variables. Neither changes what the code does, and both can be undone. On the page they are behind the same button.
+- It underlines mistakes and what looks like one, and marks the line where code failed. Up to 30,000 characters the
+  server also compiles what you write, without running it, to find what doesn't.
+
+Most of this can be turned off: on the page under **Details and limits**, in Dex in its settings, where resting the
+pointer on a switch says what it does.
+
+Dex keeps code that you didn't save when it is given to you again, and asks before **Unload Dex** throws it away.
+
 ## Saved scripts
 
 Saved scripts are shared by everyone who may run code, on all servers of the experience. There can be 100, with 1,000,000

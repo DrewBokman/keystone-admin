@@ -18,7 +18,10 @@ function Scripts.new()
 		--- A state of the saved scripts as an array of { Name, Revision }, sorted by name.
 		List = State.value({}),
 		Loaded = State.value(false),
+		--- A state of why the list couldn't be loaded the last time, or nil.
+		Failed = State.value(nil),
 		_loading = false,
+		_again = false,
 	}, Scripts)
 end
 
@@ -26,20 +29,30 @@ local function failure(ok, result): string?
 	return if ok and result == true then nil else tostring(result)
 end
 
---- Yields. Gets the list again, as others change it too. Returns an error message if it failed.
+--- Yields. Gets the list again, as others change it too. Returns an error message if it failed. Callers that
+--- come while it is loading wait, and what they get is newer than their call.
 function Scripts:Load(): string?
 	if self._loading then
-		return nil
+		self._again = true
+		while self._loading do
+			task.wait()
+		end
+		return self.Failed:get()
 	end
 	self._loading = true
-	local ok, result = Server.invoke("ListScripts")
+	repeat
+		self._again = false
+		local ok, result = Server.invoke("ListScripts")
+		if ok and type(result) == "table" then
+			self.Failed:set(nil)
+			self.List:set(result)
+			self.Loaded:set(true)
+		else
+			self.Failed:set(tostring(result))
+		end
+	until not self._again
 	self._loading = false
-	if not ok or type(result) ~= "table" then
-		return tostring(result)
-	end
-	self.List:set(result)
-	self.Loaded:set(true)
-	return nil
+	return self.Failed:get()
 end
 
 function Scripts:Get(name: string)

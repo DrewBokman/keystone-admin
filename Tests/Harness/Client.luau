@@ -271,6 +271,12 @@ function Client:tapKey(keyCode, options)
 	return self:pressKey(keyCode, options):releaseKey(keyCode, options)
 end
 
+--- A key that is held down edits the focused text box again, as its repeats do: client:repeatKey(Backspace).
+function Client:repeatKey(keyCode)
+	self.world:inputKeyRepeat(self.side, keyCode)
+	return self
+end
+
 --- Holds or lets go of the jump button of a touch screen. Roblox's controls keep Humanoid.Jump on meanwhile.
 function Client:holdJump(held)
 	local character = self.player.Character
@@ -289,15 +295,40 @@ function Client:moveStick(keyCode, position)
 	return self
 end
 
---- Focuses a text box by clicking it, unless it already has the focus.
+--- Focuses a text box by clicking it, unless it already has the focus. The caret is at the end then, so that
+--- what is typed comes after the text. A click puts it where it hits.
 function Client:focus(textBox)
 	if self.world:inputOf(self.side).focus ~= Instances.record(textBox) then
 		self:click(textBox)
+		if self:focused() == textBox then
+			self:placeCaret(textBox, #textBox.Text + 1)
+		end
 	end
 	if self.world:inputOf(self.side).focus ~= Instances.record(textBox) then
 		error(`{describe(Instances.record(textBox))} did not get the focus`, 2)
 	end
 	return self
+end
+
+--- Puts the caret of a text box before a byte. From is where a selection starts, if there is one.
+function Client:placeCaret(textBox, position, from)
+	Context.with(self.side, function()
+		Instances.store(Instances.record(textBox), "SelectionStart", from or -1)
+		Instances.store(Instances.record(textBox), "CursorPosition", position)
+	end)
+	self.world:flush()
+	return self
+end
+
+--- Where the character at a byte of a text box begins on the screen, as { Position, Height }.
+function Client:caretPlace(textBox, position)
+	return self.world:caretPlace(self.side, Instances.record(textBox), position)
+end
+
+--- Where Roblox itself draws the caret of a text box, as { Position, Height, HasSelection }, or nil when it
+--- draws none: without the focus, and when the box hides its text, which hides the caret and the selection too.
+function Client:drawnCaret(textBox)
+	return self.world:drawnCaret(self.side, Instances.record(textBox))
 end
 
 --- The text box that has the focus, or nil.

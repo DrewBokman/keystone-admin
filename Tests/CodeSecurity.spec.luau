@@ -274,7 +274,9 @@ test("code of someone without a right can't use it through whoever has it", func
 	world:run(3)
 	local entry = logged(world, players.Olive, players.Cleo, "cmds")
 	assert(entry and contains(entry.Note, "Code of Dev ran on their device"), entry and entry.Note)
-	expect(world, players.Dev, "stopcode all")
+	-- It may be over by itself by now, which takes as long as the computer needs for it.
+	local ok, message = run(world, players.Dev, "stopcode all")
+	assert(ok or contains(message, "Nothing is running"), message)
 	world:run(4)
 	expect(world, players.Cleo, "run 1")
 end)

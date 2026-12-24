@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 
 local Client = script.Parent.Parent
 local Assist = require(Client.Parent.Shared.Luau.Assist)
+local Classes = require(Client.Parent.Shared.Luau.Classes)
 local CodeLimits = require(Client.Parent.Shared.CodeLimits)
 local Cut = require(Client.Parent.Shared.Cut)
 local Highlighter = require(Client.Parent.Shared.Luau.Highlighter)
@@ -101,6 +102,18 @@ Code.RunId = State.value(nil :: number?)
 
 --- What is in the editor.
 Code.Text = State.value("")
+--- Another table for each script that is put in the editor, which keeps its undo history there. See
+--- Shared/CodeEditor.
+Code.Document = State.value({} :: { [string]: any })
+--- What the editor does by itself. See Shared/CodeEditor. Replace the table to change one.
+Code.Editing = State.value({
+	SuggestWhileTyping = true,
+	InlineSuggestions = true,
+	AutoEnd = true,
+	AutoCloseBrackets = true,
+	AutoCloseQuotes = true,
+	IndentGuides = true,
+} :: { [string]: boolean })
 --- "code" or "details".
 Code.View = State.value("code")
 --- Name of the saved script it came from, or "".
@@ -446,6 +459,7 @@ end
 
 local function put(name: string, source: string, revision: number)
 	State.batch(function()
+		Code.Document:set({})
 		Code.Text:set(source)
 		Code.Saved:set(source)
 		Code.Name:set(name)
@@ -663,7 +677,7 @@ function Code.Assistant(): any
 		assistant = Assist.new(function(source: string)
 			local ok, answer = Net.Query("codecheck", { Source = source })
 			return if ok then answer.Mistake else { Throttled = true }
-		end)
+		end, Classes())
 	end
 	return assistant
 end

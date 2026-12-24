@@ -16,6 +16,9 @@ local OUTPUT, WARNING, ERROR, INFO =
 	Enum.MessageType.MessageInfo
 local TYPES = { print = OUTPUT, result = OUTPUT, warn = WARNING, error = ERROR }
 
+--- Hears why code failed, with the line of the code when it is known.
+export type OnFailed = (reason: string, line: number?) -> ()
+
 local Executor = {}
 Executor.__index = Executor
 
@@ -26,7 +29,8 @@ function Executor.new(scope, write: (context: string, message: string, messageTy
 		_write = write,
 		_history = {},
 		_position = 0,
-		-- Runs that were started here, by ID: the console they write to, and what they were doing last
+		-- Runs that were started here, by ID: the console they write to, what they were doing last, and whom to
+		-- tell when they fail
 		_runs = {},
 		-- News about runs that nobody has claimed, oldest first
 		_early = {},
@@ -58,6 +62,9 @@ function Executor:_show(update)
 			if line.Line then `Line {line.Line}: {line.Text}` else line.Text,
 			TYPES[line.Kind] or OUTPUT
 		)
+		if line.Kind == "error" and run.OnFailed then
+			run.OnFailed(line.Text, line.Line)
+		end
 	end
 	if update.Over then
 		self._runs[update.Id] = nil
@@ -67,21 +74,24 @@ function Executor:_show(update)
 	end
 end
 
-function Executor:_start(context: string, action: string, ...)
+function Executor:_start(context: string, onFailed: OnFailed?, action: string, ...)
 	local ok, result = Server.invoke(action, ...)
+	local reason = nil
 	if not ok or type(result) ~= "table" then
-		self._write(
-			context,
-			`Running code failed: {if ok then "it was refused." else tostring(result)}`,
-			ERROR
-		)
-		return
+		reason = if ok then "It was refused." else tostring(result)
+		self._write(context, `Running code failed: {reason}`, ERROR)
 	elseif not result.Runs then
-		self._write(context, result.Message or "It was refused.", ERROR)
+		reason = result.Message or "It was refused."
+		self._write(context, reason, ERROR)
+	end
+	if reason then
+		if onFailed then
+			onFailed(reason, nil)
+		end
 		return
 	end
 	for _, id in result.Runs do
-		self._runs[id] = { Context = context, State = "running" }
+		self._runs[id] = { Context = context, State = "running", OnFailed = onFailed }
 		local early = self._early
 		self._early = {}
 		for _, entry in early do
@@ -98,8 +108,9 @@ function Executor:_start(context: string, action: string, ...)
 	end
 end
 
---- Yields. Code with a label is logged by that, and stays out of the history.
-function Executor:Run(code: string, context: string, label: string?)
+--- Yields. Code with a label is logged by that, and stays out of the history. onFailed hears about each mistake,
+--- also of code that goes on for a while.
+function Executor:Run(code: string, context: string, label: string?, onFailed: OnFailed?)
 	if label then
 		self._write(context, `> Running {label} on the {string.lower(context)}`, INFO)
 	else
@@ -112,13 +123,13 @@ function Executor:Run(code: string, context: string, label: string?)
 		self._position = 0
 		self._write(context, `> {code}`, INFO)
 	end
-	self:_start(context, if context == "Server" then "Loadstring" else "LoadstringClient", code)
+	self:_start(context, onFailed, if context == "Server" then "Loadstring" else "LoadstringClient", code)
 end
 
 --- Yields. Runs a saved script as it was saved, with its own limits, if it still has this revision.
-function Executor:RunSaved(name: string, context: string, revision: number)
+function Executor:RunSaved(name: string, context: string, revision: number, onFailed: OnFailed?)
 	self._write(context, `> Running "{name}" on the {string.lower(context)}`, INFO)
-	self:_start(context, "RunSavedScript", name, context, revision)
+	self:_start(context, onFailed, "RunSavedScript", name, context, revision)
 end
 
 function Executor:StopBrowsing()

@@ -281,6 +281,42 @@ local function limitsPart(scope: Scope.Scope, column: Instance, entry: Code.Scri
 	})
 end
 
+--- What the editor does by itself, with a pill for each that is lit while it is on.
+local function editorPart(scope: Scope.Scope, column: Instance)
+	local section = Parts.Section(scope, column, 5, "Editor")
+	Label(scope, {
+		Text = "What the editor does by itself, until you leave.",
+		Color = "Secondary",
+		Wrapped = true,
+		Props = { LayoutOrder = 1, Parent = section },
+	})
+	Choices(scope, {
+		Items = {
+			{ Id = "SuggestWhileTyping", Label = "Suggest while typing" },
+			{ Id = "InlineSuggestions", Label = "Suggest after the caret" },
+			{ Id = "AutoEnd", Label = "Add end" },
+			{ Id = "AutoCloseBrackets", Label = "Close brackets" },
+			{ Id = "AutoCloseQuotes", Label = "Close quotes" },
+			{ Id = "IndentGuides", Label = "Indent guides" },
+		} :: { Choices.Item },
+		Several = State.computed(scope, { Code.Editing }, function(editing): { string }
+			local chosen = {}
+			for name, isOn in editing do
+				if isOn then
+					table.insert(chosen, name)
+				end
+			end
+			return chosen
+		end),
+		OnSelected = function(id)
+			local changed = table.clone(Code.Editing:get())
+			changed[id] = not changed[id]
+			Code.Editing:set(changed)
+		end,
+		Props = { LayoutOrder = 2, Parent = section },
+	})
+end
+
 return function(scope: Scope.Scope, parent: Frame, saveAs: () -> ())
 	local column = Scroller(scope, { Gap = 5, Props = { Parent = parent } })
 	--- Only when something that is shown here has changed, so that nobody loses what they are typing.
@@ -316,4 +352,5 @@ return function(scope: Scope.Scope, parent: Frame, saveAs: () -> ())
 		end
 		limitsPart(contents, column, entry)
 	end))
+	editorPart(scope, column)
 end

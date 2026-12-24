@@ -29,6 +29,9 @@ for name in string.gmatch("game workspace Workspace shared _G _VERSION Enum play
 	Globals.Values[name] = "Global"
 end
 
+--- Globals that scripts and plugins have, but not code that is typed here. Nobody means another name with them.
+Globals.Missing = { script = true, plugin = true, PluginManager = true }
+
 --- Globals which are deprecated, with what replaces them.
 Globals.Deprecated = {
 	wait = "task.wait",

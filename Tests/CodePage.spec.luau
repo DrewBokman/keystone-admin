@@ -293,6 +293,193 @@ test("a mistake is underlined, and pressing it goes to its line", function()
 	world:shutdown()
 end)
 
+--- The caret is drawn where the text is, and the box draws none itself.
+local function checkCaret(client, box)
+	assert(
+		box.TextTransparency == 1 and client:drawnCaret(box) == nil,
+		"the box hides its text and its caret"
+	)
+	local caret = assert(part(client, "Caret"), "a caret is drawn")
+	local place = client:caretPlace(box, box.CursorPosition).Position
+	assert(
+		math.abs(caret.AbsolutePosition.X + 1 - place.X) <= 1
+			and math.abs(caret.AbsolutePosition.Y - place.Y) <= 1,
+		`the caret is at {caret.AbsolutePosition}, and its character at {place}`
+	)
+end
+
+local function shownCode(client): string
+	return (string.gsub(part(client, "Highlighted").Text, "<[^>]+>", ""))
+end
+
+test("the page shows a caret and a selection, and suggests what instances have", function()
+	local world, client, players = open()
+	openPage(world, client, players.Olive)
+	local box = editorBox(client)
+	client:type(box, "local a = workspace:GetChil")
+	world:run(0.2)
+	assert(
+		box.Text == "local a = workspace:GetChil" and shownCode(client) == "local a = workspace:GetChildren"
+	)
+	checkCaret(client, box)
+	client:tapKey(Enum.KeyCode.Tab)
+	world:run(0.2)
+	assert(box.Text == "local a = workspace:GetChildren()", box.Text)
+	checkCaret(client, box)
+	-- Members that a service inherits, and ones of its own
+	paste(world, client, "")
+	client:type(box, "game:GetService('Players').LocalPl")
+	world:run(0.2)
+	assert(string.sub(shownCode(client), -11) == "LocalPlayer", shownCode(client))
+	client:tapKey(Enum.KeyCode.Escape)
+
+	local place = client:caretPlace(box, 6).Position
+	client:drag(place + Vector2.new(0, 5), client:caretPlace(box, 16).Position + Vector2.new(0, 5))
+	world:run(0.1)
+	assert(box.SelectionStart == 6 and box.CursorPosition == 16)
+	local selection = assert(part(client, "Selection"), "the selection is drawn")
+	assert(math.abs(selection.AbsolutePosition.X - place.X) <= 1)
+	checkCaret(client, box)
+
+	-- Another theme has other fonts and sizes
+	run(world, players.Olive, "theme Paper")
+	world:run(2)
+	client:run(function()
+		box:CaptureFocus()
+	end)
+	client:placeCaret(box, 20)
+	world:run(0.1)
+	checkCaret(client, box)
+	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
+test("what was picked often comes first, and globals from further down are known", function()
+	local world, client, players = open()
+	openPage(world, client, players.Olive)
+	local box = editorBox(client)
+	local function first(): string
+		return assert(client:gui():FindFirstChild("Suggestion", true), "there are suggestions").Label.Text
+	end
+	client:type(box, "workspace:GetA")
+	world:run(0.2)
+	local before = shownCode(client)
+	client:tapKey(Enum.KeyCode.Down)
+	world:run(0.2)
+	local other = shownCode(client)
+	assert(before ~= other, "the arrow chooses another")
+	client:tapKey(Enum.KeyCode.Tab)
+	world:run(0.2)
+	assert(box.Text == other .. "()", box.Text)
+	paste(world, client, "")
+	client:type(box, "workspace:GetA")
+	world:run(0.2)
+	assert(shownCode(client) == other, `{shownCode(client)} instead of {other}, after {first()}`)
+
+	paste(world, client, "\nfunction helperOfMine() end")
+	client:placeCaret(box, 1)
+	client:type(box, "helperOf")
+	world:run(0.2)
+	assert(string.find(shownCode(client), "helperOfMine\n", 1, true), shownCode(client))
+	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
+test("the page lays code out, and has switches for what the editor does", function()
+	local world, client, players = open()
+	openPage(world, client, players.Olive)
+	local box = editorBox(client)
+	local source = "local value = 1\nif value then\nprint(value)\nend"
+	paste(world, client, source)
+	assert(not part(client, "Tools"))
+	click(world, client, "Tools for the code")
+	click(world, client, "Beautify")
+	assert(box.Text == "local value = 1\nif value then\n    print(value)\nend\n", box.Text)
+	click(world, client, "Minify")
+	assert(#box.Text < #source and not string.find(box.Text, "\n"), box.Text)
+	client:focus(box)
+	client:pressKey(Enum.KeyCode.LeftControl)
+	client:tapKey(Enum.KeyCode.Z)
+	client:tapKey(Enum.KeyCode.Z)
+	client:releaseKey(Enum.KeyCode.LeftControl)
+	world:run(0.2)
+	assert(box.Text == source, box.Text)
+	-- The buttons do the same as the keys
+	click(world, client, "Redo")
+	assert(string.find(box.Text, "    print(value)", 1, true), box.Text)
+	click(world, client, "Undo")
+	assert(box.Text == source, box.Text)
+	paste(world, client, "print('open")
+	click(world, client, "Beautify")
+	assert(box.Text == "print('open")
+	see(client, "unfinished string or comment")
+	world:run(12) -- The message leaves, and nothing is below it any more
+
+	paste(world, client, "do\n    x()\nend")
+	assert(part(client, "IndentGuide"))
+	click(world, client, "Editor settings")
+	scrollDown(world, client)
+	click(world, client, "Close brackets")
+	click(world, client, "Indent guides")
+	click(world, client, "code")
+	assert(not part(client, "IndentGuide"), "the guides are gone")
+	paste(world, client, "")
+	client:type(editorBox(client), "(")
+	assert(editorBox(client).Text == "(", editorBox(client).Text)
+	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
+test("what was done can be undone after a look at the details, but not into another script", function()
+	local world, client, players = open()
+	local long = string.rep("print(1) -- one\n", 120)
+	run(world, players.Olive, `savescript Long {long}`)
+	run(world, players.Bea, "savescript Same return 1")
+	world:run(61) -- A person may name one a minute
+	run(world, players.Bea, "savescript Twin return 1")
+	openPage(world, client, players.Olive)
+	local function undo()
+		client:focus(editorBox(client))
+		client:pressKey(Enum.KeyCode.LeftControl)
+		client:tapKey(Enum.KeyCode.Z)
+		client:releaseKey(Enum.KeyCode.LeftControl)
+		world:run(0.2)
+	end
+	click(world, client, "Long")
+	local source = editorBox(client).Text
+	local scroller = editorBox(client):FindFirstAncestorWhichIsA("ScrollingFrame")
+	assert(scroller.CanvasPosition == Vector2.zero, "a script opens at its top")
+	client:focus(editorBox(client))
+	client:placeCaret(editorBox(client), #source // 2)
+	world:run(0.2)
+	local place = scroller.CanvasPosition
+	assert(place.Y > 300)
+	click(world, client, "Tools for the code")
+	click(world, client, "Beautify")
+	place = scroller.CanvasPosition
+	assert(place.Y > 300, "the code stays where it is")
+	click(world, client, "details")
+	click(world, client, "code")
+	scroller = editorBox(client):FindFirstAncestorWhichIsA("ScrollingFrame")
+	assert(math.abs(scroller.CanvasPosition.Y - place.Y) < 60, `{scroller.CanvasPosition}, not {place}`)
+	click(world, client, "Tools for the code")
+	click(world, client, "Minify")
+	assert(not string.find(editorBox(client).Text, "one", 1, true), "the comments are gone")
+	click(world, client, "Editor settings")
+	click(world, client, "code")
+	undo()
+	assert(editorBox(client).Text == source, "and back")
+
+	click(world, client, "Same")
+	client:type(editorBox(client), "9")
+	client:tapKey(Enum.KeyCode.Backspace)
+	click(world, client, "Twin")
+	undo()
+	assert(editorBox(client).Text == "return 1", editorBox(client).Text)
+	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
 test("someone else's newer version is pointed out and never overwritten", function()
 	local world, client, players = open()
 	run(world, players.Bea, "savescript Shared return 1")
@@ -518,7 +705,7 @@ test("lines that were left out are counted at the top, and too long code is poin
 	assert(output[2].Text == "n601" and output[301].Text == "n900")
 
 	paste(world, client, string.rep("-- a = 1...\n", 2600))
-	see(client, "Too long to check and colour")
+	see(client, "Too long to check")
 	paste(world, client, string.rep("-- a = 1...\n", 4500))
 	see(client, "4000 characters too long")
 	world:shutdown()
@@ -636,6 +823,49 @@ test("on a phone it is a list first, and the editor stays when the keyboard is u
 	assert(not part(client, "CodeEditor"))
 	click(world, client, "error")
 	assert(part(client, "CodeEditor").AbsoluteSize.Y > 60)
+	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
+test("on a phone a suggestion can be held, and there is a way to undo", function()
+	local world, client, players = open({ client = { platform = "touch", viewport = Vector2.new(390, 844) } })
+	run(world, players.Olive, "savescript Lamp return 1")
+	openPage(world, client, players.Olive)
+	click(world, client, "Lamp")
+	local box = editorBox(client)
+	local source = string.rep("local a = 1\n", 30)
+	for _, frames in { 1, 20, 40 } do
+		client:run(function()
+			box:CaptureFocus()
+			box.Text = source
+		end)
+		client:placeCaret(box, #source + 1)
+		world:run(1)
+		client:type(box, "workspace:Get")
+		world:run(0.3)
+		local rows = {}
+		for _, object in client:gui():GetDescendants() do
+			if object.Name == "Suggestion" and client:isVisible(object) then
+				table.insert(rows, object)
+			end
+		end
+		local wanted, place = rows[3].Label.Text, rows[3].AbsolutePosition
+		-- The press takes the keyboard away, so the editor grows while the finger is there
+		client:drag(rows[3], rows[3], frames)
+		assert(rows[3].AbsolutePosition == place, "the list stays under the finger")
+		world:run(0.6)
+		assert(box.Text == `{source}workspace:{wanted}()`, `{frames} frames: {string.sub(box.Text, -30)}`)
+		assert(client:focused() == box, "and writing goes on")
+	end
+	client:run(function()
+		box:ReleaseFocus()
+	end)
+	world:run(1)
+	click(world, client, "Tools for the code")
+	click(world, client, "Undo")
+	assert(string.sub(box.Text, -13) == "workspace:Get", string.sub(box.Text, -30))
+	click(world, client, "Redo")
+	assert(string.sub(box.Text, -2) == "()")
 	world:assertNoErrors({ allowWarnings = true })
 	world:shutdown()
 end)

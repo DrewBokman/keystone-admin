@@ -32,6 +32,7 @@ local ClickToSelect = require(script.Apps.Explorer.ClickToSelect)
 local ConsoleApp = require(script.Apps.Console)
 local Contexts = require(script.Stores.Contexts)
 local ContextSwitcher = require(script.Shell.ContextSwitcher)
+local Dialog = require(script.Components.Dialog)
 local Editors = require(script.Components.Editors)
 local ExplorerApp = require(script.Apps.Explorer)
 local Instances = require(script.Actions.Instances)
@@ -136,6 +137,8 @@ end
 local logs = Logs.new(scope)
 local viewed = State.value(nil)
 local settingsOpened = State.value(0)
+-- What extensions want to do when a setting changed, and before Dex unloads
+local settingsListeners, unloadChecks = {}, {}
 local windows = Workspace.new(scope, shellGui)
 local showSelection
 local explorer, propertiesWindow, modelWindow, settingsWindow
@@ -236,7 +239,14 @@ settingsWindow = windows:AddWindow({
 		SettingsApp(windowScope, content, {
 			Settings = Settings,
 			Opened = settingsOpened,
+			Extensions = script.Extensions,
 			OnChanged = function(category)
+				for _, listener in settingsListeners do
+					task.spawn(listener)
+				end
+				if category == "ScriptEditor" then
+					return
+				end
 				for _, context in { client, server } do
 					if category == "Explorer" then
 						context.Tree:Refresh()
@@ -311,6 +321,15 @@ for _, module in script.Extensions:GetChildren() do
 					logs:Add(context, message, messageType)
 				end,
 			}),
+			--- Calls listener whenever a setting changed.
+			AddSettingsListener = function(listener: () -> ())
+				table.insert(settingsListeners, listener)
+			end,
+			--- Asks check before Dex is unloaded by hand. It returns what would be lost, or nil. When the
+			--- player unloads it all the same, check is called with true.
+			AddUnloadCheck = function(check: (isSure: boolean?) -> string?)
+				table.insert(unloadChecks, check)
+			end,
 			--- options are the same as Workspace:AddWindow
 			AddWindow = function(options)
 				local window = windows:AddWindow(options)
@@ -327,8 +346,30 @@ end
 Launcher(scope, launcherGui, {
 	Apps = apps,
 	OnUnload = function()
-		task.spawn(Server.invoke, "Close", session)
-		unload()
+		local function close()
+			task.spawn(Server.invoke, "Close", session)
+			unload()
+		end
+		local losses = {}
+		for _, check in unloadChecks do
+			table.insert(losses, check())
+		end
+		if #losses == 0 then
+			close()
+			return
+		end
+		Dialog(scope, overlay, {
+			Title = "Unload Dex?",
+			Message = table.concat(losses, "\n"),
+			SubmitText = "Unload",
+			OnSubmit = function()
+				for _, check in unloadChecks do
+					check(true)
+				end
+				close()
+				return nil
+			end,
+		})
 	end,
 })
 

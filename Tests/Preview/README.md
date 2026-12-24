@@ -126,7 +126,8 @@ Painting
 - Children with a negative `ZIndex` are painted behind their parent's background (`ZIndexBehavior.Sibling`).
 - A `UIGradient` on an image applies its transparency only. Conical gradients are painted as linear ones.
 - Sliced and tiled images are stretched. Hover and press tints of `AutoButtonColor` are not drawn.
-- Text selection is not drawn. The caret is, without blinking. A focused `TextBox` with `ClipsDescendants` scrolls just
+- The text selection of a `TextBox` is not drawn. The caret is, without blinking, except in a box whose text is hidden:
+  the engine then draws neither. A focused `TextBox` with `ClipsDescendants` scrolls just
   far enough to show the caret; the engine may keep more context around it.
 - Glyphs missing from the font use whatever the system has, centred in a fixed advance.
 - BillboardGui and SurfaceGui are laid out at the screen origin in pixels, not projected.

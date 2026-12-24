@@ -1,4 +1,6 @@
 --!nonstrict
+local UserInputService = game:GetService("UserInputService")
+
 local Corner = require(script.Parent.Parent.Components.Corner)
 local Input = require(script.Parent.Parent.Core.Input)
 local Interaction = require(script.Parent.Parent.Components.Interaction)
@@ -13,6 +15,12 @@ local GRIP = 6
 local SNAP = 24
 local MIN_WIDTH = 220
 local MIN_HEIGHT = 120
+--- Kept free around a floating window on a screen that is too small for it.
+local FLOAT_MARGIN = Vector2.new(16, 8)
+--- The least of a window that stays above the on-screen keyboard, even if that covers its bottom.
+local MIN_RAISED = 200
+--- The keyboard also goes away for a moment when a text box takes the focus back.
+local KEYBOARD_GRACE = 0.15
 
 local Workspace = {}
 Workspace.__index = Workspace
@@ -22,6 +30,7 @@ function Workspace.new(scope, gui: ScreenGui)
 		_scope = scope,
 		_gui = gui,
 		_order = 10,
+		_windows = {},
 		_sides = {
 			Left = { Windows = {}, Width = 320, Hidden = State.value(false), Grips = scope:Child() },
 			Right = { Windows = {}, Width = 340, Hidden = State.value(false), Grips = scope:Child() },
@@ -39,8 +48,28 @@ function Workspace.new(scope, gui: ScreenGui)
 		self:_createTab(name)
 	end
 	scope:Connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function()
+		for _, window in self._windows do
+			if window.Open:get() and not window.Docked:get() then
+				self:_place(window, window.Frame.AbsolutePosition)
+			end
+		end
 		self:_layout()
 	end)
+	local function readKeyboard()
+		if UserInputService.OnScreenKeyboardVisible then
+			self:_raise()
+		else
+			task.delay(KEYBOARD_GRACE, function()
+				if not scope:IsDestroyed() and not UserInputService.OnScreenKeyboardVisible then
+					self:_lower()
+				end
+			end)
+		end
+	end
+	for _, property in { "OnScreenKeyboardVisible", "OnScreenKeyboardSize" } do
+		scope:Connect(UserInputService:GetPropertyChangedSignal(property), readKeyboard)
+	end
+	scope:Connect(UserInputService.TextBoxFocused, readKeyboard)
 	self:_layout()
 	return self
 end
@@ -74,6 +103,42 @@ end
 function Workspace:_screen(): Vector2
 	local size = self._gui.AbsoluteSize
 	return Vector2.new(math.max(size.X, 1), math.max(size.Y, 1))
+end
+
+--- The size a floating window is shown at: the size it wants, but never larger than the screen.
+function Workspace:_floatSize(window): Vector2
+	local room = self:_screen() - FLOAT_MARGIN
+	if window.Lowered then
+		room = Vector2.new(room.X, math.max(room.Y - UserInputService.OnScreenKeyboardSize.Y, MIN_RAISED))
+	end
+	return window.FloatSize:Min(room:Max(Vector2.one))
+end
+
+--- Moves the floating window that someone types in above the on-screen keyboard. Until it is lowered again,
+--- Lowered is where it was.
+function Workspace:_raise()
+	local box = UserInputService:GetFocusedTextBox()
+	for _, window in self._windows do
+		if box and box:IsDescendantOf(window.Frame) and window.Open:get() and not window.Docked:get() then
+			window.Lowered = window.Lowered or window.Frame.AbsolutePosition
+			self:_place(window, window.Lowered)
+		end
+	end
+end
+
+function Workspace:_lower()
+	for _, window in self._windows do
+		local position = window.Lowered
+		window.Lowered = nil
+		if position and window.Open:get() and not window.Docked:get() then
+			self:_place(window, position)
+		end
+	end
+end
+
+--- Where a floating window goes when nobody moved it: in the middle.
+function Workspace:_middle(window): Vector2
+	return (self:_screen() - self:_floatSize(window)) / 2
 end
 
 function Workspace:_limit(side): number
@@ -244,19 +309,29 @@ end
 function Workspace:_float(window, position: Vector2, animate: boolean?)
 	local wasDocked = window.Docked:get() ~= nil
 	self:_undock(window)
-	local size, screen = window.FloatSize, self:_screen()
-	place(window.Frame, animate, {
-		Size = UDim2.fromOffset(size.X, size.Y),
-		Position = UDim2.fromOffset(
-			math.clamp(position.X, 60 - size.X, math.max(0, screen.X - 60)),
-			math.clamp(position.Y, 0, math.max(0, screen.Y - TITLE_HEIGHT))
-		),
-	})
+	self:_place(window, position, animate)
 	window.Frame.Visible = true
 	self:_focus(window)
 	if wasDocked then
 		self:_layout(true)
 	end
+end
+
+--- Gives a floating window its size, and a position where its title bar is on the screen.
+function Workspace:_place(window, position: Vector2, animate: boolean?)
+	local size, screen = self:_floatSize(window), self:_screen()
+	local lowest: number = screen.Y - TITLE_HEIGHT
+	if window.Lowered then
+		lowest = screen.Y - UserInputService.OnScreenKeyboardSize.Y - size.Y
+	end
+	place(window.Frame, animate, {
+		Size = UDim2.fromOffset(size.X, size.Y),
+		Position = UDim2.fromOffset(
+			-- Whole pixels, so that text and what is drawn around it round the same way
+			math.round(math.clamp(position.X, 60 - size.X, math.max(0, screen.X - 60))),
+			math.round(math.clamp(position.Y, 0, math.max(0, lowest)))
+		),
+	})
 end
 
 function Workspace:_focus(window)
@@ -300,10 +375,11 @@ function Workspace:_drag(window, input)
 		end
 		if not moved and window.Docked:get() then
 			-- Keep the mouse on the title bar, the floating size may be narrower
-			local offset = math.min(position.X - start.X, window.FloatSize.X - 80)
+			local offset = math.min(position.X - start.X, self:_floatSize(window).X - 80)
 			start = Vector2.new(position.X - delta.X - offset, start.Y)
 		end
 		moved = true
+		window.Lowered = nil
 		self:_float(window, start + Vector2.new(delta.X, delta.Y))
 
 		local name, _, targetPosition, targetSize = self:_dropTarget(position)
@@ -391,7 +467,7 @@ function Workspace:AddWindow(options)
 		if not window.Open:get() then
 			return -- Closing
 		elseif window.Docked:get() then
-			self:_float(window, (self:_screen() - window.FloatSize) / 2, true)
+			self:_float(window, self:_middle(window), true)
 		else
 			self:_dock(window, window.Home or "Right")
 		end
@@ -412,13 +488,14 @@ function Workspace:AddWindow(options)
 		On = {
 			InputBegan = function(input)
 				if Input.isPrimary(input) then
-					local initial = window.FloatSize
+					local initial = self:_floatSize(window)
 					Input.drag(scope, input, function(_, delta)
 						window.FloatSize = Vector2.new(
 							math.max(MIN_WIDTH, initial.X + delta.X),
 							math.max(MIN_HEIGHT, initial.Y + delta.Y)
 						)
-						window.Frame.Size = UDim2.fromOffset(window.FloatSize.X, window.FloatSize.Y)
+						local size = self:_floatSize(window)
+						window.Frame.Size = UDim2.fromOffset(size.X, size.Y)
 					end)
 				end
 			end,
@@ -452,12 +529,13 @@ function Workspace:AddWindow(options)
 			self:_dock(window, window.Home)
 			self._sides[window.Home].Hidden:set(false)
 		elseif open then
-			local position = window.LastPosition or (self:_screen() - window.FloatSize) / 2
+			local position = window.LastPosition or self:_middle(window)
 			self:_float(window, position)
 			Motion.popIn(window.Scale)
 		else
 			window.WasFloating = window.Docked:get() == nil
-			window.LastPosition = window.Frame.AbsolutePosition
+			window.LastPosition = window.Lowered or window.Frame.AbsolutePosition
+			window.Lowered = nil
 			self:_undock(window)
 			local frame = window.Frame
 			local function hide()
@@ -475,6 +553,19 @@ function Workspace:AddWindow(options)
 		end
 	end))
 
+	--- Opens the window, or brings it to the front, along with the side it is docked to.
+	function window.Show()
+		local side = self._sides[window.Docked:get()]
+		if not window.Open:get() then
+			window.Open:set(true)
+		elseif side then
+			side.Hidden:set(false)
+		else
+			self:_focus(window)
+		end
+	end
+
+	table.insert(self._windows, window)
 	options.Build(scope, content)
 	return window
 end

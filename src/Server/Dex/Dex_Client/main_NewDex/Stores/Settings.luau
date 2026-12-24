@@ -19,4 +19,13 @@ return {
 		ShowAttributes = false,
 		MaxAttributes = 50,
 	},
+	-- What the script editor does by itself. See Shared/CodeEditor.
+	ScriptEditor = {
+		SuggestWhileTyping = true,
+		InlineSuggestions = true,
+		AutoEnd = true,
+		AutoCloseBrackets = true,
+		AutoCloseQuotes = true,
+		IndentGuides = true,
+	},
 }

@@ -21,7 +21,10 @@ All files are `--!nonstrict`, end in `.luau` and have Keystone's formatting. The
 - **`Actions/Instances`, `Stores/Properties`**: the server is asked first. This client only makes a change for itself
   when the server didn't refuse it, so nobody sees something that isn't so. Teleporting is always done by the server.
 - **`Stores/Logs`, `Extensions/RemoteSpy/Store`, `Boot/Session`**: listen to the kinds `dexlog`, `dexspy` and
-  `dexclose`. Messages have ids, so that none is shown twice. The Remote Spy leaves out Keystone's remotes.
+  `dexclose`. Messages have ids, so that none is shown twice. The Remote Spy doesn't listen to
+  Keystone's remotes.
+- **`Extensions/RemoteSpy`**: the switch "Keystone", for calls that the server reports with `Own`. They have no code, and a
+  limit of their own in the list.
 - **`init.client`, `Shell/LoadingScreen`, `Shell/Goodbye`, `Apps/Explorer/SelectionVisuals`**: display orders below
   1000, where Keystone's interface starts, also for the outline of selected UI. The script waits until all of the copy
   has arrived. No link to a chat server.
@@ -45,7 +48,8 @@ All files are `--!nonstrict`, end in `.luau` and have Keystone's formatting. The
 run code.
 
 `RemoteSpy.luau` takes functions, `Send` and `Excluded`, instead of a remote and a set. Each player's calls have a share
-of the limits for themselves (`SHARE`), and what scripts report without a list of arguments counts as none.
+of the limits for themselves (`SHARE`), and what scripts report without a list of arguments counts as none. `BeginOwn`
+and everything called `Own` are for Keystone's own calls, which come from `OwnTraffic.luau`.
 
 Not taken: `Api`, `Config`, ranks, chat commands, the plugin, the module and portable Dex, although the client still
 has the code for the last one.

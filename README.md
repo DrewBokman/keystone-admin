@@ -117,6 +117,9 @@ also let edit the experience in Studio.
 - Its Remote Spy shows what everyone's devices send to your remotes and lets you repeat it. That can be private, so it
   needs the permission `developer.remotes` as well, which `developer.*` doesn't include. Owners have it. The command log
   says when somebody starts and stops watching.
+- "Keystone" in it shows what Keystone itself sends and gets, of whoever watches and of people with a lower role. That
+  can only be looked at, and "hidden" stands for keys and for what isn't meant for them, such as what others typed or
+  were answered.
 - Changes go into the command log, which only holds the newest entries.
 
 `Config.Dex` has its sounds and the remotes that the spy leaves out. The spy can't see RemoteFunctions, nor what the

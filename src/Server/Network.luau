@@ -17,6 +17,7 @@ local Players = game:GetService("Players")
 local Keystone = script.Parent.Parent
 local Disguise = require(Keystone.Shared.Disguise)
 local Settings = require(script.Parent.Settings)
+local Tap = require(script.Parent.Tap)
 local Types = require(Keystone.Shared.Types)
 
 local Network = {}
@@ -120,7 +121,8 @@ function Network.GetBlock(player: Player): string?
 	return blocked[player]
 end
 
-local function onRequest(player: Player, kind: unknown, ...: unknown): any
+--- Checks a request and has it handled. Returns what the client is answered.
+local function answer(player: Player, kind: unknown, ...: unknown): any
 	local isKnown = type(kind) == "string" and handlers[kind] ~= nil
 	local isFor = isKnown and (not filters[kind :: string] or filters[kind :: string](player))
 	local shown = if isKnown and (isFor or kind ~= "settings") then kind :: string else ""
@@ -155,10 +157,27 @@ local function onRequest(player: Player, kind: unknown, ...: unknown): any
 	return result
 end
 
+local function onRequest(player: Player, kind: unknown, ...: unknown): any
+	local tap = Tap.Request
+	if not tap then
+		return answer(player, kind, ...)
+	end
+	local finish = tap(player, table.pack(kind, ...))
+	local result = answer(player, kind, ...)
+	if finish then
+		finish(result)
+	end
+	return result
+end
+
 --- Sends something to one player.
 function Network.Push(player: Player, kind: string, payload: any)
 	if push and player.Parent == Players then
 		push:FireClient(player, kind, payload)
+		local tap = Tap.Push
+		if tap then
+			tap(player, kind, payload)
+		end
 	end
 end
 

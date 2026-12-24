@@ -3,11 +3,13 @@
 	The calls the Remote Spy window shows.
 
 	Calls clients send to the server come from the server's spy. Calls the server sends to this
-	client are recorded here. Both are only recorded while Recording is on, which is only while
-	the window is open. Calls are kept in the order they happened (see Calls).
+	client are recorded here, except through Keystone's remotes: the server reports what it sends
+	and gets through those by itself, and nothing here touches them. Both are only recorded while
+	Recording is on, which is only while the window is open. Calls are kept in the order they
+	happened (see Calls).
 
-	The server is told which remotes are ignored and whether only this player's calls are wanted,
-	so it doesn't spend its limit on calls that would be hidden here.
+	The server is told which remotes are ignored, whether only this player's calls are wanted and
+	whether Keystone's are, so it doesn't spend its limit on calls that would be hidden here.
 ]]
 
 local Players = game:GetService("Players")
@@ -23,6 +25,7 @@ local Server = require(Dex.Stores.Server)
 local State = require(Dex.Core.State)
 
 local LIMIT = 1000
+local OWN_LIMIT = 300 -- Of Keystone's calls, on top of the others
 local UPDATE_INTERVAL = 0.15
 -- Format's defaults also limit how long a call gets, the same way as on the server
 local FORMAT_OPTIONS = { MaxDepth = 3, MaxEntries = 40, MaxString = 400 }
@@ -42,6 +45,8 @@ function Store.new(scope)
 		Ignored = State.value({}),
 		--- Whether calls other players sent or got are hidden
 		OnlyMine = State.value(false),
+		--- Whether what Keystone itself sends and gets is shown
+		Own = State.value(true),
 		--- Why calls to the server aren't being recorded, or nil
 		Problem = State.value(nil),
 		_scope = scope,
@@ -52,7 +57,7 @@ function Store.new(scope)
 	}, Store)
 	self._update = Batch(scope, UPDATE_INTERVAL, function()
 		if #self._entries > LIMIT then
-			self._entries = table.move(self._entries, #self._entries - LIMIT + 1, #self._entries, 1, {})
+			self._entries = Calls.trim(self._entries, LIMIT, OWN_LIMIT)
 		end
 		self.Calls:set(table.clone(self._entries))
 	end)
@@ -107,6 +112,7 @@ function Store.new(scope)
 	end
 	scope:Add(self.Ignored:onChange(sendFilters))
 	scope:Add(self.OnlyMine:onChange(sendFilters))
+	scope:Add(self.Own:onChange(sendFilters))
 	scope:Add(function()
 		if self.Recording:get() then
 			task.spawn(Server.invoke, "RemoteSpy", false) -- Don't hold up unloading
@@ -124,13 +130,13 @@ function Store:_add(call)
 	self._update()
 end
 
---- The filters the server is told about: { Ignored = { remote path }, OnlyMine }
+--- The filters the server is told about: { Ignored = { remote path }, OnlyMine, Own }
 function Store:_filters()
 	local ignored = {}
 	for path in self.Ignored:get() do
 		table.insert(ignored, path)
 	end
-	return { Ignored = ignored, OnlyMine = self.OnlyMine:get() }
+	return { Ignored = ignored, OnlyMine = self.OnlyMine:get(), Own = self.Own:get() }
 end
 
 -- Records what the server sends to this client. Each remote is listened to once, however

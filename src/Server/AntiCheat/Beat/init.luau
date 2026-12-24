@@ -11,6 +11,7 @@
 	  Verify    whether each script did its part
 	  Answers   whether what they said is right
 	  Liveness  what it means when some of them don't answer
+	  Outline   what a message is, without its secrets, for who watches with Dex
 
 	A device can be made to say anything, so nothing from here counts for a kick by score. Only silence for minutes while
 	somebody is playing can lead to one, with K-12, and only when nothing speaks for a mistake of ours: see mayRemove.
@@ -37,6 +38,7 @@ local Plan = require(script.Plan)
 local Score = require(script.Parent.Score)
 local Settings = require(Server.Settings)
 local Signatures = require(script.Parent.Signatures)
+local Tap = require(Server.Tap)
 local Traffic = require(script.Parent.Traffic)
 local Types = require(script.Parent.Types)
 local Verify = require(script.Verify)
@@ -232,6 +234,10 @@ end
 local function send(copy: Copy, message: buffer, ...: any)
 	table.insert(copy.Sent, os.clock())
 	copy.Channel:FireClient(copy.Player, message, ...)
+	local tap = Tap.Beat
+	if tap then
+		tap(copy.Player, copy.Slot, false, true, message)
+	end
 end
 
 --- Two numbers that nobody can guess. The usual random numbers could be worked out from others.
@@ -496,6 +502,10 @@ function Beat.Attach(player: Player, slot: Slot, channel: RemoteEvent)
 			return
 		end
 		local now = os.clock()
+		local tap = Tap.Beat
+		if tap then
+			tap(player, slot, true, isReliable, message)
+		end
 		copy.Received += if isReliable then 1 else 0
 		if now - windowAt >= 10 then
 			windowAt, inWindow = now, 0
@@ -603,6 +613,10 @@ local function ask(watch: Watch)
 		local quick = copy.Container:FindFirstChildOfClass("UnreliableRemoteEvent")
 		if quick then
 			quick:FireClient(copy.Player, message, names, about)
+			local tap = Tap.Beat
+			if tap then
+				tap(copy.Player, slot, false, false, message)
+			end
 		end
 	end
 end

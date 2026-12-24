@@ -7,6 +7,8 @@
 	Types, Omitted?, Returned?, ReturnedOmitted?, Error? }. Time is the server's time
 	(Workspace:GetServerTimeNow) on both sides, so calls recorded by the server and by this client
 	can be put in order. Player is who sent a call to the server, or who the server sent it to.
+	Own is set for Keystone's own calls, which the server reports. Those can only be looked at, so
+	there's no code for them.
 ]]
 
 local Format = require(script.Parent.Format)
@@ -133,6 +135,16 @@ function Calls.cut(text: string, length: number): string
 	return `{kept}\n-- Cut here, the rest is longer than {length} characters`
 end
 
+--- What to show instead of code for a call of Keystone: its arguments, one after the other
+local function ownValues(call): string
+	local lines =
+		{ "-- This is Keystone's own, so it can only be looked at. The server leaves out what is hidden." }
+	for index, argument in call.Arguments do
+		table.insert(lines, `-- [{index}]\n{argument}`)
+	end
+	return table.concat(lines, "\n")
+end
+
 --- The selected call as text: what it was, its argument types, what it returned, and code that
 --- makes it again
 function Calls.detail(call, localUserId: number?): string
@@ -170,14 +182,15 @@ function Calls.detail(call, localUserId: number?): string
 		)
 	end
 	table.insert(lines, "")
-	table.insert(lines, Calls.code(call))
+	table.insert(lines, if call.Own then ownValues(call) else Calls.code(call))
 	return Calls.cut(table.concat(lines, "\n"), DETAIL_LENGTH)
 end
 
 --- Whether a call the server reported is an event this client records itself: one sent to
---- this player, or to every player
+--- this player, or to every player. It doesn't listen to Keystone's.
 function Calls.isOwnDelivery(call, localUserId: number?): boolean
 	return call.Direction == "ToClient"
+		and not call.Own
 		and (call.ClassName == "RemoteEvent" or call.ClassName == "UnreliableRemoteEvent")
 		and (call.UserId == nil or call.UserId == localUserId)
 end
@@ -198,6 +211,7 @@ end
 	Direction: "ToServer", "ToClient", or nil for both
 	OnlyMine, UserId: hide calls another player sent or got, UserId being this player's
 	Ignored: a set of remote paths to hide
+	HideOwn: hide Keystone's own calls
 	Exact: a remote path the call's must equal, from "Show only this remote"
 	Query: lowercase text to find in the remote's path or name, when there's no Exact
 ]]
@@ -207,6 +221,8 @@ function Calls.matches(call, filter): boolean
 	elseif filter.OnlyMine and call.UserId ~= nil and call.UserId ~= filter.UserId then
 		return false
 	elseif filter.Ignored and filter.Ignored[call.Remote] then
+		return false
+	elseif filter.HideOwn and call.Own then
 		return false
 	elseif filter.Exact then
 		return call.Remote == filter.Exact
@@ -224,6 +240,26 @@ function Calls.insert(list, call)
 		index -= 1
 	end
 	table.insert(list, index + 1, call)
+end
+
+--- The newest calls of a list in order: at most limit of the game's, and ownLimit of Keystone's,
+--- which can't push the others out that way
+function Calls.trim(list, limit: number, ownLimit: number)
+	local game, own, first = 0, 0, #list + 1
+	local kept = {}
+	for index = #list, 1, -1 do
+		local isOwn = list[index].Own == true
+		if isOwn then
+			own += 1
+		else
+			game += 1
+		end
+		if if isOwn then own <= ownLimit else game <= limit then
+			first -= 1
+			kept[first] = list[index]
+		end
+	end
+	return table.move(kept, first, #list, 1, {})
 end
 
 --- How many calls in list aren't in shown

@@ -242,6 +242,16 @@ function Registry.FindArgs(name: string): { Types.ArgSpec }?
 	return if command then command.Args else nil
 end
 
+--- Whether a command takes words that somebody made up, which others may only read once they are filtered.
+function Registry.HasFreeText(command: Command): boolean
+	for _, arg in command.Args do
+		if arg.Type == "text" or arg.Type == "string" or arg.Type == "code" then
+			return true
+		end
+	end
+	return false
+end
+
 --- Every command that is on, sorted by name. The list is shared, so don't change it.
 function Registry.GetAll(): { Command }
 	if sorted then

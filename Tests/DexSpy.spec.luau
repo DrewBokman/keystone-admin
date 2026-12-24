@@ -74,7 +74,7 @@ test("calls of the experience's remotes are shown to who watches, and to nobody 
 	world:assertNoErrors()
 end)
 
-test("Keystone's own remotes never show up", function()
+test("Keystone's own remotes never show up unless somebody asks for them", function()
 	local world, owner, guest = watched()
 	done(world, owner, "RemoteSpy", true, {})
 	table.clear(world.traffic)

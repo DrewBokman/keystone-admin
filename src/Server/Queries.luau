@@ -35,14 +35,19 @@ function Queries.Define(name: string, query: Query)
 	queries[name] = query
 end
 
---- Runs a query for a player. Returns false and a reason if they may not or it failed.
-function Queries.Run(player: Player, name: string, params: { [any]: any }): (boolean, any)
+--- Whether a player may read a query.
+function Queries.MayRead(player: Player, name: string): boolean
 	local query = queries[name]
 	local permission = if query then getPermission(query) else nil
-	if not permission or not Permissions.Has(player, permission) then
+	return permission ~= nil and Permissions.Has(player, permission)
+end
+
+--- Runs a query for a player. Returns false and a reason if they may not or it failed.
+function Queries.Run(player: Player, name: string, params: { [any]: any }): (boolean, any)
+	if not Queries.MayRead(player, name) then
 		return false, "You don't have access to this."
 	end
-	local ok, result = pcall(query.Read, player, params)
+	local ok, result = pcall(queries[name].Read, player, params)
 	if not ok then
 		warn(`[Keystone] Query "{name}" failed: {result}`)
 		return false, "Something went wrong while loading this."

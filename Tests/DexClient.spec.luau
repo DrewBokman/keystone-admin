@@ -221,6 +221,11 @@ test("the Remote Spy shows what players send, to those with its permission", fun
 	buy.OnServerEvent:Connect(function() end)
 	local other = join(world, "helper")
 	openApp(world, client, "Remote Spy")
+	-- Keystone's own calls are in Tests/DexOwnTraffic.spec.luau
+	press(client, "Keystone")
+	world:run(0.5)
+	press(client, "Clear")
+	world:run(0.5)
 	assert(shown(client, "No calls yet"), "it records once it's open")
 	world:fireRemote(other, buy, "Sword")
 	world:run(0.5)

@@ -45,15 +45,7 @@ local function hasFreeText(kind: string, entry: Log.Entry): boolean
 		return true
 	end
 	local command = Registry.Find(entry.Command or string.match(entry.Text, "^%S+") or "")
-	if not command then
-		return true
-	end
-	for _, arg in command.Args do
-		if arg.Type == "text" or arg.Type == "string" or arg.Type == "code" then
-			return true
-		end
-	end
-	return false
+	return not command or Registry.HasFreeText(command)
 end
 
 --- Whether a reader may see the code of an entry: their own, and that of people below them, as on the page

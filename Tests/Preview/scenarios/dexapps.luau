@@ -101,6 +101,15 @@ local function windows(themeName: string, viewport): { any }
 			view.World:run(0.5)
 			view.press("Buy")
 			capture("spy")
+			-- What goes through Keystone's own remotes
+			local request = view.World:service("ReplicatedStorage").Keystone.Request
+			view.World:invokeRemote(view.Players.Builderman, request, "run", "speed me 30")
+			view.World:invokeRemote(view.Players.Builderman, request, "run", "view alan")
+			view.World:invokeRemote(view.Players.GraceHopper, request, "run", "speed me 30")
+			view.World:run(26)
+			-- The phone only has room for the newest
+			view.press(if isPhone then "Keystone: Body" else "Keystone: Request")
+			capture("spy-keystone")
 		end),
 		scenario("more", function(view, capture)
 			view.app("Settings")

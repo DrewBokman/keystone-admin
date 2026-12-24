@@ -156,7 +156,7 @@ for _, portable in { false, true } do
 	for width = 204, 1400 do
 		local tools = Layout.toolbar(width, portable)
 		local placed = {}
-		for _, name in { "Record", "Direction", "Mine", "Filter", "Clear" } do
+		for _, name in { "Record", "Direction", "Mine", "Own", "Filter", "Clear" } do
 			local place = tools[name]
 			if place then
 				assert(place.X >= 0 and place.X + place.Width <= width, `{name} is inside the bar at {width}`)
@@ -168,9 +168,12 @@ for _, portable in { false, true } do
 		end
 		assert(tools.Filter.Width >= 80, `the filter field is usable at {width}`)
 		assert(
-			(tools.Direction == nil) == portable and (tools.Mine == nil) == portable,
-			"portable has no direction or Mine"
+			(tools.Direction == nil) == portable
+				and (tools.Mine == nil) == portable
+				and (tools.Own == nil) == portable,
+			"portable has no direction, Mine or Own"
 		)
+		assert(tools.Filter.Y + 28 <= tools.Height, `the bar is high enough at {width}`)
 	end
 end
 local docked = Layout.toolbar(324, false)
@@ -193,5 +196,27 @@ for width = 204, 1400 do
 end
 assert(Layout.columns(744).Player and not Layout.columns(324).Player, "narrow lists drop the player column")
 assert(Layout.columns(700) == Layout.columns(800), "the same widths give the same columns")
+
+-- Keystone's own calls
+local own = call({
+	Direction = "ToClient",
+	Method = "FireClient",
+	Remote = "Keystone: Push",
+	UserId = ME,
+	Own = true,
+})
+assert(not Calls.isOwnDelivery(own, ME), "this client doesn't record them itself")
+assert(Calls.matches(own, {}) and not Calls.matches(own, { HideOwn = true }), "they can be hidden")
+assert(Calls.matches(theirs, { HideOwn = true }), "without the game's")
+assert(not string.find(Calls.detail(own, ME), "FireClient", 1, true), "there's no code for them")
+local many = {}
+for index = 1, 30 do
+	table.insert(many, call({ Id = index, Own = index > 10 or nil }))
+end
+local kept = Calls.trim(many, 8, 5)
+assert(
+	#kept == 13 and kept[1].Id == 3 and kept[8].Id == 10 and kept[13].Id == 30,
+	"both have their own limit"
+)
 
 print("Remote Spy view checks passed")

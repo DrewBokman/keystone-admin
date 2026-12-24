@@ -82,6 +82,11 @@ get a newer version. `Dex.Open` clones it into one player's PlayerGui, with the 
   `Server/Code/DexEditor` adds through `Dex.Extenders` and `Dex.Actions` for people who may run code.
 - `Server/Dex/RemoteSpy.luau` listens to the experience's remotes while somebody watches, never to Keystone's. One player
   who calls all the time can't hide the others: everyone's calls have a small share of the limit for themselves.
+- What goes through Keystone's remotes is reported by `Network` and `Beat` themselves, through `Server/Tap.luau`, while
+  somebody wants to see it. `Server/Dex/OwnTraffic.luau` decides for each call who may, and takes out what they may not
+  see before anything is written out. **A new kind of push shows nothing of what others get until it is added there**, and
+  so do queries. Keys and tags of the anti-cheat never get further than `Beat/Outline.luau`. Those calls have limits of
+  their own, and Dex's own requests and pushes are left out.
 - `Guard` protects Keystone's folders and copies by itself. Anything of Keystone's that is made elsewhere, such as the
   commands in TextChatService, has to be given to `Guard.ProtectPart`.
 

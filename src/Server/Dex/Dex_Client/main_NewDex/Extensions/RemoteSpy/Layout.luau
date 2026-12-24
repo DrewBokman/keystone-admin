@@ -11,18 +11,19 @@ local Layout = {}
 local GAP = 6
 local ROW = 28 -- Height of a toolbar row
 local ROW_GAP = 4
-local RECORD, MINE, CLEAR = 58, 48, 50
+local RECORD, MINE, OWN, CLEAR = 58, 48, 68, 50
 local DIRECTION, MIN_DIRECTION = 230, 84
 local LABELS_WIDTH = 210 -- Narrowest the direction control can be with its full labels
 local MIN_FIELD = 120
+local MIN_SHARED_FIELD = 90 -- The same beside both Own and Clear, in the narrowest windows
 
 export type Place = { X: number, Y: number, Width: number }
 
 --[[
-	The toolbar for a bar of the given width. Returns a Place for Record, Direction, Mine, Filter
-	and Clear (Direction and Mine are nil when portable, as they'd show nothing), ShortLabels when
-	the direction control is too narrow for its full labels, and Height, the toolbar's height.
-	Y is the top of the control's row.
+	The toolbar for a bar of the given width. Returns a Place for Record, Direction, Mine, Own (for
+	Keystone's calls), Filter and Clear (Direction, Mine and Own are nil when portable, as they'd
+	show nothing), ShortLabels when the direction control is too narrow for its full labels, and
+	Height, the toolbar's height. Y is the top of the control's row.
 ]]
 function Layout.toolbar(width: number, portable: boolean)
 	local second = ROW + ROW_GAP
@@ -42,24 +43,49 @@ function Layout.toolbar(width: number, portable: boolean)
 	end
 
 	-- Everything on one row when the filter field still has a usable width
-	if width >= x + DIRECTION + GAP + MINE + GAP + MIN_FIELD + GAP + CLEAR then
+	if width >= x + DIRECTION + GAP + MINE + GAP + OWN + GAP + MIN_FIELD + GAP + CLEAR then
 		result.Direction = { X = x, Y = 0, Width = DIRECTION }
 		x += DIRECTION + GAP
 		result.Mine = { X = x, Y = 0, Width = MINE }
 		x += MINE + GAP
+		result.Own = { X = x, Y = 0, Width = OWN }
+		x += OWN + GAP
 		result.Filter = { X = x, Y = 0, Width = width - x - GAP - CLEAR }
 		result.Clear = { X = width - CLEAR, Y = 0, Width = CLEAR }
 		result.Height = ROW
 		return result
 	end
 
-	-- Otherwise the filter field gets the second row, and Clear joins it if the first is full
-	local clearOnTop = width >= x + MIN_DIRECTION + GAP + MINE + GAP + CLEAR
-	local room = width - x - GAP - MINE - (if clearOnTop then GAP + CLEAR else 0)
+	-- Otherwise the filter field gets the second row, and Clear and then Own join it if the first
+	-- is full. If that leaves too little for the field, it gets a third row.
+	local least = x + MIN_DIRECTION + GAP + MINE
+	local ownOnTop = width >= least + GAP + OWN
+	local clearOnTop = width >= least + GAP + OWN + GAP + CLEAR
+	local room = width
+		- x
+		- GAP
+		- MINE
+		- (if ownOnTop then GAP + OWN else 0)
+		- (if clearOnTop then GAP + CLEAR else 0)
 	local direction = math.clamp(room, MIN_DIRECTION, DIRECTION)
 	result.Direction = { X = x, Y = 0, Width = direction }
 	result.Mine = { X = x + direction + GAP, Y = 0, Width = MINE }
 	result.ShortLabels = direction < LABELS_WIDTH
+	result.Height = second + ROW
+	if ownOnTop then
+		result.Own = { X = x + direction + GAP + MINE + GAP, Y = 0, Width = OWN }
+	else
+		local field = width - OWN - GAP - GAP - CLEAR
+		result.Own = { X = 0, Y = second, Width = OWN }
+		result.Clear = { X = width - CLEAR, Y = second, Width = CLEAR }
+		if field >= MIN_SHARED_FIELD then
+			result.Filter = { X = OWN + GAP, Y = second, Width = field }
+		else
+			result.Filter = { X = 0, Y = 2 * second, Width = width }
+			result.Height = 2 * second + ROW
+		end
+		return result
+	end
 	if clearOnTop then
 		result.Clear = { X = width - CLEAR, Y = 0, Width = CLEAR }
 		result.Filter = { X = 0, Y = second, Width = width }
@@ -67,7 +93,6 @@ function Layout.toolbar(width: number, portable: boolean)
 		result.Filter = { X = 0, Y = second, Width = math.max(0, width - GAP - CLEAR) }
 		result.Clear = { X = width - CLEAR, Y = second, Width = CLEAR }
 	end
-	result.Height = second + ROW
 	return result
 end
 

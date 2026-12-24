@@ -26,6 +26,7 @@ local LogService = game:GetService("LogService")
 local Players = game:GetService("Players")
 
 local Guard = require(script.Guard)
+local OwnTraffic = require(script.OwnTraffic)
 local RemoteSpy = require(script.RemoteSpy)
 local ServerContext = require(script.ServerContext)
 
@@ -624,9 +625,12 @@ local function logSpyEnd(player: Player, session: Session)
 	logChange(player, session, "stopped the ", "remote spy", "", true)
 end
 
+local spy: RemoteSpy.RemoteSpy
+
 --- Records what is sent through the experience's remotes while someone watches. API offers its Log and
---- WrapInvoke for what it can't see by itself.
-local spy = RemoteSpy.new({
+--- WrapInvoke for what it can't see by itself. Keystone's own remotes are never listened to: OwnTraffic has what goes
+--- through them reported instead, for those who want to see it.
+spy = RemoteSpy.new({
 	Config = { IgnoredNames = Settings.Dex.IgnoredRemotes },
 	Format = require((template :: any).main_NewDex.Extensions.RemoteSpy.Format) :: any,
 	Excluded = Guard.IsOwn,
@@ -640,6 +644,9 @@ local spy = RemoteSpy.new({
 	end,
 	CanWatch = function(player: Player): boolean
 		return sessions[player] ~= nil and Permissions.Has(player, SPY_PERMISSION)
+	end,
+	OnOwnWanted = function(isWanted: boolean)
+		OwnTraffic.SetOn(spy, isWanted)
 	end,
 })
 Dex.Spy = spy

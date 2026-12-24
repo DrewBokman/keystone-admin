@@ -4,6 +4,7 @@
 
 	Dex calls this after it makes its windows. Recording runs while the window is open and
 	Record is on. Selecting a call shows its arguments as Luau, and code that makes it again.
+	Keystone's own calls are listed under names such as "Keystone: Request", and can be hidden.
 ]]
 
 local TextService = game:GetService("TextService")
@@ -152,6 +153,7 @@ return function(dex)
 			OnlyMine = mineOnly:get(),
 			UserId = localPlayer.UserId,
 			Ignored = store.Ignored:get(),
+			HideOwn = not store.Own:get(),
 			Exact = exact:get(),
 			Query = string.lower(query:get()),
 		}
@@ -171,7 +173,7 @@ return function(dex)
 	scope:Add(store.Calls:onChange(function()
 		update(false)
 	end))
-	for _, state in { direction, query, exact, mineOnly, store.Ignored } do
+	for _, state in { direction, query, exact, mineOnly, store.Own, store.Ignored } do
 		scope:Add(state:onChange(function()
 			update(true)
 		end))
@@ -272,6 +274,20 @@ return function(dex)
 						Name = "MineButton",
 						Size = UDim2.fromOffset(48, 24),
 						Text = "Mine",
+						Parent = bar,
+					},
+				})
+			local ownButton = if portable
+				then nil
+				else IconButton(scope, {
+					Active = store.Own,
+					OnActivated = function()
+						store.Own:set(not store.Own:get())
+					end,
+					Props = {
+						Name = "KeystoneButton",
+						Size = UDim2.fromOffset(68, 24),
+						Text = "Keystone",
 						Parent = bar,
 					},
 				})
@@ -484,6 +500,7 @@ return function(dex)
 					directionControl.Position = UDim2.fromOffset(tools.Direction.X, tools.Direction.Y)
 					directionControl.Size = UDim2.fromOffset(tools.Direction.Width, TOOL_ROW)
 					mineButton.Position = UDim2.fromOffset(tools.Mine.X, tools.Mine.Y + 2)
+					ownButton.Position = UDim2.fromOffset(tools.Own.X, tools.Own.Y + 2)
 				end
 				field.Position = UDim2.fromOffset(tools.Filter.X, tools.Filter.Y + 2)
 				field.Size = UDim2.fromOffset(tools.Filter.Width, Theme.Control)

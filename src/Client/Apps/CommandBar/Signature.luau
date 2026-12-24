@@ -36,6 +36,12 @@ local function explain(completion: Autocomplete.Completion): string
 	elseif best and best.Kind == "hint" then
 		return if best.Detail then `{best.Label}. {best.Detail}` else best.Label
 	end
+	local pieces = completion.Pieces
+	for _, piece in pieces or {} do
+		if piece.Index == completion.PieceIndex then
+			return `{piece.Spec.Description or piece.Spec.Name}.`
+		end
+	end
 	return Describe.Argument(command.Args[index])
 end
 
@@ -50,14 +56,26 @@ return function(scope: Scope.Scope, options: Options): Frame
 	local arguments = State.computed(scope, { shown }, function(completion: Autocomplete.Completion)
 		local list: { Argument } = {}
 		if completion.Command then
+			local name = completion.Command.Name
 			for index, spec in completion.Command.Args do
-				table.insert(list, { Command = completion.Command.Name, Index = index, Spec = spec })
+				if completion.Pieces and index == completion.ArgIndex then
+					-- They come last, so their numbers can go on from here.
+					for _, piece in completion.Pieces do
+						table.insert(
+							list,
+							{ Command = name, Index = index + piece.Index - 1, Spec = piece.Spec }
+						)
+					end
+				else
+					table.insert(list, { Command = name, Index = index, Spec = spec })
+				end
 			end
 		end
 		return list
 	end)
 	local current = State.computed(scope, { shown }, function(completion: Autocomplete.Completion)
-		return completion.ArgIndex
+		local index = completion.ArgIndex
+		return if index and completion.PieceIndex then index + completion.PieceIndex - 1 else index
 	end)
 
 	local range: State.State<Marker.Range?> = State.value(nil :: Marker.Range?)

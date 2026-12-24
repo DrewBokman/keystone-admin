@@ -21,6 +21,9 @@ local Parser = {}
 
 Parser.CHAIN = "&&"
 
+--- How many pieces of a text the usage of a command names, see Shared/Pieces.
+local USAGE_PIECES = 3
+
 --- Quote characters. Phone keyboards insert the curly ones.
 local QUOTES = { '"', "“", "”" }
 
@@ -245,6 +248,18 @@ end
 function Parser.Usage(name: string, args: { Types.ArgSpec }): string
 	local parts = { name }
 	for _, arg in args do
+		if arg.Pieces then
+			local names = {}
+			for index, piece in arg.Pieces do
+				if index > USAGE_PIECES then
+					table.insert(names, "...")
+					break
+				end
+				table.insert(names, if piece.Optional then `[{piece.Name}]` else `<{piece.Name}>`)
+			end
+			table.insert(parts, table.concat(names, " | "))
+			continue
+		end
 		table.insert(parts, if arg.Optional or arg.Default then `[{arg.Name}]` else `<{arg.Name}>`)
 	end
 	return table.concat(parts, " ")

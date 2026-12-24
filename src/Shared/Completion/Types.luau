@@ -90,6 +90,9 @@ export type Completion = {
 	--- The command around the caret, and which of its arguments the caret is in.
 	Command: Types.CatalogCommand?,
 	ArgIndex: number?,
+	--- The pieces to list instead of the argument the caret is in, when it has some, and the one the caret is in.
+	Pieces: { { Index: number, Spec: Types.ArgSpec } }?,
+	PieceIndex: number?,
 	--- The first thing that keeps the line from running. Nil when Ready.
 	Problem: string?,
 	Ready: boolean,
@@ -104,6 +107,8 @@ export type Check = {
 	--- For player arguments.
 	People: { Person }?,
 	Vague: string?,
+	--- Nothing is wrong yet, there is only something missing.
+	IsUnfinished: boolean?,
 	--- Parts of the value to colour, as positions in it. The whole value is one part without this.
 	Parts: { Span }?,
 }

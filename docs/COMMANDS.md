@@ -310,7 +310,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;countdown <seconds>` | Counts down on everyone's screen. A new one replaces it. |  | `server.countdown` | Admin |
 | `;endpoll` | Ends the poll early and shows everyone the result. |  | `server.endpoll` | Admin |
 | `;message <players> <text>` | Shows a notice from the staff to the players you choose. They can't answer it. |  | `server.message` | Admin |
-| `;poll <question>` | Lets everyone vote for a minute, by pressing a button. Shows everyone the result. |  | `server.poll` | Admin |
+| `;poll <question> \| [option 1] \| [option 2] \| ...` | Lets everyone vote for a minute, by pressing a button. Shows everyone the result. |  | `server.poll` | Admin |
 | `;shutdown [reason]` | Removes everyone and closes this server. Asks first. |  | `server.shutdown` | Admin |
 | `;stopcountdown` | Stops the countdown. |  | `server.stopcountdown` | Admin |
 

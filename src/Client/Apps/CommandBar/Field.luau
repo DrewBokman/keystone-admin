@@ -11,8 +11,11 @@
 	both been updated.
 ]]
 
+local RunService = game:GetService("RunService")
+
 local Client = script.Parent.Parent.Parent
 local Autocomplete = require(Client.Parent.Shared.Autocomplete)
+local Blink = require(Client.Parent.Shared.CodeEditor.Blink)
 local Ink = require(script.Parent.Ink)
 local Label = require(Client.Components.Label)
 local Line = require(script.Parent.Line)
@@ -110,6 +113,9 @@ return function(scope: Scope.Scope, options: Options): Field
 	--- The caret as seen in the frame, so that it stands still while a long line moves under it.
 	local caret = Motion.spring(scope, 0, CARET)
 	local selection = State.value({ Start = 0, Finish = 0 })
+	--- How far the caret has faded, and when it was last moved or something was typed.
+	local faded = State.value(0)
+	local lastMove = os.clock()
 
 	local box: TextBox
 	local place: () -> ()
@@ -272,7 +278,7 @@ return function(scope: Scope.Scope, options: Options): Field
 				return UDim2.fromOffset(CARET_WIDTH, height)
 			end),
 			BackgroundColor3 = Theme.color("Accent"),
-			BackgroundTransparency = 0,
+			BackgroundTransparency = faded,
 			Visible = focused,
 			ZIndex = 3,
 		}, { Shape.corner(scope, "Round") }),
@@ -298,6 +304,8 @@ return function(scope: Scope.Scope, options: Options): Field
 		left = math.clamp(left, 0, math.max(0, total + END_SPACE - view))
 		scroll:set(math.round(left))
 
+		lastMove = os.clock()
+		faded:set(0)
 		local x = at - scroll:get()
 		if wasEmpty then
 			caret:Jump(x)
@@ -329,6 +337,18 @@ return function(scope: Scope.Scope, options: Options): Field
 		end)
 	)
 	scope:Add(viewWidth:onChange(place))
+	--- Only runs while there is a caret.
+	local blinking = scope:Child()
+	scope:Add(focused:observe(function(isFocused)
+		blinking:Clear()
+		if isFocused then
+			lastMove = os.clock()
+			faded:set(0)
+			blinking:Connect(RunService.Heartbeat, function()
+				faded:set(Blink.At(os.clock() - lastMove))
+			end)
+		end
+	end))
 	local function measureAgain()
 		table.clear(widths)
 		place()

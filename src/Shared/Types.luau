@@ -46,6 +46,10 @@ export type ArgSpec = {
 	MaxLength: number?,
 	--- Only for player arguments. Defaults to "manage".
 	Scope: TargetScope?,
+	--- What a text consists of when it is several with | between them, see Shared/Pieces. The first one is needed.
+	Pieces: { ArgSpec }?,
+	--- How many there have to be as soon as there is more than the first.
+	LeastPieces: number?,
 }
 
 export type CatalogCommand = {

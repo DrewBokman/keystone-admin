@@ -10,6 +10,7 @@ local Commands = require(script.Parent.Completion.Commands)
 local CompletionTypes = require(script.Parent.Completion.Types)
 local Edit = require(script.Parent.Completion.Edit)
 local Parser = require(script.Parent.Parser)
+local Pieces = require(script.Parent.Pieces)
 local Types = require(script.Parent.Types)
 local Values = require(script.Parent.Completion.Values)
 
@@ -100,6 +101,23 @@ local function argumentAt(command: Types.CatalogCommand, wordIndex: number): num
 		return count
 	end
 	return nil
+end
+
+--- Where the caret is in an argument that is made of pieces, or nil when it isn't in one.
+local function pieceAt(
+	text: string,
+	position: Position,
+	command: Types.CatalogCommand,
+	caret: number
+): (Pieces.Place?, Types.ArgSpec?)
+	local index = argumentAt(command, position.WordIndex)
+	local spec = if index then command.Args[index] else nil
+	if not index or not spec or not spec.Pieces then
+		return nil, nil
+	end
+	local first = position.Segment.Tokens[index + 1]
+	local start = if first then math.min(first.Start, caret) else caret
+	return Pieces.Find(spec, text, start, math.max(position.Segment.Finish, caret - 1), caret), spec
 end
 
 --- The argument in front of code that was left out, when the only word typed so far could still
@@ -215,6 +233,12 @@ local function suggest(
 	local argIndex = argumentAt(command, position.WordIndex)
 	if not argIndex then
 		return {}, false
+	end
+	local piece, whole = pieceAt(text, position, command, caret)
+	if piece and whole then
+		local place = { Word = word, Catalog = request.Catalog, World = request.World, Continues = false }
+		local hasSpace = string.find(string.sub(text, 1, caret - 1), "%s$") ~= nil
+		return Values.SuggestPiece(place, whole, piece, hasSpace), true
 	end
 	local skipped = skippedArgument(command, tokens, argIndex)
 	if skipped then
@@ -333,7 +357,13 @@ local function readSegment(
 			table.insert(values, { Name = spec.Name, Text = check.Text })
 		end
 
-		if token and takesRest then
+		if token and spec.Pieces and (not check.Problem or check.IsUnfinished) then
+			local at = string.find(request.Text, Pieces.SEPARATOR, token.Start, true)
+			while at and at <= tokens[#tokens].Finish do
+				addSpan(at, at, "chain")
+				at = string.find(request.Text, Pieces.SEPARATOR, at + 1, true)
+			end
+		elseif token and takesRest then
 			addSpan(token.Start, tokens[#tokens].Finish, if check.Problem then "invalid" else "text")
 		elseif token and token.Raw ~= "" then
 			local kind: SpanKind = "value"
@@ -427,6 +457,25 @@ local function describeRest(
 		rest = remainder(typed, best) or ""
 	end
 
+	local piece, whole = nil, nil
+	if command and position.WordIndex > 1 then
+		piece, whole = pieceAt(text, position, command, caret)
+	end
+	if piece and whole and (piece.IsFilled or piece.Index > 1) then
+		local names = {}
+		local _, last = Pieces.Range(whole, piece.Index)
+		for index = if piece.IsFilled then piece.Index + 1 else piece.Index, last do
+			table.insert(names, `[{(whole.Pieces :: { Types.ArgSpec })[index].Name}]`)
+		end
+		if #names == 0 then
+			return nil
+		end
+		local hasSpace = string.find(text, "%s$") ~= nil
+		return (if hasSpace then "" else " ")
+			.. (if piece.IsFilled then `{Pieces.SEPARATOR} ` else "")
+			.. table.concat(names, ` {Pieces.SEPARATOR} `)
+	end
+
 	local args: { Types.ArgSpec }
 	if position.WordIndex == 1 then
 		if not token then
@@ -491,6 +540,8 @@ function Autocomplete.Complete(request: Request): Completion
 	local pendingToken: Types.Token? = nil
 	local argIndex: number? = nil
 	local ghost: string? = nil
+	local pieces: { { Index: number, Spec: Types.ArgSpec } }? = nil
+	local pieceIndex: number? = nil
 	if position then
 		local nameToken = position.Segment.Tokens[1]
 		local command = if nameToken then Commands.Find(request.Catalog, nameToken.Value) else nil
@@ -501,6 +552,15 @@ function Autocomplete.Complete(request: Request): Completion
 		end
 		if command and position.WordIndex > 1 then
 			argIndex = argumentAt(command, position.WordIndex)
+			local piece, whole = pieceAt(text, position, command, caret)
+			if piece and whole then
+				local list = {}
+				local first, last = Pieces.Range(whole, piece.Index)
+				for index = first, last do
+					table.insert(list, { Index = index, Spec = (whole.Pieces :: { Types.ArgSpec })[index] })
+				end
+				pieces, pieceIndex = list, piece.Index
+			end
 		end
 		if caret == #text + 1 then
 			ghost = describeRest(request, position, command, caret, suggestions[1])
@@ -536,6 +596,8 @@ function Autocomplete.Complete(request: Request): Completion
 		Spans = finishSpans(),
 		Command = current.Command,
 		ArgIndex = argIndex,
+		Pieces = pieces,
+		PieceIndex = pieceIndex,
 		Problem = problem,
 		Ready = problem == nil,
 		Outcome = current.Outcome,

@@ -10,7 +10,8 @@
 
 local RunService = game:GetService("RunService")
 
-local BLINK = 0.53 -- Seconds the caret is shown, then hidden
+local Blink = require(script.Parent.Blink)
+
 local CARET_WIDTH = 2
 
 local Caret = {}
@@ -137,6 +138,7 @@ function Caret.new(scope, kit, options: Options): { Draw: () -> () }
 			local at = options.CaretAt(cursor)
 			caret.Position = UDim2.fromOffset(at.X - CARET_WIDTH / 2, at.Y)
 			caret.Size = UDim2.fromOffset(CARET_WIDTH, height)
+			caret.BackgroundTransparency = 0
 			caret.Visible = true
 		else
 			caret.Visible = false
@@ -170,10 +172,9 @@ function Caret.new(scope, kit, options: Options): { Draw: () -> () }
 		queue()
 	end)
 
-	-- Blinks, but stays on while the caret moves
 	scope:Connect(RunService.Heartbeat, function()
-		if focused and box.CursorPosition > 0 and not showsOwn() then
-			caret.Visible = (os.clock() - lastMove) % (BLINK * 2) < BLINK
+		if caret.Visible then
+			caret.BackgroundTransparency = Blink.At(os.clock() - lastMove)
 		end
 	end)
 

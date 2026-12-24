@@ -106,7 +106,7 @@ for _, category in order do
 			elseif command.AsksForGroups then " Asks first for a group."
 			else ""
 		add(
-			`| {code(";" .. Parser.Usage(command.Name, command.Args))} `,
+			`| {code(";" .. string.gsub(Parser.Usage(command.Name, command.Args), "|", "\\|"))} `,
 			`| {command.Description}{asks} `,
 			`| {table.concat(aliases, ", ")} `,
 			`| {code(command.Permission)} | {lowestRole(command.Permission)} |`

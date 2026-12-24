@@ -376,15 +376,23 @@ test("the caret blinks, stays on while it moves and is only there with the focus
 	local made = open(bench, "Panel", "print(1)")
 	made.Move(4)
 	local function isOn(): boolean
-		return #made.All("Caret") == 1
+		local caret = made.All("Caret")[1]
+		return caret ~= nil and caret.BackgroundTransparency == 0
 	end
 	assert(isOn())
-	local seen = { [true] = 0, [false] = 0 }
-	for _ = 1, 40 do
-		world:run(0.1)
-		seen[isOn()] += 1
+	local solid, gone, between, last, jump = 0, 0, 0, 0, 0
+	for _ = 1, 240 do
+		world:step(1 / 60)
+		local now = made.All("Caret")[1].BackgroundTransparency
+		solid += if now == 0 then 1 else 0
+		gone += if now == 1 then 1 else 0
+		between += if now > 0 and now < 1 then 1 else 0
+		jump = math.max(jump, math.abs(now - last))
+		last = now
 	end
-	assert(seen[true] >= 14 and seen[false] >= 14, `on {seen[true]} and off {seen[false]} of 40 times`)
+	assert(solid > 60 and gone > 24 and between > 40, `solid {solid}, gone {gone} and between {between}`)
+	assert(jump < 0.2, `it jumps by {jump}`)
+	made.Tap(Key.Left)
 	for index = 1, 20 do
 		made.Tap(if index % 2 == 0 then Key.Left else Key.Right)
 		assert(isOn(), "it doesn't blink while it moves")

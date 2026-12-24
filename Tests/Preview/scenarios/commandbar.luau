@@ -54,6 +54,8 @@ local LINES = {
 	{ "value", "ban ada 7d" },
 	{ "wrong", "kikc ada" },
 	{ "chain", "speed me 32 && jump ada" },
+	{ "poll", "poll Which map? | Desert | " },
+	{ "poll-next", "poll Which map? | Desert" },
 }
 
 local function states(harness, capture)

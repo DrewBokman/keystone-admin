@@ -21,11 +21,13 @@ local Lift = require(Server.Services.Lift)
 local Moderation = require(Server.Services.Moderation)
 local Network = require(Server.Network)
 local Party = require(Server.Services.Party)
+local Pieces = require(Server.Parent.Shared.Pieces)
 local Poll = require(Server.Services.Poll)
 local Registry = require(Server.Registry)
 local Sounds = require(Server.Services.Sounds)
 local Targets = require(Server.Targets)
 local Travel = require(Server.Services.Travel)
+local Types = require(Server.Parent.Shared.Types)
 
 type Context = Registry.Context
 
@@ -61,6 +63,24 @@ local MIN_OPTIONS = 2
 local MAX_OPTIONS = 6
 local MAX_QUESTION = 120
 local MAX_OPTION = 40
+--- What the interface asks for one after the other.
+local POLL_PIECES: { Types.ArgSpec } = {
+	{
+		Name = "question",
+		Type = "text",
+		Description = "What to ask. Alone it's a yes or no question",
+		MaxLength = MAX_QUESTION,
+	},
+}
+for index = 1, MAX_OPTIONS do
+	table.insert(POLL_PIECES, {
+		Name = `option {index}`,
+		Type = "text",
+		Description = `Something to vote for. A poll has {MIN_OPTIONS} to {MAX_OPTIONS} of them`,
+		Optional = true,
+		MaxLength = MAX_OPTION,
+	})
+end
 
 local RANDOM = "random"
 local random = Random.new()
@@ -531,13 +551,15 @@ local definitions: { Registry.Definition } = {
 				Description = "A question and its options, such as Which map? | Desert | Forest."
 					.. " Without options it is yes or no",
 				MaxLength = 400,
+				Pieces = POLL_PIECES,
+				LeastPieces = MIN_OPTIONS + 1,
 			},
 		},
 		Run = function(context: Context, text: string)
 			if Poll.IsRunning() then
 				context:Fail("There is a poll already. Use endpoll to end it.")
 			end
-			local pieces = split(text, "|")
+			local pieces = Pieces.Split(text)
 			if #pieces == 0 then
 				context:Fail("Write a question first.")
 			elseif #pieces > 1 and (#pieces <= MIN_OPTIONS or #pieces > MAX_OPTIONS + 1) then

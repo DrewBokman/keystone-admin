@@ -629,6 +629,68 @@ test("text only gets a hint", function()
 	equal(accept("announce hello", "What to say"), "announce hello|")
 end)
 
+test("text made of pieces goes from one to the next", function()
+	local pieces = {}
+	for index, name in { "question", "option 1", "option 2", "option 3", "option 4" } do
+		pieces[index] = { Name = name, Type = "text", Optional = index > 1, MaxLength = 20 }
+	end
+	local before = catalog
+	catalog = table.clone(before)
+	catalog.Commands = table.clone(before.Commands)
+	table.insert(catalog.Commands, {
+		Name = "survey",
+		Aliases = {},
+		Category = "Server",
+		Description = "Asks everyone",
+		Args = { { Name = "question", Type = "text", MaxLength = 200, Pieces = pieces, LeastPieces = 3 } },
+		Dangerous = false,
+		AsksForGroups = false,
+	})
+	--- The others mark the caret with a |, which is something else here.
+	local function read(text: string, cursor: number?)
+		return Autocomplete.Complete({ Text = text, Cursor = cursor or -1, Catalog = catalog, World = world })
+	end
+	local function goOn(text: string): string
+		local new, caret = Autocomplete.Apply(text, read(text).Suggestions[1])
+		equal(caret, #new + 1, text)
+		return new
+	end
+	local function check(input: string, index: number?, listed: string?, ghost: string?, isReady: boolean)
+		local result = read(input)
+		equal(result.PieceIndex, index, input)
+		local names = {}
+		for _, piece in result.Pieces or {} do
+			table.insert(names, piece.Spec.Name)
+		end
+		equal(if result.Pieces then table.concat(names, ", ") else nil, listed, input)
+		equal(result.Ghost, ghost, input)
+		equal(result.Ready, isReady, input)
+	end
+	local first = "question, option 1, option 2"
+	check("survey", nil, nil, " <question> | [option 1] | [option 2] | ...", false)
+	check("survey ", 1, first, "<question> | [option 1] | [option 2] | ...", false)
+	check("survey Which map?", 1, first, " | [option 1] | [option 2]", true)
+	check("survey Which map? ", 1, first, "| [option 1] | [option 2]", true)
+	check("survey Which map? | ", 2, first, "[option 1] | [option 2]", true)
+	check("survey Which map? | A", 2, first, " | [option 2]", false)
+	check("survey Which map? | A | ", 3, first .. ", option 3", "[option 2] | [option 3]", false)
+	check("survey Which map? | A | B", 3, first .. ", option 3", " | [option 3]", true)
+	check("survey Q | A | B | C | D", 5, "option 1, option 2, option 3, option 4", nil, true)
+	check("survey Q | A | B | C | D | E", 6, "option 1, option 2, option 3, option 4", nil, false)
+	equal(read("survey Which map? | A | B", 11).PieceIndex, 1)
+	equal(read("survey Which map? | A | B", 11).Suggestions[1].Kind, "hint")
+	equal(read("survey Which map? && kick mia", 18).PieceIndex, 1)
+
+	equal(goOn("survey Which map?"), "survey Which map? | ")
+	equal(goOn("survey Which map? "), "survey Which map? | ")
+	equal(read("survey A | B").Problem, "Still needs option 2.")
+	equal(
+		read("survey A | a very long option indeed | C").Problem,
+		"option 1 can be at most 20 characters long."
+	)
+	catalog = before
+end)
+
 test("nothing more is offered after the last argument", function()
 	listEqual(labels("goto bob "), {})
 	listEqual(labels("respawnall "), {})

@@ -284,6 +284,28 @@ test("a long line scrolls so that the caret stays in view, over the same charact
 	assert(math.abs(ink.AbsolutePosition.X - left) < 3, "did not scroll back")
 end)
 
+test("the caret fades in and out, and is solid while something is typed", function()
+	local bar = start()
+	bar.open()
+	local caret = bar.part("Caret")
+	local least, most, jump, last = 1, 0, 0, caret.BackgroundTransparency
+	for _ = 1, 150 do
+		bar.world:step(1 / 60)
+		local now = caret.BackgroundTransparency
+		least, most, jump = math.min(least, now), math.max(most, now), math.max(jump, math.abs(now - last))
+		last = now
+	end
+	expect(least, 0, "solid")
+	expect(most, 1, "gone")
+	assert(jump < 0.2, `it jumps by {jump}`)
+	for _ = 1, 12 do
+		bar.type("a")
+		bar.world:run(0.2)
+		expect(caret.BackgroundTransparency, 0, "while typing")
+	end
+	bar.world:assertNoErrors()
+end)
+
 test("selected text is marked", function()
 	local bar = start()
 	bar.open()
@@ -602,6 +624,52 @@ test("the arguments are listed with help for the one at the caret", function()
 	bar.write("ju")
 	bar.world:run(0.5)
 	assert(not bar.shows(bar.part("Signature")), "still there without a command")
+end)
+
+test("a poll asks for the question and then each option", function()
+	local bar = start()
+	bar.open()
+	local function helpFor(text)
+		bar.write(text)
+		bar.world:run(0.3)
+		return bar.part("Help").Text
+	end
+	local function marked()
+		local names = {}
+		for _, label in bar.part("Names"):GetChildren() do
+			if label:IsA("TextLabel") then
+				table.insert(names, { label.LayoutOrder, label.Text })
+			end
+		end
+		table.sort(names, function(a, b)
+			return a[1] < b[1]
+		end)
+		local texts = {}
+		for _, entry in names do
+			table.insert(texts, entry[2])
+		end
+		return table.concat(texts, " ")
+	end
+	assert(string.find(helpFor("poll "), "What to ask"), bar.part("Help").Text)
+	expect(marked(), "question [option 1] [option 2]")
+	helpFor("poll Which map?")
+	bar.client:tapKey(Enum.KeyCode.Tab)
+	bar.world:run(0.3)
+	expect(bar.box().Text, "poll Which map? | ")
+	assert(string.find(bar.part("Help").Text, "Something to vote for"), bar.part("Help").Text)
+	bar.type("Desert")
+	bar.client:tapKey(Enum.KeyCode.Tab)
+	bar.type("Forest")
+	bar.world:run(0.3)
+	expect(bar.box().Text, "poll Which map? | Desert | Forest")
+	expect(marked(), "question [option 1] [option 2] [option 3]")
+	bar.client:tapKey(Enum.KeyCode.Return)
+	bar.world:run(1)
+	local poll = bar.get("Stores/Poll").Current:get()
+	assert(poll, "there is no poll")
+	expect(poll.Question, "Which map?")
+	expect(table.concat(poll.Options, ","), "Desert,Forest")
+	bar.world:assertNoErrors()
 end)
 
 test("people who leave and join are followed, and the chosen row stays", function()

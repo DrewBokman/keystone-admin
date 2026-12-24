@@ -12,6 +12,7 @@ local CompletionTypes = require(script.Parent.Types)
 local Duration = require(script.Parent.Parent.Duration)
 local Fuzzy = require(script.Parent.Parent.Fuzzy)
 local People = require(script.Parent.People)
+local Pieces = require(script.Parent.Parent.Pieces)
 local Types = require(script.Parent.Parent.Types)
 
 type ArgSpec = Types.ArgSpec
@@ -337,6 +338,31 @@ function Values.Suggest(place: Place, spec: ArgSpec): { Suggestion }
 	}
 end
 
+--- Suggests what comes in a text that is made of pieces: the next one, as soon as there is something in this one.
+function Values.SuggestPiece(place: Place, spec: ArgSpec, at: Pieces.Place, hasSpace: boolean): { Suggestion }
+	local specs = spec.Pieces :: { ArgSpec }
+	local piece = specs[at.Index]
+	if not piece then
+		return { hint(place, `That's more than {#specs - 1} after the {specs[1].Name}`) }
+	elseif at.CanGoOn then
+		local caret, following = place.Word.Caret, specs[at.Index + 1]
+		return {
+			{
+				Label = `Add {following.Name}`,
+				Detail = `Puts a {Pieces.SEPARATOR} here`,
+				Kind = "value",
+				Insert = if hasSpace then `{Pieces.SEPARATOR} ` else ` {Pieces.SEPARATOR} `,
+				ReplaceStart = caret,
+				ReplaceFinish = math.max(at.Finish, caret - 1),
+				Matches = {},
+				KeepOpen = true,
+				Continues = false,
+			},
+		}
+	end
+	return { hint(place, piece.Description or piece.Name) }
+end
+
 --- Reads a plain decimal number like the server, without nan, inf and hexadecimal.
 local function readNumber(text: string): number?
 	return if string.match(text, "^[%+%-]?%d*%.?%d*$") then tonumber(text) else nil
@@ -438,6 +464,10 @@ function Values.Check(
 	elseif kind == "text" or kind == "string" then
 		local limit = spec.MaxLength or 200
 		local isTooLong = (utf8.len(text) or math.huge) > limit
+		if spec.Pieces and not isTooLong then
+			local problem, isUnfinished = Pieces.Check(spec, text)
+			return { Problem = problem, IsUnfinished = isUnfinished, Text = text }
+		end
 		return {
 			Problem = if isTooLong then `{spec.Name} can be at most {limit} characters long.` else nil,
 			Text = text,

@@ -981,6 +981,40 @@ test("weather is drawn on every device, also for those who come later, and ends"
 	world:assertNoErrors()
 end)
 
+-- Roblox's guide to particles: with VelocityParallel, streaks along the way take a negative Squash.
+test("rain, sparks and embers are stretched along their way, not across it", function()
+	for _, line in { "rain", "storm", "fireworks me", "nuke" } do
+		local world, people = start()
+		local client = world:bootClient(people.owner)
+		world:run(1)
+		run(world, people.owner, line)
+		local seen = {}
+		for _ = 1, 60 do
+			world:run(0.1)
+			for _, instance in world.game.Workspace:GetDescendants() do
+				if instance:IsA("ParticleEmitter") and not seen[instance] then
+					seen[instance] = true
+				end
+			end
+		end
+		local streaks = 0
+		client:run(function()
+			for emitter in seen do
+				if emitter.Orientation == Enum.ParticleOrientation.VelocityParallel then
+					streaks += 1
+					for _, point in emitter.Squash.Keypoints do
+						assert(
+							point.Value <= 0,
+							`{line}: {emitter:GetFullName()} has a Squash of {point.Value}`
+						)
+					end
+				end
+			end
+		end)
+		assert(streaks > 0, `{line} has no streaks`)
+	end
+end)
+
 test("rain stops at the wall of a house, seen from outside", function()
 	local world, people = start()
 	local client = world:bootClient(people.bob)

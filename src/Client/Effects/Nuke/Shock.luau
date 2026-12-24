@@ -403,7 +403,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage, began: number): (t: numb
 			Drag = 0.7,
 			Acceleration = Vector3.new(0, -0.9 * R, 0),
 			Orientation = Enum.ParticleOrientation.VelocityParallel,
-			Squash = NumberSequence.new(1.5),
+			Squash = NumberSequence.new(-1.5),
 			Size = NumberSequence.new({ point(0, 0.05 * R, 0.02 * R), point(1, 0.012 * R) }),
 			Color = Look.blend(Look.fire(0.7), Look.fire(0.25)),
 			Transparency = NumberSequence.new({ point(0, 0), point(0.7, 0.2), point(1, 1) }),

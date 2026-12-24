@@ -46,7 +46,8 @@ local function fading(transparency: number): NumberSequence
 	})
 end
 
---- A streak. A grey between light and dark shows in front of both.
+--- A streak. A grey between light and dark shows in front of both. With VelocityParallel it takes a negative
+--- Squash to stretch something along its way, and a positive one lays it across.
 local function drops(
 	size: number,
 	stretch: number,
@@ -59,7 +60,7 @@ local function drops(
 		Color = ColorSequence.new(rgb(178, 192, 212)),
 		Transparency = fading(transparency),
 		Size = NumberSequence.new(size),
-		Squash = NumberSequence.new(stretch),
+		Squash = NumberSequence.new(-stretch),
 		Speed = NumberRange.new(speed * 0.9, speed * 1.1),
 		Lifetime = NumberRange.new(seconds),
 		SpreadAngle = Vector2.new(1.5, 1.5),

@@ -83,7 +83,7 @@ local function stars(color: Color3, speed: number, size: number): Look
 		Color = burning(color),
 		Size = keys({ 0, size }, { 0.5, size * 0.85 }, { 1, size * 0.35 }),
 		Transparency = keys({ 0, 0 }, { 0.6, 0 }, { 1, 1 }),
-		Squash = keys({ 0, 1 }, { 0.35, 0.4 }, { 1, 0 }),
+		Squash = keys({ 0, -1 }, { 0.35, -0.4 }, { 1, 0 }),
 		Orientation = Enum.ParticleOrientation.VelocityParallel,
 		Speed = NumberRange.new(speed * 0.94, speed * 1.04),
 		Lifetime = NumberRange.new(1.5, 2.1),

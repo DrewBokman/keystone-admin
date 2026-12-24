@@ -2,19 +2,19 @@
 --[[
 	What rain, snow and a storm are made of. Everything is a texture that is part of Roblox.
 
-	Drops and flakes appear in the air all around the camera instead of only at the top, so there are as
-	many of them after turning around, and none is wasted on the way down.
+	Drops and flakes appear all over the air instead of only at the top, so they are spread evenly and none
+	is wasted on the way down.
 ]]
 
 --- Properties of an emitter, besides Rate.
 export type Look = { [string]: any }
 
 export type Kind = {
-	--- Around the camera. Rate is per second and cell, see init.luau.
+	--- Around the camera. All rates are for one tile, see init.luau.
 	Near: { { Rate: number, Look: Look } },
-	--- Larger and fainter, some way off, which makes it look deep. Rate is for all of it.
+	--- Larger and fainter, some way off, which makes it look deep.
 	Far: { Rate: number, Look: Look },
-	--- On the ground, per cell.
+	--- On the ground.
 	Ground: { { Rate: number, Look: Look } },
 	--- How far wind tilts the way down, in degrees.
 	Wind: number,
@@ -119,8 +119,8 @@ local function splashes(speed: number): Look
 end
 
 local Rain: Kind = {
-	Near = { { Rate = 230, Look = drops(0.95, 2.2, 65, 0.2, 0.2) } },
-	Far = { Rate = 400, Look = drops(3, 1.9, 60, 0.45, 0.5) },
+	Near = { { Rate = 190, Look = drops(0.95, 2.2, 65, 0.2, 0.2) } },
+	Far = { Rate = 41, Look = drops(3, 1.9, 60, 0.45, 0.5) },
 	Ground = {
 		{ Rate = 30, Look = rings(1.1) },
 		{ Rate = 34, Look = splashes(7) },
@@ -135,10 +135,10 @@ local Rain: Kind = {
 
 local Snow: Kind = {
 	Near = {
-		{ Rate = 20, Look = flakes(DOT, 0.75, rgb(250, 252, 255), 2.4) },
-		{ Rate = 6, Look = flakes(STAR, 0.8, rgb(235, 242, 252), 2.4) },
+		{ Rate = 17, Look = flakes(DOT, 0.75, rgb(250, 252, 255), 2.4) },
+		{ Rate = 5, Look = flakes(STAR, 0.8, rgb(235, 242, 252), 2.4) },
 	},
-	Far = { Rate = 70, Look = flakes(DOT, 1.5, rgb(226, 234, 246), 3) },
+	Far = { Rate = 7, Look = flakes(DOT, 1.5, rgb(226, 234, 246), 3) },
 	Ground = {
 		{
 			Rate = 5,
@@ -164,8 +164,8 @@ local Snow: Kind = {
 }
 
 local Storm: Kind = {
-	Near = { { Rate = 320, Look = drops(1.1, 2.3, 85, 0.18, 0.15) } },
-	Far = { Rate = 400, Look = drops(3.6, 2, 80, 0.45, 0.4) },
+	Near = { { Rate = 290, Look = drops(1.1, 2.3, 85, 0.18, 0.15) } },
+	Far = { Rate = 42, Look = drops(3.6, 2, 80, 0.45, 0.4) },
 	Ground = {
 		{ Rate = 45, Look = rings(1.4) },
 		{ Rate = 50, Look = splashes(9) },

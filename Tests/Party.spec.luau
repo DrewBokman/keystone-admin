@@ -8,6 +8,7 @@ local Instances = require("./Harness/Instances")
 
 local Types = Harness.types
 local CFrame, Enum, Vector2, Vector3 = Types.CFrame, Types.Enum, Types.Vector2, Types.Vector3
+local Random = Types.Random
 local test = Harness.test
 
 local OWNER, ADMIN, BOB, ANN = 1, 10, 30, 31
@@ -892,6 +893,30 @@ end)
 
 ----------------------------------------------------------------------------------------------- weather
 
+--- Tiles of the weather with this name that the client shows, with their first emitter. The others wait.
+local function getTiles(world, client, name)
+	return client:run(function()
+		local tiles = {}
+		for _, part in world.game.Workspace.KeystoneWeather:GetChildren() do
+			local emitter = part:FindFirstChildOfClass("ParticleEmitter")
+			if part.Name == name and emitter and emitter.LocalTransparencyModifier < 1 then
+				table.insert(tiles, { Part = part, Emitter = emitter })
+			end
+		end
+		return tiles
+	end)
+end
+
+--- Looks from somewhere, and lets some frames pass.
+local function lookFrom(world, client, frame, frames)
+	client:run(function()
+		world.game.Workspace.CurrentCamera.CFrame = frame
+	end)
+	for _ = 1, frames or 1 do
+		world:step(1 / 60)
+	end
+end
+
 test("weather is drawn on every device, also for those who come later, and ends", function()
 	local world, people = start()
 	local game = world.game
@@ -903,18 +928,8 @@ test("weather is drawn on every device, also for those who come later, and ends"
 				game.Workspace:FindFirstChild("KeystoneWeather")
 		end)
 	end
-	--- How many cells of rain are on, and of all those with splashes.
 	local function countOpen()
-		return client:run(function()
-			local air, ground = 0, 0
-			for _, part in game.Workspace.KeystoneWeather:GetChildren() do
-				local emitter = part:FindFirstChildOfClass("ParticleEmitter")
-				local isOn = emitter and emitter.Enabled
-				air += if part.Name == "Air" and isOn then 1 else 0
-				ground += if part.Name == "Ground" and isOn then 1 else 0
-			end
-			return air, ground
-		end)
+		return #getTiles(world, client, "Air"), #getTiles(world, client, "Ground")
 	end
 	refuse(world, people.admin, "clearweather", "no rain, snow or storm")
 	succeed(world, people.admin, "rain", "It is raining.")
@@ -931,8 +946,8 @@ test("weather is drawn on every device, also for those who come later, and ends"
 		end
 	end)
 	local air, ground = countOpen()
-	expect(air, 9, "the cells in which it rains")
-	expect(ground, 9, "the cells with splashes")
+	assert(air >= 8, `it rains in {air} tiles`)
+	assert(ground >= 4, `there are splashes in {ground} tiles`)
 
 	-- Under a roof it stays dry, but not in front of the house. A lamp outside is no roof.
 	local roof = create(world, "Part", {
@@ -942,26 +957,32 @@ test("weather is drawn on every device, also for those who come later, and ends"
 		Parent = game.Workspace,
 	})
 	world:run(1)
-	air = countOpen()
-	assert(air > 0 and air < 9, `it rains in {air} cells around a house`)
+	local open = countOpen()
+	assert(open > 0 and open < air, `it rains in {open} tiles around a house`)
 	client:run(function()
-		for _, part in game.Workspace.KeystoneWeather:GetChildren() do
-			local emitter = part:FindFirstChildOfClass("ParticleEmitter")
-			if emitter and emitter.Enabled then
-				local place = part.Position
-				local edge = math.max(math.abs(place.X), math.abs(place.Z)) - part.Size.Z / 2
+		for _, name in { "Air", "Far" } do
+			for _, tile in getTiles(world, client, name) do
+				local place = tile.Part.Position
+				local edge = math.max(math.abs(place.X), math.abs(place.Z)) - tile.Part.Size.X / 2
 				-- The wind moves it by about a stud on the way down.
-				assert(edge >= 9, `it rains into the house at {place}`)
+				local isAbove = place.Y - tile.Part.Size.Y / 2 > 20
+				assert(edge >= 8.5 or isAbove, `it rains into the house at {place}`)
 			end
 		end
 	end)
-	roof.Size = Vector3.new(100, 1, 100)
-	world:run(1)
-	expect(countOpen(), 0, "the cells in which it rains inside a hall")
+	roof.Size = Vector3.new(200, 1, 200)
+	world:run(2)
+	expect(countOpen(), 0, "the tiles in which it rains inside a hall")
+	client:run(function()
+		for _, tile in getTiles(world, client, "Far") do
+			local place = tile.Part.Position
+			assert(place.Y - tile.Part.Size.Y / 2 > 20, `it rains into the hall at {place}`)
+		end
+	end)
 	roof.Size = Vector3.new(1, 1, 1)
-	roof.Position = Vector3.new(14, 20, 0)
-	world:run(1)
-	expect(countOpen(), 9, "the cells in which it rains around a lamp")
+	roof.Position = Vector3.new(0, 20, -14)
+	world:run(2)
+	expect(countOpen(), air, "the tiles in which it rains around a lamp")
 	roof:Destroy()
 
 	local cal = world:addPlayer({ Name = "Cal", UserId = 32 })
@@ -1019,7 +1040,7 @@ test("rain stops at the wall of a house, seen from outside", function()
 	local world, people = start()
 	local client = world:bootClient(people.bob)
 	world:run(1)
-	local WALL = -20
+	local WALL = -24
 	create(world, "Part", {
 		Anchored = true,
 		Size = Vector3.new(200, 1, 40),
@@ -1032,26 +1053,473 @@ test("rain stops at the wall of a house, seen from outside", function()
 		client:run(function()
 			world.game.Workspace.CurrentCamera.CFrame = CFrame.new(step / 3, 8, -step)
 		end)
-		world:run(0.3)
+		world:run(0.4)
+		local open = getTiles(world, client, "Air")
+		-- Close to the wall, all that is seen can be the strip in front of it that stays dry.
+		assert(#open > 0 or step > 10, `it doesn't rain at all from {step}`)
 		client:run(function()
-			local open = 0
-			for _, part in world.game.Workspace.KeystoneWeather:GetChildren() do
-				local emitter = part:FindFirstChildOfClass("ParticleEmitter")
-				if part.Name ~= "Air" or not emitter.Enabled then
-					continue
-				end
-				open += 1
+			for _, tile in open do
+				local part, emitter = tile.Part, tile.Emitter
 				local edge = part.Position.Z - part.Size.Z / 2
 				assert(edge > WALL - 0.1, `it rains {WALL - edge} studs into the house from {step}`)
-				-- As dense in a half as in a whole cell.
+				-- As dense in a half as in a whole tile.
 				near(emitter.Rate / part.Size.Z, density or emitter.Rate / part.Size.Z, "the density")
 				density = emitter.Rate / part.Size.Z
 				halved += if part.Size.Z < part.Size.X then 1 else 0
 			end
-			assert(open > 0, `it doesn't rain at all from {step}`)
 		end)
 	end
-	assert(halved > 0, "no cell was halved")
+	assert(halved > 0, "no tile was halved")
+	world:assertNoErrors()
+end)
+
+--- Where a camera may be all of a sudden, above a wide lawn. The last two look down at somebody from far away.
+local VIEWS = {
+	CFrame.new(0, 8, 0) * CFrame.Angles(math.rad(-5), 0, 0),
+	CFrame.new(400, 9, -300) * CFrame.Angles(0, math.rad(130), 0),
+	CFrame.new(400, 9, -300) * CFrame.Angles(0, math.rad(-50), 0),
+	CFrame.new(-250, 32, 90) * CFrame.Angles(0, math.rad(20), 0) * CFrame.Angles(math.rad(-25), 0, 0),
+	CFrame.new(10, 95, 40) * CFrame.Angles(0, math.rad(70), 0) * CFrame.Angles(math.rad(-50), 0, 0),
+}
+
+-- Flakes that are in the air stay where they are, so a new place would be empty for seconds. Tiles take theirs along:
+-- LockedToPart is documented to move active particles in lock step with the part. What counts is that no tile
+-- ever has to be filled again, and that the picture is full of tiles from the first frames on.
+test("snow is as dense at once wherever the camera flies, turns or jumps to", function()
+	local world, people = start()
+	local client = world:bootClient(people.bob)
+	create(world, "Part", {
+		Anchored = true,
+		Size = Vector3.new(2048, 4, 2048),
+		Position = Vector3.new(0, -2, 0),
+		Parent = world.game.Workspace,
+	})
+	succeed(world, people.admin, "snow")
+	lookFrom(world, client, VIEWS[1])
+	world:run(3)
+
+	--- How many flakes there are on average in a stretch of what is seen, from the rate of each tile.
+	local function measure(from, to)
+		local places = {}
+		local random = Random.new(1)
+		return client:run(function()
+			local frame = world.game.Workspace.CurrentCamera.CFrame
+			while #places < 300 do
+				local depth = random:NextNumber(from, to)
+				local across, up = random:NextNumber(-0.9, 0.9), random:NextNumber(-0.6, 0.6)
+				local place = frame * Vector3.new(across * depth, up * depth, -depth)
+				if place.Y > 4 then
+					table.insert(places, place)
+				end
+			end
+			local found = 0
+			for _, name in { "Air", "Far" } do
+				for _, tile in getTiles(world, client, name) do
+					local part, emitter = tile.Part, tile.Emitter
+					local size, speed, lifetime = part.Size, emitter.Speed, emitter.Lifetime
+					local fall = (speed.Min + speed.Max) / 2 * (lifetime.Min + lifetime.Max) / 2
+					local top = size.Y / 2
+					local flakes = emitter.Rate * lifetime.Max / (size.X * size.Y * size.Z)
+					for _, place in places do
+						local inside = part.CFrame:PointToObjectSpace(place)
+						if math.abs(inside.X) <= size.X / 2 and math.abs(inside.Z) <= size.Z / 2 then
+							-- The part of the way down on which it comes out of the tile.
+							local low = math.max(-top, inside.Y)
+							local high = math.min(top, inside.Y + fall)
+							found += flakes * math.max(0, high - low) / fall * (1 - emitter.LocalTransparencyModifier)
+						end
+					end
+				end
+			end
+			return found / #places
+		end)
+	end
+
+	--- Everything still has the flakes that it began with, and goes on making them.
+	local function assertFull()
+		client:run(function()
+			for _, instance in world.game.Workspace.KeystoneWeather:GetDescendants() do
+				if instance:IsA("ParticleEmitter") then
+					assert(instance.Enabled, `{instance:GetFullName()} rests`)
+					-- Roblox turns what lies flat the wrong way when it is locked.
+					local isFlat = instance.Orientation == Enum.ParticleOrientation.VelocityPerpendicular
+					local isOnGround = instance.Parent.Name == "Ground"
+					assert(isOnGround or not isFlat, "something in the air lies flat")
+					expect(
+						instance.LockedToPart,
+						not isOnGround,
+						`whether {instance:GetFullName()} is locked`
+					)
+				end
+			end
+		end)
+	end
+
+	for index, view in VIEWS do
+		-- Rays are limited, so what is far may take one more frame.
+		lookFrom(world, client, view, 2)
+		local near1, far1 = measure(5, 20), measure(34, 50)
+		assertFull()
+		world:run(3)
+		local near2, far2 = measure(5, 20), measure(34, 50)
+		assert(near2 > 0.008, `there are {near2} flakes per stud nearby in view {index}`)
+		assert(far2 > 0.0005, `there are {far2} flakes per stud far away in view {index}`)
+		near(near1 / near2, 1, `the density nearby in view {index}, compared with later`, 0.1)
+		near(far1 / far2, 1, `the density far away in view {index}, compared with later`, 0.1)
+	end
+
+	-- 200 studs in a second, and half a turn in 0.3.
+	local still = measure(5, 20)
+	for step = 1, 60 do
+		lookFrom(world, client, VIEWS[1] * CFrame.new(0, 0, -200 * step / 60) + Vector3.yAxis * 20)
+		if step % 6 == 0 then
+			assert(measure(5, 20) > still * 0.75, `it hardly snows in frame {step} of the flight`)
+		end
+	end
+	for step = 1, 18 do
+		lookFrom(world, client, VIEWS[1] * CFrame.Angles(0, math.rad(step * 10), 0))
+		assert(measure(5, 20) > still * 0.75, `it hardly snows in frame {step} of the turn`)
+	end
+	world:assertNoErrors()
+end)
+
+test("no tile moves while it is seen", function()
+	local world, people = start()
+	local client = world:bootClient(people.bob)
+	succeed(world, people.admin, "snow")
+	lookFrom(world, client, VIEWS[1])
+	world:run(3)
+	local last = {}
+	local moves, stays = 0, 0
+	for step = 0, 120 do
+		local frame = CFrame.new(math.sin(step / 40) * 30, 8 + step / 20, -step / 3)
+			* CFrame.Angles(0, math.sin(step / 30) * 1.5, 0)
+		lookFrom(world, client, frame)
+		local now = {}
+		for _, name in { "Air", "Far", "Ground" } do
+			for _, tile in getTiles(world, client, name) do
+				client:run(function()
+					local position = tile.Part.Position
+					now[tile.Part] =
+						{ Position = position, Seen = 1 - tile.Emitter.LocalTransparencyModifier }
+					local before = last[tile.Part] and last[tile.Part].Position
+					if not before or (position - before).Magnitude < 0.01 then
+						stays += if before then 1 else 0
+						return
+					end
+					-- Then it has left the picture, but for a corner, or was hardly seen any more.
+					moves += 1
+					-- Flakes fall out of a tile, so it stands higher than what it fills.
+					local fall = if name == "Ground" then 0 else 6.5
+					local place = frame:PointToObjectSpace(before - Vector3.yAxis * fall)
+					local depth, seen = -place.Z, last[tile.Part].Seen
+					local isBeside = math.abs(place.X) > depth * 1.24
+						or math.abs(place.Y) > depth * 0.7
+						or depth < 0
+					assert(
+						isBeside or seen < 0.4,
+						`{name} at {place} jumped in frame {step}, when {seen} of it was seen`
+					)
+				end)
+			end
+		end
+		last = now
+	end
+	assert(moves > 20, `only {moves} tiles moved`)
+	assert(stays > moves * 10, `{moves} tiles moved, and only {stays} stayed`)
+	world:assertNoErrors()
+end)
+
+test("flakes fade in and out in the middle of the picture instead of popping up", function()
+	local world, people = start()
+	local client = world:bootClient(people.bob)
+	succeed(world, people.admin, "snow")
+	lookFrom(world, client, VIEWS[1])
+	world:run(3)
+	local last = {}
+	local changes = 0
+	-- Walks, and turns the head slowly.
+	for step = 0, 300 do
+		local frame = CFrame.new(0, 8, -16 * step / 60) * CFrame.Angles(0, math.sin(step / 60) * 0.3, 0)
+		lookFrom(world, client, frame)
+		local now = {}
+		for _, name in { "Air", "Far" } do
+			for _, tile in getTiles(world, client, name) do
+				client:run(function()
+					local position = tile.Part.Position
+					local seen = 1 - tile.Emitter.LocalTransparencyModifier
+					now[tile.Part] = { Position = position, Seen = seen }
+					local before = last[tile.Part]
+					local isNew = not before or (position - before.Position).Magnitude > 0.01
+					local place = frame:PointToObjectSpace(position - Vector3.yAxis * 6.5)
+					local depth = -place.Z
+					local isInMiddle = depth > 10
+						and math.abs(place.X) + tile.Part.Size.X / 2 < depth * 1.24
+						and math.abs(place.Y) + tile.Part.Size.Y / 2 < depth * 0.7
+					if step > 0 and isInMiddle then
+						local change = math.abs(seen - (if isNew then 0 else before.Seen))
+						changes += if change > 0 then 1 else 0
+						assert(change < 0.2, `{name} at {place} changes by {change} in frame {step}`)
+					end
+				end)
+			end
+		end
+		last = now
+	end
+	assert(changes > 50, `only {changes} changes in the middle of the picture`)
+	world:assertNoErrors()
+end)
+
+test("tiles follow the field of view, another camera, and one that is nowhere for a moment", function()
+	local world, people = start()
+	local client = world:bootClient(people.bob)
+	succeed(world, people.admin, "snow")
+	lookFrom(world, client, VIEWS[1])
+	world:run(3)
+	--- Whether it snows at the edges of a wide picture.
+	local function isWide()
+		local tiles = getTiles(world, client, "Air")
+		return client:run(function()
+			local frame = world.game.Workspace.CurrentCamera.CFrame
+			for _, x in { -19, 19 } do
+				local isFilled = false
+				for _, tile in tiles do
+					local inside = tile.Part.CFrame:PointToObjectSpace(frame * Vector3.new(x, 0, -12))
+					local reach = tile.Part.Size.X / 2
+					isFilled = isFilled or (math.abs(inside.X) <= reach and math.abs(inside.Z) <= reach)
+				end
+				if not isFilled then
+					return false
+				end
+			end
+			return true
+		end)
+	end
+	client:run(function()
+		world.game.Workspace.CurrentCamera.FieldOfView = 20
+	end)
+	world:run(1)
+	assert(not isWide(), "tiles are where nobody sees them")
+	client:run(function()
+		world.game.Workspace.CurrentCamera.FieldOfView = 100
+	end)
+	world:step(1 / 60)
+	assert(isWide(), "it doesn't snow at the edges of a picture that has become wide")
+
+	local place = CFrame.new(900, 8, 900)
+	client:run(function()
+		local camera = client:env().Instance.new("Camera")
+		camera.Parent = world.game.Workspace
+		world.game.Workspace.CurrentCamera = camera
+	end)
+	lookFrom(world, client, place)
+	local function assertAround(position, what)
+		local tiles = getTiles(world, client, "Air")
+		assert(#tiles >= 6, `it snows in {#tiles} tiles {what}`)
+		client:run(function()
+			for _, tile in tiles do
+				local distance = (tile.Part.Position - position).Magnitude
+				assert(distance < 45, `it snows {distance} studs away {what}`)
+			end
+		end)
+	end
+	assertAround(place.Position, "with another camera")
+	local nowhere = {
+		CFrame.new(0 / 0, 0, 0),
+		CFrame.new(0, math.huge, 0),
+		VIEWS[1] * CFrame.Angles(0, 0 / 0, 0),
+	}
+	for _, frame in nowhere do
+		lookFrom(world, client, frame, 3)
+		lookFrom(world, client, VIEWS[1])
+		assertAround(VIEWS[1].Position, "after it was nowhere")
+	end
+	world:assertNoErrors()
+end)
+
+test("a tile that is filled at once gets its own lifetime back", function()
+	local world, people = start()
+	local client = world:bootClient(people.bob)
+	succeed(world, people.admin, "snow")
+	lookFrom(world, client, VIEWS[1])
+	world:run(1)
+	local filled = 0
+	--- Those that are being filled, whose flakes last from nearly no time to as long as usual.
+	local function check()
+		local short = 0
+		client:run(function()
+			for _, instance in world.game.Workspace.KeystoneWeather:GetDescendants() do
+				if instance:IsA("ParticleEmitter") then
+					local lifetime = instance.Lifetime
+					assert(lifetime.Max > 1, "flakes don't last any more")
+					short += if lifetime.Min < 0.1 then 1 else 0
+				end
+			end
+		end)
+		filled += short
+		return short
+	end
+	for step = 1, 30 do
+		-- What lies on the ground can't be taken along.
+		lookFrom(world, client, CFrame.new(step % 3 * 100, 8, 0))
+		check()
+	end
+	assert(filled > 30, `only {filled} were filled`)
+	world:step(1 / 60)
+	expect(check(), 0, "emitters that still fill")
+	world:assertNoErrors()
+end)
+
+test("weather that is stopped in the middle of a flight leaves nothing, also when it begins again", function()
+	local world, people = start()
+	local client = world:bootClient(people.bob)
+	local step = 0
+	local function fly(seconds)
+		for _ = 1, seconds * 30 do
+			step += 1
+			local frame = CFrame.new(step * 5, 20, 0) * CFrame.Angles(0, step / 5, 0)
+			client:run(function()
+				world.game.Workspace.CurrentCamera.CFrame = frame
+			end)
+			world:step(1 / 30)
+		end
+	end
+	local function count()
+		return client:run(function()
+			local found = 0
+			for _, child in world.game.Workspace:GetChildren() do
+				found += if child.Name == "KeystoneWeather" then 1 else 0
+			end
+			return found
+		end)
+	end
+	for _, kind in { "snow", "storm", "rain" } do
+		succeed(world, people.admin, kind)
+		fly(0.4)
+	end
+	succeed(world, people.admin, "clearweather")
+	fly(0.5)
+	succeed(world, people.admin, "snow")
+	fly(4)
+	expect(count(), 1, "the weathers that are left")
+	succeed(world, people.admin, "clearweather")
+	fly(4)
+	expect(count(), 0, "the weathers after the end")
+	world:assertNoErrors()
+end)
+
+test("snow never appears in a house, also when the camera jumps in and out", function()
+	local world, people = start()
+	local client = world:bootClient(people.bob)
+	create(world, "Part", {
+		Anchored = true,
+		Size = Vector3.new(84, 1, 84),
+		Position = Vector3.new(600, 16, 0),
+		Parent = world.game.Workspace,
+	})
+	succeed(world, people.admin, "snow")
+	local outside = CFrame.new(0, 8, 0)
+	lookFrom(world, client, outside)
+	world:run(3)
+	for _ = 1, 3 do
+		for turn = 0, 3 do
+			-- From the first frame on, as roofs are looked up before a tile is placed.
+			lookFrom(world, client, CFrame.new(600, 6, 0) * CFrame.Angles(0, turn * math.pi / 2, 0))
+			for _ = 1, 4 do
+				expect(#getTiles(world, client, "Air"), 0, "the small tiles seen in the house")
+				expect(#getTiles(world, client, "Ground"), 0, "the snow on its floor")
+				client:run(function()
+					for _, tile in getTiles(world, client, "Far") do
+						local place = tile.Part.Position - Vector3.new(600, 0, 0)
+						local edge = math.max(math.abs(place.X), math.abs(place.Z)) - tile.Part.Size.X / 2
+						local isAbove = place.Y - tile.Part.Size.Y / 2 > 16
+						assert(edge > 40 or isAbove, `it snows into the house at {place}`)
+					end
+				end)
+				world:step(1 / 60)
+			end
+		end
+		lookFrom(world, client, outside, 2)
+		assert(#getTiles(world, client, "Air") >= 8, "it doesn't snow right after leaving the house")
+	end
+
+	--- Seen from outside, no tile is for the most part in a house.
+	local function assertOutside(middle, what)
+		for _, name in { "Air", "Far" } do
+			for _, tile in getTiles(world, client, name) do
+				client:run(function()
+					local part = tile.Part
+					-- Where the flakes are on average, on their way that leans with the wind.
+					local place = part.Position - part.CFrame.UpVector * 6.5 - middle
+					-- Far below, the wind has carried them in under the edge of the roof.
+					local isElsewhere = place.Y < -8 or place.Y > 12
+					local inside = 42 - math.max(math.abs(place.X), math.abs(place.Z))
+					assert(
+						inside < 6 or isElsewhere,
+						`the middle of {name} at {place} is {inside} studs in the house {what}`
+					)
+				end)
+			end
+		end
+	end
+	-- Houses that stand in different ways between the tiles.
+	for number = 0, 6 do
+		local middle = Vector3.new(1000 + number * 204, 0, number * 4)
+		create(world, "Part", {
+			Anchored = true,
+			Size = Vector3.new(84, 1, 84),
+			Position = middle + Vector3.yAxis * 16,
+			Parent = world.game.Workspace,
+		})
+		for turn = 0, 3 do
+			local frame = CFrame.new(middle + Vector3.yAxis * 6)
+				* CFrame.Angles(0, math.rad(45 + turn * 90), 0)
+				* CFrame.new(0, 0, 80)
+			lookFrom(world, client, frame, 3)
+			assertOutside(middle, `{number} from {45 + turn * 90} degrees`)
+		end
+		-- What was known of a roof from high above, where it couldn't be seen, is worth nothing further down.
+		local slope, height = math.tan(math.rad(12)), 160 + number * 30
+		lookFrom(world, client, CFrame.new(middle + Vector3.new(-slope * height, 6 + height, 70)), 5)
+		lookFrom(world, client, CFrame.new(middle + Vector3.new(0, 6, 70)))
+		assertOutside(middle, `{number} after falling {height} studs`)
+	end
+	world:assertNoErrors()
+end)
+
+test("a thin floor is no roof, however much the storm leans", function()
+	local world, people = start()
+	local client = world:bootClient(people.bob)
+	create(world, "Part", {
+		Anchored = true,
+		Size = Vector3.new(2048, 1, 2048),
+		Position = Vector3.new(0, -0.5, 0),
+		Parent = world.game.Workspace,
+	})
+	succeed(world, people.admin, "storm")
+	--- How many large tiles are seen on the left, and how many on the right.
+	local function count(position)
+		local left, right = 0, 0
+		for _, tile in getTiles(world, client, "Far") do
+			client:run(function()
+				local across = tile.Part.Position.X - position.X
+				left += if across < -40 then 1 else 0
+				right += if across > 40 then 1 else 0
+			end)
+		end
+		return left, right
+	end
+	local lefts, rights = 0, 0
+	for step = 1, 12 do
+		local position = Vector3.new(step * 111, 6, step * 57)
+		for _, side in { -1, 1 } do
+			lookFrom(world, client, CFrame.lookAt(position, position + Vector3.xAxis * side), 4)
+			local left, right = count(position)
+			lefts += left
+			rights += right
+		end
+	end
+	assert(lefts > 30 and rights > 30, `the storm is in {lefts} tiles on the left and {rights} on the right`)
 	world:assertNoErrors()
 end)
 
@@ -1092,7 +1560,7 @@ test("weather costs little, less on phones, and draws every kind", function()
 	local desktop = world:bootClient(people.bob)
 	local phone = world:bootClient(people.ann, { platform = "touch", viewport = Vector2.new(844, 390) })
 	world:run(1)
-	--- Particles that can be alive at once, with the engine's own limits.
+	--- Particles that can be alive at once, seen or not, with the engine's own limits.
 	local function count(client, limit)
 		return client:run(function()
 			local alive = 0
@@ -1109,7 +1577,7 @@ test("weather costs little, less on phones, and draws every kind", function()
 		world:run(4)
 		local alive, fewer = count(desktop, 400), count(phone, 100)
 		assert(alive > 400 and alive <= 1300, `{kind} has {alive} particles`)
-		assert(fewer > 100 and fewer <= 420, `{kind} has {fewer} particles on a phone`)
+		assert(fewer > 100 and fewer <= 500, `{kind} has {fewer} particles on a phone`)
 		local left = desktop:run(function()
 			local skies = 0
 			for _, child in world.game.Workspace:GetChildren() do
@@ -1118,6 +1586,34 @@ test("weather costs little, less on phones, and draws every kind", function()
 			return skies
 		end)
 		expect(left, 1, "how many kinds are drawn at once")
+	end
+	world:assertNoErrors()
+end)
+
+test("weather looks for few roofs, most of all while the camera stands still", function()
+	local world, people = start()
+	local client = world:bootClient(people.bob)
+	lookFrom(world, client, VIEWS[1])
+	world:run(3)
+	local rays = 0
+	local partsNear = world.partsNear
+	world.partsNear = function(...)
+		rays += 1
+		return partsNear(...)
+	end
+	-- The server looks for the ground under players, whatever the weather.
+	world:run(4)
+	local others = rays
+	succeed(world, people.admin, "storm")
+	world:run(3)
+	rays = 0
+	world:run(4)
+	local perSecond = (rays - others) / 4
+	assert(perSecond > 0 and perSecond <= 80, `{perSecond} rays a second while nothing moves`)
+	for step = 1, 40 do
+		rays = 0
+		lookFrom(world, client, VIEWS[step % #VIEWS + 1] + Vector3.xAxis * step * 100)
+		assert(rays <= 80, `{rays} rays in one frame`)
 	end
 	world:assertNoErrors()
 end)

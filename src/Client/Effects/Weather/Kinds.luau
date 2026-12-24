@@ -108,7 +108,7 @@ local function splashes(speed: number): Look
 		Texture = DOT,
 		Color = ColorSequence.new(rgb(205, 216, 232)),
 		Transparency = NumberSequence.new(0.2, 0.7),
-		Size = NumberSequence.new(0.3),
+		Size = NumberSequence.new(0.13),
 		Squash = NumberSequence.new(0.8, 0),
 		Speed = NumberRange.new(speed * 0.6, speed),
 		Acceleration = Vector3.new(0, -45, 0),
@@ -119,10 +119,10 @@ local function splashes(speed: number): Look
 end
 
 local Rain: Kind = {
-	Near = { { Rate = 190, Look = drops(0.95, 2.2, 65, 0.2, 0.2) } },
-	Far = { Rate = 41, Look = drops(3, 1.9, 60, 0.45, 0.5) },
+	Near = { { Rate = 240, Look = drops(0.36, 2.6, 65, 0.2, 0.15) } },
+	Far = { Rate = 60, Look = drops(1.15, 2.5, 60, 0.45, 0.35) },
 	Ground = {
-		{ Rate = 30, Look = rings(1.1) },
+		{ Rate = 30, Look = rings(0.6) },
 		{ Rate = 34, Look = splashes(7) },
 	},
 	Wind = 5,
@@ -135,10 +135,10 @@ local Rain: Kind = {
 
 local Snow: Kind = {
 	Near = {
-		{ Rate = 17, Look = flakes(DOT, 0.75, rgb(250, 252, 255), 2.4) },
-		{ Rate = 5, Look = flakes(STAR, 0.8, rgb(235, 242, 252), 2.4) },
+		{ Rate = 19, Look = flakes(DOT, 0.26, rgb(250, 252, 255), 2.4) },
+		{ Rate = 5, Look = flakes(STAR, 0.28, rgb(235, 242, 252), 2.4) },
 	},
-	Far = { Rate = 7, Look = flakes(DOT, 1.5, rgb(226, 234, 246), 3) },
+	Far = { Rate = 7, Look = flakes(DOT, 0.95, rgb(226, 234, 246), 3) },
 	Ground = {
 		{
 			Rate = 5,
@@ -147,7 +147,7 @@ local Snow: Kind = {
 				Texture = DOT,
 				Color = ColorSequence.new(rgb(245, 249, 255)),
 				Transparency = fading(0.15),
-				Size = NumberSequence.new(0.9, 0.4),
+				Size = NumberSequence.new(0.35, 0.15),
 				Speed = NumberRange.new(0.01),
 				Lifetime = NumberRange.new(2, 3),
 				Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
@@ -164,10 +164,10 @@ local Snow: Kind = {
 }
 
 local Storm: Kind = {
-	Near = { { Rate = 290, Look = drops(1.1, 2.3, 85, 0.18, 0.15) } },
-	Far = { Rate = 42, Look = drops(3.6, 2, 80, 0.45, 0.4) },
+	Near = { { Rate = 300, Look = drops(0.42, 2.7, 85, 0.18, 0.1) } },
+	Far = { Rate = 45, Look = drops(1.4, 2.6, 80, 0.45, 0.25) },
 	Ground = {
-		{ Rate = 45, Look = rings(1.4) },
+		{ Rate = 45, Look = rings(0.8) },
 		{ Rate = 50, Look = splashes(9) },
 	},
 	Wind = 22,

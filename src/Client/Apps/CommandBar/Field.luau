@@ -252,9 +252,14 @@ return function(scope: Scope.Scope, options: Options): Field
 				Name = "Placeholder",
 				Size = UDim2.fromScale(1, 1),
 				Position = UDim2.fromOffset(CARET_WIDTH * 2, 0),
-				Visible = State.computed(scope, { content }, function(current: Line.Content)
-					return current.Text == ""
-				end),
+				-- The row chosen with the arrow keys is shown there as well, before anything is typed.
+				Visible = State.computed(
+					scope,
+					{ content, options.Ghost },
+					function(current: Line.Content, ghost: string?)
+						return current.Text == "" and (ghost or "") == ""
+					end
+				),
 			},
 		}) :: Instance,
 		New(scope, "Frame", {

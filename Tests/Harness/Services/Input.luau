@@ -1144,6 +1144,15 @@ Instances.define("getters", "GuiService", {
 })
 Instances.fires("GuiService.MenuOpened GuiService.MenuClosed")
 
+--- Another window comes to the front of this client's, or this one is back.
+function World:focusWindow(client, isFocused)
+	local name = if isFocused then "WindowFocused" else "WindowFocusReleased"
+	fire(service(self, "UserInputService"), name, client.side)
+	self:flush()
+end
+
+Instances.fires("UserInputService.WindowFocused UserInputService.WindowFocusReleased")
+
 ----------------------------------------------------------------------------------------------- Mouse
 
 --- The PlayerMouse of a client.

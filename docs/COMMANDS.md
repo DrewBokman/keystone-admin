@@ -20,7 +20,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 
 | Command | What it does | Other names | Permission | Who |
 | --- | --- | --- | --- | --- |
-| `;capes <style>` | Changes how capes look on your screen: smooth moves them like cloth, simple costs less. Until you choose, they are simple at the lowest graphics quality. |  | `general.capes` | Player |
+| `;capes <style>` | Changes how capes look on your screen: smooth moves them like cloth, simple costs less. Until you choose, capes follow your graphics quality. |  | `general.capes` | Player |
 | `;choose <options>` | Picks one of the things you list and tells you. People near you see which number it was. |  | `general.choose` | Player |
 | `;coinflip` | Flips a coin. People near you see the result. | `flipcoin` | `general.coinflip` | Player |
 | `;eightball <question>` | Answers a question by chance. People near you see the answer, but not the question. | `8ball` | `general.eightball` | Player |

@@ -7,7 +7,7 @@
 local Datatypes = require("./Harness/Datatypes")
 local Harness = require("./Harness")
 
-local CFrame, Vector3 = Datatypes.CFrame, Datatypes.Vector3
+local CFrame, Enum, Vector3 = Datatypes.CFrame, Datatypes.Enum, Datatypes.Vector3
 
 local CapeWorld = {}
 
@@ -138,6 +138,12 @@ function CapeWorld.getBones(client, character)
 		visit(mesh, weld.Part0.CFrame * weld.C0)
 		return places, mesh
 	end)
+end
+
+--- Moves the slider of a player's graphics quality, from 1 to 10, or 0 for automatic.
+function CapeWorld.setQuality(world, client, level: number)
+	local setting = if level == 0 then "Automatic" else `QualityLevel{level}`
+	client:set(world:service("UserGameSettings"), "SavedQualityLevel", Enum.SavedQualitySetting[setting])
 end
 
 --- Counts how often the scripts of a device call a function of one of the modules in Client/Capes from now on.

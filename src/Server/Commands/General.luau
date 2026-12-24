@@ -201,7 +201,7 @@ local commands: { Registry.Definition } = {
 		Name = "capes",
 		Category = "General",
 		Description = "Changes how capes look on your screen: smooth moves them like cloth, simple costs less. "
-			.. "Until you choose, they are simple at the lowest graphics quality.",
+			.. "Until you choose, capes follow your graphics quality.",
 		Args = { { Name = "style", Type = "option", Options = CapeStyles.Names } },
 		Run = function(context: Context, style: string)
 			local saved = CapeStyles.Choice.Set(context.Executor, style)

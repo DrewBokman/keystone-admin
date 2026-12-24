@@ -56,6 +56,8 @@ local LONGEST = 0.1
 local ASLEEP, SLEEP_AFTER = 0.12, 0.5
 --- Seconds for passing from one number of columns to the other, and for coming to a stop.
 local BLEND = 0.35
+--- How quickly a cape sinks down, and seconds until it does so in full.
+local SINK, SINK_EASE = 7, 0.4
 --- How far one that has stopped leans away from the legs, in radians.
 local LEAN = math.rad(10)
 
@@ -79,8 +81,8 @@ export type Cloth = {
 	LegShare: number,
 	--- Whether all columns are simulated.
 	Wide: boolean,
-	--- While passing to one column: where the outer points were, compared to where they belong, in the place
-	--- of the middle one which way the row faced, and how much of all that is left.
+	--- While passing from one number of columns to the other: where the outer points were shown, in the frame of
+	--- their row, in the place of the middle one which way the row faced, and how much of all that is left.
 	Offsets: { vector },
 	OffsetShare: number,
 	--- How fast the world last moved past the body, as far as the cape felt it.
@@ -91,6 +93,8 @@ export type Cloth = {
 	--- Seconds without movement, and time for flutter.
 	Quiet: number,
 	Time: number,
+	--- Seconds that it has been sinking down.
+	Sinking: number,
 	--- The frame of each row's middle point, written by Solver.Pose: position, right and up.
 	Middles: { vector },
 	Rights: { vector },
@@ -126,6 +130,7 @@ function Solver.New(scale: number, widen: number, phase: number, line: { vector 
 		Starts = true,
 		Quiet = 0,
 		Time = phase,
+		Sinking = 0,
 		Middles = table.create(ROWS, vector.zero),
 		Rights = table.create(ROWS, create(1, 0, 0)),
 		Ups = table.create(ROWS, create(0, 1, 0)),
@@ -148,12 +153,13 @@ end
 --- Where an outer point is compared to the middle of its row, in the frame of that row. Pose comes first.
 function Solver.Outer(cloth: Cloth, row: number, column: number): vector
 	local index = indexOf(row, column)
-	if not cloth.Wide then
-		return create(cloth.Aside[index], 0, 0) + cloth.Offsets[index] * cloth.OffsetShare
+	local outer = create(cloth.Aside[index], 0, 0)
+	if cloth.Wide then
+		local away = cloth.Points[index] - cloth.Middles[row]
+		local right, up = cloth.Rights[row], cloth.Ups[row]
+		outer = create(dot(away, right), dot(away, up), dot(away, cross(right, up)))
 	end
-	local away = cloth.Points[index] - cloth.Middles[row]
-	local right, up = cloth.Rights[row], cloth.Ups[row]
-	return create(dot(away, right), dot(away, up), dot(away, cross(right, up)))
+	return if cloth.OffsetShare > 0 then outer + (cloth.Offsets[index] - outer) * cloth.OffsetShare else outer
 end
 
 --- Changes how many columns are simulated without anything moving. Solver.Pose has to have run before.
@@ -177,16 +183,16 @@ function Solver.SetWide(cloth: Cloth, isWide: boolean)
 					+ up * outer.y
 					+ cross(right, up) * outer.z
 				cloth.Speeds[index] = cloth.Speeds[indexOf(row, MIDDLE)]
-			else
-				cloth.Offsets[index] = outer - create(cloth.Aside[index], 0, 0)
 			end
+			-- A cape that swings aside is slanted with one column and not with three.
+			cloth.Offsets[index] = outer
 		end
 	end
 	cloth.Wide = isWide
-	cloth.OffsetShare = if isWide then 0 else 1
+	cloth.OffsetShare = 1
 end
 
---- Whether it is still passing from three columns to one.
+--- Whether it is still passing from one number of columns to the other.
 function Solver.IsBlending(cloth: Cloth): boolean
 	return cloth.OffsetShare > 0
 end
@@ -382,6 +388,7 @@ function Solver.Advance(cloth: Cloth, seconds: number, shift: vector, turn: vect
 	for _ = 1, steps do
 		step(cloth, each, move, x, y, z, wind, up)
 	end
+	cloth.Sinking = 0
 	cloth.LegShare = min(cloth.LegShare + used / BLEND, 1)
 	cloth.OffsetShare = max(cloth.OffsetShare - used / BLEND, 0)
 
@@ -410,7 +417,9 @@ end
 --- before.
 function Solver.Settle(cloth: Cloth, seconds: number): boolean
 	Solver.SetWide(cloth, false)
-	local share = 1 - exp(-seconds * 2.5 / BLEND)
+	-- Many capes may stop at once when there is less detail, so none of them may drop.
+	cloth.Sinking += seconds
+	local share = 1 - exp(-seconds * SINK * min(cloth.Sinking / SINK_EASE, 1))
 	local down = create(0, -math.cos(LEAN), sin(LEAN)) * cloth.Length
 	local above = vector.zero
 	local furthest = 0
@@ -439,8 +448,9 @@ function Solver.Pose(cloth: Cloth)
 		local up = normalize(above - below)
 		local side = create(1, 0, 0)
 		if cloth.Wide then
-			side = points[index + 1] - points[index - 1]
-		elseif cloth.OffsetShare > 0 then
+			side = normalize(points[index + 1] - points[index - 1])
+		end
+		if cloth.OffsetShare > 0 then
 			side += (cloth.Offsets[index] - side) * cloth.OffsetShare
 		end
 		cloth.Middles[row], cloth.Ups[row] = point, up

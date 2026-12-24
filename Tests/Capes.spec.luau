@@ -458,9 +458,9 @@ test("animations that put joints and bones back can't be seen on a cape", functi
 	for name, case in
 		{
 			["a mesh"] = { distance = 12 },
-			["a mesh far away"] = { distance = 70 },
+			["a mesh far away"] = { distance = 110 },
 			["strips"] = { distance = 12, options = { editableApis = false } },
-			["strips far away"] = { distance = 70, options = { editableApis = false } },
+			["strips far away"] = { distance = 110, options = { editableApis = false } },
 		}
 	do
 		local world, owner, client = start(case.options)
@@ -540,7 +540,8 @@ test("a cape that stops moving hangs down in the end, all of it", function()
 	-- Bob runs, and stops while nobody looks. When he is seen again, someone else's cape counts more.
 	for name, isStill in { ["one too many"] = false, ["reduced motion out of sight"] = true } do
 		local world, owner, client = start({ resetsPoses = false })
-		client:require(world.game.ReplicatedStorage.Keystone.Client.Capes.Levels).Strong.Most = { 0, 0, 1 }
+		client:require(world.game.ReplicatedStorage.Keystone.Client.Capes.Levels).Computer[3].Most =
+			{ 1, 1, 1 }
 		local bob = world:addPlayer({ Name = "Bob", UserId = 30 })
 		world:run(1)
 		command(world, owner, "cape bob")
@@ -727,50 +728,6 @@ test("a cape that streams out and in again is taken over again", function()
 	end)
 	world:assertNoErrors()
 end)
-
-for name, case in
-	{
-		strong = { most = 12 * 60 + 20 * 30 + 8 * 15, device = {} },
-		touch = {
-			most = 4 * 60 + 8 * 30 + 16 * 15,
-			device = { platform = "touch", viewport = Vector2.new(844, 390) },
-		},
-		weak = { most = 4 * 30 + 12 * 15, device = {}, isWeak = true },
-	}
-do
-	test(`forty capes take no more work than a {name} device allows`, function()
-		local world, owner, client = start({ device = case.device, maxPlayers = 60 })
-		if case.isWeak then
-			local settings = client:require(world.game.ReplicatedStorage.Keystone.Client.Capes.Levels)
-			settings.Strong, settings.Touch = settings.Weak, settings.Weak
-		end
-		local players = { owner }
-		for index = 2, 40 do
-			players[index] = world:addPlayer({ Name = `Guest{index}`, UserId = 100 + index })
-		end
-		world:run(1)
-		command(world, owner, "cape all")
-		local function place(offset: number)
-			for index, player in players do
-				local column, row = index % 8, index // 8
-				local frame = CFrame.new((column - 4) * 3, 3, -row * 3 - offset)
-				CapeWorld.pose(player.Character, frame, 0, Vector3.new(0, 0, -16))
-			end
-		end
-		place(0)
-		CapeWorld.look(world, client, CFrame.new(0, 5, 14))
-		world:run(0.5)
-		local steps = CapeWorld.count(world, client, "Solver", "Advance")
-		for index = 1, 60 do
-			place(index * 16 / 60 % 4)
-			world:step()
-		end
-		-- Which second an update falls into varies a little.
-		assert(steps.Count <= case.most * 1.1, `{name}: {steps.Count} steps, not {case.most}`)
-		assert(steps.Count >= case.most * 0.6, `{name}: only {steps.Count} steps of {case.most}`)
-		world:assertNoErrors()
-	end)
-end
 
 test("any mix with other effects ends without a trace", function()
 	local world, owner, client = start()
@@ -1023,30 +980,6 @@ test("a cape that nobody looks at goes back to how the server made it when the s
 	world:assertNoErrors()
 end)
 
-test("the lowest graphics quality starts simple until the player chooses", function()
-	local world, owner, client = start()
-	command(world, owner, "cape me")
-	local device = client:require(world.game.ReplicatedStorage.Keystone.Client.Core.Device)
-	local function setLow(isLow: boolean)
-		client:run(function()
-			device.LowQuality:set(isLow)
-		end)
-		world:run(0.5)
-	end
-	world:run(0.5)
-	expect((getLook(client, owner.Character)), 1, "the number of meshes")
-	setLow(true)
-	expect(getStyle(world, client), "simple", "the style at the lowest quality")
-	expect((getLook(client, owner.Character)), 0, "the number of meshes")
-	command(world, owner, "capes smooth")
-	world:run(0.5)
-	expect((getLook(client, owner.Character)), 1, "the number of meshes after choosing")
-	command(world, owner, "capes simple")
-	setLow(false)
-	expect(getStyle(world, client), "simple", "the style after choosing")
-	world:assertNoErrors()
-end)
-
 test("everyone may choose, and finds the choice again on the next visit", function()
 	local world = start()
 	local bob = world:addPlayer({ Name = "Bob", UserId = 30 })
@@ -1208,6 +1141,520 @@ test("only the nearest simple capes move, and the strips never jump", function()
 		end
 	end
 	expect(moving, 12, "the number of capes that move")
+	world:assertNoErrors()
+end)
+
+------------------------------------------------------------------------------------- graphics quality
+
+local setQuality = CapeWorld.setQuality
+
+--- The step of detail for each graphics quality from 1 to 10.
+local STEPS = { 1, 2, 2, 3, 3, 3, 4, 4, 5, 5 }
+
+local function getStep(world, client): number
+	return client:require(world.game.ReplicatedStorage.Keystone.Client.Capes.Detail).GetStep()
+end
+
+local TOUCH = { platform = "touch", viewport = Vector2.new(844, 390) }
+
+--- A world in which the first player and as many others as are missing wear capes, once these have settled.
+local function startCrowd(count: number, style: string?, device)
+	local world, owner, client = start({ maxPlayers = 60, device = device })
+	local players = { owner }
+	for index = 2, count do
+		players[index] = world:addPlayer({ Name = `Guest{index}`, UserId = 100 + index })
+	end
+	world:run(1)
+	-- Parts that no cape looks at only cost the harness time.
+	for _, player in players do
+		for _, part in player.Character:GetChildren() do
+			if
+				string.find(part.Name, "Arm")
+				or string.find(part.Name, "Hand")
+				or string.find(part.Name, "Foot")
+			then
+				part:Destroy()
+			end
+		end
+	end
+	world:run(0.1)
+	command(world, owner, `{if style then `capes {style} && ` else ""}cape all`)
+	world:run(0.5)
+	return world, client, players, owner
+end
+
+--- Lets a crowd walk away from a camera that follows, in rows of 8 which begin some studs in front of it. Calls
+--- check after each frame.
+local function walkCrowd(world, client, players, from: number, frames: number, check)
+	for frame = 1, frames do
+		world.walked = (world.walked or 0) + 16 / 60
+		local swing = math.sin(world.walked * 0.55) * 0.66
+		for index, player in players do
+			local column, row = (index - 1) % 8, (index - 1) // 8
+			local at = CFrame.new((column - 3.5) * 3, 3, -world.walked - from - row * 3)
+			CapeWorld.pose(player.Character, at, swing, Vector3.new(0, 0, -16))
+		end
+		CapeWorld.look(world, client, CFrame.new(0, 5, -world.walked))
+		world:step()
+		if check then
+			check(frame)
+		end
+	end
+end
+
+--- Counts updates of cloth, and bones and joints that are written, from now on.
+local function countWork(world, client)
+	local modules = world.game.ReplicatedStorage.Keystone.Client.Capes
+	local work = { Updates = 0, Written = 0, Legs = 0 }
+	local solver, cloths = client:require(modules.Solver), client:require(modules.Cloth)
+	local advance, write = solver.Advance, cloths.Write
+	function solver.Advance(cloth, ...)
+		work.Updates += 1
+		work.Legs += if cloth.LegCount > 0 then 1 else 0
+		return advance(cloth, ...)
+	end
+	function cloths.Write(view, cloth)
+		work.Written += if not view.Mesh then 3 elseif cloth.Wide or cloth.OffsetShare > 0 then 12 else 4
+		return write(view, cloth)
+	end
+	return work
+end
+
+test("the graphics quality is known from 1 to 10, and 0 while it is automatic or can't be read", function()
+	local world, _, client = start()
+	local device = client:require(world.game.ReplicatedStorage.Keystone.Client.Core.Device)
+	expect(device.Quality:get(), 0, "the quality at first")
+	for _, level in { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 1, 0 } do
+		setQuality(world, client, level)
+		expect(device.Quality:get(), level, "the quality")
+		expect(getStep(world, client), STEPS[level] or 3, `the step at {level}`)
+		expect(device.LowQuality:get(), level == 1, `whether {level} is the lowest`)
+	end
+	setQuality(world, client, 1)
+	client:set(world:service("UserGameSettings"), "SavedQualityLevel", "something new")
+	expect(device.Quality:get(), 0, "the quality when it can't be read")
+	expect(device.LowQuality:get(), false, "whether that is the lowest")
+	world:assertNoErrors()
+end)
+
+--- What 40 capes close by cost at each step: updates in a second, and bones and joints written in a frame. The
+--- screen shows 60 frames a second.
+for name, case in
+	{
+		computer = {
+			updates = {
+				4 * 30 + 8 * 15,
+				3 * 60 + 9 * 30 + 12 * 15,
+				12 * 60 + 20 * 30 + 8 * 15,
+				20 * 60 + 20 * 30,
+				30 * 60 + 10 * 60,
+			},
+			written = { 16, 66, 192, 280, 400 },
+		},
+		touch = {
+			device = TOUCH,
+			updates = {
+				3 * 30 + 7 * 15,
+				2 * 60 + 5 * 30 + 11 * 15,
+				4 * 60 + 8 * 30 + 16 * 15,
+				6 * 60 + 10 * 30 + 16 * 15,
+				8 * 60 + 12 * 30 + 16 * 20,
+			},
+			written = { 13, 45, 80, 108, 141 },
+		},
+	}
+do
+	test(`what forty smooth capes cost at each quality: {name}`, function()
+		local world, client, players = startCrowd(40, "smooth", case.device)
+		setQuality(world, client, 1)
+		walkCrowd(world, client, players, 14, 30)
+		local work = countWork(world, client)
+		for step, quality in { 1, 3, 4, 7, 9 } do
+			setQuality(world, client, quality)
+			walkCrowd(world, client, players, 14, 35)
+			work.Updates, work.Written = 0, 0
+			walkCrowd(world, client, players, 14, 60)
+			-- Which second an update falls into varies a little.
+			near(work.Updates / case.updates[step], 1, 0.06, `updates at {quality} of what is expected`)
+			near(work.Written / 60 / case.written[step], 1, 0.08, `writes at {quality} of what is expected`)
+		end
+		world:assertNoErrors()
+	end)
+end
+
+test("simple capes follow the quality as well: how many, how often and how far away", function()
+	for name, case in
+		{
+			computer = { count = 32, most = { 4, 8, 12, 20, 30 } },
+			touch = { count = 18, most = { 4, 8, 12, 14, 16 }, device = TOUCH },
+		}
+	do
+		local world, client, players = startCrowd(case.count, "simple", case.device)
+		for step, quality in { 1, 2, 5, 8, 10 } do
+			setQuality(world, client, quality)
+			walkCrowd(world, client, players, 14, 80)
+			local moving = 0
+			for _, player in players do
+				moving += if getTurns(client, player.Character)[1] > 10 then 1 else 0
+			end
+			expect(moving, case.most[step], `{name}: the capes that sway at {quality}`)
+		end
+		world:assertNoErrors()
+	end
+
+	-- One of someone else, at a distance, with the player's own out of the way.
+	local world, client, players = startCrowd(2, "simple")
+	for step, range in { 40, 50, 60, 90, 120 } do
+		setQuality(world, client, ({ 1, 2, 5, 8, 10 })[step])
+		for distance, moves in { [range * 0.85] = true, [range * 1.2] = false } do
+			for _ = 1, 100 do
+				CapeWorld.pose(players[1].Character, CFrame.new(0, 3, 500), 0)
+				local at = CFrame.new(0, 3, -distance)
+				CapeWorld.pose(players[2].Character, at, 0, Vector3.new(0, 0, -16))
+				CapeWorld.look(world, client, CFrame.new(0, 3, 0))
+				world:step()
+			end
+			local turn = getTurns(client, players[2].Character)[1]
+			assert(moves == (turn > 10), `at step {step} one {distance} studs away is turned by {turn}`)
+		end
+	end
+	world:assertNoErrors()
+end)
+
+test("with a better quality capes farther away move, and more of them stay clear of legs", function()
+	local world, client, players = startCrowd(2, "smooth")
+	local work = countWork(world, client)
+	--- Updates in a second for a cape of someone else, and whether its legs counted.
+	local function look(distance: number): (number, boolean)
+		local function go(frames: number)
+			for _ = 1, frames do
+				world.walked = (world.walked or 0) + 16 / 60
+				CapeWorld.pose(players[1].Character, CFrame.new(0, 3, 500), 0)
+				local at = CFrame.new(0, 3, -distance - world.walked)
+				CapeWorld.pose(players[2].Character, at, 0, Vector3.new(0, 0, -16))
+				CapeWorld.look(world, client, CFrame.new(0, 3, -world.walked))
+				world:step()
+			end
+		end
+		go(30)
+		work.Updates, work.Legs = 0, 0
+		go(60)
+		return work.Updates, work.Legs > 0
+	end
+	for quality, case in
+		{
+			[1] = { [30] = { 30, false }, [70] = { 15, false }, [90] = { 0, false } },
+			[3] = { [15] = { 60, false }, [80] = { 15, false }, [115] = { 0, false } },
+			[5] = { [25] = { 60, true }, [50] = { 30, false }, [120] = { 15, false }, [160] = { 0, false } },
+			[7] = { [35] = { 60, true }, [70] = { 30, false }, [150] = { 20, false }, [215] = { 0, false } },
+			[10] = { [50] = { 60, true }, [100] = { 60, true }, [200] = { 30, false }, [260] = { 0, false } },
+		}
+	do
+		setQuality(world, client, quality)
+		for distance, expected in case do
+			world:run(0.2)
+			CapeWorld.look(world, client, CFrame.new(0, 500, 0))
+			world:run(0.3)
+			local updates, hasLegs = look(distance)
+			near(updates, expected[1], 2, `updates at quality {quality}, {distance} studs away`)
+			expect(hasLegs, expected[2], `whether legs count at {quality}, {distance} studs away`)
+		end
+	end
+	world:assertNoErrors()
+end)
+
+--- Where the hems of all capes are, in the space of the torso.
+local function getHems(client, players)
+	local hems = {}
+	for index, player in players do
+		hems[index] = getHem(client, player.Character)
+	end
+	return hems
+end
+
+--- Raises when a hem has moved further than allowed since last time. Returns where they are now.
+local function compareHems(client, players, last, most: number, when: string)
+	local hems = getHems(client, players)
+	for index, hem in hems do
+		local moved = (hem - last[index]).Magnitude
+		assert(moved < most, `{when}: the hem of cape {index} moves by {moved} studs in a frame`)
+	end
+	return hems
+end
+
+for _, count in { 1, 40 } do
+	for _, style in { "smooth", "simple" } do
+		test(`sliding through all qualities can't be seen on {count} {style} capes`, function()
+			local world, client, players = startCrowd(count, style)
+			setQuality(world, client, 10)
+			walkCrowd(world, client, players, 14, 150)
+			local made = CapeWorld.count(world, client, "Solver", "New")
+			local shown = CapeWorld.count(world, client, "Cloth", "New")
+			local last = getHems(client, players)
+			local quality = 10
+			local function watch(when: string)
+				return function(frame)
+					last =
+						compareHems(client, players, last, 0.35, `{when}, frame {frame}, quality {quality}`)
+				end
+			end
+			-- Each step for a while, and then one in every frame, there and back.
+			for _, level in if count == 1 then { 8, 5, 3, 1, 2, 4, 7, 9 } else { 6, 1, 9 } do
+				quality = level
+				setQuality(world, client, level)
+				walkCrowd(world, client, players, 14, 30, watch("slowly"))
+			end
+			for index = 1, if count == 1 then 80 else 36 do
+				quality = 10 - math.abs(index % 18 - 9)
+				setQuality(world, client, quality)
+				walkCrowd(world, client, players, 14, 1, watch("quickly"))
+			end
+			expect(made.Count + shown.Count, 0, "the capes that started over")
+			expect(getStyle(world, client), style, "the style")
+			world:assertNoErrors()
+		end)
+	end
+end
+
+test("the style follows the quality to the lowest and back until the player chooses", function()
+	for _, count in { 1, 20 } do
+		local world, client, players, owner = startCrowd(count)
+		setQuality(world, client, 6)
+		walkCrowd(world, client, players, 14, 120)
+		local last = getHems(client, players)
+		local made = CapeWorld.count(world, client, "Cloth", "New")
+		local function watch(frame)
+			for index, player in players do
+				local meshes, hidden = getLook(client, player.Character)
+				expect(hidden, meshes, `frame {frame}: how invisible the strips of cape {index} are`)
+			end
+			last = compareHems(client, players, last, 0.35, `frame {frame}`)
+		end
+		-- Past the lowest, without staying there.
+		for _ = 1, 3 do
+			for _, quality in { 3, 1, 1, 2, 6 } do
+				setQuality(world, client, quality)
+				walkCrowd(world, client, players, 14, 3, watch)
+			end
+		end
+		expect(made.Count, 0, "the meshes made by going past the lowest")
+		for _ = 1, 2 do
+			setQuality(world, client, 1)
+			walkCrowd(world, client, players, 14, 60, watch)
+			expect(getStyle(world, client), "simple", "the style at the lowest")
+			expect((getLook(client, players[count].Character)), 0, "the number of meshes at the lowest")
+			setQuality(world, client, 6)
+			walkCrowd(world, client, players, 14, 60, watch)
+			expect((getLook(client, players[count].Character)), 1, "the number of meshes above it")
+		end
+		expect(made.Count, count * 2, "the meshes made by staying there twice")
+
+		-- A choice holds at every quality.
+		for _, style in { "smooth", "simple" } do
+			command(world, owner, `capes {style}`)
+			for _, quality in { 1, 5, 10, 0, 1 } do
+				setQuality(world, client, quality)
+				world:run(0.6)
+				expect(getStyle(world, client), style, `the style at {quality}`)
+				local meshes = if style == "smooth" then 1 else 0
+				expect(
+					(getLook(client, players[count].Character)),
+					meshes,
+					`the number of meshes at {quality}`
+				)
+			end
+		end
+		world:assertNoErrors()
+	end
+end)
+
+test("a cape that is taken off or put on while the style changes is no different", function()
+	local world, client, players, owner = startCrowd(20)
+	local connections = countConnections(world, client)
+	for _, quality in { 1, 6, 1, 6 } do
+		setQuality(world, client, quality)
+		world:run(0.32)
+		command(world, owner, "uncape guest3 && uncape guest12 && cape guest12 blue")
+		world:run(1)
+		for index, player in players do
+			if index ~= 3 then
+				local meshes, hidden = getLook(client, player.Character)
+				expect(meshes, if quality == 1 then 0 else 1, `meshes of cape {index} at {quality}`)
+				expect(hidden, meshes, `how invisible the strips of cape {index} are`)
+			end
+		end
+		command(world, owner, "cape guest3")
+	end
+	expect(countConnections(world, client), connections, "connections in the end")
+	command(world, owner, "uncape all")
+	world:run(0.5)
+	expect(countConnections(world, client), connections - 2, "connections without capes")
+	world:assertNoErrors()
+end)
+
+test("with reduced motion capes hang still at every quality", function()
+	for _, style in { "smooth", "simple" } do
+		local world, client, players = startCrowd(3, style)
+		client:set(world:service("GuiService"), "ReducedMotionEnabled", true)
+		walkCrowd(world, client, players, 14, 120)
+		local work = countWork(world, client)
+		local last = getHems(client, players)
+		for quality = 0, 10 do
+			setQuality(world, client, quality)
+			walkCrowd(world, client, players, 14, 20)
+			last = compareHems(client, players, last, 1e-3, `{style} at {quality}`)
+		end
+		expect(work.Updates + work.Written, 0, `{style}: the updates and writes`)
+		world:assertNoErrors()
+	end
+end)
+
+test("a faster screen gets more than 60 updates at the highest quality only", function()
+	local world, client, players = startCrowd(1, "smooth")
+	local work = countWork(world, client)
+	for quality, expected in { [6] = 60, [8] = 60, [10] = 120 } do
+		setQuality(world, client, quality)
+		for frame = 1, 240 do
+			if frame == 121 then
+				work.Updates = 0
+			end
+			local at = CFrame.new(0, 3, -frame * 16 / 120)
+			CapeWorld.pose(players[1].Character, at, math.sin(frame / 14) * 0.6, Vector3.new(0, 0, -16))
+			CapeWorld.look(world, client, at * CFrame.new(0, 2, 12))
+			world:step(1 / 120)
+		end
+		near(work.Updates, expected, 3, `updates in a second at {quality}`)
+		local lift = getLift(client, players[1].Character)
+		assert(lift > 20 and lift < 60, `at {quality} walking lifts it by {lift} degrees`)
+	end
+	world:assertNoErrors()
+end)
+
+test("capes that take too long become fewer at every quality, and the own one stays as it is", function()
+	for _, style in { "smooth", "simple" } do
+		local world, client, players = startCrowd(12, style)
+		local modules = world.game.ReplicatedStorage.Keystone.Client.Capes
+		-- The clock of the harness stands still within a frame, so every update moves it.
+		local cost, spent, own = 3e-4, 0, 0
+		local module, name = client:require(modules.Cloth), "Write"
+		if style == "simple" then
+			module, name = client:require(modules.Simple), nil
+		end
+		if name then
+			local original = module[name]
+			module[name] = function(view, ...)
+				world.scheduler.now += cost
+				spent += cost
+				own += if view.Body.Character == players[1].Character then 1 else 0
+				return original(view, ...)
+			end
+		else
+			-- Every joint of the first strip that is written counts as one cape.
+			local body = client:require(modules.Body)
+			local find = body.Find
+			body.Find = function(folder)
+				local found = find(folder)
+				if found then
+					local joint = found.Joints[1]
+					found.Joints[1] = setmetatable({}, {
+						__index = function(_, key)
+							return joint[key]
+						end,
+						__newindex = function(_, key, value)
+							world.scheduler.now += cost
+							spent += cost
+							own += if found.Character == players[1].Character then 1 else 0
+							joint[key] = value
+						end,
+					})
+				end
+				return found
+			end
+		end
+		for _, quality in { 10, 5, 1 } do
+			setQuality(world, client, quality)
+			walkCrowd(world, client, players, 14, if quality == 10 then 330 else 150)
+			spent, own = 0, 0
+			walkCrowd(world, client, players, 14, 60)
+			local budget = ({ [10] = 1.5e-3, [5] = 1e-3, [1] = 0.3e-3 })[quality]
+			assert(spent / 60 < budget * 1.1, `{style} at {quality}: {spent / 60 * 1000} ms in a frame`)
+			assert(spent / 60 > budget * 0.3, `{style} at {quality}: only {spent / 60 * 1000} ms in a frame`)
+			assert(own >= 28, `{style} at {quality}: the own cape is updated {own} times in a second`)
+		end
+		world:assertNoErrors()
+	end
+end)
+
+test("while the quality is automatic the detail follows how smoothly the game runs with capes", function()
+	local world, client, players, owner = startCrowd(1)
+	local function run(seconds: number, ...: number)
+		local lengths, now, index = { ... }, 0, 0
+		while now < seconds do
+			index += 1
+			local length = lengths[index % #lengths + 1]
+			now += length
+			world:step(length)
+		end
+	end
+	local uneven = { 1 / 60, 1 / 30, 1 / 30, 1 / 60, 1 / 20 }
+	expect(getStep(world, client), 3, "the step at first")
+	run(30, 1 / 60)
+	expect(getStep(world, client), 4, "the step of a computer that runs smoothly")
+	run(15, table.unpack(uneven))
+	assert(getStep(world, client) < 3, `it is still {getStep(world, client)} with slow frames`)
+	expect(getStyle(world, client), "smooth", "the style, which nobody changed")
+
+	-- What was chosen counts at once, and then the frames don't.
+	setQuality(world, client, 10)
+	run(10, table.unpack(uneven))
+	expect(getStep(world, client), 5, "the step at the highest quality with slow frames")
+	setQuality(world, client, 0)
+	run(90, 1 / 60)
+	assert(getStep(world, client) >= 3, "it never recovers")
+
+	-- In the background Roblox draws less, and without capes nobody looks.
+	local step = getStep(world, client)
+	world:focusWindow(client, false)
+	run(20, 1 / 10)
+	world:focusWindow(client, true)
+	run(2, 1 / 60)
+	expect(getStep(world, client), step, "the step after a while in the background")
+	command(world, owner, "uncape me")
+	world:run(0.5)
+	local noted = CapeWorld.count(world, client, "Pace", "Note")
+	run(20, table.unpack(uneven))
+	expect(noted.Count, 0, "the frames that were noted without capes")
+	expect(getStep(world, client), step, "the step after slow frames without capes")
+	expect(players[1], owner, "whose cape it was")
+	world:assertNoErrors()
+end)
+
+test("a phone that runs smoothly gets no more than what suits it", function()
+	local world, client = startCrowd(1, nil, TOUCH)
+	for _ = 1, 120 do
+		world:run(1, 1 / 60)
+	end
+	expect(getStep(world, client), 3, "the step after two minutes")
+	world:assertNoErrors()
+end)
+
+test("changes of the detail while it is automatic can't be seen either", function()
+	local world, client, players = startCrowd(12)
+	walkCrowd(world, client, players, 14, 120)
+	local levels = client:require(world.game.ReplicatedStorage.Keystone.Client.Capes.Pace)
+	local original, target = levels.Note, 3
+	levels.Note = function(pace)
+		pace.Step = target
+	end
+	local last = getHems(client, players)
+	for _, step in { 2, 1, 2, 3, 4, 1, 4 } do
+		target = step
+		walkCrowd(world, client, players, 14, 25, function(frame)
+			last = compareHems(client, players, last, 0.35, `to step {step}, frame {frame}`)
+		end)
+		expect(getStep(world, client), step, "the step")
+	end
+	levels.Note = original
 	world:assertNoErrors()
 end)
 

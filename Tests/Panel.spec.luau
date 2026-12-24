@@ -917,15 +917,15 @@ test("simple can be chosen for good when it is only what suits the device", func
 	open(world, client, "settings")
 	client:scroll(find(client, "Scroller"), -5)
 	world:run(0.5)
+	assert(says(client, "They follow your graphics quality until you choose. Now they are simple."))
+	press(world, client, "Simple")
+	world:run(0.5)
 	assert(
 		says(
 			client,
-			"Simple until you choose, because your graphics quality is at its lowest. Your choice is saved."
+			"Simple costs your device less. Saved for you. How detailed they are follows your graphics quality."
 		)
 	)
-	press(world, client, "Simple")
-	world:run(0.5)
-	assert(says(client, "How they move on your screen. Simple costs your device less. Saved for you."))
 	client:run(function()
 		get("Core/Device").LowQuality:set(false)
 	end)

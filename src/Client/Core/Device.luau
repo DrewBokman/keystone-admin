@@ -86,6 +86,19 @@ Device.TextScale = follow(GuiService, "PreferredTextSize", function(): number
 	return TEXT_SCALES[GuiService.PreferredTextSize] or 1
 end)
 
+--- Whether the window of the game is the one in use. Roblox may draw it less often while it isn't.
+Device.Focused = State.value(true)
+scope:Connect(UserInputService.WindowFocused, function()
+	Device.Focused:set(true)
+end)
+scope:Connect(UserInputService.WindowFocusReleased, function()
+	Device.Focused:set(false)
+end)
+
+--- The graphics quality that the player picked, from 1 to 10. 0 when Roblox picks it for them, which it does without
+--- telling scripts what it is, and when it can't be read.
+Device.Quality = State.value(0)
+
 --- Whether the player picked the lowest graphics quality. Not known when Roblox picks it for them.
 Device.LowQuality = State.value(false)
 
@@ -93,7 +106,11 @@ Device.LowQuality = State.value(false)
 pcall(function()
 	local settings = UserSettings():GetService("UserGameSettings")
 	local function read()
-		Device.LowQuality:set(settings.SavedQualityLevel == Enum.SavedQualitySetting.QualityLevel1)
+		local ok, level = pcall(function(): number
+			return math.clamp(settings.SavedQualityLevel.Value, 0, 10)
+		end)
+		Device.Quality:set(if ok then level else 0)
+		Device.LowQuality:set(ok and level == 1)
 	end
 	scope:Connect(settings:GetPropertyChangedSignal("SavedQualityLevel"), read)
 	read()

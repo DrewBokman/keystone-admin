@@ -226,9 +226,9 @@ It is completed, checked and logged like any other command. `HasPermission`, `Ge
 
 ## Capes
 
-`;cape` gives players a cape that moves like cloth. `;capes simple` shows all capes on your own screen in a version that
-costs your device less. [docs/CAPES.md](docs/CAPES.md) has what the server needs for the best look, and what to do when
-capes are only strips.
+`;cape` gives players a cape that moves like cloth. How detailed that is follows the graphics quality of whoever looks,
+and `;capes simple` shows all capes on your own screen in a version that costs your device less.
+[docs/CAPES.md](docs/CAPES.md) has what the server needs for the best look, and what to do when capes are only strips.
 
 ## Limits
 

@@ -236,25 +236,23 @@ return function(
 	})
 
 	if Session.CanUse("capes") then
-		-- Whether simple is only what suits the device. Neither is marked then, so that either can be chosen.
-		local isGuess = State.computed(scope, { CapeStyle.Current, Session.Catalog }, function(style, catalog)
-			return style == "simple" and not catalog.Interface.CapeStyle
-		end)
+		-- Neither is marked while the style only follows the graphics quality, so that either can be chosen.
+		local both = { CapeStyle.IsChosen, CapeStyle.Current }
 		local capes = setting(
 			scope,
 			column,
 			3,
 			"Capes",
-			State.computed(scope, { isGuess }, function(guess)
-				return if guess
-					then "Simple until you choose, because your graphics quality is at its lowest. Your choice is saved."
-					else "How they move on your screen. Simple costs your device less. Saved for you."
+			State.computed(scope, both, function(isChosen, style)
+				return if isChosen
+					then "Simple costs your device less. Saved for you. How detailed they are follows your graphics quality."
+					else `They follow your graphics quality until you choose. Now they are {style}.`
 			end)
 		)
 		Tabs(scope, {
 			Items = { { Id = "smooth", Label = "Smooth" }, { Id = "simple", Label = "Simple" } },
-			Selected = State.computed(scope, { isGuess, CapeStyle.Current }, function(guess, style)
-				return if guess then "" else style
+			Selected = State.computed(scope, both, function(isChosen, style)
+				return if isChosen then style else ""
 			end),
 			OnSelected = function(id)
 				task.spawn(function()

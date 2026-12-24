@@ -6,16 +6,17 @@
 	cloth instead. They are hidden while a mesh is shown.
 
 	Everything runs in two connections, and only while there are capes: PreRender for those with a mesh and
-	PreSimulation for those of strips, see Cloth. Ten times a second each cape gets a level, see Levels.
+	PreSimulation for those of strips, see Cloth. Ten times a second each cape gets a level, see Levels, from the
+	detail that this device can have then, see Detail.
 ]]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Body = require(script.Parent.Body)
 local Cloth = require(script.Parent.Cloth)
+local Detail = require(script.Parent.Detail)
 local Device = require(script.Parent.Parent.Core.Device)
 local Levels = require(script.Parent.Levels)
 local Mesh = require(script.Parent.Mesh)
@@ -25,6 +26,7 @@ type Cape = {
 	Level: number,
 	Height: number,
 	IsOwn: boolean,
+	Rate: number,
 	--- Whether it is on the screen, also when it is too far away to move or everything has to hang still.
 	IsSeen: boolean,
 	Body: Body.Body,
@@ -40,14 +42,16 @@ type Cape = {
 	--- Whether it has come to rest since it was last moved. Otherwise it sinks down once its level is 0, but
 	--- only while it is seen: out of sight it stays as it is.
 	Hangs: boolean,
+	--- Whether it has to stay clear of the legs.
+	HasLegs: boolean,
 	--- Number that makes its gusts different from those of the others.
 	Phase: number,
 }
 
 --- Seconds between two choices of levels.
 local CHOICE = 0.1
---- Capes farther away than this hang still, in studs.
-local RANGE = 150
+--- A cape that moves may be this much farther away than the range before it stops.
+local BEYOND = 1.1
 --- Share of the screen by which a cape may be outside and still move.
 local EDGE = 0.15
 --- A move in one update that is longer than this, and than what the speed of the body explains, is a teleport.
@@ -65,7 +69,7 @@ local capes: { [Instance]: Cape } = {}
 local order: { Cape } = {}
 
 local load = Levels.NewLoad()
-local device = Levels.Strong
+local details = Detail.Get()
 local wind = vector.zero
 local sinceChoice = math.huge
 local connections: { RBXScriptConnection } = {}
@@ -77,17 +81,6 @@ local template: MeshPart? = nil
 
 local function toVector(value: Vector3): vector
 	return vector.create(value.X, value.Y, value.Z)
-end
-
---- What this device can take. Nothing tells the quality while Roblox chooses it, so the time that the capes
---- really need corrects this later.
-local function readDevice(): Levels.Device
-	if Device.LowQuality:get() then
-		return Levels.Weak
-	end
-	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-		then Levels.Touch
-		else Levels.Strong
 end
 
 --- Share of the screen's height that a cape takes up, or 0 when nobody can see it.
@@ -124,6 +117,7 @@ local function take(folder: Instance, turns: { CFrame }?): boolean
 		Level = 0,
 		Height = 0,
 		IsOwn = false,
+		Rate = 0,
 		IsSeen = false,
 		Body = body,
 		Cloth = Solver.New(body.Scale, body.Widen, phase, Body.GetLine(body, turns)),
@@ -134,6 +128,7 @@ local function take(folder: Instance, turns: { CFrame }?): boolean
 		Before = 0,
 		Starts = false,
 		Hangs = false,
+		HasLegs = false,
 		Phase = phase,
 	}
 	capes[folder] = cape
@@ -175,7 +170,11 @@ end
 --- Gives every cape its level.
 local function choose()
 	local camera = Workspace.CurrentCamera
-	device = readDevice()
+	local wanted = Detail.Get()
+	if wanted ~= details then
+		Levels.Change(load, details, wanted)
+		details = wanted
+	end
 	wind = toVector(Workspace.GlobalWind)
 	local isStill = Device.ReducedMotion:get()
 	local own = Players.LocalPlayer.Character
@@ -183,19 +182,27 @@ local function choose()
 		cape.IsOwn = cape.Body.Character == own
 		local height = if camera then measure(cape, camera) else 0
 		cape.IsSeen = height > 0
-		local isFar = camera and (cape.Body.Torso.Position - camera.CFrame.Position).Magnitude > RANGE
+		local range = details.Range * if cape.Level > 0 then BEYOND else 1
+		-- The player can't get away from their own cape.
+		local isFar = camera
+			and not cape.IsOwn
+			and (cape.Body.Torso.Position - camera.CFrame.Position).Magnitude > range
 		cape.Height = if isStill or isFar then 0 else height
 		cape.Before = cape.Level
 	end
 	-- Levels only knows a part of what a cape is.
-	Levels.Assign(order :: { any }, device, load.Share)
+	Levels.Assign(order :: { any }, details, load.Share)
 	for _, cape in order do
 		if cape.Level > 0 then
 			cape.Hangs = false
 			-- Strips can't bend sideways, so the outer columns would only twist them apart.
 			Solver.SetWide(cape.Cloth, cape.Level == 3 and cape.View.Mesh ~= nil)
 			cape.Starts = cape.Starts or cape.Before == 0
-			Body.FindLegs(cape.Body)
+			-- The player's own cape is the closest, so there they always count.
+			cape.HasLegs = cape.IsOwn or cape.Level >= details.Legs
+			if cape.HasLegs then
+				Body.FindLegs(cape.Body)
+			end
 		end
 	end
 end
@@ -206,7 +213,7 @@ local function move(cape: Cape, delta: number, now: number): boolean
 	if cape.Level == 0 and (cape.Hangs or not cape.IsSeen) then
 		return false
 	end
-	local rate = if cape.Level > 0 then Levels.Rates[cape.Level] else SETTLE_RATE
+	local rate = if cape.Level > 0 then cape.Rate else SETTLE_RATE
 	if cape.Starts and cape.Level > 0 then
 		-- Goes on from how it looks. What the body did meanwhile is forgotten. Capes take turns.
 		cape.Starts, cloth.Starts = false, true
@@ -261,8 +268,7 @@ local function move(cape: Cape, delta: number, now: number): boolean
 			gust.x * back.X + gust.y * back.Y + gust.z * back.Z
 		)
 	end
-	-- The legs count at the full level, and always for the player's own cape, which is the closest.
-	if cape.Level == 3 or cape.IsOwn then
+	if cape.HasLegs then
 		if cloth.LegCount == 0 then
 			cloth.LegShare = 0
 		end
@@ -289,6 +295,7 @@ end
 
 local function beforePicture(delta: number)
 	local began = os.clock()
+	Detail.Note(delta)
 	sinceChoice += delta
 	if sinceChoice >= CHOICE then
 		sinceChoice = 0
@@ -296,7 +303,7 @@ local function beforePicture(delta: number)
 		choose()
 	end
 	update(true, delta, began)
-	Levels.Measure(load, device, os.clock() - began + spentOnStrips, delta)
+	Levels.Measure(load, details, os.clock() - began + spentOnStrips, delta)
 	spentOnStrips = 0
 end
 

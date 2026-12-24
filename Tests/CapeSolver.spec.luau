@@ -1,7 +1,7 @@
 --!nocheck
 --[[
-	How the cloth of capes moves, how much each cape is worth, and the mesh. These run the modules
-	alone, without a character.
+	How the cloth of capes moves, how much each cape is worth, how much a device can take, and the mesh. These run
+	the modules alone, without a character.
 ]]
 
 local Harness = require("./Harness")
@@ -14,6 +14,7 @@ local keystone = world.game.ServerScriptService.Keystone
 local Shape = world:require(keystone.Shared.CapeShape)
 local Solver = world:require(keystone.Client.Capes.Solver)
 local Levels = world:require(keystone.Client.Capes.Levels)
+local Pace = world:require(keystone.Client.Capes.Pace)
 
 local COLUMNS, ROWS = Shape.Columns, Shape.Rows
 local UP = create(0, 1, 0)
@@ -197,6 +198,46 @@ test("changing the level moves nothing at once", function()
 	end
 end)
 
+test("passing from one column to three can't be seen on a cape that swings aside", function()
+	--- The most that anything moves in the update after some time with one column.
+	local function change(time: number, isWide: boolean): number
+		local cloth = newCloth(1, 1, 0)
+		local function go(updates: number)
+			for _ = 1, updates do
+				local shift, turn = create(0, 0, 16 / 60), create(0, 3 / 60, 0)
+				Solver.Advance(cloth, 1 / 60, shift, turn, vector.zero, UP)
+				Solver.Pose(cloth)
+			end
+		end
+		local function look()
+			local places = {}
+			for row = 1, ROWS do
+				local right, up = cloth.Rights[row], cloth.Ups[row]
+				for _, column in { 1, COLUMNS } do
+					local outer = Solver.Outer(cloth, row, column)
+					local back = vector.cross(right, up)
+					table.insert(places, cloth.Middles[row] + right * outer.x + up * outer.y + back * outer.z)
+				end
+			end
+			return places
+		end
+		go(90)
+		Solver.SetWide(cloth, false)
+		go(time)
+		local before, far = look(), 0
+		Solver.SetWide(cloth, isWide)
+		go(1)
+		for index, place in look() do
+			far = math.max(far, magnitude(place - before[index]))
+		end
+		return far
+	end
+	for _, time in { 5, 20, 24, 60, 77 } do
+		local moved, usual = change(time, true), change(time, false)
+		assert(moved < usual + 0.03, `after {time} updates it moves by {moved}, and {usual} is usual`)
+	end
+end)
+
 test("a cape at rest falls asleep, and one that stops sinks down", function()
 	local cloth = newCloth(1, 1, 0)
 	walk(cloth, 2, 60, 16, true)
@@ -212,6 +253,7 @@ test("a cape at rest falls asleep, and one that stops sinks down", function()
 		local isDown = Solver.Settle(cloth, 1 / 30)
 	until isDown or updates > 100
 	assert(updates < 60, "it never comes down")
+	assert(updates > 15, `it drops within {updates} updates`)
 	Solver.Pose(cloth)
 	local lean = math.deg(math.atan2(cloth.Middles[ROWS].z, -cloth.Middles[ROWS].y))
 	assert(math.abs(lean - 10) < 2, `it leans by {lean} degrees`)
@@ -269,46 +311,269 @@ local function tally(capes)
 	return `{counts[3]} {counts[2]} {counts[1]} {counts[0]}`
 end
 
-test("levels follow the height on the screen and don't flicker", function()
+local LISTS = { Computer = Levels.Computer, Touch = Levels.Touch }
+
+test("levels follow the height on the screen and don't flicker, at every step", function()
+	local usual = Levels.Computer[3].Heights
 	for height, level in { [0.2] = 3, [0.05] = 2, [0.02] = 1, [0.01] = 0, [0] = 0 } do
-		assert(Levels.Wanted(height, 0) == level, `{height} gets level {Levels.Wanted(height, 0)}`)
+		local wanted = Levels.Wanted(height, 0, usual)
+		assert(wanted == level, `{height} gets level {wanted}`)
 	end
-	for level, height in { 0.015, 0.035, 0.07 } do
-		for _, near in { height * 0.85, height * 1.15 } do
-			assert(Levels.Wanted(near, level) == level, `{near} leaves level {level}`)
-			assert(Levels.Wanted(near, level - 1) == level - 1, `{near} leaves level {level - 1}`)
+	for name, steps in LISTS do
+		for step, details in steps do
+			for level, height in details.Heights do
+				for _, near in { height * 0.85, height * 1.15 } do
+					local what = `{name} {step}: {near}`
+					assert(
+						Levels.Wanted(near, level, details.Heights) == level,
+						`{what} leaves level {level}`
+					)
+					local below = Levels.Wanted(near, level - 1, details.Heights)
+					assert(below == level - 1, `{what} leaves level {level - 1}`)
+				end
+			end
 		end
 	end
 end)
 
-test("each device moves no more capes than it can take", function()
-	for name, expected in { Weak = "0 4 12 44", Touch = "4 8 16 32", Strong = "12 20 8 20" } do
-		local capes = newCapes(60, 0.5)
-		Levels.Assign(capes, Levels[name], 1)
-		assert(tally(capes) == expected, `{name} has {tally(capes)}, not {expected}`)
+test("every step has more of everything than the one before, and touch never more than computers", function()
+	local function atMost(low, high, what: string)
+		for name, value in low do
+			if type(value) == "table" then
+				atMost(value, high[name], `{what}.{name}`)
+			elseif name == "Heights" or name == "Legs" or string.find(what, "Heights") then
+				assert(value >= high[name], `{what}.{name} goes from {value} to {high[name]}`)
+			else
+				assert(value <= high[name], `{what}.{name} goes from {value} to {high[name]}`)
+			end
+		end
 	end
-	-- The player's own is the smallest here and still comes first.
-	local capes = newCapes(60, 0.5)
-	capes[60].IsOwn = true
-	local own = capes[60]
-	Levels.Assign(capes, Levels.Weak, 0.1)
-	assert(own.Level == 2, `the own cape is at level {own.Level}`)
+	for name, steps in LISTS do
+		assert(#steps == 5, `{name} has {#steps} steps`)
+		for step = 1, #steps do
+			atMost(steps[step], Levels.Computer[step], `{name} {step} and that of computers`)
+			assert(steps[step].Most[1] >= steps[step].Most[2] and steps[step].Most[2] >= steps[step].Most[3])
+			if step > 1 then
+				atMost(steps[step - 1], steps[step], `{name} {step}`)
+				assert(steps[step - 1].Budget < steps[step].Budget, `the budget of {name} {step}`)
+			end
+		end
+	end
+end)
+
+test("no step moves more capes than it can have", function()
+	for name, expected in
+		{
+			Computer = { "0 4 8 58", "3 9 12 46", "12 20 8 30", "20 20 10 20", "30 20 10 10" },
+			Touch = { "0 3 7 60", "2 5 11 52", "4 8 16 42", "6 10 16 38", "8 12 16 34" },
+		}
+	do
+		for step, wanted in expected do
+			local capes = newCapes(70, 0.5)
+			Levels.Assign(capes, LISTS[name][step], 1)
+			assert(tally(capes) == wanted, `{name} {step} has {tally(capes)}, not {wanted}`)
+			-- The player's own is the smallest here and still comes first, also when time is short.
+			capes = newCapes(70, 0.5)
+			local own, load = capes[70], Levels.NewLoad()
+			for _ = 1, 1000 do
+				Levels.Measure(load, LISTS[name][step], 1, 1)
+			end
+			own.IsOwn = true
+			Levels.Assign(capes, LISTS[name][step], load.Share)
+			assert(own.Level == math.min(step + 1, 3), `{name} {step}: the own cape is at level {own.Level}`)
+		end
+	end
+end)
+
+test("only the closest capes get more than 60 updates, and only at the highest quality", function()
+	for name, steps in LISTS do
+		for step, details in steps do
+			local capes = newCapes(40, 0.5)
+			capes[40].IsOwn, capes[40].Height = true, 0.4
+			Levels.Assign(capes, details, 1)
+			for place, cape in capes do
+				local isQuick = name == "Computer" and step == 5 and place <= 4
+				local rate = if isQuick then 120 else details.Rates[cape.Level] or 0
+				assert(cape.Rate == rate, `{name} {step}: cape {place} has {cape.Rate} updates, not {rate}`)
+			end
+			assert(capes[1].IsOwn, "the own cape isn't the first")
+		end
+	end
+end)
+
+test("two capes that look alike don't take turns at the last place", function()
+	local details = Levels.Computer[3]
+	local capes = newCapes(13, 0.5)
+	for index, cape in capes do
+		cape.Name = index
+		cape.Height = 0.5
+	end
+	Levels.Assign(capes, details, 1)
+	local levels = {}
+	for _, cape in capes do
+		levels[cape.Name] = cape.Level
+	end
+	for round = 1, 20 do
+		for _, cape in capes do
+			cape.Height = 0.5 + ((cape.Name * 7 + round * 5) % 13) * 1e-3
+		end
+		Levels.Assign(capes, details, 1)
+		for _, cape in capes do
+			assert(cape.Level == levels[cape.Name], `cape {cape.Name} changes in round {round}`)
+		end
+	end
 end)
 
 test("a device that needs too long moves fewer, and more again later", function()
-	local load = Levels.NewLoad()
+	local load, details = Levels.NewLoad(), Levels.Computer[1]
 	for _ = 1, 29 do
-		Levels.Measure(load, Levels.Weak, 1e-3, 1 / 30)
+		Levels.Measure(load, details, 1e-3, 1 / 30)
 	end
 	assert(load.Share == 1, "it reacts to a moment")
 	for _ = 1, 600 do
-		Levels.Measure(load, Levels.Weak, 1e-3, 1 / 30)
+		Levels.Measure(load, details, 1e-3, 1 / 30)
 	end
-	assert(load.Share < 0.2 and load.Share >= 0.1, `the share is {load.Share}`)
+	assert(load.Share < 0.1 and load.Share > 0, `the share is {load.Share}`)
 	for _ = 1, 3000 do
-		Levels.Measure(load, Levels.Weak, 1e-5, 1 / 30)
+		Levels.Measure(load, details, 1e-5, 1 / 30)
 	end
 	assert(load.Share == 1, `the share is {load.Share} later`)
+end)
+
+test("capes that take too long in every other frame only become fewer too", function()
+	local load, details = Levels.NewLoad(), Levels.Computer[3]
+	for index = 1, 200 do
+		Levels.Measure(load, details, if index % 2 == 0 then 3e-3 else 1e-4, 1 / 60)
+	end
+	assert(load.Share < 1, "it doesn't react")
+	load = Levels.NewLoad()
+	for index = 1, 600 do
+		Levels.Measure(load, details, if index % 120 == 0 then 0.02 else 5e-4, 1 / 60)
+	end
+	assert(load.Share == 1, "it reacts to a frame every two seconds")
+end)
+
+test("on a fast screen capes never take more than a tenth of a frame", function()
+	local load, details = Levels.NewLoad(), Levels.Computer[5]
+	for _ = 1, 100 do
+		Levels.Measure(load, details, 1.2e-3, 1 / 60)
+	end
+	assert(load.Share == 1, "it is too much at 60 frames")
+	for _ = 1, 100 do
+		Levels.Measure(load, details, 1.2e-3, 1 / 144)
+	end
+	assert(load.Share < 1, "it is fine at 144 frames")
+end)
+
+test("a device that is short of time keeps as many capes at another step", function()
+	local load, steps = Levels.NewLoad(), Levels.Computer
+	Levels.Change(load, steps[1], steps[5])
+	assert(load.Share == 1, "one that wasn't gets fewer")
+	load.Share = 0.4
+	Levels.Change(load, steps[5], steps[3])
+	assert(math.abs(load.Share - 0.6) < 1e-6, `the share is {load.Share} for fewer`)
+	Levels.Change(load, steps[3], steps[1])
+	assert(load.Share == 1, `the share is {load.Share} for the fewest`)
+end)
+
+-------------------------------------------------------------------------------------------------- pace
+
+--- Plays frames of these lengths over and over. Returns the steps that the pace went through.
+local function play(pace, seconds: number, lengths, most: number?): string
+	local now, index = 0, 0
+	local steps = { pace.Step }
+	while now < seconds do
+		index += 1
+		local length = lengths[(index - 1) % #lengths + 1]
+		now += length
+		Pace.Note(pace, length, 3, most or 4)
+		if steps[#steps] ~= pace.Step then
+			table.insert(steps, pace.Step)
+		end
+	end
+	return table.concat(steps, " ")
+end
+
+--- What a screen with 60 pictures a second shows of a device that needs a little too long for each.
+local SLOW = { 1 / 60, 1 / 30, 1 / 30, 1 / 60, 1 / 30 }
+
+test("slow frames take detail away after some seconds, and only a long good time gives it back", function()
+	local pace = Pace.New(3)
+	assert(play(pace, 3, SLOW) == "3", "it reacts too early")
+	assert(play(pace, 3, SLOW) == "3 2", "it doesn't react")
+	assert(play(pace, 30, SLOW) == "2 1", "it doesn't go on")
+	assert(play(pace, 15, { 1 / 60 }) == "1", "more comes too early")
+	assert(play(pace, 60, { 1 / 60 }) == "1 2 3 4", "it doesn't recover")
+	assert(play(pace, 300, { 1 / 60 }) == "4", "it goes too far")
+	-- Even frames that are too few for any limit are slow as well.
+	assert(play(Pace.New(3), 10, { 1 / 20 }) == "3 2 1", "a steady 20 is fine")
+	assert(play(Pace.New(3), 20, { 0.5 }) == "3 2 1", "a steady 2 is fine")
+end)
+
+test("a limit of frames is no weak device, and a hitch isn't either", function()
+	for name, lengths in
+		{
+			["30"] = { 1 / 30 },
+			["30 with some noise"] = { 0.0333, 0.0341, 0.0326, 0.0338, 0.0329 },
+			["30 on a screen with 144"] = { 5 / 144, 5 / 144, 5 / 144, 5 / 144, 4 / 144 },
+			["40"] = { 1 / 40 },
+		}
+	do
+		local pace = Pace.New(3)
+		assert(play(pace, 300, lengths) == "3", `a limit of {name} changes something`)
+		pace.Step = 1
+		assert(play(pace, 100, lengths) == "1 2 3", `a limit of {name} never recovers`)
+	end
+	for _, usual in { 1 / 60, 1 / 30 } do
+		for _, length in { 0.2, 1, 5 } do
+			-- One, and one every few seconds.
+			local pace = Pace.New(3)
+			play(pace, 5, { usual })
+			assert(
+				play(pace, 6, { length, table.unpack(table.create(1000, usual)) }) == "3",
+				`a hitch of {length}`
+			)
+			local frames = table.create(math.floor(4 / usual), usual)
+			table.insert(frames, length)
+			local steps = play(Pace.New(3), 120, frames, 3)
+			assert(steps == "3", `a hitch of {length} every 4 seconds: {steps}`)
+		end
+	end
+end)
+
+test("detail that is too much is tried less and less often", function()
+	local pace = Pace.New(3)
+	local changes, late = 0, 0
+	local now = 0
+	while now < 1800 do
+		local before = pace.Step
+		-- Runs smoothly up to step 2 only.
+		local length = if before >= 3 then SLOW[1 + math.floor(now * 60) % 5] else 1 / 60
+		now += length
+		Pace.Note(pace, length, 3, 4)
+		if pace.Step ~= before then
+			changes += 1
+			late += if now > 900 then 1 else 0
+			assert(pace.Step >= 2 and pace.Step <= 3, `it goes to {pace.Step}`)
+		end
+	end
+	assert(changes >= 3 and changes <= 16, `{changes} changes in half an hour`)
+	assert(late <= 6, `{late} of them in the second half`)
+end)
+
+test("a game that is slow now and then for its own reasons doesn't keep the detail low", function()
+	for _, every in { 120, 240, 600 } do
+		local pace = Pace.New(3)
+		local now, low = 0, 0
+		while now < 3600 do
+			-- Eight seconds of loading.
+			local length = if now % every < 8 then 1 / 20 else 1 / 60
+			now += length
+			Pace.Note(pace, length, 3, 4)
+			low += if pace.Step < 3 then length else 0
+		end
+		assert(low < 3600 * 0.45, `slow every {every} seconds: the detail is low for {low} of 3600 seconds`)
+	end
 end)
 
 --------------------------------------------------------------------------------------------------- mesh

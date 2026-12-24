@@ -459,8 +459,9 @@ Instances.define("methods", "UserGameSettings", {
 	end,
 })
 Instances.define("getters", "UserGameSettings", {
-	SavedQualityLevel = function()
-		return Enum.SavedQualitySetting.Automatic
+	-- Tests change it as the slider in the menu does: client:set(settings, "SavedQualityLevel", level)
+	SavedQualityLevel = function(record)
+		return Instances.read(record, "SavedQualityLevel") or Enum.SavedQualitySetting.Automatic
 	end,
 })
 

@@ -13,7 +13,10 @@ It has not run in Roblox yet. The tests run it in a simulated Roblox, see [what 
 1. Get `KeystoneSmartCape.rbxm` from the CI run, or build it here:
    `rojo build model.project.json -o KeystoneSmartCape.rbxm`.
 2. In Studio, drag the file into the `Keystone` folder in ServerScriptService. It is a folder called `Addons` with
-   `SmartCape` in it. That is all.
+   `SmartCape` in it, and belongs next to `Config`. That is all.
+
+Or have both in one file: `rojo build full.project.json -o Keystone.rbxm`. With `rojo serve`, use `test.project.json`
+here. Keystone's own project takes away what it doesn't know, and so this folder too.
 
 To have the best look, also do one of these. Until then the strips of the plain cape move like cloth, and the server's
 output says why.

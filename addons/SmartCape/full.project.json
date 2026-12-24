@@ -1,0 +1,11 @@
+{
+	"name": "Keystone",
+	"emitLegacyScripts": false,
+	"tree": {
+		"$path": "../../src",
+		"Addons": {
+			"$className": "Folder",
+			"SmartCape": { "$path": "src" }
+		}
+	}
+}

@@ -48,5 +48,14 @@ for _, folder in Keystone:GetChildren() do
 	end
 end
 
+-- Nothing is run from anywhere else, which would otherwise look like an add-on that does nothing.
+for _, place in { Keystone.Server, Keystone.Parent } :: { Instance } do
+	if place:FindFirstChild("Addons") then
+		warn(
+			`[Keystone] The folder Addons is in {place.Name}. Move it into the folder {Keystone.Name}, next to Config.`
+		)
+	end
+end
+
 -- Parented last, so clients never see it half built.
 replicated.Parent = ReplicatedStorage

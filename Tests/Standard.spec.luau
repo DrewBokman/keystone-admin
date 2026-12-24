@@ -127,6 +127,24 @@ test("an add-on that fails or isn't one leaves Keystone alone", function()
 	command(world, owner, "cape me")
 end)
 
+test("a folder of add-ons in the wrong place is not run, and pointed out", function()
+	for _, place in { "Server", "ServerScriptService" } do
+		local world = Harness.new({ creatorId = 1 })
+		local home = world.game.ServerScriptService
+		local folder = world:env().Instance.new("Folder")
+		folder.Name = "Addons"
+		folder.Parent = if place == "Server" then home.Keystone.Server else home
+		world:bootServer()
+		local found = 0
+		for _, entry in world.errors do
+			if string.find(entry.message, `The folder Addons is in {place}`, 1, true) then
+				found += 1
+			end
+		end
+		expect(found, 1, `warnings for {place}`)
+	end
+end)
+
 test("an add-on that waits doesn't keep Keystone from players", function()
 	local world = Harness.new({ addons = { Slow = "Tests/Harness/Fixtures/SlowAddon" } })
 	world:bootServer()

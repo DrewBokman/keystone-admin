@@ -158,6 +158,10 @@ though they do little. `none` still has a limit for code that never pauses, sinc
 Write a preset, changes to it or both: `quick`, `normal,timeout=60`, `steps=5m,busy=0.5`. `Maximum` in the config caps
 each of them for everyone, also where a preset or a saved script has none.
 
+On the page each limit is a field to type in, and its arrow opens common values. Units are understood there: `5 min`,
+`1h 30min`, `200 MB`, `20k`, `1.5 million`. A time without a unit is in seconds, and an empty field means no limit. In a
+time `m` stands for minutes. Commands only take `k`, `m` and `b`, and there `m` is always a million.
+
 Limits of running code can be changed at once, except `every`, which needs a restart. What it has used so far still
 counts. With new defaults, code that is running already keeps its limits.
 

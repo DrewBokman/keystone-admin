@@ -6,7 +6,8 @@
 		local field = TextField(scope, { Text = query, Placeholder = "Search players", Icon = "Search" })
 		field.Box:CaptureFocus()
 
-	OnSubmit runs for Enter and OnCancel for Escape. Both leave the field unfocused.
+	OnSubmit runs for Enter and OnCancel for Escape. Both leave the field unfocused. ComboField adds common
+	values to choose from.
 ]]
 
 local Client = script.Parent.Parent
@@ -25,6 +26,11 @@ export type Options = {
 	Icon: Icon.Name?,
 	--- Bytes allowed. Longer text is cut.
 	MaxLength: number?,
+	--- What was typed can't be used, which the outline shows.
+	Invalid: State.State<boolean>?,
+	--- A button that is always at the right end. The one that clears the text is then only there while someone
+	--- types, so that a form full of fields stays calm.
+	End: GuiObject?,
 	OnSubmit: ((text: string) -> ())?,
 	OnCancel: (() -> ())?,
 	Props: New.Properties?,
@@ -37,12 +43,34 @@ export type TextField = {
 }
 
 local ICON_SPACE = 28
+--- How much lower than the field the button at its end is.
+local END_MARGIN = 4
+--- What the button at the end takes besides, up to the padding.
+local END_SPACE = 14
+--- Pressing the button that clears the text takes the focus first. It has to stay until it is let go.
+local CLEAR_SECONDS = 0.4
 
 --- Fills the width it is given unless Props has a Size.
 return Theme.component("TextField", function(scope: Scope.Scope, options: Options): TextField
 	local text = options.Text
 	local focused = State.value(false)
 	local inset = if options.Icon then ICON_SPACE else 0
+	local ending = options.End
+	--- Whether the text can be cleared, if there is any.
+	local clearable = State.value(ending == nil)
+	local leaving = scope:Child()
+	if ending then
+		scope:Add(focused:onChange(function(isFocused)
+			leaving:Clear()
+			if isFocused then
+				clearable:set(true)
+			else
+				leaving:Delay(CLEAR_SECONDS, function()
+					clearable:set(false)
+				end)
+			end
+		end))
+	end
 
 	local box: TextBox
 	box = New(scope, "TextBox", {
@@ -84,15 +112,21 @@ return Theme.component("TextField", function(scope: Scope.Scope, options: Option
 		},
 	})
 
-	local line = State.computed(
-		scope,
-		{ focused, Theme.color("Accent"), Theme.color("Line") },
-		function(active: boolean, accent: Color3, rest: Color3)
-			return if active then accent else rest
-		end
-	)
-	local hasText = State.computed(scope, { text }, function(value)
-		return value ~= ""
+	local line = State.computed(scope, {
+		focused,
+		options.Invalid or State.value(false),
+		Theme.color("Accent"),
+		Theme.color("Danger"),
+		Theme.color("Line"),
+	}, function(active: boolean, invalid: boolean, accent: Color3, danger: Color3, rest: Color3)
+		return if invalid then danger elseif active then accent else rest
+	end)
+	local canClear = State.computed(scope, { text, clearable }, function(value, allowed)
+		return allowed and value ~= ""
+	end)
+	--- Pixels that the button at the end takes from the text.
+	local ended = State.computed(scope, { Theme.Control }, function(height)
+		return if ending then height - END_SPACE else 0
 	end)
 	local clearSide = State.computed(scope, { Theme.Control }, function(height)
 		return height - 8
@@ -111,8 +145,8 @@ return Theme.component("TextField", function(scope: Scope.Scope, options: Option
 		Shape.padding(scope, 0, 3),
 		New(scope, "Frame", {
 			Name = "Content",
-			Size = State.computed(scope, { clearSide, hasText }, function(side, filled)
-				return UDim2.new(1, if filled then -side else 0, 1, 0)
+			Size = State.computed(scope, { clearSide, canClear, ended }, function(side, filled, taken)
+				return UDim2.new(1, -taken - (if filled then side else 0), 1, 0)
 			end),
 		}, { box }),
 		IconButton(scope, {
@@ -124,16 +158,26 @@ return Theme.component("TextField", function(scope: Scope.Scope, options: Option
 			end,
 			Props = {
 				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, 8, 0.5, 0),
+				Position = State.computed(scope, { ended }, function(taken)
+					return UDim2.new(1, if ending then -taken else 8, 0.5, 0)
+				end),
 				Size = State.computed(scope, { clearSide }, function(side)
 					return UDim2.fromOffset(side, side)
 				end),
-				Visible = hasText,
+				Visible = canClear,
 				-- The keys it would be reached with belong to the text.
 				Selectable = false,
 			},
 		}) :: Instance,
 	}, options.Props)
+	if ending then
+		ending.AnchorPoint = Vector2.new(1, 0.5)
+		ending.Position = UDim2.new(1, END_SPACE - END_MARGIN, 0.5, 0)
+		scope:Add(Theme.Control:observe(function(height)
+			ending.Size = UDim2.fromOffset(height - END_MARGIN, height - END_MARGIN)
+		end))
+		ending.Parent = root
+	end
 	if options.Icon then
 		Icon(scope, {
 			Name = options.Icon,

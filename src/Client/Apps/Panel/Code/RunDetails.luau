@@ -118,12 +118,14 @@ local function limitsPart(scope: Scope.Scope, run: State.State<Run>, column: Ins
 		Build = function(own, content)
 			Shape.column(own, 3).Parent = content
 			Shape.padding(own, 1, 0.25).Parent = content
+			local isWrong = State.value(false)
 			LimitsForm(own, {
 				Limits = wanted,
 				Maximum = State.value(maximum),
 				OnChanged = function(limits)
 					wanted:set(limits)
 				end,
+				Wrong = isWrong,
 				Parent = content,
 				Order = 1,
 			})
@@ -146,6 +148,7 @@ local function limitsPart(scope: Scope.Scope, run: State.State<Run>, column: Ins
 			apply = Button(own, {
 				Label = "Apply now",
 				Variant = "primary",
+				Disabled = isWrong,
 				OnActivated = function()
 					local from = Measure.center(apply)
 					task.spawn(function()
@@ -164,6 +167,7 @@ local function limitsPart(scope: Scope.Scope, run: State.State<Run>, column: Ins
 			local restart: TextButton
 			restart = Button(own, {
 				Label = "Restart with these",
+				Disabled = isWrong,
 				OnActivated = function()
 					local from = Measure.center(restart)
 					task.spawn(Code.Restart, run:get(), wanted:get(), from)

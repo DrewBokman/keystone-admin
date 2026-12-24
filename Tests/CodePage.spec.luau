@@ -350,9 +350,10 @@ test("a script is described, limited, copied and deleted in its details", functi
 	world:run(0.5)
 	click(world, client, "Describe")
 	world:run(1)
-	click(world, client, "long")
-	click(world, client, "Save with the script")
 	click(world, client, "client")
+	click(world, client, "long")
+	scrollDown(world, client)
+	click(world, client, "Save with the script")
 	local function scripts()
 		return request(world, players.Olive, "query", { Name = "codescripts" }).Data.Scripts
 	end
@@ -405,6 +406,7 @@ test("limits are applied to what runs, and a restart takes all of them", functio
 	click(world, client, "while true do task.wait(1) end")
 	click(world, client, "Change limits")
 	click(world, client, "long")
+	scrollDown(world, client)
 	click(world, client, "Apply now")
 	local function get(which)
 		return request(world, players.Olive, "query", { Name = "coderun", Params = { Id = which } }).Data.Run
@@ -414,6 +416,7 @@ test("limits are applied to what runs, and a restart takes all of them", functio
 	world:run(1)
 	click(world, client, "Change limits")
 	click(world, client, "none")
+	scrollDown(world, client)
 	see(client, "That takes a restart")
 	click(world, client, "Restart with these")
 	world:run(2)
@@ -525,27 +528,85 @@ test("the numbers of the limits are checked while they are typed", function()
 	local world, client, players = open()
 	openPage(world, client, players.Olive)
 	click(world, client, "Limits", part(client, "Footer"))
-	click(world, client, "Numbers")
 	local function field(name)
 		return part(client, name):FindFirstChild("Input", true)
 	end
 	local busy = field("Busy")
 	busy.Text = "9"
 	world:run(0.5)
-	see(client, "Config.luau allows at most 5 here.")
+	see(client, "Config.luau allows at most 5 seconds here.")
 	busy.Text = ""
 	world:run(0.5)
 	see(client, "This one always needs a number.")
+	-- A preset has the last word, also the one that is chosen already.
+	click(world, client, "normal")
+	assert(busy.Text == "1 second" and not find(client, "always needs a number"))
 	busy.Text = "0.5"
 	field("Timeout").Text = ""
-	field("Steps").Text = "20m"
+	field("Steps").Text = "20 millon"
 	world:run(0.5)
-	assert(not find(client, "allows at most 5 here"))
+	assert(not find(client, "allows at most 5 seconds here"))
+	-- The last number that could be used isn't sent instead.
+	local steps = field("Steps")
 	scrollDown(world, client)
+	see(client, "Can't be used yet: Steps in total")
+	assert(not see(client, "Use for new code"):FindFirstAncestorWhichIsA("TextButton").Interactable)
+	steps.Text = "20m"
+	world:run(0.5)
+	assert(not find(client, "Can't be used yet"))
 	click(world, client, "Use for new code")
 	world:run(1)
 	local defaults = request(world, players.Olive, "query", { Name = "code" }).Data.Defaults
 	assert(defaults.Busy == 0.5 and defaults.Timeout == 0 and defaults.Steps == 2e7)
+	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
+test("who may not change the limits for new code only sees them", function()
+	local world, client, players =
+		open({ as = "Bea", permissions = { "developer.runclient", "panel.open", "panel.players" } })
+	openPage(world, client, players.Bea)
+	click(world, client, "Limits", part(client, "Footer"))
+	see(client, "Only people who may run code on the server can change them.")
+	see(client, "5 minutes", part(client, "Timeout"))
+	assert(not part(client, "Timeout"):FindFirstChildWhichIsA("TextBox", true))
+	world:shutdown()
+end)
+
+test("the values of a limit go away with the run that they are for", function()
+	local world, client, players = open()
+	local id = run(world, players.Olive, "run while true do task.wait(1) end").Runs[1]
+	openPage(world, client, players.Olive, "code")
+	click(world, client, "while true do task.wait(1) end")
+	click(world, client, "Change limits")
+	click(world, client, "Choose", part(client, "Busy"))
+	assert(find(client, "2 seconds") and client:focused())
+	run(world, players.Olive, `stopcode {id}`)
+	world:run(3)
+	assert(not find(client, "2 seconds") and not client:focused())
+	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
+test("the values of a limit stay at its field when the keyboard goes and the window changes", function()
+	local world, client, players = open({ client = { platform = "touch", viewport = Vector2.new(390, 844) } })
+	openPage(world, client, players.Olive)
+	click(world, client, "Limits", part(client, "Footer"))
+	local arrow = part(client, "Timeout"):FindFirstChild("Choose", true)
+	client:focus(arrow.Parent:FindFirstChild("Input", true))
+	world:run(1)
+	-- The window grows once the keyboard is gone, while the values are open already.
+	client:click(arrow)
+	world:run(1)
+	local function isBelow()
+		local menu = part(client, "Menu")
+		return menu and menu.AbsolutePosition - arrow.Parent.AbsolutePosition == Vector2.new(0, 50)
+	end
+	assert(not client:focused() and isBelow(), "they aren't at the field")
+	client:resize(Vector2.new(430, 900))
+	world:run(1)
+	assert(isBelow(), "they stay behind")
+	see(client, "1 hour")
 	world:assertNoErrors({ allowWarnings = true })
 	world:shutdown()
 end)

@@ -33,5 +33,9 @@ return Theme.component("MuteButton", function(scope, options)
 end)
 ```
 
+For a choice between values there are three components. `Choices` shows a few of them next to each other. `Menu` opens a
+longer list next to anything, over everything else, and `ComboField` is a field to type in that has such a menu. `Menu`
+takes care of the keys, gamepads, small screens and closing by itself.
+
 Colours, fonts, text sizes and radii come from `Theme`, never from a literal. The header of each module explains its
 options. To see the result, run `lune run Tests/Preview/capture.luau gallery`; `Tests/Preview/README.md` has the rest.

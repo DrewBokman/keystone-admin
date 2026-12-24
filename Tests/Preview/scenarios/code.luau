@@ -141,7 +141,6 @@ return {
 			capture(client, "editor")
 
 			press("details")
-			press("Numbers")
 			capture(client, "details")
 
 			world:bootClient(players.Ada_Lovelace)

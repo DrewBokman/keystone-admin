@@ -21,6 +21,8 @@ export type Options = {
 	Label: string,
 	--- Width and height of the icon. Defaults to 16.
 	IconSize: number?,
+	--- Degrees that the icon is turned by.
+	Turn: State.State<number>?,
 	--- Colour tokens at rest, and while hovered or pressed.
 	Color: string?,
 	LitColor: string?,
@@ -71,7 +73,11 @@ return Theme.component("IconButton", function(scope: Scope.Scope, options: Optio
 			Name = options.Icon,
 			Size = options.IconSize,
 			Color = Motion.follow(scope, color, Motion.Hover),
-			Props = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) },
+			Props = {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Rotation = options.Turn,
+			},
 		}) :: Instance,
 	})
 	return root

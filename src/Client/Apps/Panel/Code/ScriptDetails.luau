@@ -227,6 +227,7 @@ local function limitsPart(scope: Scope.Scope, column: Instance, entry: Code.Scri
 		Wrapped = true,
 		Props = { LayoutOrder = 1, Parent = section },
 	})
+	local isWrong = State.value(false)
 	LimitsForm(scope, {
 		Limits = State.computed(scope, { Code.Limits, Code.Overview.Data }, function(limits, data): Limits
 			return CodeLimits.Clamp(limits or data.Defaults, data.Maximum)
@@ -237,6 +238,7 @@ local function limitsPart(scope: Scope.Scope, column: Instance, entry: Code.Scri
 		OnChanged = function(limits)
 			Code.Limits:set(limits)
 		end,
+		Wrong = isWrong,
 		Parent = section,
 		Order = 2,
 	})
@@ -249,6 +251,7 @@ local function limitsPart(scope: Scope.Scope, column: Instance, entry: Code.Scri
 		keep = Button(scope, {
 			Label = "Save with the script",
 			Variant = "primary",
+			Disabled = isWrong,
 			OnActivated = function()
 				local from = Measure.center(keep :: TextButton)
 				task.spawn(Code.Change, `limitscript {Parser.Quote(entry.Name)} {current:get()}`, from)

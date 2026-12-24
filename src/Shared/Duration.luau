@@ -31,6 +31,11 @@ local FOREVER: { [string]: boolean } = { perm = true, permanent = true, forever 
 --- Units used when formatting, largest first.
 local DISPLAY = { { 86400, "day" }, { 3600, "hour" }, { 60, "minute" }, { 1, "second" } }
 
+--- Seconds in one of a unit such as "m", "min" or "hours", in lower case. Nil when there is no such unit.
+function Duration.UnitOf(unit: string): number?
+	return UNITS[unit] or UNITS[(string.gsub(unit, "s$", ""))]
+end
+
 --- Seconds described by the text, Duration.PERMANENT, or nil when it isn't a duration.
 --- A bare number is taken as minutes.
 function Duration.Parse(text: string): number?
@@ -50,7 +55,7 @@ function Duration.Parse(text: string): number?
 		if not start or not finish then
 			return nil
 		end
-		local seconds = UNITS[unit :: string] or UNITS[(string.gsub(unit :: string, "s$", ""))]
+		local seconds = Duration.UnitOf(unit :: string)
 		if not seconds then
 			return nil
 		end

@@ -59,13 +59,15 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 			Props = { LayoutOrder = 1, Parent = section },
 		})
 		local wanted = State.value(data.Defaults :: Limits)
-		local sending = State.value(false)
+		local sending, isWrong = State.value(false), State.value(false)
 		LimitsForm(contents, {
 			Limits = wanted,
 			Maximum = State.value(data.Maximum),
 			OnChanged = function(limits)
 				wanted:set(limits)
 			end,
+			Wrong = isWrong,
+			ReadOnly = not data.Write,
 			Parent = section,
 			Order = 2,
 		})
@@ -74,9 +76,13 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 			save = Button(contents, {
 				Label = "Use for new code",
 				Variant = "primary",
-				Disabled = State.computed(contents, { wanted, sending }, function(limits, busy)
-					return busy or CodeLimits.Format(limits) == CodeLimits.Format(data.Defaults)
-				end),
+				Disabled = State.computed(
+					contents,
+					{ wanted, sending, isWrong },
+					function(limits, busy, wrong)
+						return busy or wrong or CodeLimits.Format(limits) == CodeLimits.Format(data.Defaults)
+					end
+				),
 				OnActivated = function()
 					local from = Measure.center(save)
 					sending:set(true)

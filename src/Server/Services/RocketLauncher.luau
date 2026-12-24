@@ -9,7 +9,7 @@
 
 	People around it are hurt like by the lightning staff, less farther away, and pushed, see Blast. Only those who rank below
 	whoever gave the launcher and whom god mode, a force field or a wall doesn't protect. Its holder is never hurt, but pushed
-	harder, so they can jump with it.
+	harder, so they can jump with it. The dancing copies of people are hurt and thrown as well, and fall apart in the end.
 ]]
 
 local RunService = game:GetService("RunService")
@@ -20,6 +20,7 @@ local Aim = require(script.Parent.Aim)
 local Audience = require(script.Parent.Audience)
 local Blast = require(script.Parent.Blast)
 local Characters = require(Server.Characters)
+local Copies = require(script.Parent.Copies)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local PowerTools = require(script.Parent.PowerTools)
 local Readings = require(script.Parent.Readings)
@@ -139,13 +140,15 @@ end
 --- What it does to everyone near when it goes off.
 local function explode(flight: Flying, burst: ToolShows.Burst)
 	local grant, place = flight.Grant, burst.Place
-	local function push(player: Player, parts: Characters.Parts, share: number, out: number, up: number)
-		if share < LEAST_PUSH then
-			return
-		end
+	--- Which way somebody is thrown.
+	local function wayOf(parts: Characters.Parts): Vector3
 		local away = (parts.Root.Position - place) * Vector3.new(1, 0, 1)
-		local way = if away.Magnitude > 0.5 then away.Unit else Vector3.zero
-		Blast.Push(player, parts, way * out * share, up * share)
+		return if away.Magnitude > 0.5 then away.Unit else Vector3.zero
+	end
+	local function push(player: Player, parts: Characters.Parts, share: number, out: number, up: number)
+		if share >= LEAST_PUSH then
+			Blast.Push(player, parts, wayOf(parts) * out * share, up * share)
+		end
 	end
 	for _, reached in PowerTools.Reach(grant, place, burst.Normal, ToolShows.BLAST_RADIUS) do
 		if grant.Power > 0 then
@@ -154,6 +157,11 @@ local function explode(flight: Flying, burst: ToolShows.Burst)
 		if reached.Parts.Humanoid.Health > 0 then
 			push(reached.Player, reached.Parts, reached.Share, OUT, UP)
 		end
+	end
+	for _, reached in PowerTools.ReachCopies(grant, place, burst.Normal, ToolShows.BLAST_RADIUS) do
+		local share = reached.Share
+		local speed = wayOf(reached.Copy.Parts) * OUT * share + Vector3.new(0, UP * share, 0)
+		Copies.Hurt(reached.Copy, grant.Power * share, if share >= LEAST_PUSH then speed else nil)
 	end
 	local holder = grant.Player
 	local own = if PowerTools.IsActive(grant) then Characters.Get(holder) else nil
@@ -195,10 +203,10 @@ local function look(flight: Flying, isNew: boolean)
 		return if Aim.IsBody(part) then Aim.IsSeen(part) else part.CanCollide
 	end)
 	local length = if hit then (hit.Position - start).Magnitude else to - from
-	local who, along = Aim.FindPerson(rocket.Holder, start, rocket.Way, length, TOUCH)
+	local who, copy, along = Aim.FindBody(rocket.Holder, start, rocket.Way, length, TOUCH)
 	flight.Seen = to
 	local at, normal: Vector3? = nil :: number?, nil
-	if who then
+	if who or copy then
 		at = from + math.max(along - 1, 0)
 	elseif hit then
 		at, normal = from + length, hit.Normal
@@ -237,7 +245,13 @@ local function launch(grant: PowerTools.Grant, parts: Characters.Parts, aim: Aim
 	local params = Aim.ParamsWithout(parts.Character)
 	local start = Aim.StartOf(aim, parts.Root)
 	local hit = Aim.Cast(start, aim.Direction * REACH, params)
-	local goal = if hit then hit.Position else start + aim.Direction * REACH
+	local copy, along = Copies.Find(
+		start,
+		aim.Direction,
+		if hit then (hit.Position - start).Magnitude else REACH,
+		Copies.BODY
+	)
+	local goal = if hit and not copy then hit.Position else start + aim.Direction * along
 	local level = aim.Direction * Vector3.new(1, 0, 1)
 	local facing = if level.Magnitude > 0.01
 		then CFrame.lookAt(Vector3.zero, level)

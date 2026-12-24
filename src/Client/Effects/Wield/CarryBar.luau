@@ -96,7 +96,11 @@ return function(scope: Scope.Scope, options: Options)
 		Shape.row(scope, 3),
 		Shape.padding(scope, 0, 3.5),
 		Label(scope, {
-			Text = if options.Name then `Carrying {options.Name}` else "Carrying",
+			Text = State.computed(scope, { isTouch }, function(touch)
+				local name = options.Name
+				-- Next to the buttons there is only room for the name.
+				return if not name then "Carrying" elseif touch then name else `Carrying {name}`
+			end),
 			Font = "Medium",
 			Props = {
 				LayoutOrder = 1,

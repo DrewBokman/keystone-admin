@@ -17,14 +17,17 @@ local Ground = require(script.Parent.Ground)
 local Lift = require(script.Parent.Lift)
 
 local EFFECT = "Blast"
---- Seconds that the push takes, and that people go on flying and sliding after it.
-local PUSH_SECONDS, TAIL = 0.3, 5
+--- Seconds that people go on flying and sliding after it.
+local TAIL = 5
 --- How hard they are pushed, in studs per second squared.
 local PUSH_FORCE = 900
 --- Seconds that someone is carried by the hardest push. All the way there has to be ground.
 local FLIGHT = 1
 
-local Blast = {}
+local Blast = {
+	--- Seconds that the push takes.
+	SECONDS = 0.3,
+}
 
 --- The latest push of each player.
 local pushes: { [Player]: {} } = {}
@@ -72,7 +75,7 @@ function Blast.Push(player: Player, parts: Characters.Parts, out: Vector3, up: n
 			attachment:Destroy()
 		end
 	end, false, { Limits = { Speed = out.Magnitude + math.abs(up), FreeAir = true }, Tail = TAIL })
-	task.delay(PUSH_SECONDS, function()
+	task.delay(Blast.SECONDS, function()
 		-- Another one may have come since, which takes as long.
 		if pushes[player] == push then
 			Blast.Stop(player)

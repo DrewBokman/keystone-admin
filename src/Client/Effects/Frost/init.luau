@@ -100,9 +100,14 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		soft:Emit(puffs)
 	end
 
+	--- The character that a ray hits or that ice is around: somebody's, or a copy of it.
+	local function characterOf(one: ToolShows.Ray | ToolShows.Ice): Model?
+		return one.Copy or if one.Who then one.Who.Character else nil
+	end
+
 	--- Where a ray ends now. Whoever it hits may be on their way.
 	local function getEnd(ray: ToolShows.Ray): Vector3
-		local character = ray.Who and ray.Who.Character
+		local character = characterOf(ray)
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		return if root and root:IsA("BasePart") then root.Position else ray.Place
 	end
@@ -153,7 +158,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		if not one.HasHit and t >= ToolShows.RAY_HITS then
 			one.HasHit = true
 			local normal = one.Ray.Normal
-			if normal or one.Ray.Who then
+			if normal or one.Ray.Who or one.Ray.Copy then
 				local count = FLAKES[Tiers.pick().Name]
 				spray(Make.Upon(to, normal or -way.Unit), Vector3.one, count, math.ceil(count / 4))
 			end
@@ -174,7 +179,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 	end
 
 	local function stepIce(one: Frozen, now: number)
-		local character = one.Ice.Who and one.Ice.Who.Character
+		local character = characterOf(one.Ice)
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not character or not root or not root:IsA("BasePart") then
 			return
@@ -271,12 +276,12 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 	end
 
 	local function addIce(ice: ToolShows.Ice)
-		if frozen[ice.Id] or not ice.Who then
+		if frozen[ice.Id] or not (ice.Who or ice.Copy) then
 			return
 		end
 		frozen[ice.Id] = { Ice = ice, Scope = remains:Child(), HasCracked = false }
 		if Workspace:GetServerTimeNow() - ice.At < LATE then
-			local character = ice.Who.Character
+			local character = characterOf(ice)
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if root and root:IsA("BasePart") then
 				Sounds.Play("IceGrows", { Place = root.Position })

@@ -346,6 +346,14 @@ in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of 
   while it grows or cracks.
 - **A rocket** flies in a straight line with one speed, so its start is all that devices need. The server looks a quarter
   of a second ahead and says where it goes off before it gets there. `Services/Blast` pushes people, as for the nuke.
+- **The dancing copies of `;clone`** are in `Services/Copies`, which knows them by who made them and not by their names.
+  The gravity gun, the freeze ray, the rocket launcher, the lightning staff, the nuke and the tornado reach them through it.
+  `;smite` doesn't, since it strikes chosen players and nobody else. Copies never collide, and rays pass through them, also
+  those of the game, so `Aim.FindBody` or `Copies.Find` says whether one is in the way. While one flies the server works
+  out its way in front of walls and over ground, and constraints move it there. That costs nothing while it stands. Without
+  health it falls apart, and off the map it is gone. A tool does nothing to one whose maker ranked above whoever gave the
+  tool. **The game's own NPCs are never touched**, because they can be shops, bosses or part of a quest. A new command that hurts or throws
+  whoever is near goes through `Copies.GetAll` as well, with `Copies.Hurt` or `Copies.Push`.
 - `Tests/PowerTools.spec.luau` tests all three. The harness has no physics, so how a carried thing swings and how far
   somebody flies has to be tried in Roblox.
 

@@ -336,7 +336,8 @@ local function pivotOf(record)
 end
 
 local function pivotTo(record, target)
-	local delta = target * pivotOf(record):Inverse()
+	-- Otherwise tiny errors double with every call.
+	local delta = (target * pivotOf(record):Inverse()):Orthonormalize()
 	if Api.isA(record.class, "BasePart") then
 		store(record, "CFrame", delta * read(record, "CFrame"))
 		return

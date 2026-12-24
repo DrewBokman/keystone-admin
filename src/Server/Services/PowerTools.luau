@@ -21,6 +21,7 @@ local Workspace = game:GetService("Workspace")
 local Server = script.Parent.Parent
 local Aim = require(script.Parent.Aim)
 local Characters = require(Server.Characters)
+local Copies = require(script.Parent.Copies)
 local Effects = require(Server.Effects)
 local Harm = require(script.Parent.Harm)
 local Network = require(Server.Network)
@@ -73,6 +74,9 @@ export type Tools = {
 
 --- Somebody whom something reaches that went off.
 export type Reached = { Player: Player, Parts: Characters.Parts, Share: number }
+
+--- The same for a copy of somebody.
+export type ReachedCopy = { Copy: Copies.Copy, Share: number }
 
 --- Seconds that a request can come too early, since they don't all take the same time.
 local EARLY = 0.15
@@ -140,6 +144,28 @@ function PowerTools.MayTouch(grant: Grant, player: Player): boolean
 		and Harm.MayDefeat(giver, grant.Level, player)
 end
 
+--- Whether a tool may do something to a dancing copy. It isn't a person, so what counts is who made it: nobody whose role
+--- was higher then than that of whoever gave the tool.
+function PowerTools.MayTouchCopy(grant: Grant, copy: Copies.Copy): boolean
+	local giver = getGiver(grant)
+	return PowerTools.IsActive(grant)
+		and giver ~= nil
+		and mayGive(grant.Kind, giver)
+		and math.min(grant.Level, Permissions.GetRole(giver).Level) >= copy.Level
+end
+
+--- Why a tool can't hold a copy, or nil.
+function PowerTools.CheckCopy(grant: Grant, copy: Copies.Copy): string?
+	if not Copies.IsThere(copy) then
+		return `{copy.Name} is gone.`
+	elseif not PowerTools.MayTouchCopy(grant, copy) then
+		return `{copy.Name} was made by somebody who ranks above whoever gave you the {grant.Kind.Noun}.`
+	elseif Copies.IsHeld(copy) then
+		return `Something else holds {copy.Name} right now. Try again when it is free.`
+	end
+	return nil
+end
+
 --- Notes that a tool has let go of somebody whom it held for so many seconds.
 function PowerTools.NoteFreed(player: Player, seconds: number)
 	restsUntil[player] = os.clock() + math.clamp(seconds * REST_SHARE, LEAST_REST, MOST_REST)
@@ -170,6 +196,24 @@ function PowerTools.Reach(grant: Grant, place: Vector3, normal: Vector3?, radius
 			and PowerTools.IsFree(from, parts)
 		then
 			table.insert(reached, { Player = player, Parts = parts, Share = share })
+		end
+	end
+	return reached
+end
+
+--- Like Reach, for the dancing copies of people.
+function PowerTools.ReachCopies(
+	grant: Grant,
+	place: Vector3,
+	normal: Vector3?,
+	radius: number
+): { ReachedCopy }
+	local reached: { ReachedCopy } = {}
+	local from = place + (normal or Vector3.zero) * OVER
+	for _, copy in Copies.GetAll() do
+		local share = PowerTools.GetShare(copy.Parts, place, radius)
+		if share > 0 and PowerTools.MayTouchCopy(grant, copy) and PowerTools.IsFree(from, copy.Parts) then
+			table.insert(reached, { Copy = copy, Share = share })
 		end
 	end
 	return reached

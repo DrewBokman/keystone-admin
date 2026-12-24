@@ -57,19 +57,24 @@ function Readings.SolidParams(): RaycastParams
 	return params
 end
 
---- Studs between the feet and the ground, or nil with nothing below.
-function Readings.HeightOverGround(parts: Characters.Parts, params: RaycastParams): number?
-	local hit = Workspace:Raycast(parts.Root.Position, Vector3.new(0, -GROUND_DISTANCE, 0), params)
-	if not hit then
-		return nil
-	end
+--- Studs from the middle of a character to the ground that it stands on.
+function Readings.StandingHeight(parts: Characters.Parts): number
 	local standing = parts.Root.Size.Y / 2 + parts.Humanoid.HipHeight
 	-- R6 characters stand on their legs, on top of the hip height.
 	local leg = parts.Character:FindFirstChild("Left Leg")
 	if parts.Humanoid.RigType == Enum.HumanoidRigType.R6 and leg and leg:IsA("BasePart") then
 		standing += leg.Size.Y
 	end
-	return math.max(0, parts.Root.Position.Y - hit.Position.Y - standing)
+	return standing
+end
+
+--- Studs between the feet and the ground, or nil with nothing below.
+function Readings.HeightOverGround(parts: Characters.Parts, params: RaycastParams): number?
+	local hit = Workspace:Raycast(parts.Root.Position, Vector3.new(0, -GROUND_DISTANCE, 0), params)
+	if not hit then
+		return nil
+	end
+	return math.max(0, parts.Root.Position.Y - hit.Position.Y - Readings.StandingHeight(parts))
 end
 
 --- The largest ratio between two sizes along any axis.

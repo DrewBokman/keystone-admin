@@ -9,11 +9,13 @@ local Server = script.Parent.Parent
 local CapeMesh = require(Server.Services.CapeMesh)
 local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
+local Copies = require(Server.Services.Copies)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Filter = require(Server.Filter)
 local Format = require(Server.Format)
 local Looks = require(Server.Services.Looks)
+local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Sounds = require(Server.Services.Sounds)
 local Types = require(Server.Parent.Shared.Types)
@@ -37,9 +39,9 @@ local BURST_LIFETIME = 3
 --- Showers of confetti that can fall at once.
 local MAX_BURSTS = 20
 
---- Copies that can dance in the server at once, and for how many seconds.
+--- Copies that can dance in the server at once, and for how many seconds: the least, the usual and the most.
 local MAX_CLONES = 10
-local CLONE_SECONDS = 60
+local LEAST_CLONE_SECONDS, CLONE_SECONDS, MOST_CLONE_SECONDS = 5, 120, 600
 --- Longest wait for the avatars of copies, in seconds.
 local CLONE_TIMEOUT = 10
 --- A dance that every experience may play, because Roblox's own character scripts use it.
@@ -887,7 +889,7 @@ end
 --- Copies that exist, including those that are still being made.
 local copies = 0
 
---- Makes a copy of a character that can't be touched, hurt or mistaken for the player. Yields.
+--- Makes a copy of a character that nothing of the experience can touch or mistake for the player. Yields.
 local function buildCopy(parts: Parts): Model?
 	local scale = parts.Character:GetScale()
 	local ok, result = pcall(function()
@@ -920,14 +922,17 @@ local function buildCopy(parts: Parts): Model?
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.BreakJointsOnDeath = false
+	-- It never walks, and must not try to stand up by itself while something of Keystone moves it.
+	humanoid.EvaluateStateMachine = false
 	if scale ~= 1 then
 		model:ScaleTo(scale)
 	end
 	return model
 end
 
---- Puts a finished copy next to a character and lets it dance.
-local function placeCopy(player: Player, model: Model)
+--- Puts a finished copy next to a character and lets it dance. Tools can play with it from then on, see Services/Copies.
+--- Level is that of whoever made it.
+local function placeCopy(player: Player, model: Model, level: number, seconds: number)
 	local started = Effects.Start(player, "Clone", function(parts)
 		local _, heading = parts.Root.CFrame:ToOrientation()
 		local side = CFrame.new(parts.Root.Position)
@@ -951,15 +956,24 @@ local function placeCopy(player: Player, model: Model)
 		track:Play()
 
 		local isOver = false
-		task.delay(CLONE_SECONDS, function()
+		local function finish()
 			if not isOver then
 				Effects.Stop(player, "Clone")
 			end
-		end)
+		end
+		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+		local remove = Copies.Add(
+			{ Character = model, Humanoid = humanoid, Root = root },
+			`{player.DisplayName}'s clone`,
+			level,
+			track,
+			finish
+		)
+		task.delay(seconds, finish)
 		return function()
 			isOver = true
 			copies -= 1
-			model:Destroy()
+			remove()
 		end
 	end, false)
 	if not started then
@@ -968,7 +982,7 @@ local function placeCopy(player: Player, model: Model)
 	end
 end
 
-local function clonePlayers(context: Context, players: { Player }): string
+local function clonePlayers(context: Context, players: { Player }, seconds: number): string
 	local visible = onlyVisible(context, players)
 	-- A new copy takes the place of the one someone already has.
 	for _, player in visible do
@@ -1023,8 +1037,9 @@ local function clonePlayers(context: Context, players: { Player }): string
 			models[player] = nil
 		end
 	end
+	local level = Permissions.GetRole(context.Executor).Level
 	local names = CharacterActions.Each(context, ready, function(player)
-		placeCopy(player, models[player])
+		placeCopy(player, models[player], level, seconds)
 	end)
 	return `Made a dancing copy of {names}.`
 end
@@ -1329,9 +1344,22 @@ add("confetti", "Throws confetti over players.", { ANYONE }, function(context, p
 	return `Threw confetti over {names}.`
 end)
 
-add("clone", "Puts a dancing copy next to players. It stays for a minute, or until they respawn.", {
-	ANYONE,
-}, clonePlayers)
+add(
+	"clone",
+	"Puts a dancing copy next to players. Tools such as the gravity gun and the rocket launcher work on it.",
+	{
+		ANYONE,
+		{
+			Name = "seconds",
+			Type = "number",
+			Description = "How long it stays, unless they respawn",
+			Default = tostring(CLONE_SECONDS),
+			Min = LEAST_CLONE_SECONDS,
+			Max = MOST_CLONE_SECONDS,
+		},
+	},
+	clonePlayers
+)
 addRemoval("unclone", "Clone", "copy", "Removes the dancing copy of players.")
 
 add("clearfx", "Ends every fun effect on players and gives them their normal size.", {

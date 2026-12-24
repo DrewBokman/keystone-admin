@@ -9,6 +9,7 @@
 local Server = script.Parent.Parent
 local Aim = require(script.Parent.Aim)
 local Characters = require(Server.Characters)
+local Copies = require(script.Parent.Copies)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local PowerTools = require(script.Parent.PowerTools)
 local Readings = require(script.Parent.Readings)
@@ -31,6 +32,8 @@ local LONGEST = 2
 local REACH = 600
 --- Where it strikes when the holder aims at nothing: over the ground so many studs away.
 local AHEAD = 150
+--- Studs per second that a dancing copy hops up where it strikes.
+local HOP = 24
 --- Studs below that place, and below somebody who is aimed at, in which ground is looked for.
 local DOWN, BELOW = 600, 12
 
@@ -84,9 +87,18 @@ end
 local function findSpot(parts: Characters.Parts, aim: Aim.Aim): Spot
 	local params = Aim.ParamsWithout(parts.Character)
 	local toCamera = (aim.Origin - parts.Root.Position).Magnitude
+	local start = Aim.StartOf(aim, parts.Root)
 	local hit = Aim.Cast(aim.Origin, aim.Direction * (toCamera + REACH), params)
 	local over, down = aim.Origin + aim.Direction * (toCamera + AHEAD), DOWN
-	if hit then
+	local copy, along = Copies.Find(
+		start,
+		aim.Direction,
+		if hit then (hit.Position - start):Dot(aim.Direction) else REACH,
+		Copies.BODY
+	)
+	if copy then
+		over, down = start + aim.Direction * along, BELOW
+	elseif hit then
 		if not Aim.IsBody(hit.Instance) then
 			return { Position = hit.Position, Normal = hit.Normal }
 		end
@@ -100,13 +112,17 @@ local function findSpot(parts: Characters.Parts, aim: Aim.Aim): Spot
 	}
 end
 
---- Hurts whoever is near where a bolt struck.
+--- Hurts whoever is near where a bolt struck, and the dancing copies of people.
 local function land(grant: PowerTools.Grant, spot: Spot)
 	if grant.Power <= 0 then
 		return
 	end
 	for _, reached in PowerTools.Reach(grant, spot.Position, spot.Normal, LightningTool.RADIUS) do
 		reached.Parts.Humanoid:TakeDamage(grant.Power * reached.Share)
+	end
+	for _, reached in PowerTools.ReachCopies(grant, spot.Position, spot.Normal, LightningTool.RADIUS) do
+		local hop = Vector3.new(0, HOP * reached.Share, 0)
+		Copies.Hurt(reached.Copy, grant.Power * reached.Share, hop)
 	end
 end
 

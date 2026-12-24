@@ -229,7 +229,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;bubbles [players]` | Lets bubbles float around players. |  | `fun.bubbles` | Admin |
 | `;cape [players] [color]` | Puts a cape on players. |  | `fun.cape` | Admin |
 | `;clearfx [players]` | Ends every fun effect on players and gives them their normal size. |  | `fun.clearfx` | Admin |
-| `;clone [players]` | Puts a dancing copy next to players. It stays for a minute, or until they respawn. |  | `fun.clone` | Admin |
+| `;clone [players] [seconds]` | Puts a dancing copy next to players. Tools such as the gravity gun and the rocket launcher work on it. |  | `fun.clone` | Admin |
 | `;color <players> <color>` | Covers players in one color from head to toe. |  | `fun.color` | Admin |
 | `;confetti [players]` | Throws confetti over players. |  | `fun.confetti` | Admin |
 | `;conga <leader> [players]` | Makes players walk behind a leader in a line. Jumping gets them out. |  | `fun.conga` | Admin |

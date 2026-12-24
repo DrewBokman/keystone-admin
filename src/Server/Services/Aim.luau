@@ -1,7 +1,8 @@
 --!strict
 --[[
 	Where somebody aims with a tool. Their device sends a ray, from their camera through what they point at, and everything
-	else is decided here: whether that can be, what it hits, and whom.
+	else is decided here: whether that can be, what it hits, and whom. Rays go through the dancing copies of people, so
+	Copies.Find and FindBody say whether one is in the way.
 ]]
 
 local Players = game:GetService("Players")
@@ -9,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
+local Copies = require(script.Parent.Copies)
 local Effects = require(Server.Effects)
 
 --- A ray whose direction is one stud long.
@@ -130,6 +132,19 @@ function Aim.FindPerson(
 		end
 	end
 	return found, first
+end
+
+--- Like FindPerson, also for the dancing copies of people: a player, a copy or neither.
+function Aim.FindBody(
+	holder: Player,
+	from: Vector3,
+	direction: Vector3,
+	length: number,
+	reach: number
+): (Player?, Copies.Copy?, number)
+	local who, along = Aim.FindPerson(holder, from, direction, length, reach)
+	local copy, nearer = Copies.Find(from, direction, along, reach)
+	return if copy then nil else who, copy, nearer
 end
 
 --- The part of a ray that is ahead of somebody, since their camera can be behind them: where it begins.

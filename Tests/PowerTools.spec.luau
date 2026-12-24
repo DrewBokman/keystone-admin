@@ -1789,4 +1789,499 @@ test("with hidden names all of it works, and nothing says what it is", function(
 	world:assertNoErrors()
 end)
 
+------------------------------------------------------------------------------------------- the dancing copies of people
+
+--- Makes a copy of Bob, who then goes somewhere else, and puts it at a place. The options are the words after his name.
+local function newCopy(world, people, position, maker, options)
+	local before = {}
+	for _, child in world.game.Workspace:GetChildren() do
+		before[child] = true
+	end
+	run(world, maker or people.owner, `clone bob{if options then ` {options}` else ""}`)
+	people.bob.Character:PivotTo(CFrame.new(600, 3, 600))
+	for _, child in world.game.Workspace:GetChildren() do
+		if not before[child] and child.Name == Harness.nameOf(world, "KeystoneCopy") then
+			child:PivotTo(CFrame.new(position or Vector3.new(-40, 3, -30)))
+			return child
+		end
+	end
+	error("there is no copy", 2)
+end
+
+local function danceOf(copy)
+	return copy.Humanoid.Animator:GetPlayingAnimationTracks()[1]
+end
+
+--- Lets time pass in which a copy goes where its constraints pull it, and calls something after every step. It must never
+--- touch anybody.
+local function flow(world, copy, seconds, after)
+	local root = copy.HumanoidRootPart
+	for _ = 1, math.ceil(seconds * 60) do
+		world:step(1 / 60)
+		if copy.Parent and not root.Anchored then
+			local pull, turn
+			for _, instance in root:GetDescendants() do
+				if instance:IsA("AlignPosition") then
+					pull = instance
+				elseif instance:IsA("AlignOrientation") then
+					turn = instance
+				end
+			end
+			if pull then
+				local way = pull.Position - root.Position
+				local most = pull.MaxVelocity / 60
+				if not pull.RigidityEnabled and way.Magnitude > most then
+					way = way.Unit * most
+				end
+				copy:PivotTo(CFrame.new(root.Position + way) * turn.CFrame.Rotation)
+			end
+			for _, part in copy:GetDescendants() do
+				if part:IsA("BasePart") and part.CanCollide then
+					error(`{part.Name} of a copy could touch somebody`, 2)
+				end
+			end
+		end
+		if after then
+			after()
+		end
+	end
+end
+
+--- Checks that a copy stands on the floor and dances.
+local function dances(copy, what)
+	local root = copy.HumanoidRootPart
+	expect(root.Anchored, true, `{what}: whether it stands still`)
+	near(root.Position.Y, 3, 0.05, `{what}: how high it stands`)
+	near(root.CFrame.UpVector, Vector3.yAxis, 0.01, `{what}: what is up`)
+	expect(danceOf(copy).Speed, 1, `{what}: how fast it dances`)
+	for _, instance in root:GetDescendants() do
+		assert(not instance:IsA("Constraint"), `{what}: a {instance.ClassName} is left`)
+	end
+end
+
+test("a rocket hits a clone that is in its way, hurts and throws it, and it dances on", function()
+	local world, people = start()
+	arm(world, people.owner, people.owner, "rocketlauncher")
+	local client = world:bootClient(people.owner)
+	world:run(1)
+	local news = listen(world, client, "Rockets")
+	local copy = newCopy(world, people)
+	local far = rootOf(people.eve)
+	people.eve.Character:PivotTo(CFrame.new(-36, 3, -30))
+	local place = copy.HumanoidRootPart.Position
+	-- There is nothing behind it that the rocket could hit instead.
+	expect(use(world, people.owner, "rocketlauncher", place + Vector3.new(0, 0.5, 0)).Ok, true, "the shot")
+	local highest, leaned = 0, 1
+	flow(world, copy, 3.5, function()
+		highest = math.max(highest, copy.HumanoidRootPart.Position.Y)
+		leaned = math.min(leaned, copy.HumanoidRootPart.CFrame.UpVector.Y)
+	end)
+	-- It is so near that devices hear of all of it at once.
+	near(news[1].Rocket.Burst.Place, place, 4, "where it went off")
+	assert(copy.Humanoid.Health > 45 and copy.Humanoid.Health < 60, `its health is {copy.Humanoid.Health}`)
+	assert(highest > 8 and highest < 40, `it flew up to {highest}`)
+	assert(leaned < 0, `it only leaned to {leaned}`)
+	assert(copy.HumanoidRootPart.Position.Z < place.Z - 10, `it lies at {copy.HumanoidRootPart.Position}`)
+	dances(copy, "after it landed")
+	expect(humanoid(people.bob).Health, 100, "the health of the one who was copied")
+	expect(has(world, people.bob, "Clone"), true, "whether he still has it")
+	expect(far.AssemblyLinearVelocity.Magnitude, 0, "the speed of somebody next to it")
+
+	-- Less farther away, not at all behind a wall, and with 0 it is only thrown.
+	copy.Humanoid.Health = 100
+	copy:PivotTo(CFrame.new(-40, 3, -30))
+	use(world, people.owner, "rocketlauncher", Vector3.new(-40, 0, -21))
+	flow(world, copy, 3.5)
+	assert(
+		copy.Humanoid.Health > 60 and copy.Humanoid.Health < 95,
+		`farther away it is {copy.Humanoid.Health}`
+	)
+	copy.Humanoid.Health = 100
+	copy:PivotTo(CFrame.new(-40, 3, -30))
+	local wall =
+		newBlock(world, Vector3.new(-40, 10, -27), { Anchored = true, Size = Vector3.new(60, 20, 1) })
+	use(world, people.owner, "rocketlauncher", Vector3.new(-40, 3, -27))
+	flow(world, copy, 3.5)
+	expect(copy.Humanoid.Health, 100, "its health behind a wall")
+	near(copy.HumanoidRootPart.Position, Vector3.new(-40, 3, -30), 0.01, "where it is behind a wall")
+	wall:Destroy()
+	arm(world, people.owner, people.owner, "rocketlauncher", "0")
+	use(world, people.owner, "rocketlauncher", copy.HumanoidRootPart.Position)
+	flow(world, copy, 3.5)
+	expect(copy.Humanoid.Health, 100, "its health with 0")
+	assert(copy.HumanoidRootPart.Position.Z < -40, "it isn't thrown with 0")
+	dances(copy, "with 0")
+	world:assertNoErrors()
+end)
+
+test(
+	"a clone without health falls into its parts, which fade and are gone, and there can be a new one",
+	function()
+		local world, people = start()
+		arm(world, people.owner, people.owner, "rocketlauncher", "500")
+		local copy = newCopy(world, people)
+		use(world, people.owner, "rocketlauncher", copy.HumanoidRootPart.Position)
+		world:run(1)
+		local loose, joints = 0, 0
+		for _, instance in copy:GetDescendants() do
+			joints += if instance:IsA("Motor6D") then 1 else 0
+			if instance:IsA("BasePart") and instance ~= copy.HumanoidRootPart then
+				loose += if instance.CanCollide and not instance.Anchored then 1 else 0
+			end
+		end
+		expect(joints, 0, "the joints that hold it together")
+		assert(loose >= 6, `{loose} parts lie around`)
+		expect(copy.Head.Transparency, 0, "whether its parts can be seen")
+		world:run(2.2)
+		assert(
+			copy.Head.Transparency > 0.1 and copy.Head.Transparency < 1,
+			`its head is at {copy.Head.Transparency}`
+		)
+		world:run(1)
+		expect(copy.Parent, nil, "what is left of it")
+		expect(has(world, people.bob, "Clone"), false, "whether he still has it")
+		expect(humanoid(people.bob).Health, 100, "the health of the one who was copied")
+		dances(newCopy(world, people), "the next one")
+		world:assertNoErrors()
+	end
+)
+
+test("a freeze ray freezes a clone in the same ice, and it goes on with its dance", function()
+	local world, people = start()
+	local client = world:bootClient(people.owner)
+	world:run(1)
+	lookAt(world, client, Vector3.new(-40, 10, 10), Vector3.new(-40, 3, -30))
+	arm(world, people.owner, people.owner, "freezeray")
+	local copy = newCopy(world, people)
+	world:run(0.5)
+	local answer = use(world, people.owner, "freezeray", copy.HumanoidRootPart.Position)
+	expect(answer.Message, nil, "what the holder is told")
+	world:run(0.2)
+	near(
+		read(world, client, "KeystoneFrost").Ends[1][2],
+		copy.HumanoidRootPart.Position,
+		0.5,
+		"where the beam ends"
+	)
+	world:run(1)
+	expect(danceOf(copy).Speed, 0, "how fast it dances in the ice")
+	assert((read(world, client, "KeystoneFrost").Parts.Ice or 0) >= 6, "there is no ice")
+	-- Who comes later sees it as well.
+	local late = world:bootClient(world:addPlayer({ Name = "Late", UserId = 77 }))
+	world:run(1)
+	assert((read(world, late, "KeystoneFrost").Parts.Ice or 0) >= 6, "there is no ice for somebody who joins")
+	answer = use(world, people.owner, "freezeray", copy.HumanoidRootPart.Position)
+	assert(
+		string.find(answer.Message, "Something else holds Bob's clone", 1, true),
+		`it says "{answer.Message}"`
+	)
+	expect(has(world, people.bob, "Ice"), false, "whether Bob is frozen")
+	world:run(5)
+	expect(read(world, client, "KeystoneFrost").Parts.Ice, nil, "the ice after it")
+	dances(copy, "after the ice")
+
+	-- A rocket breaks the ice of one that it destroys.
+	arm(world, people.owner, people.owner, "freezeray")
+	use(world, people.owner, "freezeray", copy.HumanoidRootPart.Position)
+	world:run(0.5)
+	arm(world, people.owner, people.owner, "rocketlauncher", "40")
+	use(world, people.owner, "rocketlauncher", copy.HumanoidRootPart.Position)
+	world:run(1)
+	near(
+		copy.HumanoidRootPart.Position,
+		Vector3.new(-40, 3, -30),
+		0.05,
+		"where it is in the ice after a rocket"
+	)
+	assert(copy.Humanoid.Health < 65, "the ice protects it")
+	copy.Humanoid.Health = 1
+	world:run(2)
+	use(world, people.owner, "rocketlauncher", copy.HumanoidRootPart.Position)
+	world:run(1)
+	expect(read(world, client, "KeystoneFrost").Parts.Ice, nil, "the ice of one that fell apart")
+	world:assertNoErrors()
+end)
+
+test("a gravity gun carries a clone by its name, and it lands and gets up after a throw", function()
+	local world, people = start()
+	local client = world:bootClient(people.owner)
+	world:run(1)
+	arm(world, people.owner, people.owner, "gravitygun")
+	world:run(0.5)
+	local copy = newCopy(world, people)
+	local root = copy.HumanoidRootPart
+	local news = listen(world, client, "Tether")
+	local answer = grab(world, people.owner, root.Position)
+	expect(answer.Name, "Bob's clone", "what the holder reads")
+	world:run(0.1)
+	expect(news[1].Hold.Thing, root, "what the tether goes to")
+	expect(root.Anchored, false, "whether it is fixed while it is carried")
+	expect(root:GetNetworkOwner(), nil, "who simulates it")
+	local ahead = rootOf(people.owner).Position + Vector3.new(0, 12, -30)
+	local lastAt = 0
+	local function aim(place)
+		return function()
+			if os.clock() - lastAt > 0.1 or os.clock() < lastAt then
+				lastAt = os.clock()
+				grab(world, people.owner, place, "move", 20)
+			end
+		end
+	end
+	flow(world, copy, 1.5, aim(ahead))
+	near((root.Position - rootOf(people.owner).Position).Magnitude, 20, 5, "how far away it is carried")
+	assert(root.Position.Y > 6, `it is carried at {root.Position}`)
+	-- Its feet stay out of the floor.
+	flow(world, copy, 1.5, aim(rootOf(people.owner).Position + Vector3.new(0, -3, -14)))
+	near(root.Position.Y, 3, 0.1, "how high it is just over the floor")
+	flow(world, copy, 1, aim(ahead))
+	expect(grab(world, people.owner, ahead, "throw").Ok, true, "the throw")
+	local before = root.Position
+	local lay = false
+	flow(world, copy, 4, function()
+		assert(root.Position.Y > 0.4, `it is in the floor at {root.Position}`)
+		lay = lay or (root.Position.Y < 1 and math.abs(root.CFrame.UpVector.Y) < 0.1)
+	end)
+	assert((root.Position - before).Magnitude > 20, "it isn't thrown")
+	expect(lay, true, "whether it lay on the floor")
+	dances(copy, "after the throw")
+
+	-- Dropped from low down it just stands there.
+	arm(world, people.owner, people.owner, "gravitygun")
+	copy:PivotTo(CFrame.new(-40, 3, -20))
+	assert(grab(world, people.owner, root.Position).Ok, "it can't be grabbed again")
+	flow(world, copy, 1, aim(rootOf(people.owner).Position + Vector3.new(0, 1, -20)))
+	grab(world, people.owner, ahead, "drop")
+	flow(world, copy, 1)
+	dances(copy, "after it was dropped")
+	world:assertNoErrors()
+end)
+
+test(
+	"a thrown clone stays in front of walls and touches nobody, and one that falls off the map is gone",
+	function()
+		local world, people = start()
+		arm(world, people.owner, people.owner, "gravitygun")
+		local copy = newCopy(world, people, Vector3.new(-40, 3, -15))
+		local root = copy.HumanoidRootPart
+		newBlock(world, Vector3.new(-40, 20, -40), { Anchored = true, Size = Vector3.new(80, 40, 1) })
+		-- Somebody right in its way.
+		people.eve.Character:PivotTo(CFrame.new(-40, 3, -30))
+		assert(grab(world, people.owner, root.Position).Ok, "it can't be grabbed")
+		world:run(0.1)
+		grab(world, people.owner, Vector3.new(-40, 8, -40), "throw")
+		flow(world, copy, 4, function()
+			assert(root.Position.Z > -39.5, `it is in the wall at {root.Position}`)
+		end)
+		dances(copy, "in front of the wall")
+		near(rootOf(people.eve).Position, Vector3.new(-40, 3, -30), 0.01, "where somebody in its way is")
+
+		-- Rays of the experience and people pass through it.
+		local params = Types.RaycastParams.new()
+		params.FilterDescendantsInstances = { people.eve.Character }
+		local hit =
+			world.game.Workspace:Raycast(root.Position + Vector3.new(0, 0, 3), Vector3.new(0, 0, -5), params)
+		assert(not hit or not hit.Instance:IsDescendantOf(copy), "a ray hits it")
+
+		-- Off the edge of the floor.
+		arm(world, people.owner, people.owner, "gravitygun")
+		people.owner.Character:PivotTo(CFrame.new(-40, 3, 985))
+		copy:PivotTo(CFrame.new(-40, 3, 995))
+		local answer = grab(world, people.owner, root.Position)
+		assert(answer.Ok, answer.Message)
+		world:run(0.1)
+		grab(world, people.owner, Vector3.new(-40, 8, 1100), "throw")
+		flow(world, copy, 1)
+		assert(copy.Parent and root.Position.Z > 1005, `it is at {root.Position}`)
+		flow(world, copy, 6)
+		expect(copy.Parent, nil, "what fell off the map")
+		expect(has(world, people.bob, "Clone"), false, "whether he still has it")
+		world:assertNoErrors()
+	end
+)
+
+test("a clone goes in whatever state it is, and leaves nothing behind", function()
+	local function shoot(command, words, seconds)
+		return function(world, people, copy)
+			arm(world, people.owner, people.owner, command, words)
+			assert(
+				use(world, people.owner, command, copy.HumanoidRootPart.Position, { Do = "grab" }).Ok,
+				command
+			)
+			flow(world, copy, seconds)
+		end
+	end
+	local states = {
+		{ "standing", function() end },
+		{ "carried", shoot("gravitygun", nil, 0.3) },
+		{ "frozen", shoot("freezeray", nil, 0.5) },
+		{ "flying", shoot("rocketlauncher", "0", 0.6) },
+		{ "lying", shoot("rocketlauncher", "0", 2.2) },
+		{ "broken", shoot("rocketlauncher", "500", 1) },
+	}
+	local ends = {
+		unclone = function(world, people)
+			run(world, people.owner, "unclone bob")
+		end,
+		respawn = function(world, people)
+			run(world, people.owner, "respawn bob")
+		end,
+		refresh = function(world, people)
+			run(world, people.owner, "refresh bob")
+		end,
+		leaving = function(world, people)
+			world:removePlayer(people.bob)
+		end,
+		another = function(world, people)
+			run(world, people.owner, "clone bob")
+		end,
+		time = function(world)
+			world:run(9)
+		end,
+	}
+	for what, finish in ends do
+		local world, people = start()
+		local client = world:bootClient(people.owner)
+		world:run(1)
+		local own = Harness.nameOf(world, "KeystoneCopy")
+		for _, state in states do
+			local copy = newCopy(world, people, nil, nil, if what == "time" then "8" else nil)
+			state[2](world, people, copy)
+			finish(world, people)
+			world:run(0.5)
+			local label = `{state[1]}, {what}`
+			expect(copy.Parent, nil, `{label}: the clone`)
+			local left = 0
+			for _, child in world.game.Workspace:GetChildren() do
+				left += if child.Name == own then 1 else 0
+			end
+			expect(left, if what == "another" then 1 else 0, `{label}: clones in the world`)
+			if state[1] == "carried" then
+				says(grab(world, people.owner, Vector3.zero, "drop"), "You carry nothing", label)
+			elseif state[1] == "frozen" then
+				expect(read(world, client, "KeystoneFrost").Parts.Ice, nil, `{label}: the ice`)
+			end
+			if what == "leaving" then
+				people.bob = world:addPlayer({ Name = "Bob", UserId = BOB })
+			end
+			-- Until the next rocket is loaded.
+			world:run(3)
+			for command in TOOLS do
+				try(world, people.owner, `un{command}`)
+			end
+		end
+		run(world, people.owner, "clone eve,mod,admin,owner")
+		world:assertNoErrors()
+	end
+end)
+
+test("a tool does nothing to the clone that somebody above its giver made", function()
+	local world, people = start()
+	for _, command in { "gravitygun", "freezeray", "rocketlauncher" } do
+		for _, maker in { "owner", "admin" } do
+			-- Bob has no role. It counts what the admin who gave it may do.
+			arm(world, people.admin, people.eve, command, if command == "rocketlauncher" then "500" else nil)
+			people.eve.Character:PivotTo(CFrame.new(-40, 3, 0))
+			people.owner.Character:PivotTo(CFrame.new(300, 3, 0))
+			local copy = newCopy(world, people, nil, people[maker])
+			local answer = use(world, people.eve, command, copy.HumanoidRootPart.Position, { Do = "grab" })
+			world:run(1)
+			if maker == "admin" then
+				expect(answer.Message, nil, `what {command} says about a clone of the giver`)
+			elseif command == "rocketlauncher" then
+				expect(copy.Humanoid.Health, 100, "the health of a clone of the owner")
+				dances(copy, command)
+			else
+				assert(string.find(answer.Message, "ranks above", 1, true), `it says "{answer.Message}"`)
+				dances(copy, command)
+			end
+		end
+	end
+	world:assertNoErrors()
+end)
+
+test("the experience's own characters stay as they are, even one that looks like a clone", function()
+	local world, people = start()
+	local copy = newCopy(world, people, Vector3.new(200, 3, 200))
+	copy.Archivable = true
+	local npc = copy:Clone()
+	npc.Parent = world.game.Workspace
+	npc:PivotTo(CFrame.new(-40, 3, -20))
+	for _, command in { "gravitygun", "freezeray", "rocketlauncher", "lightningtool" } do
+		run(world, people.owner, `{command} me`)
+		local tool = people.owner.Backpack:FindFirstChild(TOOLS[command] or "Lightning Staff")
+		humanoid(people.owner):EquipTool(tool)
+		world:run(0.1)
+		local from = rootOf(people.owner).Position + Vector3.new(0, 4, 0)
+		local direction = (npc.HumanoidRootPart.Position - from).Unit
+		local answer = request(
+			world,
+			people.owner,
+			KINDS[command] or "strike",
+			{ Do = "grab", Origin = from, Direction = direction }
+		)
+		expect(answer.Ok, command ~= "gravitygun", `what {command} answers`)
+		world:run(3)
+		expect(npc.Humanoid.Health, 100, `the health after {command}`)
+		near(npc.HumanoidRootPart.Position, Vector3.new(-40, 3, -20), 0.01, `where it is after {command}`)
+		expect(npc.HumanoidRootPart.Anchored, true, `whether it is fixed after {command}`)
+	end
+	world:assertNoErrors()
+end)
+
+test("lightning, a nuke and a tornado reach clones as well", function()
+	local world, people = start()
+	run(world, people.owner, "lightningtool me 60")
+	humanoid(people.owner):EquipTool(people.owner.Backpack["Lightning Staff"])
+	local copy = newCopy(world, people)
+	local from = rootOf(people.owner).Position + Vector3.new(0, 4, 0)
+	local answer = request(world, people.owner, "strike", {
+		Origin = from,
+		Direction = (copy.HumanoidRootPart.Position - from).Unit,
+	})
+	assert(answer.Ok, answer.Message)
+	flow(world, copy, 5)
+	near(copy.Humanoid.Health, 40, 8, "its health after a bolt")
+	dances(copy, "after a bolt")
+
+	for _, name in { "owner", "admin", "eve", "mod" } do
+		people[name].Character:PivotTo(CFrame.new(-900, 3, -900))
+	end
+	people.owner.Character:PivotTo(CFrame.new(0, 3, 300))
+	copy:PivotTo(CFrame.new(-60, 3, 300))
+	assert(request(world, people.owner, "run", "nuke me small", true).Ok ~= false, "there is no nuke")
+	local start = copy.HumanoidRootPart.Position
+	local wasThrown = false
+	flow(world, copy, 25, function()
+		wasThrown = wasThrown or not copy.HumanoidRootPart.Anchored
+	end)
+	expect(wasThrown, true, "whether a nuke throws it")
+	assert(copy.HumanoidRootPart.Position.X < start.X - 5, "a nuke doesn't throw it away from it")
+	dances(copy, "after a nuke")
+
+	-- One that stands still, where the copy is a few studs from the middle.
+	local Whirl = server(world, "Services.Whirl")
+	local Timeline = world:require(folderOf(world).Shared.TornadoTimeline)
+	local kind = Timeline.KINDS[3]
+	for _, case in { { false, 1000, true }, { true, 0, true }, { true, 1e9, false } } do
+		local isDeadly, level, survives = case[1], case[2], case[3]
+		copy:PivotTo(CFrame.new(0, 3, 300))
+		local whirl = world:await(Whirl.new, {
+			Strength = 3,
+			Points = table.create(Timeline.steps(kind), Vector3.new(8, 0, 300)),
+			Deadly = isDeadly,
+			Owner = people.owner,
+			Level = level,
+		})
+		world:await(whirl.Look, 15)
+		expect(copy.HumanoidRootPart.Anchored, not survives, "whether a tornado throws it")
+		expect(copy.Humanoid.Health > 0, survives, `whether one of the level {level} spares it`)
+		world:await(whirl.Finish)
+		if survives then
+			flow(world, copy, 4)
+			dances(copy, "after a tornado")
+		end
+	end
+	world:assertNoErrors()
+end)
+
 Harness.finish()

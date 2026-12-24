@@ -23,15 +23,17 @@ export type Ray = {
 	--- Where it ends, and which way what it hits faces there. Without that it ends in the air.
 	Place: Vector3,
 	Normal: Vector3?,
-	--- Whom it hits, and whether it does nothing to them.
+	--- Whom it hits, or the copy of somebody, and whether it does nothing to them.
 	Who: Player?,
+	Copy: Model?,
 	IsShielded: boolean,
 	At: number,
 	--- When the ray has charged again.
 	Ready: number,
 }
---- Somebody in a block of ice.
-export type Ice = { Id: number, Who: Player, At: number, Until: number, Seed: number }
+--- Somebody in a block of ice, or the copy of somebody. Neither is there on devices to which that part of the map hasn't
+--- come.
+export type Ice = { Id: number, Who: Player?, Copy: Model?, At: number, Until: number, Seed: number }
 export type FrostNews = { Ray: Ray? } | { Ice: Ice? } | { Over: number, At: number }
 
 --- Seconds that a ray takes to where it ends, and how long it can be seen.

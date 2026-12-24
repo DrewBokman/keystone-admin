@@ -9,6 +9,8 @@
 
 	It leaves alone who ranks as high as whoever gave the ray, whom god mode or a force field protects, and who is held by
 	something else. Nobody can be kept frozen: after the ice no tool can hold them again for a while.
+
+	The dancing copies of people freeze as well. They stop in the middle of their dance, and go on when the ice breaks.
 ]]
 
 local Workspace = game:GetService("Workspace")
@@ -17,6 +19,7 @@ local Server = script.Parent.Parent
 local Aim = require(script.Parent.Aim)
 local Audience = require(script.Parent.Audience)
 local Characters = require(Server.Characters)
+local Copies = require(script.Parent.Copies)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Harm = require(script.Parent.Harm)
@@ -167,6 +170,27 @@ local function check(grant: PowerTools.Grant, who: Player, parts: Characters.Par
 	return nil
 end
 
+--- Puts ice around somebody or a copy, for every device to draw.
+local function newIce(who: Player?, character: Model?, seconds: number): ToolShows.Ice
+	lastId += 1
+	local now = Workspace:GetServerTimeNow()
+	local ice: ToolShows.Ice = {
+		Id = lastId,
+		Who = who,
+		Copy = character,
+		At = now,
+		Until = now + seconds,
+		Seed = random:NextInteger(1, 1e6),
+	}
+	table.insert(ices, ice)
+	return ice
+end
+
+local function endIce(ice: ToolShows.Ice)
+	Audience.Forget(ices, ice)
+	audience.Send({ Over = ice.Id, At = Workspace:GetServerTimeNow() })
+end
+
 --- Freezes somebody for some seconds, from a moment on.
 local function freeze(who: Player, parts: Characters.Parts, seconds: number)
 	local height = Readings.HeightOverGround(parts, Readings.SolidParams())
@@ -174,12 +198,8 @@ local function freeze(who: Player, parts: Characters.Parts, seconds: number)
 	if height and height > 0.1 and height < JUMP then
 		Characters.Teleport(who, parts.Character:GetPivot() - Vector3.new(0, height, 0))
 	end
-	lastId += 1
-	local id = lastId
-	local now, began = Workspace:GetServerTimeNow(), os.clock()
-	local ice: ToolShows.Ice =
-		{ Id = id, Who = who, At = now, Until = now + seconds, Seed = random:NextInteger(1, 1e6) }
-	table.insert(ices, ice)
+	local began = os.clock()
+	local ice = newIce(who, nil, seconds)
 	Effects.Start(who, EFFECT, function(body)
 		local release = Hold.Start(who, body)
 		-- Whoever dies in it isn't left standing in the ice until they respawn.
@@ -189,9 +209,8 @@ local function freeze(who: Player, parts: Characters.Parts, seconds: number)
 		return function()
 			died:Disconnect()
 			release()
-			Audience.Forget(ices, ice)
 			PowerTools.NoteFreed(who, os.clock() - began)
-			audience.Send({ Over = id, At = Workspace:GetServerTimeNow() })
+			endIce(ice)
 		end
 	end, false)
 	audience.Wake()
@@ -203,12 +222,29 @@ local function freeze(who: Player, parts: Characters.Parts, seconds: number)
 	end)
 end
 
+--- The same for a copy. The ice also ends when the copy does.
+local function freezeCopy(copy: Copies.Copy, seconds: number)
+	local ice = newIce(nil, copy.Parts.Character, seconds)
+	local release = Copies.Hold(copy, false, function()
+		endIce(ice)
+	end)
+	audience.Wake()
+	audience.Send({ Ice = ice })
+	task.delay(seconds, release)
+end
+
 --- What the beam does when it gets to somebody. They may have died, left or been taken away since, and whoever gave the ray
 --- may have lost their role.
 local function hitPerson(grant: PowerTools.Grant, who: Player, character: Model)
 	local parts = Characters.Get(who)
 	if parts and parts.Character == character and not check(grant, who, parts) then
 		freeze(who, parts, grant.Power)
+	end
+end
+
+local function hitCopy(grant: PowerTools.Grant, copy: Copies.Copy)
+	if not PowerTools.CheckCopy(grant, copy) then
+		freezeCopy(copy, grant.Power)
 	end
 end
 
@@ -220,15 +256,16 @@ local function shoot(grant: PowerTools.Grant, parts: Characters.Parts, aim: Aim.
 	local start = Aim.StartOf(aim, parts.Root)
 	local params = Aim.ParamsWithout(parts.Character)
 	local hit = Aim.Cast(start, aim.Direction * REACH, params)
-	local who = if hit then Aim.PlayerOf(hit.Instance) else nil
+	local length = if hit then (hit.Position - start).Magnitude else REACH
+	local copy: Copies.Copy? = (Copies.Find(start, aim.Direction, length, Copies.BODY))
+	local who = if hit and not copy then Aim.PlayerOf(hit.Instance) else nil
 	if who and Effects.Has(who, "Invisible") then
 		who = nil
 	end
-	if not who then
-		local length = if hit then (hit.Position - start).Magnitude else REACH
-		who = (Aim.FindPerson(holder, start, aim.Direction, length, ASSIST))
+	if not who and not copy then
+		who, copy = Aim.FindBody(holder, start, aim.Direction, length, ASSIST)
 	end
-	local body = if who then Characters.Get(who) else nil
+	local body = if copy then copy.Parts elseif who then Characters.Get(who) else nil
 	local place = if body
 		then body.Root.Position
 		elseif hit then hit.Position
@@ -239,14 +276,17 @@ local function shoot(grant: PowerTools.Grant, parts: Characters.Parts, aim: Aim.
 	local way = place - parts.Root.Position
 	if way.Magnitude > REACH then
 		way = way.Unit * REACH
-		who, body, place, normal = nil, nil, parts.Root.Position + way, nil
+		who, copy, body, place, normal = nil, nil, nil, parts.Root.Position + way, nil
 	end
 	local blocked = Workspace:Raycast(parts.Root.Position, way, Readings.SolidParams())
 	if blocked and (blocked.Position - place).Magnitude > 1 then
-		who, body, place, normal = nil, nil, blocked.Position, blocked.Normal
+		who, copy, body, place, normal = nil, nil, nil, blocked.Position, blocked.Normal
 	end
 
-	local problem = if who and body then check(grant, who, body) else nil
+	local problem = if copy
+		then PowerTools.CheckCopy(grant, copy)
+		elseif who and body then check(grant, who, body)
+		else nil
 	local now = Workspace:GetServerTimeNow()
 	grant.Ready = now + FreezeRay.COOLDOWN
 	lastId += 1
@@ -256,6 +296,7 @@ local function shoot(grant: PowerTools.Grant, parts: Characters.Parts, aim: Aim.
 		Place = place,
 		Normal = normal,
 		Who = who,
+		Copy = if copy then copy.Parts.Character else nil,
 		IsShielded = problem ~= nil,
 		At = now,
 		Ready = grant.Ready,
@@ -266,7 +307,9 @@ local function shoot(grant: PowerTools.Grant, parts: Characters.Parts, aim: Aim.
 	task.delay(ToolShows.RAY_LASTS, function()
 		Audience.Forget(rays, ray)
 	end)
-	if who and body and not problem then
+	if copy and not problem then
+		task.delay(ToolShows.RAY_HITS, hitCopy, grant, copy)
+	elseif who and body and not problem then
 		task.delay(ToolShows.RAY_HITS, hitPerson, grant, who, body.Character)
 	end
 	return { Ok = true, Message = problem }

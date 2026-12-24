@@ -14,6 +14,8 @@
 	holds or wears, and what somebody stands on whom the gun may not carry; what belongs to Keystone; NPCs; and people whom
 	god mode or a force field protects, or something else of Keystone's holds. Nobody is carried for long, or gets hurt by it,
 	see Landing. Nobody can lift themselves, since nothing gets below its holder and they can't stand on it.
+
+	The dancing copies of people are carried and thrown like people, but by the server, see Copies. They touch nobody.
 ]]
 
 local Players = game:GetService("Players")
@@ -25,6 +27,7 @@ local Aim = require(script.Parent.Aim)
 local Audience = require(script.Parent.Audience)
 local Blast = require(script.Parent.Blast)
 local Characters = require(Server.Characters)
+local Copies = require(script.Parent.Copies)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Guard = require(Server.Dex.Guard)
@@ -54,9 +57,10 @@ type Carry = {
 	Grant: PowerTools.Grant,
 	--- What moves: the root of a character, or the part that the others of its assembly hang on.
 	Part: BasePart,
-	--- All of it, unless it is somebody.
+	--- All of it, unless it is somebody or a copy of somebody.
 	Thing: Thing?,
 	Who: Player?,
+	Copy: Copies.Copy?,
 	Character: Model?,
 	Shield: ForceField?,
 	--- Where somebody was, to be put back to, and where they were at the last look.
@@ -225,7 +229,7 @@ local function explore(part: BasePart): (string?, Thing)
 	if part.Anchored or part:IsGrounded() then
 		return "That is fixed to the map. Point at something loose.", thing
 	elseif Aim.IsBody(part) then
-		return "Only players and loose things can be carried, no NPCs.", thing
+		return "Only players, their clones and loose things can be carried, no NPCs.", thing
 	end
 	local waiting = { part }
 	while #waiting > 0 do
@@ -457,7 +461,7 @@ end
 --- Why something can't be carried any longer, for its holder: false when there is nothing to say about it, and nil when it
 --- can.
 local function getEnd(carry: Carry, now: number): (string | false)?
-	local grant, part, who, thing = carry.Grant, carry.Part, carry.Who, carry.Thing
+	local grant, part, who, copy, thing = carry.Grant, carry.Part, carry.Who, carry.Copy, carry.Thing
 	local holder = grant.Player
 	local parts = Characters.Get(holder)
 	if
@@ -495,6 +499,10 @@ local function getEnd(carry: Carry, now: number): (string | false)?
 			return `{who.DisplayName} was taken somewhere else.`
 		end
 		carry.Last = part.Position
+	elseif copy then
+		if not PowerTools.MayTouchCopy(grant, copy) then
+			return `You can't carry {copy.Name} any more.`
+		end
 	elseif part:IsGrounded() then
 		return "That is fixed to the map now."
 	elseif thing then
@@ -544,6 +552,10 @@ local function move(carry: Carry, now: number)
 		end
 	end
 	local place = eyes + way
+	if carry.Copy then
+		-- The ground doesn't stop it by itself.
+		place = Copies.OverGround(carry.Copy, place)
+	end
 	if (carry.Pull.Position - place).Magnitude > 0.05 then
 		carry.Pull.Position = place
 	end
@@ -587,13 +599,18 @@ end
 
 ------------------------------------------------------------------------------------- what a request does
 
---- What somebody aims at: a person, or a part. Nil with nothing in reach.
-local function find(parts: Characters.Parts, holder: Player, aim: Aim.Aim): (Player?, BasePart?)
+--- What somebody aims at: a person, a part, or a copy of a person. Nil with nothing in reach.
+local function find(parts: Characters.Parts, holder: Player, aim: Aim.Aim): (Player?, BasePart?, Copies.Copy?)
 	local start = Aim.StartOf(aim, parts.Root)
 	local hit = Aim.Cast(start, aim.Direction * GravityGun.REACH, Aim.ParamsWithout(parts.Character))
+	local length = if hit then (hit.Position - start).Magnitude else GravityGun.REACH
+	local copy = Copies.Find(start, aim.Direction, length, Copies.BODY)
+	if copy then
+		return nil, nil, copy
+	end
 	local body = if hit then Aim.PlayerOf(hit.Instance) else nil
 	if body and not Effects.Has(body, "Invisible") then
-		return body, nil
+		return body, nil, nil
 	end
 	-- Something loose that is hit counts more than somebody next to the way.
 	if
@@ -602,14 +619,14 @@ local function find(parts: Characters.Parts, holder: Player, aim: Aim.Aim): (Pla
 		and not hit.Instance:IsA("Terrain")
 		and not (hit.Instance :: BasePart):IsGrounded()
 	then
-		return nil, hit.Instance :: BasePart
+		return nil, hit.Instance :: BasePart, nil
 	end
-	local length = if hit then (hit.Position - start).Magnitude else GravityGun.REACH
-	local near = Aim.FindPerson(holder, start, aim.Direction, length, ASSIST)
-	if near then
-		return near, nil
+	local near, nearCopy = Aim.FindBody(holder, start, aim.Direction, length, ASSIST)
+	if near or nearCopy then
+		return near, nil, nearCopy
 	end
-	return nil, if hit and not body and not hit.Instance:IsA("Terrain") then hit.Instance :: BasePart else nil
+	local isPart = hit and not body and not hit.Instance:IsA("Terrain")
+	return nil, if hit and isPart then hit.Instance :: BasePart else nil, nil
 end
 
 --- Whether nothing solid is between the holder and what they grab.
@@ -641,9 +658,9 @@ local function grab(
 	elseif count() >= MOST then
 		return PowerTools.Refuse("A lot is being carried already. Try again in a moment.")
 	end
-	local who, part = find(parts, holder, aim)
-	local body = if who then Characters.Get(who) else nil
-	if who and body then
+	local who, part, copy = find(parts, holder, aim)
+	local body = if copy then copy.Parts elseif who then Characters.Get(who) else nil
+	if body then
 		part = body.Root
 	end
 	if not part then
@@ -652,7 +669,9 @@ local function grab(
 		return PowerTools.Refuse("That is too far away.")
 	end
 	local problem: string?, thing: Thing? = nil, nil
-	if who and body then
+	if copy then
+		problem = PowerTools.CheckCopy(grant, copy)
+	elseif who and body then
 		problem = checkPerson(grant, who, body)
 	else
 		problem, thing = explore(part)
@@ -663,7 +682,7 @@ local function grab(
 		return PowerTools.Refuse("Something is in the way.")
 	end
 
-	local rootPart = if who then part else (part.AssemblyRootPart or part)
+	local rootPart = if body then part else (part.AssemblyRootPart or part)
 	-- Arms and legs reach that far from the middle of somebody.
 	local radius = if thing then getRadius(rootPart, thing.Pieces) else 3
 	local rider = thing and findRider(grant, thing, rootPart.AssemblyCenterOfMass, radius)
@@ -680,7 +699,7 @@ local function grab(
 		table.move(thing.Pieces :: { Instance }, 1, #thing.Pieces, #through + 1, through)
 	end
 	rays.FilterDescendantsInstances = through
-	local half = math.clamp(if who then 2 else rootPart.Size.Magnitude / 2, 1, 10)
+	local half = math.clamp(if body then 2 else rootPart.Size.Magnitude / 2, 1, 10)
 	local start = rootPart.CFrame
 	local pull: AlignPosition, turn: AlignOrientation, cleanup: () -> ()
 	local shield: ForceField? = nil
@@ -715,6 +734,20 @@ local function grab(
 			Effects.Stop(who, EFFECT)
 			Landing.Watch(who, character, if carry then carry.Start else start, protection)
 		end
+	elseif copy then
+		local release = Copies.Hold(copy, true, function()
+			-- It fell apart or its time is over, unless its holder let go of it.
+			if carry then
+				letGo(carry, false, `{copy.Name} is gone.`)
+			end
+		end)
+		local detach: () -> ()
+		pull, turn, detach = attach(rootPart, half, rootPart.AssemblyMass)
+		pull.MaxVelocity = PERSON_SPEED
+		cleanup = function()
+			detach()
+			release()
+		end
 	elseif thing then
 		borrow(thing.Roots)
 		pull, turn, cleanup = attach(rootPart, half, thing.Mass)
@@ -732,6 +765,7 @@ local function grab(
 		Part = rootPart,
 		Thing = thing,
 		Who = who,
+		Copy = copy,
 		Character = if body then body.Character else nil,
 		Shield = shield,
 		Start = start,
@@ -742,7 +776,7 @@ local function grab(
 		Half = half,
 		Radius = radius,
 		-- People face whoever carries them. Things stay turned as they are.
-		Facing = if who
+		Facing = if body
 			then CFrame.Angles(0, math.pi, 0)
 			else facingOf(parts.Root):Inverse() * start.Rotation,
 		Offset = Vector3.zero,
@@ -771,20 +805,23 @@ local function grab(
 		Id = hold.Id,
 		Distance = new.Distance,
 		Nearest = nearest,
-		Name = if who then who.DisplayName else nil,
+		Name = if copy then copy.Name elseif who then who.DisplayName else nil,
 	}
 end
 
 local function throw(carry: Carry, aim: Aim.Aim)
-	local who, thing = carry.Who, carry.Thing
+	local who, copy, thing = carry.Who, carry.Copy, carry.Thing
 	letGo(carry, true)
+	local out = aim.Direction * PERSON_THROW
+	local aside, up = out * Vector3.new(1, 0, 1), math.max(out.Y, PERSON_UP)
 	if who then
 		local body = Characters.Get(who)
 		if body then
 			local height = Readings.HeightOverGround(body, Readings.SolidParams()) or 0
-			local out = aim.Direction * PERSON_THROW
-			Blast.Push(who, body, out * Vector3.new(1, 0, 1), math.max(out.Y, PERSON_UP), height + 25)
+			Blast.Push(who, body, aside, up, height + 25)
 		end
+	elseif copy then
+		Copies.Push(copy, aside + Vector3.new(0, up, 0))
 	elseif thing then
 		local weight = math.clamp(thing.Mass / GravityGun.MOST_MASS, 0, 1)
 		for _, root in thing.Roots do

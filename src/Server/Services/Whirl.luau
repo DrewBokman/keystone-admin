@@ -17,6 +17,8 @@
 	Left alone are people who sit, are anchored, or whom something of Keystone's holds or carries, such as a jail. Walls
 	give shelter, and walls with a roof all of it. Nothing that anyone is told says who is near it, since that could
 	be staff whom nobody sees.
+
+	The dancing copies of people aren't held. It throws them right away, see Copies, and they fall apart if it is deadly.
 ]]
 
 local Players = game:GetService("Players")
@@ -24,6 +26,7 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
+local Copies = require(script.Parent.Copies)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Ground = require(script.Parent.Ground)
@@ -569,6 +572,28 @@ function Whirl.new(storm: Storm): Whirl
 		blow(player, parts, force, (around(out) * force.Drift - out * force.Pull) * amount)
 	end
 
+	--- Throws a dancing copy that is as near as somebody would be held.
+	local function throwCopy(copy: Copies.Copy, wind: Wind)
+		local position = copy.Parts.Root.Position
+		local offset = level(position - wind.Foot)
+		local distance, above = offset.Magnitude, position.Y - wind.Foot.Y
+		if
+			not Copies.Stands(copy)
+			or wind.Power < LEAST_POWER
+			or distance >= wind.Grown * force.Hold
+			or above > TOO_HIGH * kind.Height
+			or above < -TOO_LOW
+		then
+			return
+		end
+		local out = if distance > 0.1 then offset / distance else Vector3.xAxis
+		local _, canLift = shelter(position, -out, distance - kind.Foot, strength)
+		if canLift then
+			local speed = (out + around(out)).Unit * force.Out + Vector3.new(0, 1.4 * force.Up, 0)
+			Copies.Hurt(copy, if storm.Deadly and lowest >= copy.Level then math.huge else 0, speed)
+		end
+	end
+
 	local function lookAtAll(t: number)
 		local foot = Timeline.foot(storm.Points, kind, t)
 		local wind: Wind = {
@@ -597,6 +622,9 @@ function Whirl.new(storm: Storm): Whirl
 			if falling and person.Falling == falling then
 				fall(player, person, falling, parts, t)
 			end
+		end
+		for _, copy in Copies.GetAll() do
+			throwCopy(copy, wind)
 		end
 	end
 

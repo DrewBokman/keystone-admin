@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Server = script.Parent.Parent
 local Blast = require(Server.Services.Blast)
 local Characters = require(Server.Characters)
+local Copies = require(Server.Services.Copies)
 local Effects = require(Server.Effects)
 local Ground = require(Server.Services.Ground)
 local Harm = require(Server.Services.Harm)
@@ -30,8 +31,8 @@ type Nuke = {
 	--- Level of whoever started it. They may have left or been demoted since.
 	Level: number,
 	Thread: thread?,
-	--- Whom the front has reached already.
-	Reached: { [Player]: boolean },
+	--- Whom the front has reached already, and which copies of people.
+	Reached: { [Player | Copies.Copy]: boolean },
 }
 
 local EFFECT = "Nuke"
@@ -69,25 +70,41 @@ local function groundAhead(parts: Characters.Parts, R: number): Vector3
 	return groundUnder(parts)
 end
 
+--- How somebody is pushed who is so far from the middle: to the side and up, or nil when it isn't worth it.
+local function pushAt(offset: Vector3, R: number): (Vector3?, number)
+	local strength = 1 - offset.Magnitude / (Timeline.PUSH * R)
+	if strength < LEAST_PUSH then
+		return nil, 0
+	end
+	local out = offset * Vector3.new(1, 0, 1)
+	local way = if out.Magnitude > 0.5 then out.Unit else Vector3.xAxis
+	return way * PUSH_OUT * strength, PUSH_UP * strength
+end
+
 --- What the front does to someone when it gets there.
 local function reach(nuke: Nuke, player: Player, parts: Characters.Parts, offset: Vector3)
 	local R: number = nuke.Params.Radius
-	local distance = offset.Magnitude
 	if
 		nuke.Deadly
-		and distance <= Timeline.DEFEAT * R
+		and offset.Magnitude <= Timeline.DEFEAT * R
 		and Harm.MayDefeat(nuke.Owner, nuke.Level, player)
 		and not Harm.IsProtected(player, parts)
 	then
 		parts.Humanoid.Health = 0
 		return
 	end
-	local strength = 1 - distance / (Timeline.PUSH * R)
-	if strength >= LEAST_PUSH then
-		local out = offset * Vector3.new(1, 0, 1)
-		local way = if out.Magnitude > 0.5 then out.Unit else Vector3.xAxis
-		Blast.Push(player, parts, way * PUSH_OUT * strength, PUSH_UP * strength)
+	local out, up = pushAt(offset, R)
+	if out then
+		Blast.Push(player, parts, out, up)
 	end
+end
+
+--- And to a dancing copy of someone. A deadly one lets it fall apart, unless somebody of a higher role made it.
+local function reachCopy(nuke: Nuke, copy: Copies.Copy, offset: Vector3)
+	local R: number = nuke.Params.Radius
+	local out, up = pushAt(offset, R)
+	local isOver = nuke.Deadly and offset.Magnitude <= Timeline.DEFEAT * R and nuke.Level >= copy.Level
+	Copies.Hurt(copy, if isOver then math.huge else 0, if out then out + Vector3.new(0, up, 0) else nil)
 end
 
 --- Ends it for everyone at once.
@@ -122,6 +139,13 @@ local function play(nuke: Nuke)
 					nuke.Reached[player] = true
 					reach(nuke, player, parts, offset)
 				end
+			end
+		end
+		for _, copy in Copies.GetAll() do
+			local offset = copy.Parts.Root.Position - origin
+			if not nuke.Reached[copy] and offset.Magnitude <= math.min(front, Timeline.PUSH * R) then
+				nuke.Reached[copy] = true
+				reachCopy(nuke, copy, offset)
 			end
 		end
 		if t > last then

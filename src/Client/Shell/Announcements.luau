@@ -21,6 +21,7 @@ local Scope = require(Client.Core.Scope)
 local Scroller = require(Client.Components.Scroller)
 local Shape = require(Client.Components.Shape)
 local State = require(Client.Core.State)
+local TextHeight = require(Client.Core.TextHeight)
 local Theme = require(Client.Theme)
 local Toasts = require(Client.Stores.Toasts)
 local Types = require(Client.Parent.Shared.Types)
@@ -94,6 +95,12 @@ local function show(
 			Wrapped = true,
 			Props = { Name = "From", LayoutOrder = 3, Parent = column },
 		})
+	end
+
+	for _, label in column:GetChildren() do
+		if label:IsA("TextLabel") then
+			TextHeight(scope, label)
+		end
 	end
 
 	--- Makes room for toasts where there is only enough for one of them.

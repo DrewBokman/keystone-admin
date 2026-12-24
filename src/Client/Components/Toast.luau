@@ -14,9 +14,12 @@ local Scope = require(Client.Core.Scope)
 local Shape = require(script.Parent.Shape)
 local State = require(Client.Core.State)
 local Surface = require(script.Parent.Surface)
+local TextHeight = require(Client.Core.TextHeight)
 local Theme = require(Client.Theme)
 
 export type Options = {
+	--- In pixels, so that the height of the text can be told.
+	Width: State.State<number>,
 	--- "success", "error", "warning" or "info".
 	Kind: string,
 	Title: string?,
@@ -43,7 +46,13 @@ local LINE = 20
 --- The mark starts drawing once the toast has mostly landed.
 local DRAW: Motion.Preset = { Speed = 13, Bounce = 0, Delay = 0.1 }
 
---- As wide as Props says and as high as its text. Pressing it is up to the caller.
+--- Width of the mark, and what is kept for the count, in steps of 4 pixels: the space around it and between the parts.
+local MARK = 16
+local COUNT = 28
+local ABOVE, BESIDE, BETWEEN = 3, 3.5, 2.5
+
+--- Fills the width of its parent, which has to be the Width given, and is as high as its text. Pressing it is up to
+--- the caller.
 return Theme.component("Toast", function(scope: Scope.Scope, options: Options): Toast
 	local color = Theme.kind(options.Kind)
 	local drawn = Motion.spring(scope, 0)
@@ -78,25 +87,39 @@ return Theme.component("Toast", function(scope: Scope.Scope, options: Options): 
 		pop:Push(9)
 	end))
 
+	local wordsWidth = State.computed(
+		scope,
+		{ options.Width, options.Count, Theme.space(BESIDE), Theme.space(BETWEEN) },
+		function(width: number, times: number, beside: UDim, between: UDim)
+			local counted = if times > 1 then COUNT + between.Offset else 0
+			return math.max(1, width - 2 * beside.Offset - MARK - between.Offset - counted)
+		end
+	)
 	local words: Frame = New(scope, "Frame", {
 		Name = "Words",
 		LayoutOrder = 2,
 		AutomaticSize = Enum.AutomaticSize.Y,
-	}, { Shape.column(scope, 0.5), Shape.fill(scope), Shape.padding(scope, 0.5, 0) })
+		Size = State.computed(scope, { wordsWidth }, function(width)
+			return UDim2.fromOffset(width, 0)
+		end),
+	}, { Shape.column(scope, 0.5), Shape.padding(scope, 0.5, 0) })
+	local titleHeight: State.State<number> = State.value(0)
 	if options.Title then
-		Label(scope, {
+		local title = Label(scope, {
 			Text = options.Title,
 			Font = "SemiBold",
 			Wrapped = true,
 			Props = { Name = "Title", LayoutOrder = 1, Parent = words },
 		})
+		titleHeight = TextHeight(scope, title, wordsWidth)
 	end
-	Label(scope, {
+	local text = Label(scope, {
 		Text = options.Text,
 		Color = if options.Title then "Secondary" else "Text",
 		Wrapped = true,
 		Props = { Name = "Text", LayoutOrder = 2, Parent = words },
 	})
+	local textHeight = TextHeight(scope, text, wordsWidth)
 
 	local buttons: { GuiObject } = {}
 	for index, action in options.Actions or {} do
@@ -130,20 +153,39 @@ return Theme.component("Toast", function(scope: Scope.Scope, options: Options): 
 		Props = options.Props,
 	})
 	surface.Root.AutomaticSize = Enum.AutomaticSize.Y
+	-- The least that everything in it needs, see TextHeight.
+	scope:Add(
+		State.computed(
+			scope,
+			{ titleHeight, textHeight, Theme.space(ABOVE), Theme.space(0.5), Theme.space(1.5), Theme.Control },
+			function(title: number, body: number, above: UDim, gap: UDim, over: UDim, button: number)
+				local least = body + 2 * above.Offset + 2 * gap.Offset
+				if title > 0 then
+					least += title + gap.Offset
+				end
+				if #buttons > 0 then
+					least += gap.Offset + over.Offset + button
+				end
+				return least
+			end
+		):observe(function(least: number)
+			surface.Root.Size = UDim2.new(1, 0, 0, least)
+		end)
+	)
 	New(scope, "Frame", {
 		Name = "Content",
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Size = UDim2.fromScale(1, 0),
 		Parent = surface.Root,
 	}, {
-		Shape.padding(scope, 3, 3.5),
-		Shape.row(scope, 2.5, { VerticalAlignment = Enum.VerticalAlignment.Top }),
-		New(scope, "Frame", { Name = "Mark", LayoutOrder = 1, Size = UDim2.fromOffset(16, LINE) }, {
+		Shape.padding(scope, ABOVE, BESIDE),
+		Shape.row(scope, BETWEEN, { VerticalAlignment = Enum.VerticalAlignment.Top }),
+		New(scope, "Frame", { Name = "Mark", LayoutOrder = 1, Size = UDim2.fromOffset(MARK, LINE) }, {
 			Icon(scope, {
 				Name = ICONS[options.Kind] or ICONS.info,
 				Color = color,
 				Drawn = drawn.Value,
-				Props = { Position = UDim2.fromOffset(0, (LINE - 16) / 2) },
+				Props = { Position = UDim2.fromOffset(0, (LINE - MARK) / 2) },
 			}) :: Instance,
 		}),
 		words,

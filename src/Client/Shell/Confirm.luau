@@ -23,6 +23,7 @@ local Questions = require(Client.Stores.Questions)
 local Scope = require(Client.Core.Scope)
 local Shape = require(Client.Components.Shape)
 local State = require(Client.Core.State)
+local TextHeight = require(Client.Core.TextHeight)
 local Theme = require(Client.Theme)
 
 export type Options = { Layer: ScreenGui }
@@ -172,6 +173,8 @@ local function show(
 			Size = UDim2.fromScale(1, 0),
 		}, buttons),
 	})
+	TextHeight(scope, title)
+	TextHeight(scope, column:FindFirstChild("Text") :: TextLabel)
 	if danger then
 		-- Draws itself while the dialog settles.
 		local drawn = Motion.spring(scope, 0)

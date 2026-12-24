@@ -152,6 +152,13 @@ local function createToast(
 	local count = State.computed(scope, { entry.Item }, function(item)
 		return item.Count
 	end)
+	local function fit(): number
+		return math.max(1, math.min(WIDTH, layer.AbsoluteSize.X - side * 2))
+	end
+	local width = State.value(fit())
+	scope:Connect(layer:GetPropertyChangedSignal("AbsoluteSize"), function()
+		width:set(fit())
+	end)
 	local card: Toast.Toast
 	local actions = {}
 	for index, action in toast.Actions do
@@ -166,6 +173,7 @@ local function createToast(
 		}
 	end
 	card = Toast(scope, {
+		Width = width,
 		Kind = toast.Kind,
 		Title = toast.Title,
 		Text = toast.Text,
@@ -182,7 +190,6 @@ local function createToast(
 					return UDim2.new(0.5, away.X + shake, 0, tall / 2 + away.Y)
 				end
 			),
-			Size = UDim2.fromScale(1, 0),
 			-- Messages must not take the selection from whatever a gamepad is being used for.
 			Selectable = false,
 			Interactable = entry.Present,
@@ -210,14 +217,11 @@ local function createToast(
 				if atTop then distance else -distance
 			)
 		end),
-		Size = State.computed(scope, { height }, function(tall)
-			return UDim2.new(1, -side * 2, 0, tall)
+		Size = State.computed(scope, { width, height }, function(across, tall)
+			return UDim2.fromOffset(across, tall)
 		end),
 		Parent = layer,
-	}, {
-		New(scope, "UISizeConstraint", { MaxSize = Vector2.new(WIDTH, math.huge) }),
-		card.Root,
-	})
+	}, { card.Root })
 	Fade(scope, card.Root, opacity.Value)
 
 	local timer = createTimer(scope, secondsFor(toast), card.Time, function()

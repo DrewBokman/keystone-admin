@@ -443,6 +443,52 @@ test("toasts stack without overlapping and close the gap when one leaves", funct
 	world:assertNoErrors()
 end)
 
+test("a toast has room for every line without help from automatic sizes", function()
+	local world, client, get = start()
+	client:run(function()
+		get("Stores/Toasts").Show({
+			Kind = "info",
+			Text = "You were stopped for a moment because of how you moved. If that was a mistake, tell staff.",
+			Duration = 60,
+		})
+		get("Stores/Toasts").Show({
+			Kind = "warning",
+			Title = "A title that is long enough to need more than one line in a toast like this",
+			Text = "And a text below it which doesn't fit on a single line either, so both have to be counted.",
+			Duration = 60,
+		}, nil, { Actions = { { Label = "Watch", OnActivated = function() end } } })
+	end)
+	world:run(1)
+	-- Roblox can go on using the height for another width, which is as if there was no automatic size.
+	local list = cards(client)
+	expect(#list, 2, "toasts")
+	for _, toast in list do
+		for _, object in toast:GetDescendants() do
+			if object:IsA("GuiObject") and object.Name ~= "Below" and not object:IsA("TextButton") then
+				object.AutomaticSize = Enum.AutomaticSize.None
+			end
+		end
+		toast.Card.AutomaticSize = Enum.AutomaticSize.None
+	end
+	world:run(0.5)
+	for _, toast in list do
+		local card = toast.Card
+		local bottom = card.AbsolutePosition.Y + card.AbsoluteSize.Y
+		for _, name in { "Title", "Text", "Watch" } do
+			local object = card:FindFirstChild(name, true)
+			assert(object or name ~= "Watch" or toast ~= list[2], "no button")
+			if object then
+				assert(object.AbsolutePosition.Y + object.AbsoluteSize.Y <= bottom - 8, `{name} sticks out`)
+				if name ~= "Watch" then
+					assert(object.AbsoluteSize.Y >= 30, `{name} is {object.AbsoluteSize.Y} high`)
+					assert(object.TextFits, `{name} is cut off`)
+				end
+			end
+		end
+	end
+	world:assertNoErrors()
+end)
+
 test("toasts leave on their own, wait while hovered, and count repeats", function()
 	local world, client, get = start()
 	local Toasts = get("Stores/Toasts")

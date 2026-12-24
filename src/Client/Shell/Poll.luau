@@ -30,6 +30,7 @@ local Scope = require(Client.Core.Scope)
 local Scroller = require(Client.Components.Scroller)
 local Shape = require(Client.Components.Shape)
 local State = require(Client.Core.State)
+local TextHeight = require(Client.Core.TextHeight)
 local Theme = require(Client.Theme)
 local Types = require(Client.Parent.Shared.Types)
 
@@ -264,6 +265,7 @@ local function show(
 			}) :: Instance,
 		}),
 	})
+	TextHeight(scope, column:FindFirstChild("Question") :: TextLabel)
 
 	local window = Floating(scope, {
 		Layer = options.Layer,

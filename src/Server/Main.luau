@@ -9,6 +9,8 @@ local Arguments = require(script.Parent.Arguments)
 local Bus = require(script.Parent.Bus)
 local Chat = require(script.Parent.Chat)
 local Code = require(script.Parent.Code)
+local Configure = require(script.Parent.Configure)
+local Creators = require(script.Parent.Creators)
 local Dispatcher = require(script.Parent.Dispatcher)
 local Effects = require(script.Parent.Effects)
 local Log = require(script.Parent.Log)
@@ -16,6 +18,7 @@ local Network = require(script.Parent.Network)
 local Permissions = require(script.Parent.Permissions)
 local Queries = require(script.Parent.Queries)
 local Registry = require(script.Parent.Registry)
+local Saved = require(script.Parent.Saved)
 local Settings = require(script.Parent.Settings)
 local CapeMesh = require(script.Parent.Services.CapeMesh)
 local CapeStyles = require(script.Parent.Services.CapeStyles)
@@ -36,7 +39,7 @@ type Share = {
 	ListTypes: { [string]: boolean },
 }
 
---- By role ID, until a command is added. Nothing may change them.
+--- By role ID, until commands or roles change. Nothing may change them.
 local shares: { [string]: Share } = {}
 
 local function describeRole(role: Permissions.Role): Types.CatalogRole
@@ -85,6 +88,8 @@ local function buildCatalog(player: Player): Types.Catalog
 		Roles = roles,
 		Commands = share.Commands,
 		Queries = Queries.GetAvailable(role),
+		-- Missing for everyone else, so nobody can tell from it that there is such a page.
+		CanConfigure = if Creators.Get(player) == "yes" then true else nil,
 		Lists = lists,
 		Interface = {
 			Prefix = Settings.Interface.Prefix,
@@ -105,22 +110,22 @@ local function buildCatalog(player: Player): Types.Catalog
 end
 
 local catalogsQueued = false
---- What changed since: lists, by argument type, or the commands.
+--- What changed since: lists, by argument type, something for single players, or for all.
 local changedLists: { [string]: boolean } = {}
-local commandsChanged = false
+local changedPlayers: { [Player]: boolean } = {}
+local hasChangedForAll = false
 
---- Sends new catalogs to those whose role has something that changed, once for any number of changes in the
---- same moment.
+--- Sends new catalogs to those for whom something changed, once for any number of changes in the same moment.
 local function refreshCatalogs()
 	if catalogsQueued then
 		return
 	end
 	catalogsQueued = true
 	task.defer(function()
-		local lists, isForAll = changedLists, commandsChanged
-		catalogsQueued, changedLists, commandsChanged = false, {}, false
+		local lists, single, isForAll = changedLists, changedPlayers, hasChangedForAll
+		catalogsQueued, changedLists, changedPlayers, hasChangedForAll = false, {}, {}, false
 		for player in connected do
-			local isMeant = isForAll
+			local isMeant = isForAll or single[player] == true
 			local shown = getShare(Permissions.GetRole(player)).ListTypes
 			for name in lists do
 				isMeant = isMeant or shown[name] == true
@@ -165,7 +170,10 @@ end
 function Main.Start(replicated: Folder)
 	loadCommands()
 	Bus.Start()
+	Saved.Start()
 	Permissions.Start()
+	Creators.Start()
+	Configure.Start()
 	Effects.Watch()
 	FlightService.Watch()
 	Themes.Start()
@@ -198,18 +206,23 @@ function Main.Start(replicated: Folder)
 
 	local function refresh(player: Player)
 		if connected[player] then
-			Network.Push(player, "catalog", buildCatalog(player))
+			changedPlayers[player] = true
+			refreshCatalogs()
 		end
 	end
 	Permissions.RoleChanged:Connect(refresh)
+	Creators.Changed:Connect(refresh)
 	Themes.Changed:Connect(refresh)
 	Sounds.Choice.Changed:Connect(refresh)
 	CapeStyles.Choice.Changed:Connect(refresh)
-	Registry.Changed:Connect(function()
+	local function refreshAll()
 		table.clear(shares)
-		commandsChanged = true
+		hasChangedForAll = true
 		refreshCatalogs()
-	end)
+	end
+	Registry.Changed:Connect(refreshAll)
+	Settings.Changed:Connect(refreshAll)
+	Code.Changed:Connect(refreshAll)
 	Arguments.ListChanged:Connect(function(name: string)
 		changedLists[name] = true
 		refreshCatalogs()

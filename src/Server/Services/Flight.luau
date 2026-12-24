@@ -37,7 +37,6 @@ type State = {
 
 local FlightService = {}
 
-local toggleKey: Enum.KeyCode = Settings.Interface.FlightKey
 local states: { [Player]: State } = {}
 local lastId = 0
 
@@ -54,7 +53,7 @@ end
 local function takeOff(player: Player, parts: Characters.Parts, state: State, id: number): () -> ()
 	Characters.LeaveSeat(parts)
 	local rig = Flight.CreateRig(parts.Root, id, state.Speed, state.Noclip)
-	local context = Flight.SetupContext(player, toggleKey)
+	local context = Flight.SetupContext(player, Settings.Interface.FlightKey)
 	state.Rig = rig
 	local flight = if Flight.IsServerAuthority()
 		then Flight.Run(player, parts.Character, parts.Humanoid, parts.Root, rig, context, state.On)
@@ -110,8 +109,16 @@ function FlightService.SetSpeed(player: Player, speed: number): boolean
 	return true
 end
 
---- Watches for lost roles and leaving players. Called once at startup.
+--- Watches for lost roles, another key and leaving players. Called once at startup.
 function FlightService.Watch()
+	Settings.Follow({ "Interface.FlightKey" }, function()
+		for player, state in states do
+			if state.Rig then
+				-- Only gives the input that they have another key.
+				Flight.SetupContext(player, Settings.Interface.FlightKey)
+			end
+		end
+	end)
 	Permissions.RoleChanged:Connect(function(player: Player, role: Permissions.Role)
 		local state = states[player]
 		if state and state.IsOwn and not mayFly(role) then

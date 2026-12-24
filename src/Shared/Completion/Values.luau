@@ -321,7 +321,7 @@ function Values.Suggest(place: Place, spec: ArgSpec): { Suggestion }
 			return suggestions
 		end
 		local color = readColor(place.Word.Value)
-		return { hint(place, color or "A colour name, #RRGGBB or 255,128,0", nil, color) }
+		return { hint(place, color or "A color name, #RRGGBB or 255,128,0", nil, color) }
 	end
 
 	local isText = kind == "text" or kind == "string"
@@ -449,7 +449,7 @@ function Values.Check(
 		end
 		local isKnown = isListed or readColor(text) ~= nil
 		return {
-			Problem = if isKnown then nil else `{spec.Name} needs a colour name, #RRGGBB or 255,128,0.`,
+			Problem = if isKnown then nil else `{spec.Name} needs a color name, #RRGGBB or 255,128,0.`,
 			Text = text,
 		}
 	end

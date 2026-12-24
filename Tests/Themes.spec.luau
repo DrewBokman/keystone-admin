@@ -130,7 +130,7 @@ test("mistakes in a theme are reported by name, and the rest of it is used", fun
 	local said = warnings(world)
 	for _, part in
 		{
-			'Theme "Paper": Tokens.Colors.Text has to be a colour',
+			'Theme "Paper": Tokens.Colors.Text has to be a color',
 			"Tokens.Colors.Txt is not a token",
 			"Tokens.TextSizes.Tiny has to be at least 12",
 			"Tokens.Surface.BlurStrength has to be Light, Medium or Heavy",

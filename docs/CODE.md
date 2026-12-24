@@ -1,7 +1,8 @@
 # Running code
 
 Keystone can run Luau that someone types in the game: on the server, or on players' devices. It is made for trying
-things and fixing a live server. It is **off** until you turn it on in `src/Config.luau`:
+things and fixing a live server. It is **off** until you turn it on in `src/Config.luau`. In the game the creator can only
+turn it off:
 
 ```lua
 Config.CodeExecution = {

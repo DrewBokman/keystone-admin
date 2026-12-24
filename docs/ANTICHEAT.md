@@ -287,8 +287,18 @@ yellow: that nobody is found then doesn't mean that nobody cheats.
 ## Every check
 
 `;acstatus` lists them with their mode, and `;acmode <check> <mode>` changes it in this place. In `Config.AntiCheat.Checks`
-you set it for the whole experience. The modes are `off`, `watch` (only look), `notice` (staff are told), `correct` (put
-back or undone as well) and `kick` (may be one of the reasons for a kick).
+you set it for the whole experience, and the creator can do that in the game too. The modes are:
+
+| Mode | In the settings | What a check does |
+| --- | --- | --- |
+| `off` | Off | Looks at nothing |
+| `watch` | Only watch | Notes what it sees |
+| `notice` | Tell staff | Gives points as well, and staff are told when there are enough |
+| `correct` | Undo it | Undoes it as well, for example by putting somebody back |
+| `kick` | Kick | Its points count for a kick as well |
+
+A kick by points, and so a ban, takes signs of two kinds. Until checks of two kinds are set to `kick`, `KickAt` and `Ban` do
+nothing, and the settings say so. `Decoy` and `KickForMovement` don't need that.
 
 Staff read a name in plain words instead, such as "Too fast" for `Speed`. The first number in the panel is always what was
 measured, and the second what is possible or, for `Reach` and `Rate`, allowed.

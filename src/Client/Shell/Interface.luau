@@ -37,8 +37,8 @@ local State = require(Client.Core.State)
 local Theme = require(Client.Theme)
 local Toasts = require(script.Parent.Toasts)
 local ToastStore = require(Client.Stores.Toasts)
-local Types = require(Client.Parent.Shared.Types)
 local Windows = require(Client.Stores.Windows)
+local Types = require(Client.Parent.Shared.Types)
 
 --- The windows in Client/Apps. They follow Stores/Windows.luau.
 export type App = (scope: Scope.Scope, options: { Layer: ScreenGui }) -> any
@@ -93,11 +93,27 @@ local function isForUs(input: InputObject, processed: boolean): boolean
 	return false
 end
 
-local function bindKeys(settings: Types.InterfaceSettings)
-	local barKey = readKey(settings.CommandBarKey, "CommandBarKey")
-	local panelKey = readKey(settings.PanelKey, "PanelKey")
+--- Listens for the keys that the catalog names, which can change while somebody plays.
+local function bindKeys()
+	local barKey: Enum.KeyCode? = nil
+	local panelKey: Enum.KeyCode? = nil
+	local barName: string? = nil
+	local panelName: string? = nil
+	always:Add(Session.Catalog:observe(function(catalog)
+		local settings = catalog.Interface
+		if settings.CommandBarKey ~= barName then
+			barName = settings.CommandBarKey
+			barKey = readKey(settings.CommandBarKey, "CommandBarKey")
+		end
+		if settings.PanelKey ~= panelName then
+			panelName = settings.PanelKey
+			panelKey = readKey(settings.PanelKey, "PanelKey")
+		end
+	end))
 	always:Connect(UserInputService.InputBegan, function(input: InputObject, processed: boolean)
-		if input.UserInputType ~= Enum.UserInputType.Keyboard or Questions.Current:get() then
+		if input.UserInputType ~= Enum.UserInputType.Keyboard then
+			return
+		elseif Questions.Current:get() or Windows.Capturing:get() then
 			return
 		end
 		if input.KeyCode == barKey and isForUs(input, processed) then
@@ -180,7 +196,7 @@ function Interface.Start(apps: Apps)
 	end)
 	Net.On("open", Windows.OpenPanel)
 
-	bindKeys(Session.Catalog:get().Interface)
+	bindKeys()
 end
 
 return Interface

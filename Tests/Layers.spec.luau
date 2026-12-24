@@ -30,8 +30,9 @@ local LOOKS = {
 	{ "rbxassetid://", "an uploaded image" },
 }
 
--- Not part of the interface: these light the world, or draw something in it
+-- Not part of the interface: these light the world, or draw something in it. A field for colours has all of them
 local EXEMPT = {
+	["Components/ColorField"] = true,
 	["Effects/Disco"] = true,
 	["Effects/Fireworks/Look"] = true,
 	["Effects/Fullbright"] = true,

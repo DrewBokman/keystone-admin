@@ -25,7 +25,12 @@ Sounds.Levels = { "off", "quiet", "full" }
 local SHARES: { [string]: number } = { off = 0, quiet = 0.4, full = 1 }
 local DEFAULT = "full"
 
-Sounds.Choice = Choice.New("sounds", Sounds.Levels)
+--- Whether there are any sounds.
+function Sounds.IsOn(): boolean
+	return Settings.Sounds.Enabled and Settings.Sounds.Volume > 0
+end
+
+Sounds.Choice = Choice.New("sounds", Sounds.Levels, Sounds.IsOn)
 
 --- What is about to be sent, by the name of the sound.
 local queued: { [string]: { Places: { Vector3 | Player }, Ends: { Player } } } = {}
@@ -57,7 +62,7 @@ end
 
 --- Plays a sound at a place, for everyone near it.
 function Sounds.At(name: string, position: Vector3)
-	if Settings.Sounds.Enabled then
+	if Sounds.IsOn() then
 		table.insert(queue(name).Places, position)
 	end
 end
@@ -65,7 +70,7 @@ end
 --- Plays a sound on a player's character, for everyone near it. Not for invisible ones, because it would show
 --- where they are.
 function Sounds.On(name: string, player: Player)
-	if Settings.Sounds.Enabled and player.Parent == Players and not Effects.Has(player, "Invisible") then
+	if Sounds.IsOn() and player.Parent == Players and not Effects.Has(player, "Invisible") then
 		table.insert(queue(name).Places, player)
 		local own = sent[player] or {}
 		own[name] = true
@@ -93,23 +98,26 @@ end
 function Sounds.Describe(player: Player): Types.SoundSettings
 	local settings = Settings.Sounds
 	local chosen = Sounds.Choice.Get(player) or DEFAULT
+	local replace: { [string]: number } = table.clone(settings.Replace)
+	if Settings.NukeSiren ~= SoundList.ByName.NukeSiren.Files[1].Id then
+		replace.NukeSiren = Settings.NukeSiren
+	end
 	-- Somebody who turned them off shouldn't hear any until that has loaded.
-	local isOn = settings.Enabled and not Sounds.Choice.IsLoading(player)
+	local isOn = Sounds.IsOn() and not Sounds.Choice.IsLoading(player)
 	return {
 		Volume = if isOn then settings.Volume / 100 * SHARES[chosen] else 0,
 		Level = chosen,
-		Replace = settings.Replace,
+		Replace = replace,
 	}
 end
 
 --- Loads what everyone who joins has chosen. Without sounds there is nothing to choose.
 function Sounds.Start()
-	if Settings.Sounds.Enabled then
-		Sounds.Choice.Start()
-		Players.PlayerRemoving:Connect(function(player)
-			sent[player] = nil
-		end)
-	end
+	Sounds.Choice.Start()
+	Settings.Follow({ "Sounds" }, Sounds.Choice.LoadAll)
+	Players.PlayerRemoving:Connect(function(player)
+		sent[player] = nil
+	end)
 end
 
 return Sounds

@@ -9,8 +9,10 @@
 local Permissions = require(script.Parent.Permissions)
 
 export type Query = {
-	--- Permission needed to read it.
-	Permission: string,
+	--- Permission needed to read it. A function when settings can change that. It returns nil when nobody may.
+	Permission: string | () -> string?,
+	--- For data that only exists while something is on.
+	IsOn: (() -> boolean)?,
 	--- Gets the player and an untrusted table of parameters. Returns plain data. May yield.
 	Read: (player: Player, params: { [any]: any }) -> any,
 }
@@ -18,6 +20,15 @@ export type Query = {
 local Queries = {}
 
 local queries: { [string]: Query } = {}
+
+--- The permission that a query needs now, or nil when nobody may read it.
+local function getPermission(query: Query): string?
+	if query.IsOn and not query.IsOn() then
+		return nil
+	end
+	local permission = query.Permission
+	return if type(permission) == "function" then permission() else permission
+end
 
 function Queries.Define(name: string, query: Query)
 	assert(not queries[name], `Query "{name}" already exists`)
@@ -27,7 +38,8 @@ end
 --- Runs a query for a player. Returns false and a reason if they may not or it failed.
 function Queries.Run(player: Player, name: string, params: { [any]: any }): (boolean, any)
 	local query = queries[name]
-	if not query or not Permissions.Has(player, query.Permission) then
+	local permission = if query then getPermission(query) else nil
+	if not permission or not Permissions.Has(player, permission) then
 		return false, "You don't have access to this."
 	end
 	local ok, result = pcall(query.Read, player, params)
@@ -42,7 +54,8 @@ end
 function Queries.GetAvailable(role: Permissions.Role): { [string]: boolean }
 	local available = {}
 	for name, query in queries do
-		if Permissions.RoleHas(role, query.Permission) then
+		local permission = getPermission(query)
+		if permission and Permissions.RoleHas(role, permission) then
 			available[name] = true
 		end
 	end

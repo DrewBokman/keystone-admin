@@ -20,6 +20,9 @@
 
 	Run receives parsed, validated arguments. It returns the message to show on success, and
 	calls context:Fail("reason") when it can't do what was asked.
+
+	Settings can turn a command off, or change its permission and cooldown, while the server runs. One that is off is
+	as unknown as one that doesn't exist.
 ]]
 
 local Keystone = script.Parent.Parent
@@ -65,6 +68,8 @@ export type Definition = {
 	AsksForGroups: boolean?,
 	--- Runs code that isn't typed after it, so it is logged like one that takes code.
 	RunsCode: boolean?,
+	--- For commands that only exist while something else is on. Registry.Update makes it look again.
+	IsOn: (() -> boolean)?,
 	Run: (context: Context, ...any) -> string?,
 }
 
@@ -80,17 +85,23 @@ export type Command = {
 	AsksForGroups: boolean,
 	--- Takes code or runs some, so it is logged before it starts.
 	HasCode: boolean,
+	--- Whether it exists now.
+	IsOn: boolean,
+	Definition: Definition,
 	Run: (context: Context, ...any) -> string?,
 }
 
 local Registry = {}
 
---- Fires when commands are added after startup.
+--- Fires when commands were added, turned on or off, or changed.
 Registry.Changed = Signal.new() :: Signal.Signal<>
 
-local commands: { [string]: Command } = {}
+--- Every command that was registered, in that order. Some may be off.
+local registered: { Command } = {}
+--- Those that are on, by name and alias.
 local lookup: { [string]: Command } = {}
---- Every command sorted by name, and those of each role by its ID. Made when asked for, until a command is added.
+--- Every command that is on, sorted by name, and those of each role by its ID. Made when asked for, until something
+--- changes.
 local sorted: { Command }? = nil
 local availableByRole: { [string]: { Command } } = {}
 
@@ -110,15 +121,38 @@ local function checkArgs(name: string, args: { Types.ArgSpec })
 	end
 end
 
---- Adds a command. Errors on mistakes in the definition, so they surface at startup.
+--- What a command needs without any settings.
+function Registry.GetOwnPermission(command: Command): string
+	local definition = command.Definition
+	return string.lower(definition.Permission or `{definition.Category}.{command.Name}`)
+end
+
+--- Goes by the settings for a command.
+local function configure(command: Command)
+	local override = Settings.Commands[command.Name]
+	local definition = command.Definition
+	command.Permission = if override and override.Permission
+		then override.Permission
+		else Registry.GetOwnPermission(command)
+	command.Cooldown = if override and override.Cooldown then override.Cooldown else definition.Cooldown or 0
+	command.IsOn = not (override and override.Disabled) and (definition.IsOn == nil or definition.IsOn())
+end
+
+--- Names of a command, its own first.
+local function getNames(command: Command): { string }
+	return { command.Name, table.unpack(command.Aliases) }
+end
+
+local function forgetLists()
+	sorted = nil
+	table.clear(availableByRole)
+end
+
+--- Adds a command. Errors on mistakes in the definition, so they surface at startup. The name of one that is off can be
+--- used again, by another script for example.
 function Registry.Register(definition: Definition)
 	local name = string.lower(definition.Name)
 	assert(string.match(name, "^[%w_]+$"), `"{definition.Name}" is not a usable command name`)
-
-	local override = Settings.Commands[name]
-	if override and override.Disabled then
-		return
-	end
 
 	local args = definition.Args or {}
 	checkArgs(name, args)
@@ -129,29 +163,72 @@ function Registry.Register(definition: Definition)
 		Category = definition.Category,
 		Description = definition.Description,
 		Args = args,
-		Permission = if override and override.Permission
-			then override.Permission
-			else string.lower(definition.Permission or `{definition.Category}.{name}`),
-		Cooldown = if override and override.Cooldown then override.Cooldown else definition.Cooldown or 0,
+		Permission = "",
+		Cooldown = 0,
 		Dangerous = definition.Dangerous == true,
 		AsksForGroups = definition.AsksForGroups == true,
 		HasCode = definition.RunsCode == true or (args[#args] ~= nil and args[#args].Type == "code"),
+		IsOn = true,
+		Definition = definition,
 		Run = definition.Run,
 	}
-
-	assert(not lookup[name], `The command name "{name}" is already used`)
-	lookup[name] = command
-	commands[name] = command
-	sorted = nil
-	table.clear(availableByRole)
 	for _, alias in definition.Aliases or {} do
-		local lowered = string.lower(alias)
-		assert(not lookup[lowered], `{name}: the alias "{lowered}" is already used`)
-		lookup[lowered] = command
-		table.insert(command.Aliases, lowered)
+		table.insert(command.Aliases, string.lower(alias))
 	end
+	configure(command)
 
+	if command.IsOn then
+		assert(not lookup[name], `The command name "{name}" is already used`)
+		for _, alias in command.Aliases do
+			assert(not lookup[alias], `{name}: the alias "{alias}" is already used`)
+		end
+		for _, own in getNames(command) do
+			lookup[own] = command
+		end
+	end
+	table.insert(registered, command)
+	forgetLists()
 	Registry.Changed:Fire()
+end
+
+--- Goes by the settings of now, and looks which commands are on.
+function Registry.Update()
+	table.clear(lookup)
+	-- Those that are on keep their names, if another one was given the same while this one was off.
+	local order: { Command } = {}
+	for _, isFirst in { true, false } do
+		for _, command in registered do
+			if command.IsOn == isFirst then
+				table.insert(order, command)
+			end
+		end
+	end
+	for _, command in order do
+		configure(command)
+		local taken: string? = nil
+		for _, name in getNames(command) do
+			taken = taken or (if lookup[name] then name else nil)
+		end
+		if not command.IsOn then
+			continue
+		elseif taken then
+			command.IsOn = false
+			warn(
+				`[Keystone] The command {command.Name} stays off, because another one uses the name "{taken}".`
+			)
+			continue
+		end
+		for _, name in getNames(command) do
+			lookup[name] = command
+		end
+	end
+	forgetLists()
+	Registry.Changed:Fire()
+end
+
+--- Every command there is, also those that are off, in no order.
+function Registry.GetRegistered(): { Command }
+	return registered
 end
 
 --- Finds a command by name or alias.
@@ -165,14 +242,16 @@ function Registry.FindArgs(name: string): { Types.ArgSpec }?
 	return if command then command.Args else nil
 end
 
---- Every command, sorted by name. The list is shared, so don't change it.
+--- Every command that is on, sorted by name. The list is shared, so don't change it.
 function Registry.GetAll(): { Command }
 	if sorted then
 		return sorted
 	end
 	local all: { Command } = {}
-	for _, command in commands do
-		table.insert(all, command)
+	for _, command in registered do
+		if command.IsOn then
+			table.insert(all, command)
+		end
 	end
 	table.sort(all, function(a: Command, b: Command)
 		return a.Name < b.Name
@@ -209,5 +288,8 @@ function Registry.Describe(command: Command): Types.CatalogCommand
 		AsksForGroups = command.AsksForGroups,
 	}
 end
+
+Settings.Follow({ "Commands" }, Registry.Update)
+Settings.Follow({ "Roles" }, forgetLists)
 
 return Registry

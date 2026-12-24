@@ -62,6 +62,10 @@ function Pages.Allowed(catalog: Types.Catalog): { Page }
 	local pages = {}
 	for _, page in Pages.All do
 		if Pages.IsAllowed(page.Id, catalog) then
+			if page.Id == "settings" and catalog.CanConfigure then
+				page = table.clone(page)
+				page.About = "How Keystone looks for you, and how it works for everyone"
+			end
 			table.insert(pages, page)
 		end
 	end

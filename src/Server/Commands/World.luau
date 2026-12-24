@@ -185,7 +185,7 @@ return {
 	{
 		Name = "ambient",
 		Category = "World",
-		Description = "Sets the colour of light in shade and indoors.",
+		Description = "Sets the color of light in shade and indoors.",
 		Args = {
 			{ Name = "color", Type = "color" },
 		},

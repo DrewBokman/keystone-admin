@@ -252,7 +252,7 @@ test("the latest colour wins, and the one before it shows again", function()
 	local surface = dressUp(world, bob)
 	local torso = bob.Character.UpperTorso
 	local original = torso.Color
-	succeed(world, owner, "color bob #ff0000", "Coloured Bob.")
+	succeed(world, owner, "color bob #ff0000", "Colored Bob.")
 	expect(torso.Color, Color3.fromRGB(255, 0, 0), "the colour")
 	expect(bob.Character.Hair.Handle.Color, Color3.fromRGB(255, 0, 0), "the colour of the hair")
 	expect(torso.TextureID, "", "the texture")

@@ -323,8 +323,10 @@ test("other scripts of the game can share the minute", function()
 end)
 
 test("no command filters text on its own way to others", function()
-	-- Reasons and the log are the only ones that may do without the minute.
+	-- Reasons, the log and what the creator types as a setting are the only ones that may do without the minute.
+	-- SettingsAbuse.spec makes sure that everyone else who may change settings needs it.
 	local allowed = {
+		["src/Server/Configure/init.luau"] = true,
 		["src/Server/Filter.luau"] = true,
 		["src/Server/Commands/Logs.luau"] = true,
 		["src/Server/Commands/Moderation.luau"] = true,

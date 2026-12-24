@@ -21,6 +21,7 @@ local Device = require(Client.Core.Device)
 local EmptyState = require(Client.Components.EmptyState)
 local Fade = require(Client.Components.Fade)
 local Floating = require(Client.Shell.Floating)
+local GameSettings = require(script.GameSettings)
 local Header = require(script.Header)
 local IconButton = require(Client.Components.IconButton)
 local Logs = require(script.Logs)
@@ -35,8 +36,8 @@ local Players = require(script.Players)
 local Questions = require(Client.Stores.Questions)
 local Roles = require(script.Roles)
 local Scope = require(Client.Core.Scope)
+local Selection = require(Client.Shell.Selection)
 local Session = require(Client.Stores.Session)
-local Settings = require(script.Settings)
 local Swap = require(Client.Components.Swap)
 local State = require(Client.Core.State)
 local Theme = require(Client.Theme)
@@ -55,7 +56,7 @@ local BUILDERS: { [string]: Builder } = {
 	bans = Bans,
 	logs = Logs,
 	roles = Roles,
-	settings = Settings,
+	settings = GameSettings,
 	more = More,
 }
 
@@ -81,7 +82,8 @@ local TICK = 20
 --- Leaving a text field and closing the window with the same press of Escape would be too much.
 local ESCAPE_PAUSE = 0.1
 
---- Escape closes the window unless it was meant for something else, and Ctrl+F goes to the search.
+--- Escape closes the window unless it was meant for something else or the page has a step to go back, and Ctrl+F goes
+--- to the search.
 local function bindKeys(scope: Scope.Scope, context: Context.Context)
 	-- The field may have lost the focus already when the key press is heard of, or not yet.
 	local isTyping = UserInputService:GetFocusedTextBox() ~= nil
@@ -94,12 +96,22 @@ local function bindKeys(scope: Scope.Scope, context: Context.Context)
 		leftField = os.clock()
 	end)
 	scope:Connect(UserInputService.InputBegan, function(input: InputObject)
-		if not context.Open:get() or Questions.Current:get() or Windows.BarOpen:get() then
+		if
+			not context.Open:get()
+			or Questions.Current:get()
+			or Windows.BarOpen:get()
+			or Windows.Capturing:get()
+		then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Escape then
 			local wasTyping = isTyping or os.clock() - leftField < ESCAPE_PAUSE
-			if not wasTyping and not Windows.Listing:get() then
+			local escape = context.Escape:get()
+			if wasTyping or Windows.Listing:get() then
+				return
+			elseif escape then
+				escape()
+			else
 				Windows.ClosePanel()
 			end
 		elseif input.KeyCode == Enum.KeyCode.F then
@@ -318,9 +330,10 @@ return Theme.component("Panel", function(scope: Scope.Scope, options: Options)
 			local navigation = window.Body:FindFirstChild("Navigation")
 			return if navigation then navigation:FindFirstChild(Panel.Page:get(), true) :: GuiObject? else nil
 		end,
-		-- With one column, B on a gamepad goes from the details back to the list first.
+		-- B on a gamepad goes one step back first: from the details to the list when only one of them is in view, and
+		-- from pages that lie below another one.
 		OnDismiss = function()
-			local back = context.Back:get()
+			local back = context.Back:get() or context.Escape:get()
 			if back and Device.Input:get() == "gamepad" then
 				back()
 			else
@@ -328,6 +341,7 @@ return Theme.component("Panel", function(scope: Scope.Scope, options: Options)
 			end
 		end,
 	})
+	Selection.Keep(scope, window.Root, open)
 	context = {
 		Narrow = State.value(false),
 		Top = State.computed(
@@ -353,6 +367,7 @@ return Theme.component("Panel", function(scope: Scope.Scope, options: Options)
 		Now = State.value(Words.now()),
 		Search = State.value(nil :: TextBox?),
 		Back = State.value(nil :: (() -> ())?),
+		Escape = State.value(nil :: (() -> ())?),
 		DragFrom = window.DragFrom,
 		Layer = options.Layer,
 	}
@@ -375,6 +390,8 @@ return Theme.component("Panel", function(scope: Scope.Scope, options: Options)
 	scope:Add(open:observe(function(isOpen)
 		clock:Clear()
 		if not isOpen then
+			-- A field that waits for a key isn't there any more.
+			Windows.Capturing:set(false)
 			return
 		end
 		tick()

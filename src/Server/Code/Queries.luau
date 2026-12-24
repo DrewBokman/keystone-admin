@@ -2,6 +2,7 @@
 --- What the page about code shows.
 
 local Keystone = script.Parent.Parent.Parent
+local Code = require(Keystone.Server.Code)
 local CodeLimits = require(Keystone.Shared.CodeLimits)
 local Cut = require(Keystone.Shared.Cut)
 local Filter = require(Keystone.Server.Filter)
@@ -65,6 +66,7 @@ end
 ]]
 Queries.Define("code", {
 	Permission = Rights.SEE,
+	IsOn = Code.IsOn,
 	Read = function(player)
 		local runs, hidden = Runs.GetFor(player)
 		local list = {}
@@ -89,6 +91,7 @@ Queries.Define("code", {
 --- gone.
 Queries.Define("coderun", {
 	Permission = Rights.SEE,
+	IsOn = Code.IsOn,
 	Read = function(player, params)
 		local run = if type(params.Id) == "number" then Runs.Find(params.Id) else nil
 		if not run or not Runs.MaySee(player, run) then
@@ -110,6 +113,7 @@ Queries.Define("coderun", {
 ]]
 Queries.Define("codescripts", {
 	Permission = Rights.SEE,
+	IsOn = Code.IsOn,
 	Read = function(player)
 		local all = Scripts.GetAll(player)
 		local ids: { number } = {}
@@ -146,6 +150,7 @@ Queries.Define("codescripts", {
 --- Revision, or nothing in it when it doesn't exist.
 Queries.Define("codescript", {
 	Permission = Rights.SEE,
+	IsOn = Code.IsOn,
 	Read = function(player, params)
 		if type(params.Name) ~= "string" or #params.Name > CodeLimits.MAX_NAME then
 			return {}
@@ -163,6 +168,7 @@ Queries.Define("codescript", {
 --- Throttled when it was asked too soon after the last time, or nothing when it is fine.
 Queries.Define("codecheck", {
 	Permission = Rights.SEE,
+	IsOn = Code.IsOn,
 	Read = function(player, params)
 		if type(params.Source) ~= "string" or not Rights.MayRunAny(player) then
 			return {}

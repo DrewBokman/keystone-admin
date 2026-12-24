@@ -17,6 +17,7 @@ local Players = game:GetService("Players")
 
 local Calibration = require(script.Parent.Calibration)
 local Checks = require(script.Parent.Checks)
+local Kinds = require(script.Parent.Kinds)
 local Permissions = require(script.Parent.Parent.Permissions)
 local Settings = require(script.Parent.Parent.Settings)
 local Signal = require(script.Parent.Parent.Parent.Shared.Signal)
@@ -91,17 +92,7 @@ Score.Noted = Signal.new() :: Signal.Signal<Types.Incident, number>
 Score.Undone = Signal.new() :: Signal.Signal<Player, Outcome, number>
 
 --- The most points of each family, and the seconds in which they halve.
-Score.Families = {
-	Movement = { Cap = 60, HalfLife = 180 },
-	Hits = { Cap = 40, HalfLife = 600 },
-	Tools = { Cap = 15, HalfLife = 300 },
-	Traffic = { Cap = 45, HalfLife = 300 },
-	Decoys = { Cap = 60, HalfLife = 1800 },
-	Developer = { Cap = 60, HalfLife = 600 },
-	Liveness = { Cap = 30, HalfLife = 600 },
-	Client = { Cap = 20, HalfLife = 300 },
-	Console = { Cap = 8, HalfLife = 180 },
-} :: { [Family]: { Cap: number, HalfLife: number } }
+Score.Families = Kinds.All
 
 --- Seconds between two numbers of a record's History, and how many there are.
 Score.HISTORY_STEP = 20
@@ -428,12 +419,7 @@ function Score.CountRecent(record: Record, seconds: number, check: CheckId?): nu
 	return count
 end
 
---- Takes a player's points away. What was found stays, as cleared, so that others can still see what it was about.
-function Score.Clear(player: Player, by: string)
-	local record = records[player.UserId]
-	if not record then
-		return
-	end
+local function clear(record: Record, by: string)
 	record.Tallies, record.Repeats, record.Stamps = {}, {}, {}
 	record.Recent, record.History = {}, {}
 	record.Back, record.Held = 0, 0
@@ -442,6 +428,21 @@ function Score.Clear(player: Player, by: string)
 	end
 	record.Cleared = { By = by, At = os.time() }
 	record.Revision += 1
+end
+
+--- Takes a player's points away. What was found stays, as cleared, so that others can still see what it was about.
+function Score.Clear(player: Player, by: string)
+	local record = records[player.UserId]
+	if record then
+		clear(record, by)
+	end
+end
+
+--- The same for everyone, also those who left.
+function Score.ClearAll(by: string)
+	for _, record in records do
+		clear(record, by)
+	end
 end
 
 --- A player's points without those of one check, for who may teach.

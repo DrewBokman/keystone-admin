@@ -12,6 +12,7 @@
 ]]
 
 local Server = script.Parent.Parent
+local Code = require(Server.Code)
 local Permissions = require(Server.Permissions)
 local Settings = require(Server.Settings)
 
@@ -27,6 +28,9 @@ Rights.SEE = "developer.code"
 --- Config.Commands can change those, and this can't be loosened by accident.
 function Rights.MayRun(player: Player, where: Where): boolean
 	local settings = Settings.CodeExecution
+	if not Code.IsOn() then
+		return false
+	end
 	if where == "server" then
 		return settings.Server and Permissions.Has(player, Rights.RUN)
 	end

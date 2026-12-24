@@ -38,11 +38,13 @@ export type Name =
 	| "Panel"
 	| "Gear"
 	| "Plus"
+	| "Minus"
 	| "More"
 	| "Code"
 	| "Play"
 	| "Stop"
 	| "Shield"
+	| "Lock"
 
 export type Options = {
 	Name: Name,
@@ -259,6 +261,13 @@ local DRAW: { [string]: (pen: Pen) -> () } = {
 	Plus = function(pen)
 		pen.Fill(2.5, 7.25, 11, 1.5)
 		pen.Fill(7.25, 2.5, 1.5, 11, 0.75)
+	end,
+	Lock = function(pen)
+		pen.Outline(4.75, 1.75, 6.5, 9, 3.25)
+		pen.Fill(3, 7, 10, 7, 1.75)
+	end,
+	Minus = function(pen)
+		pen.Fill(2.5, 7.25, 11, 1.5)
 	end,
 	Code = function(pen)
 		pen.Line(5, 4, 1.5, 8)

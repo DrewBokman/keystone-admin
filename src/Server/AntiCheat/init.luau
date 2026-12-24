@@ -13,16 +13,21 @@
 	What the rest of the server needs from here, to announce what it does to players, is in Movement/Allowances.
 ]]
 
+local Players = game:GetService("Players")
+
 local Settings = require(script.Parent.Settings)
 
 local AntiCheat = {}
 
---- Starts every part, unless Config.AntiCheat turns it all off. Called once, after Network.Start.
-function AntiCheat.Start()
-	if not Settings.AntiCheat.Enabled then
+local hasStarted = false
+
+--- Starts every part. In this order, since those that find something need the score, and the score needs to know what
+--- may act.
+local function start()
+	if hasStarted then
 		return
 	end
-	-- In this order, since those that find something need the score, and the score needs to know what may act.
+	hasStarted = true
 	for _, module in
 		{
 			script.Calibration,
@@ -43,6 +48,31 @@ function AntiCheat.Start()
 			warn(`[Keystone] The anti-cheat's {module.Name} could not start: {problem}`)
 		end
 	end
+end
+
+--- Clears what was found and lets go of everyone. The parts go on looking, so that they know where everyone is once it
+--- is turned on again, but Score and Calibration don't let anything count meanwhile.
+local function stop()
+	if not hasStarted then
+		return
+	end
+	(require :: any)(script.Score).ClearAll("turning the anti-cheat off")
+	for _, player in Players:GetPlayers() do
+		(require :: any)(script.Movement).Release(player)
+	end
+end
+
+--- Starts it, unless the settings turn it off, and follows them from then on. Called once, after Network.Start.
+function AntiCheat.Start()
+	local function follow()
+		if Settings.AntiCheat.Enabled then
+			start()
+		else
+			stop()
+		end
+	end
+	follow()
+	Settings.Follow({ "AntiCheat.Enabled" }, follow)
 end
 
 return AntiCheat

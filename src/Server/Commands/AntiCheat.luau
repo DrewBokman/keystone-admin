@@ -80,7 +80,7 @@ Queries.Define("acperson", {
 
 local function needsAntiCheat(context: Context)
 	if not Settings.AntiCheat.Enabled then
-		context:Fail("The anti-cheat is turned off in Config.luau.")
+		context:Fail("The anti-cheat is turned off in the settings of this game.")
 	end
 end
 

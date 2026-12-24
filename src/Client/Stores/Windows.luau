@@ -29,6 +29,8 @@ Windows.PanelFrom = State.value(nil :: Vector2?)
 Windows.PanelTabs = State.value(0)
 --- Pixels right above those that are taken by buttons which stay there, or 0. The page with them sets it.
 Windows.PanelButtons = State.value(0)
+--- Whether a field waits for a key to be pressed, which then does nothing else. The field sets it.
+Windows.Capturing = State.value(false)
 --- Pixels between the panel and the bottom of the screen or an on-screen keyboard. The panel sets it.
 Windows.PanelBelow = State.value(0)
 

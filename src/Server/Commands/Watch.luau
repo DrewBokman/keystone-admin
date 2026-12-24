@@ -13,7 +13,6 @@ local Permissions = require(Server.Permissions)
 local Queries = require(Server.Queries)
 local Readings = require(Server.Services.Readings)
 local Registry = require(Server.Registry)
-local Settings = require(Server.Settings)
 local Visibility = require(Server.Services.Visibility)
 local Watching = require(Server.Services.Watching)
 
@@ -182,8 +181,6 @@ local function read(inspection: Inspection): { [string]: any }
 	return reading
 end
 
-local inspectSettings = Settings.Commands.inspect
-
 --[[
 	Query "inspect"
 
@@ -201,9 +198,10 @@ local inspectSettings = Settings.Commands.inspect
 			Tool       name of what they hold, or missing
 ]]
 Queries.Define("inspect", {
-	Permission = if inspectSettings and inspectSettings.Permission
-		then inspectSettings.Permission
-		else "camera.inspect",
+	Permission = function()
+		local command = Registry.Find("inspect")
+		return if command then command.Permission else nil
+	end,
 	Read = function(viewer)
 		local inspection = inspections[viewer]
 		if not inspection then

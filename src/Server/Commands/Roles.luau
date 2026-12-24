@@ -48,7 +48,7 @@ end
 			CanAssign    whether this player may give the role to someone
 			Here         people in this server who have it: { UserId, Name, DisplayName }
 			Assignments  saved with ;setrole or ;temprole, newest first. Members set in
-			             Config.luau are not listed. Each has:
+			             Config.luau or the Settings page are not listed. Each has:
 				UserId   who has it
 				Name     their username when it was given
 				By       user ID of who gave it
@@ -176,7 +176,7 @@ local function remove(context: Context, user: User): string
 			context:Fail(`{user.Name} has no role to remove.`)
 		end
 		context:Fail(
-			`{user.Name} is {current.Name} because of the settings in Config.luau, such as a user list, `
+			`{user.Name} is {current.Name} because of the settings in {Permissions.GetSource(current)}, such as a user list, `
 				.. "a group or a game pass. It can only be removed there."
 		)
 	end
@@ -189,7 +189,9 @@ local function remove(context: Context, user: User): string
 	local left = Permissions.ResolveUser(user.UserId)
 	notify(user, `Your role is now {left.Name}.`)
 	if left ~= Permissions.GetDefaultRole() then
-		return `Removed the saved role of {user.Name}. They are still {left.Name} because of Config.luau.`
+		return `Removed the saved role of {user.Name}. They are still {left.Name} because of {Permissions.GetSource(
+			left
+		)}.`
 	end
 	return `{user.Name} no longer has a role.`
 end
@@ -201,7 +203,7 @@ local function assign(context: Context, user: User, role: Role, seconds: number?
 	local fromConfig = current.Level > 0 and (not previous or previous.Role ~= current.Id)
 	if fromConfig and current.Level >= role.Level and user.UserId ~= context.Executor.UserId then
 		context:Fail(
-			`{user.Name} is already {current.Name} because of the settings in Config.luau, `
+			`{user.Name} is already {current.Name} because of the settings in {Permissions.GetSource(current)}, `
 				.. `so making them {role.Name} would change nothing.`
 		)
 	end

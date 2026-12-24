@@ -719,7 +719,7 @@ test("Config turns sounds off or down for everyone, and can replace and leave ou
 	table.sort(lines)
 	expect(#lines, 2, "the number of warnings")
 	assert(string.find(lines[1], "Config.Sounds.Replace.Nothing: there is no such sound", 1, true), lines[1])
-	assert(string.find(lines[2], "Config.Sounds.Replace.Poll: needs the ID", 1, true), lines[2])
+	assert(string.find(lines[2], "Config.Sounds.Replace.Poll: needs an ID", 1, true), lines[2])
 	near(here.world.game.SoundService.KeystoneSounds.Volume, 0.5, 1e-6, "the volume")
 	run(here, here.owner, "announce Hello && explode bob")
 	here.world:run(0.3)

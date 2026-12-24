@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Which theme each player sees: their own choice if they made one, or the one in Config.luau.
+	Which theme each player sees: their own choice if they made one and may, or the one from the settings.
 
 	Knows themes by their file names only. What is in them is for clients to check. Defines the
 	"theme" argument type.
@@ -11,7 +11,12 @@ local Choice = require(script.Parent.Choice)
 local Settings = require(script.Parent.Parent.Settings)
 
 local names = Settings.Interface.Themes
-local choice = Choice.New("theme", names)
+
+local function isAllowed(): boolean
+	return Settings.Interface.AllowThemeChoice
+end
+
+local choice = Choice.New("theme", names, isAllowed)
 
 local Themes = {}
 
@@ -22,14 +27,14 @@ Themes.Set, Themes.Erase = choice.Set, choice.Erase
 
 --- File name of the theme a player sees.
 function Themes.Get(player: Player): string
-	return choice.Get(player) or Settings.Interface.Theme
+	local own = if isAllowed() then choice.Get(player) else nil
+	return own or Settings.Interface.Theme
 end
 
---- Loads the choice of everyone who joins. Without a choice there is nothing to load.
+--- Loads the choice of everyone who joins, while people may have one.
 function Themes.Start()
-	if Settings.Interface.AllowThemeChoice then
-		choice.Start()
-	end
+	choice.Start()
+	Settings.Follow({ "Interface.AllowThemeChoice" }, choice.LoadAll)
 end
 
 Arguments.Define("theme", {

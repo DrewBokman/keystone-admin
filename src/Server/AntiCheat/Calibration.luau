@@ -22,6 +22,7 @@ local Bus = require(Server.Bus)
 local Checks = require(script.Parent.Checks)
 local Learning = require(script.Parent.Learning)
 local Marks = require(script.Parent.Marks)
+local Saved = require(Server.Saved)
 local Settings = require(Server.Settings)
 local Signal = require(Server.Parent.Shared.Signal)
 local Store = require(Server.Store)
@@ -152,7 +153,7 @@ local function learns(check: CheckId): boolean
 	return not entry.ArmedFromStart and not entry.Later and entry.MaxMode ~= "watch"
 end
 
---- The mode a check has here now: from ;acmode, else from Config, else its own, and never stricter than what it
+--- The mode a check has here now: from ;acmode, else from the settings, else its own, and never stricter than what it
 --- may have.
 function Calibration.GetMode(check: CheckId): Mode
 	return Checks.Clamp(
@@ -180,7 +181,10 @@ end
 --- Whether a check may do this much here and now: it is armed, isn't suspended, and its mode goes this far. Ask
 --- before every action, with "correct" for undoing something and "kick" for a kick.
 function Calibration.Allows(check: CheckId, mode: Mode): boolean
-	return Calibration.IsArmed(check)
+	-- Until it is known what the creator saved, which can be that this check is off, it only tells staff.
+	return Settings.AntiCheat.Enabled
+		and (Saved.IsSettled() or Checks.IsAtLeast("notice", mode))
+		and Calibration.IsArmed(check)
 		and not isSuspended(check)
 		and Checks.IsAtLeast(Calibration.GetMode(check), mode)
 end
@@ -546,6 +550,21 @@ function Calibration.SetMode(check: CheckId, mode: Mode?): boolean
 		target.Modes[check] = mode :: any
 		if not mode then
 			target.ByHand[check] = nil
+		end
+	end)
+end
+
+--- The mode that ;acmode gave a check in this place, or nil.
+function Calibration.GetOwnMode(check: CheckId): Mode?
+	return document.Modes[check]
+end
+
+--- Forgets what ;acmode set for some checks in this place, because the settings say something newer. What was learned
+--- or armed by hand stays. Yields.
+function Calibration.ForgetModes(checks: { CheckId }): boolean
+	return change(function(target)
+		for _, check in checks do
+			target.Modes[check] = nil
 		end
 	end)
 end

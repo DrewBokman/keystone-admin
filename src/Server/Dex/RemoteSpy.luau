@@ -114,10 +114,6 @@ export type RemoteSpy = typeof(setmetatable({} :: Data, RemoteSpy))
 --- function(player): boolean checked before each send.
 function RemoteSpy.new(options: Options): RemoteSpy
 	local config: Config = options.Config or {}
-	local ignored: { [string]: boolean } = {}
-	for _, name in (config.IgnoredNames or {}) :: { string } do
-		ignored[name] = true
-	end
 	local self: RemoteSpy = setmetatable(
 		{
 			_config = config,
@@ -129,7 +125,7 @@ function RemoteSpy.new(options: Options): RemoteSpy
 			_canWatch = options.CanWatch or function()
 				return true
 			end,
-			_ignored = ignored,
+			_ignored = {},
 			_watchers = {},
 			_connections = {},
 			_listeners = {},
@@ -138,7 +134,16 @@ function RemoteSpy.new(options: Options): RemoteSpy
 		} :: Data,
 		RemoteSpy
 	)
+	self:SetIgnored((config.IgnoredNames or {}) :: { string })
 	return self
+end
+
+--- Replaces the names of the remotes that are left out.
+function RemoteSpy.SetIgnored(self: RemoteSpy, names: { string })
+	table.clear(self._ignored)
+	for _, name in names do
+		self._ignored[name] = true
+	end
 end
 
 function RemoteSpy._formatOptions(self: RemoteSpy): { [string]: number? }

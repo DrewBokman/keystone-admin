@@ -10,6 +10,7 @@
 local Client = script.Parent.Parent.Parent
 local Avatar = require(Client.Components.Avatar)
 local Context = require(script.Parent.Context)
+local GameSettings = require(Client.Stores.GameSettings)
 local Icon = require(Client.Components.Icon)
 local Interaction = require(Client.Components.Interaction)
 local Label = require(Client.Components.Label)
@@ -52,6 +53,23 @@ local RAIL_ITEM = 48
 local RAIL_TOP = 4
 --- The mark behind the icon of a tab at the bottom.
 local PILL = Vector2.new(52, 28)
+
+--- Shows that settings were changed and not saved yet.
+local function unsavedDot(scope: Scope.Scope, parent: Instance, stacked: boolean)
+	New(scope, "Frame", {
+		Name = "Unsaved",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = if stacked then UDim2.new(0.5, 13, 0, 9) else UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(7, 7),
+		BackgroundColor3 = Theme.color("Accent"),
+		BackgroundTransparency = 0,
+		Visible = State.computed(scope, { GameSettings.Drafts }, function(drafts)
+			return next(drafts) ~= nil
+		end),
+		ZIndex = 3,
+		Parent = parent,
+	}, { Shape.corner(scope, "Round") })
+end
 
 local function item(
 	scope: Scope.Scope,
@@ -108,6 +126,17 @@ local function item(
 			Props = { LayoutOrder = 2 },
 		}) :: Instance,
 	})
+	local isSettings = page.Id == "settings"
+	if page.Id == Pages.More.Id then
+		-- Unless they have a tab of their own.
+		isSettings = true
+		for _, other in options.Pages do
+			isSettings = isSettings and other.Id ~= "settings"
+		end
+	end
+	if isSettings then
+		unsavedDot(scope, root, stacked)
+	end
 	return root
 end
 

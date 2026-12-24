@@ -40,3 +40,24 @@ takes care of the keys, gamepads, small screens and closing by itself.
 
 Colours, fonts, text sizes and radii come from `Theme`, never from a literal. The header of each module explains its
 options. To see the result, run `lune run Tests/Preview/capture.luau gallery`; `Tests/Preview/README.md` has the rest.
+
+## The page for settings
+
+`Apps/Panel/GameSettings` is the Settings page for whoever may set up the experience. `Apps/Panel/Settings` is what
+everybody chooses for themselves, and one of its entries. Nothing in either lists the settings of the experience: they come
+from the server with their texts, rules and groups, so a new one shows up by itself.
+
+| Module | What it is for |
+| --- | --- |
+| `Stores/GameSettings` | What was read, what isn't saved yet, the review and saving. `Values` in it says what counts and where from. |
+| `List`, `Group`, `Row` | The groups and the search, the settings of one, and the lines of one setting. |
+| `Controls` | One control for each kind of rule, from `Switch`, `Select`, `NumberField`, `ComboField`, `KeyField` and `ColorField`. |
+| `Roles`, `RoleDetails`, `CanUse`, `Commands`, `CommandDetails` | Roles with what they can use, and commands with who can use them. |
+| `Rights`, `Ticks` | Turn a tick into the shortest list of permissions that means the same. |
+| `Review`, `Bar` | What saving does, and the bar with what isn't saved yet. |
+| `History`, `Export`, `ConfigText` | What was changed, and everything as text for `Config.luau`. |
+
+With a gamepad, `Shell/Selection` selects what is nearest when what was selected goes away, and B takes the same step back
+as Escape.
+
+The page never decides what is allowed. The server reviews the changes, and again when they are saved.

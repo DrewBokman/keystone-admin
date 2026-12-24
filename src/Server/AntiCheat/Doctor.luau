@@ -113,7 +113,7 @@ function Doctor.Report(): { Finding }
 	end
 
 	if not Settings.AntiCheat.Enabled then
-		add("problem", "The anti-cheat is off: Enabled is false in Config.AntiCheat. Guard works without it.")
+		add("problem", "The settings of this game turn the anti-cheat off. Guard works without it.")
 	end
 
 	local unguarded, loose = look()

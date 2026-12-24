@@ -1,14 +1,14 @@
 --!strict
 --[[
 	Commands that run code, and the ones for saved scripts and limits. They only exist when
-	Config.CodeExecution is on. docs/CODE.md explains them.
+	Config.CodeExecution is on, and while nobody turned that off in the game. docs/CODE.md explains them.
 
 	Every button of the panel's Code page and of the editor in Dex sends one of these.
 ]]
 
 local Server = script.Parent.Parent
 local Code = require(Server.Code)
-if not Code.IsOn() then
+if not Code.IsAvailable() then
 	return {}
 end
 
@@ -424,6 +424,14 @@ local definitions: { Registry.Definition } = {
 	},
 }
 
+local function isServerOn(): boolean
+	return Code.IsOn() and Settings.CodeExecution.Server
+end
+
+local function isDevicesOn(): boolean
+	return Code.IsOn() and Settings.CodeExecution.Clients
+end
+
 local function add(definition: Registry.Definition)
 	table.insert(definitions, definition)
 end
@@ -435,6 +443,7 @@ if Settings.CodeExecution.Server then
 		Category = "Developer",
 		Permission = Rights.RUN,
 		Description = "Runs code on the server. It can do anything there.",
+		IsOn = isServerOn,
 		Args = { CODE },
 		Run = function(context: Context, source: string)
 			return start(context, { Where = "server", Players = {} }, source)
@@ -445,6 +454,7 @@ if Settings.CodeExecution.Server then
 		Category = "Developer",
 		Permission = Rights.RUN,
 		Description = "Runs code on the server with limits of its own.",
+		IsOn = isServerOn,
 		Args = { LIMITS, CODE },
 		Run = function(context: Context, limits: Limits, source: string)
 			return start(context, { Where = "server", Players = {} }, source, { Limits = limits })
@@ -466,6 +476,7 @@ if Settings.CodeExecution.Clients then
 		Permission = Rights.RUN_CLIENT,
 		AsksForGroups = true,
 		Description = "Runs code on your device, or on those of players below you.",
+		IsOn = isDevicesOn,
 		Args = { TARGETS, CODE },
 		Run = function(context: Context, players: { Player }, source: string)
 			return start(context, { Where = "client", Players = players }, source)
@@ -477,6 +488,7 @@ if Settings.CodeExecution.Clients then
 		Permission = Rights.RUN_CLIENT,
 		AsksForGroups = true,
 		Description = "Runs code on devices with limits of its own.",
+		IsOn = isDevicesOn,
 		Args = { LIMITS, { Name = "players", Type = "players" }, CODE },
 		Run = function(context: Context, limits: Limits, players: { Player }, source: string)
 			return start(context, { Where = "client", Players = players }, source, { Limits = limits })
@@ -713,6 +725,11 @@ add({
 			else `Removed them from {count} saved {if count == 1 then "script" else "scripts"}.`
 	end,
 })
+
+for _, definition in definitions do
+	definition.IsOn = definition.IsOn or Code.IsOn
+end
+Code.Changed:Connect(Registry.Update)
 
 Devices.Start()
 Runs.Watch()

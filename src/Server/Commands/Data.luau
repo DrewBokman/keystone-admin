@@ -7,6 +7,7 @@ local Moderation = require(Server.Services.Moderation)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
+local Saved = require(Server.Saved)
 local Scripts = require(Server.Code.Scripts)
 local Sounds = require(Server.Services.Sounds)
 local Themes = require(Server.Services.Themes)
@@ -55,6 +56,7 @@ return {
 				describe("Capes", CapeStyles.Choice.Erase(userId)),
 				describe("Sounds", Sounds.Choice.Erase(userId)),
 				describe("Warps", Warps.Erase()),
+				describe("Settings page", Saved.Erase(userId)),
 				describe("Saved scripts", Scripts.Forget(userId)),
 				-- What this can't do.
 				{ Label = "Punishments they gave", Detail = "Keep their ID, older ones their name" },

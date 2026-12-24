@@ -1114,7 +1114,7 @@ local ANYONE: Types.ArgSpec = { Name = "players", Type = "players", Default = "m
 
 addLasting({
 	Name = "rainbow",
-	Description = "Lets players shine in slowly changing colours.",
+	Description = "Lets players shine in slowly changing colors.",
 	Effect = "Rainbow",
 	Noun = "rainbow",
 	Reply = "Gave %s a rainbow.",
@@ -1124,16 +1124,16 @@ addRemoval("unrainbow", "Rainbow", "rainbow")
 
 addLasting({
 	Name = "color",
-	Description = "Covers players in one colour from head to toe.",
+	Description = "Covers players in one color from head to toe.",
 	Args = { { Name = "color", Type = "color" } },
 	Effect = "Color",
-	Noun = "colour",
-	Reply = "Coloured %s.",
+	Noun = "color",
+	Reply = "Colored %s.",
 	Apply = function(parts, layer, player, color)
 		paint(player, parts, layer, color)
 	end,
 })
-addRemoval("uncolor", "Color", "colour", "Gives players their own colours back after color.")
+addRemoval("uncolor", "Color", "color", "Gives players their own colors back after color.")
 
 addLasting({
 	Name = "material",
@@ -1151,7 +1151,7 @@ addRemoval("unmaterial", "Material", "material", "Undoes material.")
 
 addLasting({
 	Name = "trail",
-	Description = "Leaves a coloured trail behind players.",
+	Description = "Leaves a colored trail behind players.",
 	Args = { { Name = "color", Type = "color", Default = "cyan" } },
 	Effect = "Trail",
 	Noun = "trail",

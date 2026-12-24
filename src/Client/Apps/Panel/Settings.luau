@@ -171,8 +171,18 @@ local function setting(
 	return section
 end
 
-return function(scope: Scope, context: Context.Context, parent: Frame)
-	Header(scope, context, { Title = "Settings", Props = { Parent = parent } })
+--- It is a page of its own, or one of those in GameSettings, which has another title and a way back.
+return function(
+	scope: Scope,
+	context: Context.Context,
+	parent: Frame,
+	options: { Title: string, OnBack: () -> () }?
+)
+	Header(scope, context, {
+		Title = if options then options.Title else "Settings",
+		OnBack = if options then options.OnBack else nil,
+		Props = { Parent = parent },
+	})
 	local column = Parts.Column(scope, context, parent, 7)
 
 	local themes = Library.list()

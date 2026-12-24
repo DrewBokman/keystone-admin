@@ -1030,6 +1030,22 @@ test("keys open and close the command bar and panel, but not while typing in the
 	world:assertNoErrors()
 end)
 
+test("other keys count as soon as the settings name them", function()
+	local world, client, get = start()
+	local Session, Windows = get("Stores/Session"), get("Stores/Windows")
+	client:run(function()
+		local catalog = table.clone(Session.Catalog:get())
+		catalog.Interface = table.clone(catalog.Interface)
+		catalog.Interface.PanelKey = "F6"
+		Session.Catalog:set(catalog)
+	end)
+	client:tapKey(Enum.KeyCode.F4)
+	expect(Windows.PanelOpen:get(), false, "panel after the old key")
+	client:tapKey(Enum.KeyCode.F6)
+	expect(Windows.PanelOpen:get(), true, "panel after the new key")
+	world:assertNoErrors()
+end)
+
 test("the top bar buttons are for staff, and are large enough to touch", function()
 	local world, client, get = start({ platform = "touch", viewport = Vector2.new(390, 844) })
 	local button = find(client, "Launcher", "Commands")

@@ -179,7 +179,7 @@ also turn a command off, move it to another permission or give it a cooldown.
 
 | Command | What it does | Other names | Permission | Who |
 | --- | --- | --- | --- | --- |
-| `;ambient <color>` | Sets the colour of light in shade and indoors. |  | `world.ambient` | Admin |
+| `;ambient <color>` | Sets the color of light in shade and indoors. |  | `world.ambient` | Admin |
 | `;brightness <amount>` | Sets how strong sunlight and moonlight are. |  | `world.brightness` | Admin |
 | `;cleartools` | Removes tools and accessories that lie loose in the world. |  | `world.cleartools` | Admin |
 | `;clearweather` | Ends rain, snow and storms. |  | `world.clearweather` | Admin |
@@ -218,12 +218,12 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;cape [players] [color]` | Puts a cape on players. |  | `fun.cape` | Admin |
 | `;clearfx [players]` | Ends every fun effect on players and gives them their normal size. |  | `fun.clearfx` | Admin |
 | `;clone [players]` | Puts a dancing copy next to players. It stays for a minute, or until they respawn. |  | `fun.clone` | Admin |
-| `;color <players> <color>` | Covers players in one colour from head to toe. |  | `fun.color` | Admin |
+| `;color <players> <color>` | Covers players in one color from head to toe. |  | `fun.color` | Admin |
 | `;confetti [players]` | Throws confetti over players. |  | `fun.confetti` | Admin |
 | `;conga <leader> [players]` | Makes players walk behind a leader in a line. Jumping gets them out. |  | `fun.conga` | Admin |
 | `;crown [players]` | Puts a golden crown on players. |  | `fun.crown` | Admin |
 | `;dance <players> [dance]` | Makes players dance until they walk. |  | `fun.dance` | Admin |
-| `;disco [seconds]` | Puts up moving lights in many colours where people are. |  | `fun.disco` | Admin |
+| `;disco [seconds]` | Puts up moving lights in many colors where people are. |  | `fun.disco` | Admin |
 | `;dizzy <players> [seconds]` | Makes players see the world sway for a moment, unless they asked for less motion. |  | `fun.dizzy` | Admin |
 | `;emote <players> <emote>` | Makes players do an emote. It ends when they walk. |  | `fun.emote` | Admin |
 | `;explode <players>` | Blows players up. Nothing and nobody else is harmed. |  | `fun.explode` | Admin |
@@ -243,7 +243,7 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;nuke [target] [size] [deadly]` | Drops a huge bomb with a mushroom cloud. People are only pushed, unless deadly is on. Asks first. |  | `fun.nuke` | Admin |
 | `;paper [players]` | Makes players as flat as paper. |  | `fun.paper` | Admin |
 | `;party [seconds]` | Starts a short party with disco lights, confetti and dancing. |  | `fun.party` | Admin |
-| `;rainbow [players]` | Lets players shine in slowly changing colours. |  | `fun.rainbow` | Admin |
+| `;rainbow [players]` | Lets players shine in slowly changing colors. |  | `fun.rainbow` | Admin |
 | `;rocket [players]` | Takes players for a short ride on a rocket. They come down gently. |  | `fun.rocket` | Admin |
 | `;slippery [players]` | Makes players slide as if they walked on ice. |  | `fun.slippery` | Admin |
 | `;smoke [players]` | Surrounds players with smoke. |  | `fun.smoke` | Admin |
@@ -256,13 +256,13 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;tiny [players]` | Makes players less than half as big. |  | `fun.tiny` | Admin |
 | `;title <players> <text>` | Shows a text above players, filtered by Roblox. |  | `fun.title` | Admin |
 | `;tornado [strength] [target] [deadly]` | Sends a tornado over the map. People are only thrown around, unless deadly is on. Asks first. | `twister` | `fun.tornado` | Admin |
-| `;trail [players] [color]` | Leaves a coloured trail behind players. |  | `fun.trail` | Admin |
+| `;trail [players] [color]` | Leaves a colored trail behind players. |  | `fun.trail` | Admin |
 | `;unballoon [players]` | Removes balloon. |  | `fun.unballoon` | Admin |
 | `;unbounce [players]` | Stops players from bouncing. |  | `fun.unbounce` | Admin |
 | `;unbubbles [players]` | Removes bubbles. |  | `fun.unbubbles` | Admin |
 | `;uncape [players]` | Removes cape. |  | `fun.uncape` | Admin |
 | `;unclone [players]` | Removes the dancing copy of players. |  | `fun.unclone` | Admin |
-| `;uncolor [players]` | Gives players their own colours back after color. |  | `fun.uncolor` | Admin |
+| `;uncolor [players]` | Gives players their own colors back after color. |  | `fun.uncolor` | Admin |
 | `;unconga [players]` | Takes players out of a conga line, or ends the line behind a leader. |  | `fun.unconga` | Admin |
 | `;uncrown [players]` | Removes crown. |  | `fun.uncrown` | Admin |
 | `;undance [players]` | Stops players from dancing. |  | `fun.undance` | Admin |

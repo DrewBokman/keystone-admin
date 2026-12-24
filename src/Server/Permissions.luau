@@ -2,9 +2,12 @@
 --[[
 	Decides who has which role and what each role may do.
 
-	A role comes from Config.luau, from ownership of the experience, or from ;setrole (saved).
-	Someone with several gets the highest. If a lookup fails the player keeps the role that
-	could be proven, never a higher one.
+	A role comes from Config.luau or the Settings page, from ownership of the experience, or from ;setrole
+	(saved). Someone with several gets the highest. If a lookup fails the player keeps the role that could be
+	proven, never a higher one.
+
+	What Roblox said about somebody is remembered. So when roles change while the server runs, everyone's role is
+	decided again at once, and only what nobody needed before has to be looked up.
 ]]
 
 local GroupService = game:GetService("GroupService")
@@ -14,7 +17,9 @@ local RunService = game:GetService("RunService")
 
 local Keystone = script.Parent.Parent
 local Bus = require(script.Parent.Bus)
+local Grants = require(Keystone.Shared.Grants)
 local Names = require(script.Parent.Names)
+local Saved = require(script.Parent.Saved)
 local Settings = require(script.Parent.Settings)
 local Signal = require(Keystone.Shared.Signal)
 local Store = require(script.Parent.Store)
@@ -26,6 +31,8 @@ local RETRY_SECONDS = 30
 local GROUP_OWNER_RANK = 255
 --- How long a command waits for a player's role to finish loading.
 local RESOLVE_TIMEOUT = 20
+--- Seconds over which lookups are spread that a change of roles made necessary.
+local SPREAD_SECONDS = 5
 
 export type Role = Settings.RoleConfig
 
@@ -39,23 +46,28 @@ export type Assignment = {
 	Expires: number?,
 }
 
-type Rules = {
-	Allow: { [string]: boolean },
-	Deny: { [string]: boolean },
-	Parent: Rules?,
+--- What Roblox said about somebody. Missing for what wasn't needed or couldn't be looked up yet.
+type Facts = {
+	--- By group ID, for the groups they are in.
+	Ranks: { [number]: number }?,
+	--- Whether they own a game pass.
+	Passes: { [number]: boolean },
 }
 
-type PlayerState = { Role: Role, Expires: number?, Resolved: boolean }
+type PlayerState = { Role: Role, Expires: number?, Resolved: boolean, Facts: Facts }
 
 local Permissions = {}
 
---- Fires with the player and their new role, including once when it is first known.
+--- Fires with the player and their role, once when it is first known, and whenever it changes or may do something
+--- else than before.
 Permissions.RoleChanged = Signal.new() :: Signal.Signal<Player, Role>
+--- Fires with a player whose ranks in groups may have changed.
+Permissions.RanksChanged = Signal.new() :: Signal.Signal<Player>
 --- Fires when the saved list of assignments may have changed.
 Permissions.AssignmentsChanged = Signal.new() :: Signal.Signal<>
 
 local rolesById: { [string]: Role } = {}
-local rules: { [string]: Rules } = {}
+local grants: Grants.Grants = {}
 local highestRole = Settings.Roles[1]
 local defaultRole = Settings.Roles[#Settings.Roles]
 
@@ -66,101 +78,29 @@ local assignmentsLoaded = false
 local assignmentsTried = false
 local states: { [Player]: PlayerState } = {}
 
-for _, role in Settings.Roles do
-	rolesById[role.Id] = role
-end
-
---- Turns a role's permission list into lookup sets, following Inherits.
-local function compile(role: Role, visiting: { [string]: boolean }): Rules
-	if rules[role.Id] then
-		return rules[role.Id]
+--- Takes over the roles from Settings.
+local function readRoles()
+	table.clear(rolesById)
+	for _, role in Settings.Roles do
+		rolesById[role.Id] = role
 	end
-	visiting[role.Id] = true
-
-	local compiled: Rules = { Allow = {}, Deny = {} }
-	for _, pattern in role.Permissions do
-		if string.sub(pattern, 1, 1) == "-" then
-			compiled.Deny[string.sub(pattern, 2)] = true
-		else
-			compiled.Allow[pattern] = true
-		end
-	end
-
-	local parentId = role.Inherits
-	if parentId then
-		local parent = rolesById[parentId]
-		if not parent then
-			warn(`[Keystone] Role "{role.Id}" inherits "{parentId}", which does not exist.`)
-		elseif visiting[parentId] then
-			warn(`[Keystone] Role "{role.Id}" inherits itself through "{parentId}". Ignoring that link.`)
-		else
-			compiled.Parent = compile(parent, visiting)
-		end
-	end
-
-	visiting[role.Id] = nil
-	rules[role.Id] = compiled
-	return compiled
-end
-
-for _, role in Settings.Roles do
-	compile(role, {})
-end
-
---- Permissions that a category such as "developer.*" doesn't give. A role has them when it names them or
---- has "*", so that nobody gets to run code, or to see what everyone's devices send, because they were given
---- something else.
-local EXPLICIT: { [string]: boolean } = {
-	["developer.run"] = true,
-	["developer.runclient"] = true,
-	["developer.code"] = true,
-	["developer.remotes"] = true,
-}
-
---- Permissions that come with others, unless they are taken away. Whoever may run code has to be able to
---- see and stop it.
-local COMES_WITH: { [string]: { string } } =
-	{ ["developer.code"] = { "developer.run", "developer.runclient" } }
-
---- Whether a set covers a permission exactly, through its category or through "*".
-local function covers(set: { [string]: boolean }, permission: string, isExact: boolean?): boolean
-	if set[permission] or set["*"] then
-		return true
-	elseif isExact then
-		return false
-	end
-	local position = 0
-	while true do
-		local dot = string.find(permission, ".", position + 1, true)
-		if not dot then
-			return false
-		end
-		if set[string.sub(permission, 1, dot) .. "*"] then
-			return true
-		end
-		position = dot
+	highestRole, defaultRole = Settings.Roles[1], Settings.Roles[#Settings.Roles]
+	local problems: { Grants.Problem } = {}
+	grants, problems = Grants.Compile(Settings.Roles :: { any })
+	for _, problem in problems do
+		warn(
+			if problem.IsMissing
+				then `[Keystone] Role "{problem.Role}" inherits "{problem.Parent}", which does not exist.`
+				else `[Keystone] Role "{problem.Role}" inherits itself through "{problem.Parent}". Ignoring that link.`
+		)
 	end
 end
+readRoles()
 
 --- Whether a role grants a permission. A role's own rules win over inherited ones, and
 --- taking a permission away wins over granting it.
 function Permissions.RoleHas(role: Role, permission: string): boolean
-	local current: Rules? = rules[role.Id]
-	while current do
-		if covers(current.Deny, permission) then
-			return false
-		end
-		if covers(current.Allow, permission, EXPLICIT[permission]) then
-			return true
-		end
-		current = current.Parent
-	end
-	for _, other in COMES_WITH[permission] or {} do
-		if Permissions.RoleHas(role, other) then
-			return true
-		end
-	end
-	return false
+	return Grants.Has(grants, role.Id, permission)
 end
 
 function Permissions.GetRoles(): { Role }
@@ -185,8 +125,13 @@ local function qualifiesByGroup(role: Role, ranks: { [number]: number }): boolea
 	return false
 end
 
+--- Whether the owner of the group that has the experience may change settings, whatever role they have.
+local function isForGroupOwner(): boolean
+	return game.CreatorType == Enum.CreatorType.Group and Settings.InGameSettings.Enabled
+end
+
 local function usesGroups(): boolean
-	if Settings.CreatorIsOwner and game.CreatorType == Enum.CreatorType.Group then
+	if isForGroupOwner() or (Settings.CreatorIsOwner and game.CreatorType == Enum.CreatorType.Group) then
 		return true
 	end
 	for _, role in Settings.Roles do
@@ -197,43 +142,35 @@ local function usesGroups(): boolean
 	return false
 end
 
-local needsGroups = usesGroups()
-
---- Group ranks by group ID, and whether they could be loaded.
-local function loadGroupRanks(userId: number): ({ [number]: number }, boolean)
-	local ranks: { [number]: number } = {}
-	if not needsGroups or userId <= 0 then
-		return ranks, true
-	end
+--- Group ranks by group ID, or nil when they couldn't be loaded. Yields.
+local function loadGroupRanks(userId: number): { [number]: number }?
 	for attempt = 1, 3 do
 		local ok, groups = pcall(function()
 			return GroupService:GetGroupsAsync(userId)
 		end)
 		if ok then
+			local ranks: { [number]: number } = {}
 			for _, group in groups do
 				ranks[group.Id] = group.Rank
 			end
-			return ranks, true
+			return ranks
 		end
 		if attempt < 3 then
 			task.wait(attempt)
 		end
 	end
-	return ranks, false
+	return nil
 end
 
-local function ownsAnyPass(userId: number, passes: { number }): (boolean, boolean)
-	local certain = true
-	for _, passId in passes do
-		local ok, owns = pcall(function()
-			return MarketplaceService:UserOwnsGamePassAsync(userId, passId)
-		end)
-		if ok and owns then
-			return true, true
-		end
-		certain = certain and ok
+--- Whether somebody owns a pass, or nil when that couldn't be looked up. Yields.
+local function ownsPass(userId: number, passId: number): boolean?
+	local ok, owns = pcall(function()
+		return MarketplaceService:UserOwnsGamePassAsync(userId, passId)
+	end)
+	if ok then
+		return owns
 	end
-	return false, certain
+	return nil
 end
 
 local function currentAssignment(userId: number): Assignment?
@@ -244,67 +181,87 @@ local function currentAssignment(userId: number): Assignment?
 	return nil
 end
 
---- Works out the role of any user, in the server or not. Yields.
---- The third result is false when a lookup failed, meaning the real role could be higher.
-function Permissions.ResolveUser(userId: number): (Role, number?, boolean)
-	if Settings.StudioIsOwner and RunService:IsStudio() then
-		return highestRole, nil, true
+--- Works out a role from what is known. Returns it, when it ends, and what else would have to be known to be
+--- certain: "ranks" or the ID of a game pass. What isn't known counts as a no. Can also be asked about other roles than
+--- the present ones, sorted in the same way.
+local function decide(userId: number, facts: Facts, others: { Role }?): (Role, number?, ("ranks" | number)?)
+	local roles = others or Settings.Roles
+	local highest, default = roles[1], roles[#roles]
+	local ranks = facts.Ranks
+	local isInStudio = Settings.StudioIsOwner and RunService:IsStudio()
+	local missing: any = nil
+	if not ranks and userId > 0 and (if isInStudio then isForGroupOwner() else usesGroups()) then
+		missing = "ranks"
 	end
-
-	local ranks, certain = loadGroupRanks(userId)
-	certain = certain and assignmentsLoaded
+	if isInStudio then
+		return highest, nil, missing
+	end
+	local known: { [number]: number } = ranks or {}
 
 	if Settings.CreatorIsOwner then
 		local isCreator = if game.CreatorType == Enum.CreatorType.Group
-			then ranks[game.CreatorId] == GROUP_OWNER_RANK
+			then known[game.CreatorId] == GROUP_OWNER_RANK
 			else userId == game.CreatorId and userId > 0
 		if isCreator then
-			return highestRole, nil, true
+			return highest, nil, nil
 		end
 	end
 
 	local assignment = currentAssignment(userId)
-	for _, role in Settings.Roles do
-		if role.Users[userId] or qualifiesByGroup(role, ranks) then
-			return role, nil, certain
+	for _, role in roles do
+		if role.Users[userId] or qualifiesByGroup(role, known) then
+			return role, nil, missing
 		end
 		if assignment and assignment.Role == role.Id then
-			return role, assignment.Expires, certain
+			return role, assignment.Expires, missing
 		end
-		if #role.GamePasses > 0 then
-			local owns, passCertain = ownsAnyPass(userId, role.GamePasses)
-			if owns then
-				return role, nil, certain
+		for _, passId in role.GamePasses do
+			if facts.Passes[passId] then
+				return role, nil, missing
+			elseif facts.Passes[passId] == nil then
+				missing = missing or passId
 			end
-			certain = certain and passCertain
 		end
 	end
-	return defaultRole, nil, certain
+	return default, nil, missing
 end
 
---- Looks a player's role up again and announces it if it changed. Yields.
-function Permissions.Refresh(player: Player)
-	local role, expires, certain = Permissions.ResolveUser(player.UserId)
-	if player.Parent ~= Players then
-		return
-	end
-
-	local previous = states[player]
-	-- A failed lookup must not take away a role that was proven earlier in this session,
-	-- unless that role was a temporary one that has ended.
-	local stillValid = previous and (not previous.Expires or previous.Expires > os.time())
-	if not certain then
-		task.delay(RETRY_SECONDS, function()
-			if player.Parent == Players then
-				Permissions.Refresh(player)
-			end
-		end)
-		if previous and previous.Resolved and stillValid and previous.Role.Level > role.Level then
-			return
+--- Looks up what is needed to decide, and only that. What can't be looked up is taken from what was known before.
+--- Returns the facts, and false when a lookup failed, which means that the real role could be higher. Yields.
+local function lookUp(userId: number, before: Facts?): (Facts, boolean)
+	local facts: Facts = { Passes = {} }
+	local isCertain = true
+	while true do
+		local _, _, missing = decide(userId, facts)
+		if not missing then
+			return facts, isCertain
+		elseif missing == "ranks" then
+			local ranks = loadGroupRanks(userId)
+			isCertain = isCertain and ranks ~= nil
+			facts.Ranks = ranks or (if before then before.Ranks else nil) or {}
+		else
+			local owns = ownsPass(userId, missing :: number)
+			isCertain = isCertain and owns ~= nil
+			facts.Passes[missing :: number] = if owns ~= nil
+				then owns
+				else before ~= nil and before.Passes[missing :: number] == true
 		end
 	end
+end
 
-	states[player] = { Role = role, Expires = expires, Resolved = true }
+--- Works out the role of any user, in the server or not. Yields.
+--- The third result is false when a lookup failed, meaning the real role could be higher.
+function Permissions.ResolveUser(userId: number): (Role, number?, boolean)
+	local facts, isCertain = lookUp(userId)
+	local role, expires = decide(userId, facts)
+	return role, expires, role == highestRole or (isCertain and assignmentsLoaded)
+end
+
+--- Takes over what is known about a player. Announces their role if it changed, or in any case.
+local function settle(player: Player, facts: Facts, isAlways: boolean?)
+	local previous = states[player]
+	local role, expires = decide(player.UserId, facts)
+	states[player] = { Role = role, Expires = expires, Resolved = true, Facts = facts }
 	if expires and not (previous and previous.Expires == expires) then
 		-- GetRole notices the end, but someone has to ask for that. os.time only has whole seconds.
 		task.delay(math.max(0, expires - os.time()) + 1, function()
@@ -313,9 +270,47 @@ function Permissions.Refresh(player: Player)
 			end
 		end)
 	end
-	if not previous or not previous.Resolved or previous.Role ~= role then
+	if isAlways or not previous or not previous.Resolved or previous.Role ~= role then
 		Permissions.RoleChanged:Fire(player, role)
 	end
+end
+
+--- Looks a player's role up again and announces it if it changed. Returns false when something couldn't be looked up,
+--- in which case what was known before counts, and it is tried again later. Yields.
+function Permissions.Refresh(player: Player): boolean
+	local previous = states[player]
+	local facts, isCertain = lookUp(player.UserId, if previous then previous.Facts else nil)
+	if player.Parent ~= Players then
+		return false
+	end
+	if not isCertain or not assignmentsLoaded then
+		task.delay(RETRY_SECONDS, function()
+			if player.Parent == Players then
+				Permissions.Refresh(player)
+			end
+		end)
+	end
+	settle(player, facts)
+	Permissions.RanksChanged:Fire(player)
+	return isCertain
+end
+
+--- What says who has a role, apart from ;setrole: Config.luau or the Settings page. For sentences.
+function Permissions.GetSource(role: Role): string
+	for _, field in { "Users", "Groups", "GamePasses" } do
+		local value = Settings.GetLayered().Values[`Roles.{role.Id}.Members.{field}`]
+		if value and ((value.All and not value.All.Unused) or (value.Place and not value.Place.Unused)) then
+			return "the Settings page"
+		end
+	end
+	return "Config.luau"
+end
+
+--- The rank of a player in a group: 0 when they aren't in it, and nil while that isn't known.
+function Permissions.GetRank(player: Player, groupId: number): number?
+	local state = states[player]
+	local ranks = if state then state.Facts.Ranks else nil
+	return if ranks then ranks[groupId] or 0 else nil
 end
 
 --- A player's role right now. Unknown and expired roles count as the default one.
@@ -325,7 +320,7 @@ function Permissions.GetRole(player: Player): Role
 		return defaultRole
 	end
 	if state.Expires and state.Expires <= os.time() then
-		states[player] = { Role = defaultRole, Resolved = true }
+		states[player] = { Role = defaultRole, Resolved = true, Facts = state.Facts }
 		-- Announce the demotion, then check for another role below the temporary one.
 		Permissions.RoleChanged:Fire(player, defaultRole)
 		task.spawn(Permissions.Refresh, player)
@@ -434,7 +429,7 @@ end
 
 --- A permission that has to be named and that someone's own role doesn't have but another one does, or nil.
 local function findMissing(own: Role, other: Role): string?
-	for permission in EXPLICIT do
+	for permission in Grants.EXPLICIT do
 		if Permissions.RoleHas(other, permission) and not Permissions.RoleHas(own, permission) then
 			return permission
 		end
@@ -473,6 +468,11 @@ function Permissions.SetAssignment(
 			(role and role.Level >= executorLevel) or (existingRole and existingRole.Level >= executorLevel)
 		then
 			refusal = "You can only give and take roles below your own."
+			return nil
+		end
+		if role and rolesById[role.Id] ~= role then
+			-- Somebody deleted it while this waited for the data store.
+			refusal = `There is no role {role.Name} any more.`
 			return nil
 		end
 		local missing = if role then findMissing(Permissions.GetRole(executor), role) else nil
@@ -541,6 +541,54 @@ function Permissions.Erase(userId: number): boolean
 	return true
 end
 
+Settings.Follow({ "Roles" }, readRoles)
+
+--- Goes by new roles and permissions for everyone who is here, at once. Only what nobody asked Roblox before, such as
+--- about a new game pass, takes a moment.
+local function decideAgain(changed: { [string]: boolean })
+	local isAboutRoles, isAboutRights = false, false
+	for path in changed do
+		isAboutRoles = isAboutRoles or string.sub(path, 1, 6) == "Roles."
+		isAboutRights = isAboutRights or string.sub(path, 1, 9) == "Commands."
+	end
+	if not isAboutRoles and not isAboutRights then
+		return
+	end
+	for player, state in table.clone(states) do
+		if not state.Resolved or player.Parent ~= Players then
+			continue
+		end
+		settle(player, state.Facts, true)
+		local _, _, missing = decide(player.UserId, state.Facts)
+		if missing then
+			task.delay(math.random() * SPREAD_SECONDS, function()
+				if player.Parent == Players then
+					Permissions.Refresh(player)
+				end
+			end)
+		end
+	end
+end
+
+--- Who here would have another role if these were the roles, from the highest to the lowest, as far as that is known
+--- without asking Roblox. Doesn't change anything.
+function Permissions.Preview(roles: { Role }): { { Player: Player, From: Role, To: Role } }
+	local people: { { Player: Player, From: Role, To: Role } } = {}
+	for player, state in states do
+		if not state.Resolved then
+			continue
+		end
+		local to = decide(player.UserId, state.Facts, roles)
+		if to.Id ~= state.Role.Id then
+			table.insert(people, { Player = player, From = state.Role, To = to })
+		end
+	end
+	table.sort(people, function(a: any, b: any)
+		return a.Player.UserId < b.Player.UserId
+	end)
+	return people
+end
+
 function Permissions.Start()
 	-- The message carries nothing on purpose: roles are only ever taken from saved data.
 	Bus.On("roles", function()
@@ -550,8 +598,8 @@ function Permissions.Start()
 	end)
 
 	local function onJoin(player: Player)
-		states[player] = { Role = defaultRole, Resolved = false }
-		while not assignmentsTried do
+		states[player] = { Role = defaultRole, Resolved = false, Facts = { Passes = {} } }
+		while not (assignmentsTried and Saved.IsSettled()) do
 			task.wait(0.1)
 		end
 		if player.Parent == Players then
@@ -559,6 +607,7 @@ function Permissions.Start()
 		end
 	end
 
+	Settings.Changed:Connect(decideAgain)
 	Players.PlayerAdded:Connect(onJoin)
 	Players.PlayerRemoving:Connect(function(player)
 		-- Deferred so that other leave handlers can still read the role.

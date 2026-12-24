@@ -580,7 +580,7 @@ function Staff.GetDetails(reader: Player, userId: number): Views.Details
 		Device = nil,
 	}
 	if not details.IsOn then
-		details.Problem = "The anti-cheat is turned off in Config.luau."
+		details.Problem = "The anti-cheat is turned off in the settings of this game."
 		return details
 	elseif not player and not record then
 		details.Problem = "They aren't here, and nothing is known about them in this server."

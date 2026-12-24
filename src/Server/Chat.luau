@@ -9,7 +9,7 @@
 
 	Every device gets the objects and can read which commands exist, though not who may use them. They have
 	to be made here: Roblox doesn't say that ones made on a device work, and those are known to show the
-	command to everyone. Without Config.ChatCommands there are none.
+	command to everyone. While the setting ChatCommands is off there are none.
 ]]
 
 local TextChatService = game:GetService("TextChatService")
@@ -32,8 +32,11 @@ type Heard = { Triggered: number, Chatted: number, Ran: number, At: number }
 local Chat = {}
 
 local heard: { [Player]: { [string]: Heard } } = {}
---- Names and aliases that have an object.
+local objects: { TextChatCommand } = {}
+--- Names and aliases that have an object, how many those are, and the prefix they were made with.
 local made: { [string]: boolean } = {}
+local madeCount = 0
+local madePrefix = ""
 
 --- Counts a message. Returns whether it still has to run, because the other way didn't tell of it before.
 --- Goes by the name of the command, as the rest could be escaped differently.
@@ -76,34 +79,59 @@ local function run(player: Player, message: string, source: Source)
 	end
 end
 
---- Makes objects for commands that don't have one yet. Each has room for two names, of any command.
-local function makeObjects()
-	local names: { string } = {}
-	for _, command in Registry.GetAll() do
-		for _, name in { command.Name, table.unpack(command.Aliases) } do
-			if not made[name] then
-				made[name] = true
-				table.insert(names, name)
-			end
+local function makeObject(name: string, second: string?)
+	-- The name of the object stays that of its class, so it doesn't say whose it is.
+	local object = Instance.new("TextChatCommand")
+	object.PrimaryAlias = madePrefix .. name
+	if second then
+		object.SecondaryAlias = madePrefix .. second
+	end
+	object.AutocompleteVisible = false
+	object.Triggered:Connect(function(source, message)
+		local player = Players:GetPlayerByUserId(source.UserId)
+		if player then
+			run(player, message, "Triggered")
+		end
+	end)
+	Guard.ProtectPart(object)
+	object.Parent = TextChatService
+	table.insert(objects, object)
+end
+
+--- Makes objects for commands that don't have one yet. Each has room for two names, of any command. Makes all of them
+--- again when the prefix is another one or when a command is gone.
+local function update()
+	local wanted: { string } = {}
+	if Settings.ChatCommands then
+		for _, command in Registry.GetAll() do
+			table.insert(wanted, command.Name)
+			table.move(command.Aliases, 1, #command.Aliases, #wanted + 1, wanted)
 		end
 	end
-	for index = 1, #names, 2 do
-		-- The name of the object stays that of its class, so it doesn't say whose it is.
-		local object = Instance.new("TextChatCommand")
-		object.PrimaryAlias = Settings.Interface.Prefix .. names[index]
-		if names[index + 1] then
-			object.SecondaryAlias = Settings.Interface.Prefix .. names[index + 1]
+	local missing: { string } = {}
+	local kept = 0
+	for _, name in wanted do
+		if made[name] then
+			kept += 1
+		else
+			table.insert(missing, name)
 		end
-		object.AutocompleteVisible = false
-		object.Triggered:Connect(function(source, message)
-			local player = Players:GetPlayerByUserId(source.UserId)
-			if player then
-				run(player, message, "Triggered")
-			end
-		end)
-		Guard.ProtectPart(object)
-		object.Parent = TextChatService
 	end
+	if kept < madeCount or madePrefix ~= Settings.Interface.Prefix then
+		for _, object in objects do
+			object:Destroy()
+		end
+		table.clear(objects)
+		table.clear(made)
+		missing, madeCount, madePrefix = wanted, 0, Settings.Interface.Prefix
+	end
+	for index = 1, #missing, 2 do
+		makeObject(missing[index], missing[index + 1])
+	end
+	for _, name in missing do
+		made[name] = true
+	end
+	madeCount += #missing
 end
 
 --- Listens to someone who joined.
@@ -114,17 +142,16 @@ function Chat.Watch(player: Player)
 	end)
 end
 
---- Makes commands work in chat, also those that are added later.
+--- Makes commands work in chat, also those that are added or turned on later.
 function Chat.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		task.defer(function()
 			heard[player] = nil
 		end)
 	end)
-	if Settings.ChatCommands then
-		makeObjects()
-		Registry.Changed:Connect(makeObjects)
-	end
+	update()
+	Registry.Changed:Connect(update)
+	Settings.Follow({ "ChatCommands", "Interface.Prefix" }, update)
 end
 
 return Chat

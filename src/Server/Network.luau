@@ -2,8 +2,8 @@
 --[[
 	The only connection between clients and Keystone.
 
-	  Request (RemoteFunction)  client -> server: "hello", "run", "query" and "dex", and "code" from
-	                            devices that run code, when that is turned on
+	  Request (RemoteFunction)  client -> server: "hello", "run", "query" and "dex", "code" from devices
+	                            that run code, when that is turned on, and "settings" from the creator
 	  Push    (RemoteEvent)     server -> client: messages, effects and updates
 
 	Everything a client sends is untrusted. It is type checked, size limited and rate limited
@@ -28,7 +28,7 @@ type Handler = (player: Player, ...any) -> any
 type Observer = (player: Player, kind: string) -> ()
 
 --- What each kind of request costs from the player's allowance.
-local COSTS: { [string]: number } = { hello = 1, run = 1, query = 0.5, dex = 1, code = 1 }
+local COSTS: { [string]: number } = { hello = 1, run = 1, query = 0.5, dex = 1, code = 1, settings = 1 }
 
 --- Kinds that don't share the allowance for commands, so neither can hold up the other.
 local OWN_ALLOWANCES: { [string]: Allowance } = {
@@ -37,6 +37,8 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 	dex = { Burst = 200, Rate = 60, MaxActive = 64 },
 	-- Every run on a device reports up to four times a second, see Server/Code/Package.
 	code = { Burst = 60, Rate = 30, MaxActive = 30 },
+	-- So that a limit that somebody saved too low can always be put right.
+	settings = { Burst = 20, Rate = 2, MaxActive = 3 },
 }
 
 local handlers: { [string]: Handler } = {}
@@ -92,16 +94,19 @@ function Network.Handle(kind: string, handler: Handler, isFor: ((player: Player)
 end
 
 --- Calls a function for every request before anything about it is checked, so also for those that are refused. The
---- kind is empty when there is no such kind. The function has to be quick and may not yield or fail.
+--- kind is empty when there is no such kind, or when only the creator may know about it. The function has to be quick and may not yield or fail.
 function Network.Observe(observer: Observer)
 	table.insert(observers, observer)
 end
 
 local function onRequest(player: Player, kind: unknown, ...: unknown): any
+	local isKnown = type(kind) == "string" and handlers[kind] ~= nil
+	local isFor = isKnown and (not filters[kind :: string] or filters[kind :: string](player))
+	local shown = if isKnown and (isFor or kind ~= "settings") then kind :: string else ""
 	for _, observer in observers do
-		observer(player, if type(kind) == "string" and handlers[kind] then kind else "")
+		observer(player, shown)
 	end
-	if type(kind) ~= "string" or not handlers[kind] or (filters[kind] and not filters[kind](player)) then
+	if type(kind) ~= "string" or not isFor then
 		return { Ok = false, Message = "Unknown request." }
 	end
 	if not Network.Allow(player, kind) then

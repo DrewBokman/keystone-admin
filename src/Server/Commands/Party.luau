@@ -416,7 +416,7 @@ local definitions: { Registry.Definition } = {
 	{
 		Name = "disco",
 		Category = "Fun",
-		Description = "Puts up moving lights in many colours where people are.",
+		Description = "Puts up moving lights in many colors where people are.",
 		Args = {
 			{ Name = "seconds", Type = "number", Default = "30", Min = 5, Max = 120 },
 		},

@@ -6,6 +6,9 @@
 		themes.Start()
 		themes.Set(player, "Paper")
 
+	With a function that says whether there is anything to choose, nothing is loaded while there isn't. Call LoadAll
+	when that changes.
+
 	Saved under <name>_<user ID>. Only the names in the list are ever read back. When DataStores can't be reached,
 	it is tried again from time to time.
 ]]
@@ -37,18 +40,22 @@ export type Choice = {
 	Erase: (userId: number) -> boolean,
 	--- Loads the choice of everyone who joins.
 	Start: () -> (),
+	--- Loads the choice of everyone who is here and hasn't got one yet.
+	LoadAll: () -> (),
 }
 
 type Save = { Value: string, HasFailed: boolean }
 
 local Choice = {}
 
---- Makes a kind of choice. Name is what its keys start with.
-function Choice.New(name: string, values: { string }): Choice
+--- Makes a kind of choice. Name is what its keys start with. isOn says whether people may choose at all.
+function Choice.New(name: string, values: { string }, isOn: (() -> boolean)?): Choice
 	local changed = Signal.new() :: Signal.Signal<Player>
 	local chosen: { [Player]: string } = {}
 	--- Players whose saved choice is loading for the first time.
 	local loading: { [Player]: boolean } = {}
+	--- Players for whom it was loaded, or still is.
+	local loaders: { [Player]: boolean } = {}
 	--- The last save of players who saved within the interval.
 	local recent: { [Player]: Save } = {}
 
@@ -64,6 +71,10 @@ function Choice.New(name: string, values: { string }): Choice
 	end
 
 	local function load(player: Player)
+		if (isOn and not isOn()) or chosen[player] or loaders[player] then
+			return
+		end
+		loaders[player] = true
 		loading[player] = true
 		local pause = LOAD_AGAIN
 		while true do
@@ -87,6 +98,12 @@ function Choice.New(name: string, values: { string }): Choice
 			if player.Parent ~= Players or chosen[player] then
 				return
 			end
+		end
+	end
+
+	local function loadAll()
+		for _, player in Players:GetPlayers() do
+			task.spawn(load, player)
 		end
 	end
 
@@ -134,17 +151,16 @@ function Choice.New(name: string, values: { string }): Choice
 		end,
 		Start = function()
 			Players.PlayerAdded:Connect(load)
-			for _, player in Players:GetPlayers() do
-				task.spawn(load, player)
-			end
+			loadAll()
 			Players.PlayerRemoving:Connect(function(player)
 				local latest, last = chosen[player], recent[player]
-				chosen[player] = nil
+				chosen[player], loaders[player] = nil, nil
 				if last and latest and (latest ~= last.Value or last.HasFailed) then
 					save(player, latest)
 				end
 			end)
 		end,
+		LoadAll = loadAll,
 	}
 end
 

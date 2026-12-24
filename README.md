@@ -24,6 +24,33 @@ Roblox, which may look slightly different.*
 
 If the experience is yours, you are its owner in Keystone too. For a group's experience that is the owner of the group.
 
+## Settings
+
+Everything is in `Config`, with a comment on each line. As the creator you can also change most of it **while you play**, for
+the place you are in or for all places of the experience. What you save in the game wins over `Config`, and running servers
+take it over within seconds.
+
+Open the panel with `F4` and go to **Settings**. "Just for you" is what everybody has there: how Keystone looks for them.
+Below that is what counts for the experience. Every line says what counts now and whether that comes from `Config`, was
+saved for all places, or for this one. Changes wait at the bottom until you review them: that shows who gains or loses
+what, also in places that have settings of their own, and is where you choose between this place and all places. A line that
+is saved for this place has **Use in all** to have it everywhere, and **Put back** to be rid of it. History has the latest
+changes, each with a button that undoes it, and Export has it all as text for `Config`.
+
+- Only the owner of the experience can do this, or of the group that has it, and whoever you name in
+  `Config.InGameSettings.Users`. A role doesn't help, not even the highest.
+- Some things can't be changed there, such as who may use it, and say why. Running code can be turned off, but never on.
+- The highest role can always do everything. What you saved doesn't count where it would be in the way of that, for example
+  after a change to `Config`, and the page says so.
+- Almost everything counts at once. The few that count from the next time on say that. So does what does nothing yet, such
+  as how many points it takes until the anti-cheat kicks, as long as no checks of two kinds are set to Kick.
+- **When something you saved causes trouble**, put it back in the game, or set `Config.InGameSettings.IgnoreSaved = true` and
+  publish. Then `Config` counts alone, and nothing you saved is lost.
+- While Roblox's data stores are down, a new server goes by `Config` alone. So take people whom you no longer trust out of
+  `Config` as well, and not only out of what you saved.
+- In Studio with access to API services you change the live experience.
+- A copy of a place in another experience takes `Config` along, but nothing that was saved.
+
 ## Roles
 
 A role has a level, a list of permissions and rules for who has it:
@@ -141,24 +168,25 @@ typed in chat go on working. For them every device gets a list of all commands, 
 `Config.ChatCommands = false` avoids that list, and with it commands in chat.
 
 **Delete data when Roblox asks.** Roblox sends you a message when someone wants to be forgotten. Let Roblox do most of
-it: in the Creator Dashboard open your game, then Configurations, Data stores manager, RTBF Deletion, and create three
+it: in the Creator Dashboard open your game, then Configurations, Data stores manager, RTBF Deletion, and create four
 templates of the type Standard Key for the data store `Keystone_v1` with the scope `global`:
 
 - `user/{UserId}` for warnings, mutes and bans
 - `theme_{UserId}` for the chosen theme
 - `capes_{UserId}` for how they have capes shown
+- `sounds_{UserId}` for how loud they have sounds
 
 Check in the message about the next request that all were found. Then run `;eraseuser <user ID>` from the command bar,
-as the highest role. It deletes them as well, and takes the person out of the ban list, the roles, the warps and the saved
-scripts. It lists what is left: a ban stays with Roblox until you lift it, and so does the note about it, with the name of
-who banned. If you changed `Config.DataStoreName`, use that name.
+as the highest role. It deletes them as well, and takes the person out of the ban list, the roles, the warps, the
+settings you saved in the game and the saved scripts. It lists what is left: a ban stays with Roblox until you lift it,
+and so does the note about it, with the name of who banned. If you changed `Config.DataStoreName`, use that name.
 
 **What Keystone saves:** the user IDs, names and roles of staff; warnings, mutes and bans with their reason, their time and the
 user ID of who gave them; the code and date of a kick by the anti-cheat, for 30 days; what the anti-cheat learned about your
-game, without names or user IDs; the theme you chose and how you have capes shown; warps; and saved scripts with the user ID of
-who changed them last. Warnings go after `Config.Moderation.WarningDays`, and what has ended goes too, with the next change to
-the same person. Chat,
-commands and joins are kept only while a server runs. Nothing is sent outside Roblox.
+game, without names or user IDs; the theme you chose, how you have capes shown and how loud you have sounds; warps; saved scripts with the user ID of who changed them last; and
+settings that were changed in the game, with the last changes and the user ID of who made them. Warnings go after
+`Config.Moderation.WarningDays`, and what has ended goes too, with the next change to the same person. Chat, commands
+and joins are kept only while a server runs. Nothing is sent outside Roblox.
 
 ## Adding commands
 

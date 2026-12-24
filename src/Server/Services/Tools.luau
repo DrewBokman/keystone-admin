@@ -1,12 +1,13 @@
 --!strict
 --[[
-	The tools ;give can hand out: every Tool inside Config.ToolFolders.
+	The tools ;give can hand out: every Tool inside the folders of the setting ToolFolders.
 
 	Kept up to date while the game runs. Defines the "tool" argument type, whose value is the
 	original Tool. Clone it before giving it to anyone.
 ]]
 
 local Arguments = require(script.Parent.Parent.Arguments)
+local Folders = require(script.Parent.Parent.Folders)
 local Settings = require(script.Parent.Parent.Settings)
 
 local Tools = {}
@@ -15,20 +16,8 @@ local index: { [Tool]: boolean } = {}
 --- Names as last announced, to tell whether an added tool is really a new one.
 local announced = ""
 local checkQueued = false
-
---- Finds "ReplicatedStorage.Items.Swords". The first part is a service.
-local function findFolder(path: string): Instance?
-	local current: Instance? = nil
-	for position, name in string.split(path, ".") do
-		if position == 1 then
-			local ok, service = pcall(game.GetService, game, name)
-			current = if ok then service else game:FindFirstChild(name)
-		elseif current then
-			current = current:FindFirstChild(name)
-		end
-	end
-	return current
-end
+--- To the folders that are searched now.
+local connections: { RBXScriptConnection } = {}
 
 --- Every tool, sorted by name, with only one for each name.
 function Tools.GetAll(): { Tool }
@@ -135,22 +124,42 @@ Arguments.Define("tool", {
 	List = Tools.GetNames,
 })
 
-for _, path in Settings.ToolFolders do
-	local folder = findFolder(tostring(path))
-	if not folder then
-		warn(`[Keystone] Config.ToolFolders: "{path}" was not found.`)
-		continue
-	end
+--- Finds the tools in a folder and keeps up with it. Raises for those that scripts can't look into.
+local function followFolder(folder: Instance)
 	for _, descendant in folder:GetDescendants() do
 		add(descendant)
 	end
-	folder.DescendantAdded:Connect(add)
-	folder.DescendantRemoving:Connect(function(descendant)
-		if descendant:IsA("Tool") then
-			index[descendant] = nil
-			queueCheck()
-		end
-	end)
+	table.insert(connections, folder.DescendantAdded:Connect(add))
+	table.insert(
+		connections,
+		folder.DescendantRemoving:Connect(function(descendant)
+			if descendant:IsA("Tool") then
+				index[descendant] = nil
+				queueCheck()
+			end
+		end)
+	)
 end
+
+--- Finds every tool again and keeps up with the folders from now on.
+local function follow()
+	for _, connection in connections do
+		connection:Disconnect()
+	end
+	table.clear(connections)
+	table.clear(index)
+	for _, path in Settings.ToolFolders do
+		local folder = Folders.Find(path)
+		if not folder then
+			warn(`[Keystone] ToolFolders: "{path}" was not found.`)
+		elseif not pcall(followFolder, folder) then
+			-- The others still have theirs.
+			warn(`[Keystone] ToolFolders: scripts can't look into "{path}".`)
+		end
+	end
+	queueCheck()
+end
+follow()
+Settings.Follow({ "ToolFolders" }, follow)
 
 return Tools

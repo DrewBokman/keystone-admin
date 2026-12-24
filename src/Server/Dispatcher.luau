@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 
 local Keystone = script.Parent.Parent
 local Arguments = require(script.Parent.Arguments)
+local Code = require(script.Parent.Code)
 local Commands = require(Keystone.Shared.Completion.Commands)
 local Log = require(script.Parent.Log)
 local Network = require(script.Parent.Network)
@@ -127,9 +128,12 @@ local function runSegment(
 ): Result
 	local nameToken = segment.Tokens[1]
 	local command = Registry.Find(nameToken.Value)
-	-- The same answer for both cases, so that hidden commands can't be discovered.
+	-- The same answer for both cases, so that hidden commands can't be discovered. It is looked up each time, since it
+	-- can be turned off meanwhile.
 	local function isAllowed(): boolean
-		return command ~= nil and Permissions.Has(executor, command.Permission)
+		return command ~= nil
+			and Registry.Find(nameToken.Value) == command
+			and Permissions.Has(executor, command.Permission)
 	end
 	local function deny(): Result
 		local available = Registry.GetAvailable(Permissions.GetRole(executor))
@@ -207,7 +211,7 @@ end
 
 --- Characters of code that someone may send, or 0. Everyone else is answered as if there was no such thing.
 local function codeLengthFor(executor: Player): number
-	local isOn = Settings.CodeExecution.Enabled and Permissions.Has(executor, "developer.code")
+	local isOn = Code.IsOn() and Permissions.Has(executor, "developer.code")
 	return if isOn then Settings.CodeExecution.MaxCodeLength else 0
 end
 

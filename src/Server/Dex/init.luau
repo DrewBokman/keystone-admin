@@ -643,6 +643,9 @@ local spy = RemoteSpy.new({
 	end,
 })
 Dex.Spy = spy
+Settings.Follow({ "Dex.IgnoredRemotes" }, function()
+	spy:SetIgnored(Settings.Dex.IgnoredRemotes)
+end)
 
 --- Starts or stops sending calls to a player, or changes which ones they want.
 function Actions.remotespy(session, player, isOn, filters)
@@ -799,7 +802,8 @@ function Dex.Open(player: Player): (boolean, string?)
 	copy:SetAttribute("Sounds", Settings.Dex.Sounds)
 	copy:SetAttribute("SoundVolume", Settings.Dex.SoundVolume)
 	for name, sound in Settings.Dex.CustomSounds do
-		copy:SetAttribute(`Sound{name}`, sound)
+		-- Nothing is what mutes one there.
+		copy:SetAttribute(`Sound{name}`, if sound == 0 then "" else sound)
 	end
 	local hasSpy = Permissions.Has(player, SPY_PERMISSION)
 	if not hasSpy then

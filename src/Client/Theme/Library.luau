@@ -43,7 +43,7 @@ local function check(group: string, name: string, value: any): string?
 	end
 	if typeof(value) ~= expected then
 		return if expected == "Color3"
-			then `has to be a colour such as "#5EC2B7"`
+			then `has to be a color such as "#5EC2B7"`
 			else `has to be a {expected}, not a {typeof(value)}`
 	end
 	if type(value) == "number" and not (value >= 0 and value < math.huge) then

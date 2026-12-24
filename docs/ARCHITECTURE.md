@@ -16,13 +16,14 @@ Two remotes connect the sides, both made in `Server/Network.luau`:
 
 | Remote | Direction | Carries |
 | --- | --- | --- |
-| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex` |
+| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings` |
 | `Push` | server to client | messages, new catalogs, effects to start and stop |
 
 There are two more RemoteEvents, `Channel` and `Relay`. Nothing uses them, so whoever calls one is trying everything.
 
 Requests are limited in rate and in how many can run at once. `dex` only answers players for whom the server has opened
-Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decides what stays out of its reach.
+Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decides what stays out of its reach. `settings`
+only exists for the creator, see below.
 
 ## Dex
 
@@ -58,12 +59,49 @@ get a newer version. `Dex.Open` clones it into one player's PlayerGui, with the 
 6. `Run` does the work and returns a sentence. `context:Fail("...")` stops with a reason.
 7. The command goes into the log. A failure ends the rest of the line.
 
-`Permissions.luau` works out roles from `Config.luau`, ownership, groups, passes and saved assignments. When a lookup
+`Permissions.luau` works out roles from the settings, ownership, groups, passes and saved assignments. When a lookup
 fails, the player has the role that could be proven, never a higher one.
 
 `Server/Chat.luau` hears of a command in chat in two ways, from a `TextChatCommand` and from `Player.Chatted`, and runs
 it once. It makes those objects on the server. Roblox doesn't document them for a single client, and
 [messages for ones made there reach everyone](https://devforum.roblox.com/t/3176993).
+
+## Settings
+
+A setting has up to three values. The last one that is usable counts, setting by setting:
+
+1. `src/Config.luau`, or what Keystone comes with when that leaves it out
+2. what the creator saved in the game for all places
+3. what the creator saved for this place
+
+```text
+Config.luau -> Settings/File ----\
+                                  Settings/Layers -> Settings/Reader -> Settings.Interface.Prefix
+data store -> Settings/Document -/
+     ^
+     |            Settings/Wishes, Settings/Impact
+   Saved <------------------------------------------ Configure <- request "settings"
+```
+
+- `Settings/Schema.luau` has one entry for each setting: what it may be, its default, its texts, and why it is locked if it
+  is. `Shared/OptionRules.luau` checks values against that, in the file, in the data store and on the page.
+- **A saved value is checked again each time it is read.** One that can't be used, or doesn't go together with another, costs
+  nothing but itself: the level below counts, and the page says why. `Config.InGameSettings.IgnoreSaved` ignores them all.
+- `Creators.luau` decides who may. That never depends on a role, a permission or anything saved. For everyone else the
+  request `settings` and the page are as unknown as something made up.
+- A review and a save run the same function, `Configure/Review.luau`. A save only goes through when nothing else was saved
+  since the review, which is checked while the data store holds the key.
+- `Impact` compares what each role can really use before and after, in this place and in others that are affected. What it
+  calls a danger has to be confirmed, and what would leave nobody in charge is refused. Putting something back is never
+  refused, since that is the way out.
+- `Layers` makes sure that the highest role can do everything if it can in `Config.luau`. What is saved and in the way of
+  that doesn't count, the newest first. So a new `Config.luau` can't lock the creator out together with older saved values.
+- Other servers are told through `Bus`, read the key themselves, and look every five minutes anyway.
+- Code execution can only be turned off in the game. It stays off until it is known what was saved.
+
+`Settings` keeps its tables and changes what is in them. So **read a setting where it is used, never into a local while a
+module loads**. What has to be made anew follows it with `Settings.Follow({ "ToolFolders" }, apply)`. `Settings.Changed`
+fires after all of those.
 
 ## The anti-cheat
 
@@ -81,6 +119,7 @@ Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
 - `Checks.luau` has every check with its points and how far it may go. Some stay on watch until `Checks.LiveTested` says
   that they were tried in Roblox.
 - `Calibration` learns what is normal in the place. `Score` adds up points that fade. `Actions` needs two kinds of signs.
+  `Kinds` has how many points each kind can have, and says whether a kick is possible at all.
 - What it learned is saved once per place. `Marks` counts different players over many servers without keeping who they were.
 - `Movement/Model.luau` judges movement without touching the game, so it can be tested with recorded tracks.
 - `Movement/Allowances.luau` knows what Keystone itself lets people do. It only requires types, so that `Characters` and
@@ -98,7 +137,8 @@ Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
 
 | | |
 | --- | --- |
-| `src/Config.luau` | Settings of the experience. `Server/Settings.luau` checks them and fills in defaults. |
+| `src/Config.luau` | Settings of the experience. |
+| `src/Server/Settings`, `Saved`, `Creators`, `Configure` | What counts for each setting, and changing it in the game. See above. |
 | `src/API.luau` | For other server scripts. |
 | `src/Licences.luau` | The licences, which have to be in every copy. |
 | `src/Server` | The parts above, `Store` (saved data), `Bus` (messages between servers), `Effects`, `Filter` (typed text), `Names`, `Chat`, `Log`. |
@@ -122,6 +162,14 @@ commands that are hard to undo as `Dangerous`, or as `AsksForGroups` if they are
 Then add a line to `Tests/Commands.spec.luau` and run `lune run scripts/commands.luau`. `Tests/Clean.spec.luau` runs
 every command and what undoes it, which is `un<name>` unless you tell it otherwise there, and fails when anything stays
 behind.
+
+**A setting.** Add it to `Config.luau` with a comment and to `Server/Settings/Schema.luau`, whose header shows an entry.
+That is all: it is checked, `Settings.Section.Name` has it, and the page shows it. `Tests/Settings.spec.luau` fails when
+one of the two is missing or the defaults differ, and `Tests/SettingsLive.spec.luau` changes each of them once. A new
+kind of value also needs a control in `Client/Apps/Panel/GameSettings/Controls.luau`, or `Tests/SettingsPage.spec.luau`
+fails. Use the field `Risk` when a change can hurt, `Caution` for something to know about a value, `IsPublic` for text
+that others read, `Keywords` for what else people call it, and `Renamed` in that file when a setting gets another name.
+When it does nothing as long as something else is set, `Server/Configure/Hints.luau` can say so next to it.
 
 **Something that lasts.** Use `Effects.Start(player, name, apply)`. It is applied again after a respawn, cleaned up when
 the player leaves, and shown as the attribute `Keystone_<name>`. If it moves people, add it to `MOVING` in `Effects.luau`
@@ -152,7 +200,8 @@ options, and `Words` says a few words about each, which completion and the panel
 
 **Something that is saved about people.** Save the user ID of staff and never the name. Give `Store.Update` the user ID
 when the key belongs to one person. Text that was saved goes through `Filter.Saved` before it is shown again. Then teach
-`eraseuser` in `Server/Commands/Data.luau` to delete it.
+`eraseuser` in `Server/Commands/Data.luau` to delete it. For a setting that is a list of people, that is `isPeople` in
+`Server/Settings/Document.luau`.
 
 **Data for the panel.** `Queries.Define(name, { Permission = ..., Read = ... })`. A query never changes anything, and its
 parameters are untrusted. Every action in the interface is a command.
@@ -167,5 +216,6 @@ does. Keep settings, client code and texts in the add-on, and put nothing into t
 **Something that every player picks for themselves**, such as a theme. `Choice.New(name, values)` in `Server/Services`
 remembers and saves it. Send it with the catalog in `Server/Main.luau`, and add a command and a line in `eraseuser`.
 
-**Another kind of request.** Don't. A second way in would need every check above again. The one other kind there is, `code`,
-only takes reports from a device about code that the server sent there, and starts nothing.
+**Another kind of request.** Don't. A second way in would need every check above again. Of the others there are, `code` only
+takes reports from a device about code that the server sent there, and starts nothing. `settings` is apart because nobody
+may get at it through a role.

@@ -292,7 +292,7 @@ Arguments.Define("color", {
 				return true, Color3.fromRGB(red, green, blue)
 			end
 		end
-		return false, `{spec.Name} needs a colour name, #RRGGBB or 255,128,0.`
+		return false, `{spec.Name} needs a color name, #RRGGBB or 255,128,0.`
 	end,
 	List = function()
 		local names = {}

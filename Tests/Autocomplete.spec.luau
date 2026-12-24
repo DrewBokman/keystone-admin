@@ -1285,6 +1285,11 @@ local function newServer(people)
 			Limits = { MaxInputLength = 600, MaxChain = 1000 },
 			CodeExecution = { Enabled = false },
 		},
+		["src/Server/Code"] = {
+			IsOn = function()
+				return false
+			end,
+		},
 		["src/Server/Registry"] = {
 			Find = function(name)
 				return commands[string.lower(name)]

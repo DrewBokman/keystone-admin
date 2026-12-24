@@ -4,19 +4,22 @@
 	that ended.
 
 	A run belongs to whoever started it. It is stopped when they leave or lose the permission, when the
-	person whose device it is on leaves, and when the server shuts down. Others can see and stop it when
+	person whose device it is on leaves, when running code is turned off, and when the server shuts down. Others can see and stop it when
 	their role is higher.
 
 	Code on a device can send requests as the player there, like any script of a client. So while someone
 	else's code runs on their device, they can't use a right about code that its starter doesn't have, and
-	the command log notes that such code was there.
+	the command log notes that such code was there. Nobody can run code on the device of someone who may change
+	the settings of the experience, since that could change them.
 ]]
 
 local Players = game:GetService("Players")
 
 local Keystone = script.Parent.Parent.Parent
 local Budget = require(script.Parent.Budget)
+local Code = require(Keystone.Server.Code)
 local CodeLimits = require(Keystone.Shared.CodeLimits)
+local Creators = require(Keystone.Server.Creators)
 local Devices = require(script.Parent.Devices)
 local Execution = require(script.Parent.Package.Execution)
 local Log = require(Keystone.Server.Log)
@@ -357,6 +360,11 @@ local function describePlaces(first: number, targets: { Player }?): string
 	return `On the {if #parts == 1 then "device" else "devices"} of {table.concat(parts, ", ")}`
 end
 
+--- Whether code of someone may run on a device, as far as the settings of the experience are concerned.
+local function mayRunOn(starter: Player, target: Player): boolean
+	return starter == target or Creators.Get(target) == "no"
+end
+
 --- Starts code in one place or on several devices: on all of them, or nowhere. Returns nil, why it didn't
 --- start, and the line of a mistake. Writes down what runs where before any of it does.
 function Runs.Start(starter: Player, request: Request): ({ Run }?, string?, number?)
@@ -370,6 +378,10 @@ function Runs.Start(starter: Player, request: Request): ({ Run }?, string?, numb
 	for _, target in targets or {} do
 		if not Permissions.CanManage(starter, target) then
 			return nil, "You can only run code on devices of people with a lower role.", nil
+		elseif not mayRunOn(starter, target) then
+			return nil,
+				`{target.Name}'s device can change the settings of this experience, so nobody else can run code on it.`,
+				nil
 		end
 	end
 	local misuse =
@@ -560,6 +572,18 @@ function Runs.Watch()
 			end
 		end
 	end
+	Code.Changed:Connect(function()
+		stopWhere("Running code was turned off.", function(run)
+			local settings = Settings.CodeExecution
+			return not Code.IsOn()
+				or not (if run.Where == "server" then settings.Server else settings.Clients)
+		end)
+	end)
+	Creators.Changed:Connect(function(player: Player)
+		stopWhere("Their device can change the settings of this experience.", function(run)
+			return run.Target == player and not mayRunOn(run.Starter, player)
+		end)
+	end)
 	Permissions.RoleChanged:Connect(function(player: Player)
 		stopWhere("Their role can't run it any more.", function(run)
 			if run.Starter ~= player and run.Target ~= player then

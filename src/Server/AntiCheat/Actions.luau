@@ -18,6 +18,7 @@ local Players = game:GetService("Players")
 local Server = script.Parent.Parent
 local Calibration = require(script.Parent.Calibration)
 local Checks = require(script.Parent.Checks)
+local Kinds = require(script.Parent.Kinds)
 local Moderation = require(Server.Services.Moderation)
 local Notices = require(script.Parent.Notices)
 local Permissions = require(Server.Permissions)
@@ -45,11 +46,6 @@ export type Progress = {
 local Actions = {}
 
 local LOOK_SECONDS = 5
---- Kinds of signs that the server measured itself. Only these count for a kick.
-local MEASURED: { Family } = { "Movement", "Hits", "Tools", "Traffic", "Decoys", "Developer" }
---- What a kind needs to count as one of the two, and what one of them needs.
-local SECOND_POINTS = 15
-local FIRST_POINTS = 30
 --- For Config.AntiCheat.KickForMovement. Movement can't have more than 60 points, and only for a moment, so what is
 --- left of them after two looks is enough.
 local MOVEMENT_POINTS = 60
@@ -81,29 +77,13 @@ local counts: { [number]: number } = {}
 
 --- Whether a check is allowed to count for a kick by score.
 local function countsForKick(check: CheckId): boolean
-	return Calibration.Allows(check, "kick") and table.find(MEASURED, Checks.All[check].Family) ~= nil
+	return Calibration.Allows(check, "kick") and table.find(Kinds.Measured, Checks.All[check].Family) ~= nil
 end
 
 --- Whether the score alone can lead to a kick with the modes that the checks have, once they are armed.
 function Actions.IsPossible(): boolean
-	if Settings.AntiCheat.KickForMovement then
-		return true
-	end
-	local families: { [Family]: boolean } = {}
-	local count, caps, highest = 0, 0, 0
-	for id, check in Checks.All do
-		if
-			not families[check.Family]
-			and table.find(MEASURED, check.Family)
-			and Calibration.GetMode(id) == "kick"
-		then
-			families[check.Family] = true
-			count += 1
-			caps += Score.Families[check.Family].Cap
-			highest = math.max(highest, Score.Families[check.Family].Cap)
-		end
-	end
-	return count >= 2 and highest >= FIRST_POINTS and caps >= Settings.AntiCheat.KickAt
+	local settings = Settings.AntiCheat
+	return Kinds.CanKick(Calibration.GetMode, settings.KickAt, settings.KickForMovement)
 end
 
 --- Points of movement checks that may put players back, for Config.AntiCheat.KickForMovement. Without Fling, the only
@@ -138,7 +118,7 @@ function Actions.GetProgress(record: Score.Record?): Progress
 			end
 		end
 		for _, points in families do
-			kinds += if points >= SECOND_POINTS then 1 else 0
+			kinds += if points >= Kinds.SecondPoints then 1 else 0
 			highest = math.max(highest, points)
 		end
 		movement = getMovement(tallies)
@@ -151,11 +131,11 @@ function Actions.GetProgress(record: Score.Record?): Progress
 	if kinds < 2 then
 		table.insert(
 			missing,
-			`{if kinds == 0 then "two kinds" else "a second kind"} of signs with {SECOND_POINTS} points or more`
+			`{if kinds == 0 then "two kinds" else "a second kind"} of signs with {Kinds.SecondPoints} points or more`
 		)
 	end
-	if highest < FIRST_POINTS then
-		table.insert(missing, `one kind of signs with {FIRST_POINTS} points or more`)
+	if highest < Kinds.FirstPoints then
+		table.insert(missing, `one kind of signs with {Kinds.FirstPoints} points or more`)
 	end
 	if Settings.AntiCheat.KickForMovement and #missing > 0 then
 		-- The nearer of the two ways.

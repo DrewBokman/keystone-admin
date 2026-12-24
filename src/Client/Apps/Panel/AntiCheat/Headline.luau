@@ -60,7 +60,7 @@ function Headline.Read(overview: Views.Overview?, people: Views.People?, problem
 			Icon = "Shield",
 			Color = "Faint",
 			Title = "Turned off",
-			Text = "Config.luau turns it off for this game.",
+			Text = "The settings of this game turn it off.",
 			IsUrgent = false,
 			Waiting = {},
 		}

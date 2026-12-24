@@ -277,14 +277,11 @@ do
 end
 
 test("an ID that can't be one is pointed out when the server starts", function()
-	for _, id in { "77", -7, 1.5, 0 / 0 } do
+	for _, id in { "seven", -7, 1.5, 0 / 0 } do
 		local world, owner = start({ mesh = id })
 		local warnings = getWarnings(world)
 		expect(#warnings, 1, `the number of warnings for {id}`)
-		assert(
-			string.find(warnings[1], "Config.CapeMesh: must be the number in the MeshId", 1, true),
-			warnings[1]
-		)
+		assert(string.find(warnings[1], "Config.CapeMesh: needs an ID", 1, true), warnings[1])
 		world:clearErrors()
 		command(world, owner, "cape me")
 		world:run(1)

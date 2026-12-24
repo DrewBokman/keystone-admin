@@ -129,6 +129,16 @@ function Log.Add(name: LogName, player: Player, text: string, ok: boolean?, more
 	return entry
 end
 
+-- Whoever wants less to be kept doesn't mean only what comes next.
+Settings.Follow({ "Limits" }, function()
+	local length = Settings.Limits.LogLength
+	for part, entries in logs do
+		if #entries > length then
+			logs[part] = table.move(entries, #entries - length + 1, #entries, 1, {})
+		end
+	end
+end)
+
 --- Notes where the code of an entry is about to run, and the code itself when the command only named it.
 function Log.NoteRun(entry: Entry, source: string, ran: string)
 	local code = entry.Code

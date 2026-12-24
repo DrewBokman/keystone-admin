@@ -185,29 +185,27 @@ local commands: { Registry.Definition } = {
 				else `Capes are {style} for you now. The choice couldn't be saved, so it lasts until you leave.`
 		end,
 	},
-}
-
-if Settings.Interface.AllowThemeChoice then
-	table.insert(commands, {
+	{
 		Name = "theme",
 		Category = "General",
 		Description = "Changes how Keystone looks for you, here and wherever else you play this experience.",
 		Args = { { Name = "name", Type = "theme" } },
+		IsOn = function()
+			return Settings.Interface.AllowThemeChoice
+		end,
 		Run = function(context: Context, name: string)
 			local saved = Themes.Set(context.Executor, name)
 			return if saved
 				then `Switched to {name}.`
 				else `Switched to {name}. The choice couldn't be saved, so it lasts until you leave.`
 		end,
-	})
-end
-
-if Settings.Sounds.Enabled then
-	table.insert(commands, {
+	},
+	{
 		Name = "sounds",
 		Category = "General",
 		Description = "Turns the sounds of commands down or off for you. Music that staff play stays as it is.",
 		Args = { { Name = "level", Type = "option", Options = Sounds.Levels } },
+		IsOn = Sounds.IsOn,
 		Run = function(context: Context, level: string)
 			local saved = Sounds.Choice.Set(context.Executor, level)
 			local reply = if level == "off" then "Sounds are off for you." else `Sounds are {level} for you.`
@@ -215,7 +213,9 @@ if Settings.Sounds.Enabled then
 				then reply
 				else `{reply} The choice couldn't be saved, so it lasts until you leave.`
 		end,
-	})
-end
+	},
+}
+
+Settings.Follow({ "Interface.AllowThemeChoice", "Sounds" }, Registry.Update)
 
 return commands

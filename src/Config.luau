@@ -2,7 +2,10 @@
 	Keystone configuration.
 
 	This file stays on the server. Players are never sent anything from it except the
-	Interface section and the names, levels and colours of roles.
+	Interface section and the names, levels and colours of roles. Only the creator's
+	Settings page in the game shows them the rest.
+
+	What the creator saves on that page wins over this file, see Config.InGameSettings.
 ]]
 
 local Config = {}
@@ -245,7 +248,7 @@ Config.CodeExecution = {
 		--- Seconds without a pause, for which the whole server stands still. Never more than 10.
 		Busy = 5,
 		--- Seconds from start to end, steps in total and per second, and megabytes. A step is one turn of a
-		--- loop or one call of a function.
+		--- loop or one call of a function. CheckEvery can be here, too.
 		Timeout = 0,
 		Steps = 0,
 		Rate = 0,
@@ -259,7 +262,7 @@ Config.Dex = {
 	--- themselves in its settings.
 	Sounds = true,
 	SoundVolume = 1,
-	--- Your own sounds, e.g. { Click = 123456, Open = "" }. "" is none. The names are Click, Toggle, Select, Open,
+	--- Your own sounds, e.g. { Click = 123456, Open = 0 }. 0 is none. The names are Click, Toggle, Select, Open,
 	--- Close, Snap, Success, Error, Ready, GoodbyeOpen, GoodbyeType, GoodbyeBye and GoodbyeClose.
 	CustomSounds = {},
 	--- Names of remotes that its Remote Spy leaves out, such as one that is called all the time.
@@ -277,7 +280,21 @@ Config.Limits = {
 	LogLength = 500,
 }
 
---- Changing this starts over with no saved roles, warnings, mutes or warps.
+--[[
+	Lets the creator change settings in the game, on the panel's Settings page, for one place or for all of
+	them. For a group's experience the creator is the owner of the group. None of this can be changed there.
+]]
+Config.InGameSettings = {
+	--- false closes the page. What was saved still counts.
+	Enabled = true,
+	--- User IDs of others who may use it. They can give themselves and others any role.
+	Users = {},
+	--- Safe start: true goes by this file alone, for when something that was saved is wrong. Nothing is
+	--- lost, and it can be put back on the page.
+	IgnoreSaved = false,
+}
+
+--- Changing this starts over with no saved settings, roles, warnings, mutes or warps.
 Config.DataStoreName = "Keystone_v1"
 
 return Config

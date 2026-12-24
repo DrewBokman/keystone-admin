@@ -1,8 +1,8 @@
 --!strict
 --[[
 	Who may find whom. Invisible staff stay hidden from everyone below their role: commands that
-	show where somebody is leave them out, and commands that lead to them refuse. Config can turn
-	this off with Moderation.HideInvisibleStaff.
+	show where somebody is leave them out, and commands that lead to them refuse. The setting
+	Moderation.HideInvisibleStaff can turn this off.
 ]]
 
 local Players = game:GetService("Players")
@@ -42,6 +42,9 @@ for _, player in Players:GetPlayers() do
 	onPlayer(player)
 end
 Permissions.RoleChanged:Connect(function()
+	Visibility.Changed:Fire()
+end)
+Settings.Follow({ "Moderation.HideInvisibleStaff" }, function()
 	Visibility.Changed:Fire()
 end)
 

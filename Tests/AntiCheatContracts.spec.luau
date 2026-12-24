@@ -235,7 +235,7 @@ test("mistakes in the configuration are named, and the careful value is used", f
 	same(complains({ KickAt = 59 }, "AntiCheat.KickAt: must be at least 60").KickAt, 80)
 	same(complains({ KickAt = 0 / 0 }, "AntiCheat.KickAt").KickAt, 80)
 	same(complains({ NoticeAt = 0 }, "AntiCheat.NoticeAt").NoticeAt, 30)
-	same(complains({ NoticeAt = 90 }, "is above KickAt").NoticeAt, 30)
+	same(complains({ NoticeAt = 90 }, "is higher than the points before a kick").NoticeAt, 30)
 	same(complains({ Ban = "yes" }, "AntiCheat.Ban: expected boolean").Ban, false)
 
 	same(next(complains({ Exempt = { Users = { "Bob" } } }, "Bob is not a user ID").Exempt.Users))

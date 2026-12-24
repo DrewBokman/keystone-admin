@@ -22,6 +22,8 @@ export type Context = {
 	Search: State.State<TextBox?>,
 	--- Goes back from the details to the list, or nil. A page sets it while details cover a list.
 	Back: State.State<(() -> ())?>,
+	--- What Escape does before it closes the window, or nil. A page sets it while there is something to go back from.
+	Escape: State.State<(() -> ())?>,
 	--- Lets the window be moved by dragging this.
 	DragFrom: (handle: GuiObject) -> (),
 	--- Everything in the panel is in this. For what has to lie over the window.

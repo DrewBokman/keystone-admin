@@ -1,0 +1,558 @@
+--!nocheck
+-- DataStoreService, MemoryStoreService, MessagingService and HttpService.
+local serde = require("@lune/serde")
+
+local Context = require("../Context")
+local Datatypes = require("../Datatypes")
+local Instances = require("../Instances")
+local Serializer = require("../Serializer")
+local Signal = require("../Signal")
+local World = require("../World")
+
+local Enum = Datatypes.Enum
+local throw = Context.throw
+local read = Instances.read
+
+----------------------------------------------------------------------------------------- DataStores
+
+local KEY_LIMIT = 50
+local VALUE_LIMIT = 4194304
+
+--- Waits like a real request and fails when the test asked for it.
+local function request(world, name)
+	if world.options.isStudio and world.options.studioApiAccess == false then
+		throw("403: Cannot write to DataStore from studio if API access is not enabled. API, Key: ")
+	end
+	world.dataStoreRequests += 1
+	world:async(`DataStore.{name}`)
+	if world.failDataStores then
+		throw(
+			if type(world.failDataStores) == "string"
+				then world.failDataStores
+				else "502: API Services rejected request with error. HTTP 500 (Internal Server Error)"
+		)
+	end
+end
+
+local function checkKey(key)
+	if key == "" then
+		throw("101: Key name can't be empty.")
+	elseif #key > KEY_LIMIT then
+		throw(`102: Key name exceeds the {KEY_LIMIT} character limit.`)
+	end
+end
+
+local function encode(value)
+	if value == nil then
+		throw("104: Cannot store nil in data store.")
+	end
+	local copy = Serializer.store(value)
+	local problem = Serializer.checkPlain(copy)
+	if problem then
+		throw(
+			`104: Cannot store {problem} in data store. Data stores can only accept valid UTF-8 characters.`
+		)
+	elseif Serializer.size(copy) > VALUE_LIMIT then
+		throw("105: Serialized value exceeds 4 MB limit.")
+	end
+	return copy
+end
+
+local function checkOrdered(record, value)
+	if record.ordered and (type(value) ~= "number" or value ~= math.floor(value)) then
+		local kind = if type(value) == "number" then "double" else type(value)
+		throw(`103: {kind} is not allowed in ordered data stores.`)
+	end
+end
+
+local function checkUserIds(userIds)
+	for _, id in userIds or {} do
+		if type(id) ~= "number" then
+			throw("513: User ID array must contain only numbers")
+		end
+	end
+end
+
+local keyInfo
+
+--- The table behind a store. It only holds plain values, so worlds can share it.
+local function entriesOf(record)
+	local stores = record.world.datastores
+	stores[record.storeId] = stores[record.storeId] or {}
+	return stores[record.storeId]
+end
+
+local function write(record, key, value, userIds, metadata)
+	local world = record.world
+	local entries = entriesOf(record)
+	local old = entries[key]
+	local now = math.floor((world.epoch + world.scheduler.now) * 1000)
+	entries[key] = {
+		value = value,
+		version = (if old then old.version else 0) + 1,
+		created = if old then old.created else now,
+		updated = now,
+		userIds = userIds or if old then old.userIds else {},
+		metadata = metadata or if old then old.metadata else {},
+	}
+	record.cache = record.cache or {}
+	record.cache[key] = { entry = entries[key], at = world.scheduler.now }
+	return entries[key]
+end
+
+function keyInfo(world, entry)
+	local record = Instances.create(world, "DataStoreKeyInfo")
+	record.props.CreatedTime = entry.created
+	record.props.UpdatedTime = entry.updated
+	record.props.Version = string.format("%016X", entry.version)
+	record.entry = entry
+	return record.proxy
+end
+Instances.define("methods", "DataStoreKeyInfo", {
+	GetUserIds = function(record)
+		return table.clone(record.entry.userIds)
+	end,
+	GetMetadata = function(record)
+		return Serializer.store(record.entry.metadata)
+	end,
+})
+
+--- How long GetAsync returns the same answer to this server, unless told not to.
+local CACHE_SECONDS = 4
+
+local function get(record, world, key, options)
+	checkKey(key)
+	record.cache = record.cache or {}
+	local cached = record.cache[key]
+	local usesCache = options == nil or read(Instances.record(options), "UseCache")
+	if not usesCache or not cached or world.scheduler.now - cached.at >= CACHE_SECONDS then
+		request(world, "GetAsync")
+		cached = { entry = entriesOf(record)[key], at = world.scheduler.now }
+		record.cache[key] = cached
+	end
+	local entry = cached.entry
+	if not entry then
+		return nil, nil
+	end
+	return Serializer.store(entry.value), keyInfo(world, entry)
+end
+
+local function set(record, world, key, value, userIds, options)
+	checkKey(key)
+	checkUserIds(userIds)
+	local copy = encode(value)
+	checkOrdered(record, copy)
+	request(world, "SetAsync")
+	local metadata = options and Instances.record(options).metadata
+	return string.format("%016X", write(record, key, copy, userIds, metadata).version)
+end
+
+local function update(record, world, key, transform)
+	checkKey(key)
+	request(world, "UpdateAsync")
+	local entry = entriesOf(record)[key]
+	local old = if entry then Serializer.store(entry.value) else nil
+	-- Other servers writing at the same time make the engine run the transform again.
+	for _ = 1, world.updateConflicts do
+		transform(Serializer.store(old), if entry then keyInfo(world, entry) else nil)
+	end
+	local value, userIds, metadata =
+		world.scheduler:callback(transform, old, if entry then keyInfo(world, entry) else nil)
+	if value == nil then
+		return nil, nil
+	end
+	checkUserIds(userIds)
+	local copy = encode(value)
+	checkOrdered(record, copy)
+	local saved = write(record, key, copy, userIds or {}, metadata or {})
+	return Serializer.store(copy), keyInfo(world, saved)
+end
+
+Instances.define("methods", "GlobalDataStore", {
+	GetAsync = get,
+	SetAsync = set,
+	UpdateAsync = update,
+	IncrementAsync = function(record, world, key, delta, userIds)
+		checkKey(key)
+		request(world, "IncrementAsync")
+		local entry = entriesOf(record)[key]
+		local old = if entry then entry.value else 0
+		if type(old) ~= "number" then
+			throw("106: Value is not an integer.")
+		end
+		return write(record, key, old + (delta or 1), userIds).value
+	end,
+	RemoveAsync = function(record, world, key)
+		checkKey(key)
+		request(world, "RemoveAsync")
+		local entries = entriesOf(record)
+		local entry = entries[key]
+		entries[key] = nil
+		record.cache = record.cache or {}
+		record.cache[key] = { at = world.scheduler.now }
+		if entry then
+			return Serializer.store(entry.value), keyInfo(world, entry)
+		end
+		return nil, nil
+	end,
+})
+Instances.define("methods", "DataStore", {
+	ListKeysAsync = function(record, world, prefix, pageSize)
+		request(world, "ListKeysAsync")
+		local keys = {}
+		for key in entriesOf(record) do
+			if key:sub(1, #(prefix or "")) == (prefix or "") then
+				table.insert(keys, key)
+			end
+		end
+		table.sort(keys)
+		for index, key in keys do
+			local item = Instances.create(world, "DataStoreKey")
+			item.props.KeyName = key
+			keys[index] = item.proxy
+		end
+		return world:pages("DataStoreKeyPages", keys, if pageSize and pageSize > 0 then pageSize else 50)
+	end,
+})
+Instances.define("methods", "OrderedDataStore", {
+	GetSortedAsync = function(record, world, ascending, pageSize, low, high)
+		if pageSize < 1 or pageSize > 100 then
+			throw("108: Page size must be within a predefined range [1-100]")
+		end
+		request(world, "GetSortedAsync")
+		local list = {}
+		for key, entry in entriesOf(record) do
+			if (not low or entry.value >= low) and (not high or entry.value <= high) then
+				table.insert(list, { key = key, value = entry.value })
+			end
+		end
+		table.sort(list, function(a, b)
+			if a.value == b.value then
+				return a.key < b.key
+			end
+			return (a.value < b.value) == ascending
+		end)
+		return world:pages("DataStorePages", list, pageSize)
+	end,
+})
+Instances.define("methods", "DataStoreSetOptions", {
+	SetMetadata = function(record, _, metadata)
+		record.metadata = Serializer.store(metadata)
+	end,
+	GetMetadata = function(record)
+		return record.metadata or {}
+	end,
+})
+
+local function getStore(className, prefix)
+	return function(_, world, name, scope)
+		if not Instances.isServerView(Context.side) then
+			throw("DataStore can't be accessed from client")
+		elseif world.gameRecord.props.GameId == 0 then
+			throw("You must publish this place to the web to access DataStore.")
+		elseif name == "" then
+			throw("DataStore name can't be empty string.")
+		elseif name and #name > KEY_LIMIT then
+			throw("DataStore name is too long.")
+		end
+		local id = `{prefix}{name or ""}/{scope or "global"}`
+		local record = world.storeRecords[id]
+		if not record then
+			record = Instances.create(world, className)
+			record.props.Name = name or "GlobalDataStore"
+			record.storeId = id
+			record.ordered = className == "OrderedDataStore"
+			world.storeRecords[id] = record
+		end
+		return record.proxy
+	end
+end
+Instances.define("methods", "DataStoreService", {
+	GetDataStore = getStore("DataStore", ""),
+	GetOrderedDataStore = getStore("OrderedDataStore", "ordered:"),
+	GetGlobalDataStore = getStore("DataStore", "legacy:"),
+	GetRequestBudgetForRequestType = function(_, world)
+		return world.requestBudget
+	end,
+})
+
+------------------------------------------------------------------------------------ MessagingService
+
+local MESSAGE_LIMIT = 1024
+
+Instances.define("methods", "MessagingService", {
+	PublishAsync = function(_, world, topic, message)
+		if not Instances.isServerView(Context.side) then
+			throw("MessagingService: PublishAsync can only be called from the server")
+		elseif #topic == 0 or #topic > 80 then
+			throw("Invalid topic. Topic must be a string of 1 to 80 characters.")
+		end
+		local copy = Serializer.store(message, "message")
+		if Serializer.size(copy) > MESSAGE_LIMIT then
+			throw("Unable to publish: message is larger than the 1kB limit.")
+		end
+		world:async("MessagingService.PublishAsync")
+		for _, subscriber in table.clone(world.bus[topic] or {}) do
+			if subscriber.connected() then
+				local target = subscriber.world
+				target.scheduler:delay(subscriber.side, target.latency, function()
+					if subscriber.connected() then
+						subscriber.handler({
+							Data = Serializer.store(copy),
+							Sent = world.epoch + world.scheduler.now,
+						})
+					end
+				end)
+			end
+		end
+	end,
+	SubscribeAsync = function(_, world, topic, handler)
+		if not Instances.isServerView(Context.side) then
+			throw("MessagingService: SubscribeAsync can only be called from the server")
+		end
+		world:async("MessagingService.SubscribeAsync")
+		-- A real connection object, so that Disconnect and Connected work.
+		local signal = Signal.new(world, `MessagingService {topic}`)
+		local connection = signal.proxy:Connect(handler)
+		world.bus[topic] = world.bus[topic] or {}
+		table.insert(world.bus[topic], {
+			world = world,
+			side = Context.side,
+			handler = handler,
+			connected = function()
+				return connection.Connected
+			end,
+		})
+		return connection
+	end,
+})
+
+---------------------------------------------------------------------------------- MemoryStoreService
+
+local function memoryStore(className, prefix)
+	return function(_, world, name)
+		local id = prefix .. name
+		world.memory[id] = world.memory[id] or {}
+		local record = Instances.create(world, className)
+		record.props.Name = name
+		record.entries = world.memory[id]
+		return record.proxy
+	end
+end
+Instances.define("methods", "MemoryStoreService", {
+	GetHashMap = memoryStore("MemoryStoreHashMap", "map:"),
+	GetSortedMap = memoryStore("MemoryStoreSortedMap", "sorted:"),
+	GetQueue = memoryStore("MemoryStoreQueue", "queue:"),
+})
+
+local function live(record, key)
+	local entry = record.entries[key]
+	if entry and entry.expires <= record.world.epoch + record.world.scheduler.now then
+		record.entries[key] = nil
+		return nil
+	end
+	return entry
+end
+local function putMemory(record, key, value, expiration, sortKey)
+	if #key > 128 then
+		throw("Key is too long")
+	end
+	record.entries[key] = {
+		value = encode(value),
+		sortKey = sortKey,
+		expires = record.world.epoch + record.world.scheduler.now + expiration,
+	}
+end
+
+local mapMethods = {
+	GetAsync = function(record, world, key)
+		world:async("MemoryStore.GetAsync")
+		local entry = live(record, key)
+		if entry then
+			return Serializer.store(entry.value), entry.sortKey
+		end
+		return nil
+	end,
+	SetAsync = function(record, world, key, value, expiration, sortKey)
+		world:async("MemoryStore.SetAsync")
+		putMemory(record, key, value, expiration, sortKey)
+		return true
+	end,
+	RemoveAsync = function(record, world, key)
+		world:async("MemoryStore.RemoveAsync")
+		record.entries[key] = nil
+	end,
+	UpdateAsync = function(record, world, key, transform, expiration)
+		world:async("MemoryStore.UpdateAsync")
+		local entry = live(record, key)
+		local old = if entry then Serializer.store(entry.value) else nil
+		local value, sortKey = world.scheduler:callback(transform, old, entry and entry.sortKey)
+		if value == nil then
+			return nil
+		end
+		putMemory(record, key, value, expiration, sortKey)
+		return Serializer.store(value), sortKey
+	end,
+}
+Instances.define("methods", "MemoryStoreHashMap", mapMethods)
+Instances.define("methods", "MemoryStoreSortedMap", mapMethods)
+Instances.define("methods", "MemoryStoreSortedMap", {
+	GetRangeAsync = function(record, world, direction, count)
+		world:async("MemoryStore.GetRangeAsync")
+		local list = {}
+		for key in table.clone(record.entries) do
+			local entry = live(record, key)
+			if entry then
+				table.insert(
+					list,
+					{ key = key, value = Serializer.store(entry.value), sortKey = entry.sortKey }
+				)
+			end
+		end
+		local ascending = direction == Enum.SortDirection.Ascending
+		table.sort(list, function(a, b)
+			local first, second = a.sortKey or a.key, b.sortKey or b.key
+			if type(first) ~= type(second) then
+				first, second = tostring(first), tostring(second)
+			end
+			if first == second then
+				return a.key < b.key
+			end
+			return (first < second) == ascending
+		end)
+		return table.move(list, 1, math.min(#list, count), 1, {})
+	end,
+})
+
+-------------------------------------------------------------------------------------------- HttpService
+
+local function httpRequest(world, request)
+	if not world.options.httpEnabled and world.options.httpEnabled ~= nil then
+		throw("Http requests are not enabled. Enable via game settings")
+	end
+	if not Instances.isServerView(Context.side) then
+		throw("Http requests can only be executed by game server")
+	elseif not tostring(request.Url):match("^https?://") then
+		throw(`{request.Url}: Trust check failed`)
+	elseif request.Url:match("^https?://[%w%.]*roblox%.com") then
+		throw("HttpService is not allowed to access ROBLOX resources")
+	end
+	table.insert(world.http, request)
+	world:async("HttpService")
+	-- Tests answer requests with world.httpHandler = function(request) return { StatusCode, Body, Headers } end.
+	local response = if world.httpHandler then world.httpHandler(request) else nil
+	response = response or { StatusCode = 200, Body = "" }
+	response.StatusCode = response.StatusCode or 200
+	response.StatusMessage = response.StatusMessage or if response.StatusCode < 400 then "OK" else "Error"
+	response.Success = response.StatusCode >= 200 and response.StatusCode < 300
+	response.Headers = response.Headers or {}
+	response.Body = response.Body or ""
+	return response
+end
+
+local function bodyOf(response)
+	if not response.Success then
+		throw(`HTTP {response.StatusCode} ({response.StatusMessage})`)
+	end
+	return response.Body
+end
+
+--- JSON does not know most Roblox types; the engine writes null for them.
+local function toJson(value)
+	local kind = Datatypes.typeof(value)
+	if kind == "number" and (value ~= value or math.abs(value) == math.huge) then
+		return nil
+	elseif kind == "table" then
+		local result = {}
+		if #value > 0 then
+			for index = 1, #value do
+				result[index] = toJson(value[index])
+			end
+		else
+			for key, entry in value do
+				result[tostring(key)] = toJson(entry)
+			end
+		end
+		return result
+	elseif kind == "string" or kind == "number" or kind == "boolean" then
+		return value
+	end
+	return nil
+end
+
+Instances.define("methods", "HttpService", {
+	GenerateGUID = function(_, world, wrap)
+		local id = world:guid():upper()
+		return if wrap == false then id else "{" .. id .. "}"
+	end,
+	JSONEncode = function(_, _, value)
+		if type(value) == "table" and next(value) == nil then
+			return "[]"
+		end
+		local plain = toJson(value)
+		if plain == nil then
+			return "null"
+		end
+		return serde.encode("json", plain)
+	end,
+	JSONDecode = function(_, _, text)
+		local ok, result = pcall(serde.decode, "json", text)
+		if not ok then
+			throw("Can't parse JSON")
+		end
+		return result
+	end,
+	UrlEncode = function(_, _, text)
+		return (
+			text:gsub("[^%w]", function(character)
+				return string.format("%%%02X", character:byte())
+			end)
+		)
+	end,
+	GetAsync = function(_, world, url, _, headers)
+		return bodyOf(httpRequest(world, { Url = url, Method = "GET", Headers = headers or {} }))
+	end,
+	PostAsync = function(_, world, url, data, contentType, _, headers)
+		return bodyOf(httpRequest(world, {
+			Url = url,
+			Method = "POST",
+			Body = data,
+			ContentType = if contentType then contentType.Name else "ApplicationJson",
+			Headers = headers or {},
+		}))
+	end,
+	RequestAsync = function(_, world, options)
+		if type(options.Url) ~= "string" then
+			throw("RequestAsync: Url must be a string")
+		end
+		return httpRequest(world, {
+			Url = options.Url,
+			Method = options.Method or "GET",
+			Headers = options.Headers or {},
+			Body = options.Body,
+		})
+	end,
+})
+
+World.extend({
+	setup = function(world)
+		local options = world.options
+		-- storeId -> key -> entry. Pass one world's datastores to another to test persistence.
+		world.datastores = options.datastores or {}
+		world.storeRecords = {}
+		world.dataStoreRequests = 0
+		world.requestBudget = 100
+		-- Set to true, or to an error message, to make every DataStore call fail.
+		world.failDataStores = false
+		-- How often UpdateAsync reruns its transform, as it does when servers collide.
+		world.updateConflicts = 0
+		-- topic -> subscribers. Shared by the servers of one experience.
+		world.bus = options.bus or {}
+		world.memory = options.memory or {}
+		-- Requests sent through HttpService.
+		world.http = {}
+		world:serviceRecord("HttpService").props.HttpEnabled = options.httpEnabled ~= false
+	end,
+})
+
+return nil

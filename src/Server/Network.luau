@@ -1,0 +1,163 @@
+--!strict
+--[[
+	The only connection between clients and Keystone.
+
+	  Request (RemoteFunction)  client -> server: "hello", "run", "query" and "dex", and "code" from
+	                            devices that run code, when that is turned on
+	  Push    (RemoteEvent)     server -> client: messages, effects and updates
+
+	Everything a client sends is untrusted. It is type checked, size limited and rate limited
+	here, and what it asks for is authorised again by the dispatcher or the query itself.
+]]
+
+local Players = game:GetService("Players")
+
+local Keystone = script.Parent.Parent
+local Settings = require(script.Parent.Settings)
+local Types = require(Keystone.Shared.Types)
+
+local Network = {}
+
+--- Requests one player can have running at the same time.
+local MAX_ACTIVE = 8
+
+--- What one player may send: at once, regained per second, and running at the same time.
+type Allowance = { Burst: number, Rate: number, MaxActive: number }
+type Bucket = { Tokens: number, Updated: number, Active: number }
+type Handler = (player: Player, ...any) -> any
+
+--- What each kind of request costs from the player's allowance.
+local COSTS: { [string]: number } = { hello = 1, run = 1, query = 0.5, dex = 1, code = 1 }
+
+--- Kinds that don't share the allowance for commands, so neither can hold up the other.
+local OWN_ALLOWANCES: { [string]: Allowance } = {
+	-- Dex polls twice a second with up to 11 requests, and sends one per instance when it acts on a
+	-- selection. Its client keeps below these numbers, see Stores/Server.luau in Server/Dex.
+	dex = { Burst = 200, Rate = 60, MaxActive = 64 },
+	-- The runner in Server/Code/Package reports up to four times a second.
+	code = { Burst = 40, Rate = 10, MaxActive = 8 },
+}
+
+local handlers: { [string]: Handler } = {}
+--- By player, then by kind for those with their own allowance. "" is shared by all others.
+local buckets: { [Player]: { [string]: Bucket } } = {}
+local push: RemoteEvent? = nil
+local replicated: Instance? = nil
+
+local function getAllowance(kind: string): Allowance
+	return OWN_ALLOWANCES[kind]
+		or { Burst = Settings.Limits.CommandBurst, Rate = Settings.Limits.CommandRate, MaxActive = MAX_ACTIVE }
+end
+
+local function getBucket(player: Player, kind: string): Bucket
+	local name = if OWN_ALLOWANCES[kind] then kind else ""
+	local own = buckets[player]
+	if not own then
+		own = {}
+		buckets[player] = own
+	end
+	local bucket = own[name]
+	if not bucket then
+		bucket = { Tokens = getAllowance(kind).Burst, Updated = os.clock(), Active = 0 }
+		own[name] = bucket
+	end
+	return bucket
+end
+
+--- Takes from a player's allowance. Also used for commands typed in chat.
+function Network.Allow(player: Player, kind: string): boolean
+	local cost = COSTS[kind] or 1
+	local allowance = getAllowance(kind)
+	local bucket = getBucket(player, kind)
+	local now = os.clock()
+	bucket.Tokens = math.min(allowance.Burst, bucket.Tokens + (now - bucket.Updated) * allowance.Rate)
+	bucket.Updated = now
+	if bucket.Tokens < cost then
+		return false
+	end
+	bucket.Tokens -= cost
+	return true
+end
+
+--- Handles one kind of request. The handler's result is sent back to the client.
+function Network.Handle(kind: string, handler: Handler)
+	assert(COSTS[kind], `Unknown request kind "{kind}"`)
+	handlers[kind] = handler
+end
+
+local function onRequest(player: Player, kind: unknown, ...: unknown): any
+	if type(kind) ~= "string" or not handlers[kind] then
+		return { Ok = false, Message = "Unknown request." }
+	end
+	if not Network.Allow(player, kind) then
+		return { Ok = false, Message = "You're doing that too fast. Wait a moment." }
+	end
+
+	local bucket = getBucket(player, kind)
+	if bucket.Active >= getAllowance(kind).MaxActive then
+		return { Ok = false, Message = "Your earlier requests are still running." }
+	end
+	bucket.Active += 1
+	local ok, result = pcall(handlers[kind], player, ...)
+	bucket.Active -= 1
+
+	if not ok then
+		-- The client gets no details, since errors can contain paths and data.
+		warn(`[Keystone] Request "{kind}" from {player.Name} failed: {result}`)
+		return { Ok = false, Message = "Something went wrong." }
+	end
+	return result
+end
+
+--- Sends something to one player.
+function Network.Push(player: Player, kind: string, payload: any)
+	if push and player.Parent == Players then
+		push:FireClient(player, kind, payload)
+	end
+end
+
+function Network.Toast(player: Player, text: string, kind: Types.MessageKind?, title: string?)
+	local toast: Types.Toast = { Kind = kind or "info", Text = text, Title = title }
+	Network.Push(player, "toast", toast)
+end
+
+--- Shows a large message. The text must already be filtered.
+function Network.Announce(players: { Player }, announcement: Types.Announcement)
+	for _, player in players do
+		Network.Push(player, "announce", announcement)
+	end
+end
+
+--- Opens a window with a list of rows.
+function Network.ShowList(player: Player, listing: Types.Listing)
+	Network.Push(player, "listing", listing)
+end
+
+--- The folder that clients can see, which holds the remotes. Nil until everything has started.
+function Network.GetFolder(): Instance?
+	return replicated
+end
+
+--- Creates the remotes inside the replicated folder. Call once handlers are in place.
+function Network.Start(folder: Instance)
+	replicated = folder
+	local pushRemote = Instance.new("RemoteEvent")
+	pushRemote.Name = "Push"
+	push = pushRemote
+
+	local request = Instance.new("RemoteFunction")
+	request.Name = "Request"
+	request.OnServerInvoke = onRequest
+
+	-- Push has no server handler on purpose: clients only ever talk through Request.
+	pushRemote.Parent = folder
+	request.Parent = folder
+
+	Players.PlayerRemoving:Connect(function(player)
+		task.defer(function()
+			buckets[player] = nil
+		end)
+	end)
+end
+
+return Network

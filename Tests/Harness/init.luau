@@ -1,0 +1,128 @@
+--!nocheck
+--[[
+	A headless stand-in for Roblox, good enough to boot the real server and client code and to render the UI.
+
+	local Harness = require("./Harness")
+
+	Harness.test("bans survive a restart", function()
+		local world = Harness.new({ configure = function(config) ... end })
+		world:bootServer()
+		local player = world:addPlayer({ Name = "Ada", UserId = 7 })
+		local client = world:bootClient(player)
+		...
+		world:assertNoErrors()
+	end)
+	Harness.finish()
+
+	Everything runs in virtual time: nothing happens until world:step, world:run, or an input function.
+	Spec code runs outside of scripts, so functions that yield have to go through world:await(function).
+
+	Where things are
+		World.luau            clock, scripts, errors; world:step, run, await, waitFor, shutdown
+		Client.luau           what a person can do: click, type, pressKey, hover, scroll, drag
+		Instances.luau        properties, tree, replication model
+		Datatypes.luau        Vector3, UDim2, CFrame, TweenInfo, ...
+		Services/             behaviour of Roblox services, by topic
+		Layout.luau           GUI layout;  Snapshot.luau  GUI as data for Tests/Preview
+		ApiDump.txt           which members exist, from GenerateApi.luau
+]]
+local process = require("@lune/process")
+
+local Context = require("@self/Context")
+local Datatypes = require("@self/Datatypes")
+local World = require("@self/World")
+
+require("@self/Services/Async")
+require("@self/Services/Run")
+require("@self/Services/Remotes")
+require("@self/Services/Parts")
+require("@self/Services/Players")
+require("@self/Services/Characters")
+require("@self/Services/Data")
+require("@self/Services/Text")
+require("@self/Services/Platform")
+require("@self/Services/Gui")
+require("@self/Services/Input")
+require("@self/Services/InputActions")
+require("@self/Services/Reflection")
+require("@self/Client")
+
+local Harness = {}
+
+--- Roblox value types for spec code: local Enum, Vector2 = Harness.types.Enum, Harness.types.Vector2
+Harness.types = Datatypes
+--- typeof that knows instances and Roblox types. The builtin does not.
+Harness.typeof = Datatypes.typeof
+
+--- Creates a world and mounts the source folder into ServerScriptService. Options, all optional:
+---   src            folder to mount instead of "src"; relative paths start at the repository root
+---   configure      function(config) called with what Config.luau returned, before scripts see it
+---   viewport       Vector2, default 1280 x 720
+---   platform       "desktop", "touch" or "gamepad": the default for clients
+---   isStudio, creatorId, creatorType, gameId, placeId, privateServerId, privateServerOwnerId, maxPlayers
+---   authorityMode  "Server" for a place with server authority. By default clients simulate their character
+---   startTime      Unix time of the first moment, default 2026-01-01
+---   latency        seconds that web calls take, default 0.05
+---   datastores, bus, memory, bans      state shared with another world of the same experience
+---   users          list of { Name, UserId, ... } that exist without being in the game
+---   groups, products, places, filteredWords, chatVersion, httpEnabled, studioApiAccess
+---   guessDefaults  properties the harness knows nothing about read as zero or the first enum item instead of
+---                  failing, for code that reads every property there is
+function Harness.new(options)
+	return World.new(options)
+end
+
+------------------------------------------------------------------------------------------- test runner
+
+local passed, failed = 0, {}
+local silent = {}
+local filter = process.args[1]
+
+--- Runs one test. `lune run Tests/X.spec.luau word` only runs tests whose name contains the word.
+function Harness.test(name: string, callback: () -> ())
+	if filter and not name:lower():find(filter:lower(), 1, true) then
+		return
+	end
+	local ok, problem = xpcall(callback, function(problem)
+		return `{tostring(problem)}\n{Context.traceback()}`
+	end)
+	-- A failure may leave a script side active.
+	Context.side = nil
+	Context.depth = 0
+	if ok then
+		passed += 1
+		print(`  ok    {name}`)
+	else
+		table.insert(failed, name)
+		print(`  FAIL  {name}\n        {tostring(problem):gsub("\n", "\n        ")}`)
+	end
+end
+
+--- Notes about events that scripts listened to but that can never fire here.
+function Harness.note(message: string)
+	silent[message] = true
+end
+
+--- Prints the summary and exits, with status 1 when a test failed.
+function Harness.finish()
+	for message in silent do
+		print(`  note  {message}`)
+	end
+	print(`\n{passed} passed, {#failed} failed`)
+	for _, name in failed do
+		print(`  failed: {name}`)
+	end
+	process.exit(if #failed > 0 then 1 else 0)
+end
+
+World.extend({
+	setup = function(world)
+		local note = world.noteSilentEvent
+		world.noteSilentEvent = function(self, name)
+			note(self, name)
+			Harness.note(`the harness never fires {name}`)
+		end
+	end,
+})
+
+return Harness

@@ -1,0 +1,251 @@
+--!strict
+--[[
+	Runs commands. Every command, whether typed, clicked in the panel or sent by an exploiter,
+	goes through Dispatcher.Execute, which checks in this order:
+
+	1. the command exists and the caller's current role allows it
+	2. every argument is valid and every target ranks below the caller
+	3. after anything that yielded, that the caller still has permission
+	4. its cooldown has passed
+]]
+
+local Players = game:GetService("Players")
+
+local Keystone = script.Parent.Parent
+local Arguments = require(script.Parent.Arguments)
+local Log = require(script.Parent.Log)
+local Network = require(script.Parent.Network)
+local Parser = require(Keystone.Shared.Parser)
+local Permissions = require(script.Parent.Permissions)
+local Registry = require(script.Parent.Registry)
+local Settings = require(script.Parent.Settings)
+local Types = require(Keystone.Shared.Types)
+
+type Segment = Types.Segment
+type Result = Types.CommandResult
+
+local Dispatcher = {}
+
+--- Marks errors raised by context:Fail, whose text is meant for the user.
+type Failure = { KeystoneFailure: string }
+
+local lastUsed: { [Player]: { [string]: number } } = {}
+
+local contextMethods = {}
+
+function contextMethods.Fail(_self: any, reason: string): never
+	error({ KeystoneFailure = reason } :: any)
+end
+
+function contextMethods.Reply(self: any, text: string, kind: Types.MessageKind?)
+	Network.Toast(self.Executor, text, kind)
+end
+
+local function createContext(executor: Player, typed: { [number]: string }): Registry.Context
+	return {
+		Executor = executor,
+		Typed = typed,
+		Fail = contextMethods.Fail,
+		Reply = contextMethods.Reply,
+	} :: any
+end
+
+--- Parses every argument of a segment. Returns the values, notes and what they were read from, or
+--- nil and the problem.
+local function parseArguments(
+	executor: Player,
+	command: Registry.Command,
+	text: string,
+	segment: Segment
+): ({ any }?, string?, { [number]: string })
+	local values: { any } = {}
+	local typed: { [number]: string } = {}
+	local notes = {}
+	local tokens = segment.Tokens
+	local usage = Parser.Usage(command.Name, command.Args)
+
+	for index, spec in command.Args do
+		local tokenIndex = index + 1
+		local token = tokens[tokenIndex]
+		local raw: string? = nil
+		if token then
+			raw = if spec.Type == "text" then Parser.Rest(text, segment, tokenIndex) else token.Value
+		end
+		if raw == nil or raw == "" then
+			raw = spec.Default
+		end
+		if raw == nil then
+			if not spec.Optional then
+				return nil, `{spec.Name} is missing. Usage: {usage}`, typed
+			end
+			values[index] = nil
+			continue
+		end
+
+		local argType = Arguments.Get(spec.Type) :: Arguments.ArgType
+		local ok, value, note = argType.Parse(executor, raw, spec)
+		if not ok then
+			return nil, value or `{spec.Name} is not valid. Usage: {usage}`, typed
+		end
+		values[index] = value
+		typed[index] = raw
+		if note then
+			table.insert(notes, note)
+		end
+	end
+
+	local last = command.Args[#command.Args]
+	local takesRest = last ~= nil and (last.Type == "text" or last.Type == "code")
+	if not takesRest and #tokens - 1 > #command.Args then
+		return nil, `That's more than {command.Name} takes. Usage: {usage}`, typed
+	end
+
+	return values, if #notes > 0 then table.concat(notes, " ") else nil, typed
+end
+
+--- Seconds left before the player can use a command again, or 0.
+local function cooldownLeft(player: Player, command: Registry.Command): number
+	local used = lastUsed[player] and lastUsed[player][command.Name]
+	return if used then math.max(0, command.Cooldown - (os.clock() - used)) else 0
+end
+
+local function runSegment(executor: Player, text: string, segment: Segment): Result
+	local nameToken = segment.Tokens[1]
+	local command = Registry.Find(nameToken.Value)
+	-- The same answer for both cases, so that hidden commands can't be discovered.
+	local function isAllowed(): boolean
+		return command ~= nil and Permissions.Has(executor, command.Permission)
+	end
+	local denied: Result = { Ok = false, Message = `There is no command "{nameToken.Value}" you can use.` }
+	if not command or not isAllowed() then
+		return denied
+	end
+
+	local parsed, values, extra, typed = pcall(parseArguments, executor, command, text, segment)
+	if not parsed then
+		warn(`[Keystone] Reading arguments for {command.Name} failed: {values}`)
+		return { Command = command.Name, Ok = false, Message = "Something went wrong while reading that." }
+	end
+	if not values then
+		return { Command = command.Name, Ok = false, Message = extra }
+	end
+
+	-- Looking up users yields, and roles can change in the meantime.
+	if executor.Parent ~= Players or not isAllowed() then
+		return denied
+	end
+
+	-- Checked and started without yielding in between, so requests sent together can't share a turn.
+	local wait = cooldownLeft(executor, command)
+	if wait > 0 then
+		return {
+			Command = command.Name,
+			Ok = false,
+			Message = `Wait {math.ceil(wait)}s to use {command.Name} again.`,
+		}
+	end
+	if command.Cooldown > 0 then
+		lastUsed[executor] = lastUsed[executor] or {}
+		lastUsed[executor][command.Name] = os.clock()
+	end
+
+	local context = createContext(executor, typed)
+	local ok, outcome = pcall(command.Run, context, table.unpack(values, 1, #command.Args))
+	if ok then
+		local message: string? = outcome
+		if extra then
+			message = if message then `{message} {extra}` else extra
+		end
+		return { Command = command.Name, Ok = true, Message = message, Runs = context.Runs }
+	end
+
+	if type(outcome) == "table" and (outcome :: any).KeystoneFailure then
+		return {
+			Command = command.Name,
+			Ok = false,
+			Message = (outcome :: any).KeystoneFailure,
+			Runs = context.Runs,
+		}
+	end
+	warn(`[Keystone] {command.Name} failed: {tostring(outcome)}`)
+	return {
+		Command = command.Name,
+		Ok = false,
+		Message = `Something went wrong while running {command.Name}.`,
+	}
+end
+
+--- Characters of the code in a segment, or 0 when its command doesn't take any.
+local function lengthOfCode(segment: Segment): number
+	local args = Registry.FindArgs(segment.Tokens[1].Value)
+	if not args or not Parser.TakesCode(args) or #segment.Tokens <= #args then
+		return 0
+	end
+	return #segment.Tokens[#segment.Tokens].Value
+end
+
+--- Checks and runs a line of input for a player. Yields. Stops at the first failed command.
+function Dispatcher.Execute(executor: Player, input: unknown): { Result }
+	if type(input) ~= "string" then
+		return { { Ok = false, Message = "That is not a command." } }
+	end
+	local maxLength = Settings.Limits.MaxInputLength
+	local isLong = #input > maxLength
+	if
+		isLong
+		and (not Settings.CodeExecution.Enabled or #input > maxLength + Settings.CodeExecution.MaxCodeLength)
+	then
+		return { { Ok = false, Message = "That command is too long." } }
+	end
+	if not utf8.len(input) or string.find(input, "[\0-\8\11-\31\127]") then
+		return { { Ok = false, Message = "That command contains characters that can't be used." } }
+	end
+
+	Permissions.AwaitRole(executor)
+
+	local segments = {}
+	local codeLength = 0
+	for _, segment in Parser.Parse(input, Settings.Interface.Prefix, Registry.FindArgs) do
+		if #segment.Tokens > 0 then
+			table.insert(segments, segment)
+			codeLength = lengthOfCode(segment)
+		end
+	end
+	if isLong and #input - codeLength > maxLength then
+		return { { Ok = false, Message = "That command is too long." } }
+	end
+	if #segments == 0 then
+		return { { Ok = false, Message = "Type a command first." } }
+	end
+	if #segments > Settings.Limits.MaxChain then
+		return { { Ok = false, Message = `You can join at most {Settings.Limits.MaxChain} commands.` } }
+	end
+
+	local results: { Result } = {}
+	for _, segment in segments do
+		local first, last = segment.Tokens[1], segment.Tokens[#segment.Tokens]
+		local text = string.sub(input, first.Start, last.Finish)
+		-- Code is written down before it runs, since it could keep this from being reached.
+		local entry = if lengthOfCode(segment) > 0 then Log.Add("commands", executor, text, true) else nil
+		local result = runSegment(executor, input, segment)
+		table.insert(results, result)
+		if entry then
+			entry.Ok = result.Ok
+		else
+			Log.Add("commands", executor, text, result.Ok)
+		end
+		if not result.Ok then
+			break
+		end
+	end
+	return results
+end
+
+--- Forgets a player's cooldowns when they leave.
+function Dispatcher.Start()
+	Players.PlayerRemoving:Connect(function(player)
+		lastUsed[player] = nil
+	end)
+end
+
+return Dispatcher

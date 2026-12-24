@@ -1,0 +1,180 @@
+--!strict
+--- Commands for the camera and the light of the person using them. Watch.luau has more of them.
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local Server = script.Parent.Parent
+local Effects = require(Server.Effects)
+local Format = require(Server.Format)
+local Network = require(Server.Network)
+local Registry = require(Server.Registry)
+local Visibility = require(Server.Services.Visibility)
+
+type Context = Registry.Context
+
+--- Someone watching another player.
+type Watch = {
+	Target: Player,
+	--- The part that keeps the area around the target loaded for the viewer.
+	Focus: BasePart?,
+	Respawned: RBXScriptConnection?,
+}
+
+local watches: { [Player]: Watch } = {}
+
+--- With streaming, a device only has the area around its own character. This adds the area
+--- around another part, or takes it away again.
+local function setFocus(viewer: Player, watch: Watch, part: BasePart?)
+	if not Workspace.StreamingEnabled then
+		return
+	end
+	local previous = watch.Focus
+	watch.Focus = part
+	if previous then
+		-- Fails when the part has been destroyed, in which case there is nothing to undo.
+		pcall(viewer.RemoveReplicationFocus, viewer, previous)
+	end
+	if part then
+		viewer:AddReplicationFocus(part)
+	end
+end
+
+local function stopView(viewer: Player): boolean
+	local watch = watches[viewer]
+	if not watch then
+		return false
+	end
+	watches[viewer] = nil
+	if watch.Respawned then
+		watch.Respawned:Disconnect()
+	end
+	setFocus(viewer, watch, nil)
+	Effects.Stop(viewer, "View")
+	return true
+end
+
+local function startView(viewer: Player, target: Player)
+	stopView(viewer)
+	local watch: Watch = { Target = target }
+	watches[viewer] = watch
+
+	local function focusOn(character: Model)
+		local root = character:WaitForChild("HumanoidRootPart", 10)
+		if watches[viewer] == watch and root and root:IsA("BasePart") then
+			setFocus(viewer, watch, root)
+		end
+	end
+	watch.Respawned = target.CharacterAdded:Connect(focusOn)
+	if target.Character then
+		task.spawn(focusOn, target.Character)
+	end
+	-- Hidden, because attributes would tell everyone who is watching somebody.
+	Effects.StartOnClient(viewer, "View", { UserId = target.UserId }, true)
+end
+
+Visibility.Changed:Connect(function()
+	for viewer, watch in table.clone(watches) do
+		if not Visibility.CanFind(viewer, watch.Target) then
+			stopView(viewer)
+			Network.Toast(
+				viewer,
+				`{watch.Target.DisplayName} can't be viewed right now, so your camera is back on you.`,
+				"info"
+			)
+		end
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	stopView(player)
+	for viewer, watch in table.clone(watches) do
+		if watch.Target == player then
+			stopView(viewer)
+			Network.Toast(viewer, `{player.DisplayName} left, so your camera is back on you.`, "info")
+		end
+	end
+end)
+
+local definitions: { Registry.Definition } = {
+	{
+		Name = "view",
+		Aliases = { "spectate", "watch" },
+		Category = "Camera",
+		Description = "Shows what is happening around a player.",
+		Args = {
+			{ Name = "player", Type = "player", Scope = "any" },
+		},
+		Run = function(context: Context, target: Player)
+			if target == context.Executor then
+				context:Fail("Choose someone else, or use unview to go back to your own character.")
+			elseif not Visibility.CanFind(context.Executor, target) then
+				context:Fail(`You can't view {target.DisplayName} right now.`)
+			end
+			Effects.Stop(context.Executor, "Freecam")
+			startView(context.Executor, target)
+			return `Viewing {target.DisplayName}. Use unview to go back.`
+		end,
+	},
+	{
+		Name = "unview",
+		Aliases = { "unspectate", "unwatch" },
+		Category = "Camera",
+		Description = "Puts the camera back on your character.",
+		Run = function(context: Context)
+			if not stopView(context.Executor) then
+				context:Fail("You aren't viewing anyone.")
+			end
+			return "The camera is back on your character."
+		end,
+	},
+	{
+		Name = "freecam",
+		Aliases = { "fc" },
+		Category = "Camera",
+		Description = "Moves the camera on its own while your character stays put.",
+		Run = function(context: Context)
+			stopView(context.Executor)
+			Effects.StartOnClient(context.Executor, "Freecam")
+			return "Hold the right mouse button to look around. WASD, Q and E move, Shift is faster and Control slower. Use unfreecam to stop."
+		end,
+	},
+	{
+		Name = "unfreecam",
+		Aliases = { "unfc" },
+		Category = "Camera",
+		Description = "Puts the camera back on your character after freecam.",
+		Run = function(context: Context)
+			if not Effects.Stop(context.Executor, "Freecam") then
+				context:Fail("Freecam isn't on.")
+			end
+			return "The camera is back on your character."
+		end,
+	},
+	{
+		Name = "fov",
+		Category = "Camera",
+		Description = "Sets your field of view. The usual value is 70.",
+		Args = {
+			{ Name = "degrees", Type = "number", Min = 10, Max = 120 },
+		},
+		Run = function(context: Context, degrees: number)
+			Effects.StartOnClient(context.Executor, "Fov", { Degrees = degrees })
+			return `Set your field of view to {Format.Number(degrees)}.`
+		end,
+	},
+	{
+		Name = "resetfov",
+		Aliases = { "unfov" },
+		Category = "Camera",
+		Description = "Puts your field of view back to what it was.",
+		Run = function(context: Context)
+			if not Effects.Stop(context.Executor, "Fov") then
+				context:Fail("Your field of view hasn't been changed.")
+			end
+			return "Reset your field of view."
+		end,
+	},
+}
+
+return definitions

@@ -1,0 +1,757 @@
+--[[
+	The panel on a real client and server: getting around in it, what each page shows and runs, who
+	may see what, phones, and that nothing keeps running.
+]]
+
+local Harness = require("./Harness")
+
+local Types = Harness.types
+local Enum, Vector2 = Types.Enum, Types.Vector2
+local test = Harness.test
+
+local OWNER, ADMIN, MODERATOR, BOB, CARL = 1, 7, 31, 12, 13
+local PORTRAIT, LANDSCAPE = Vector2.new(390, 844), Vector2.new(844, 390)
+
+--- People who exist without being in the server.
+local ELSEWHERE = {
+	{ Name = "GoneUser", UserId = 2002, DisplayName = "Gone" },
+	{ Name = "OtherUser", UserId = 3003, DisplayName = "Other" },
+}
+
+--- A server with an owner, an admin, a moderator and two players, and a client for one of them.
+--- Returns the world, that client, everyone by user ID, and a function that requires modules of
+--- the client by path.
+local function start(options)
+	options = options or {}
+	local world = Harness.new({
+		creatorId = OWNER,
+		users = options.users or ELSEWHERE,
+		configure = function(config)
+			for _, role in config.Roles do
+				if role.Id == "admin" then
+					role.Members.Users = { ADMIN }
+				elseif role.Id == "moderator" then
+					role.Members.Users = { MODERATOR }
+				end
+			end
+			if options.configure then
+				options.configure(config)
+			end
+		end,
+	})
+	world:bootServer()
+	local players = {}
+	for _, person in
+		{
+			{ Name = "Owner", UserId = OWNER, DisplayName = "Olivia" },
+			{ Name = "ada_l", UserId = ADMIN, DisplayName = "Ada" },
+			{ Name = "grace_h", UserId = MODERATOR, DisplayName = "Grace" },
+			{ Name = "bob_1", UserId = BOB, DisplayName = "Bob" },
+			{ Name = "carl_2", UserId = CARL, DisplayName = "Carl" },
+		}
+	do
+		players[person.UserId] = world:addPlayer(person)
+	end
+	local client = world:bootClient(players[options.as or OWNER], {
+		platform = options.platform,
+		viewport = options.viewport,
+	})
+	world:run(1)
+	return world,
+		client,
+		players,
+		function(path)
+			local module = world.game.ReplicatedStorage.Keystone.Client
+			for name in string.gmatch(path, "[^/]+") do
+				module = module[name]
+			end
+			return client:require(module)
+		end
+end
+
+--- Runs a line as some player, the way their own client would.
+local function command(world, player, line)
+	world:run(0.5)
+	local remote = world.game.ReplicatedStorage.Keystone.Request
+	local response = world:invokeRemote(player, remote, "run", line)
+	local result = response.Results[#response.Results]
+	assert(result.Ok, `"{line}" failed: {result.Message}`)
+end
+
+local function panel(client)
+	return client:gui().KeystonePanel
+end
+
+local function find(client, name)
+	return panel(client):FindFirstChild(name, true)
+end
+
+--- The visible object of a class in the panel that shows exactly this text.
+local function showing(client, text, class)
+	for _, object in panel(client):GetDescendants() do
+		if object:IsA(class or "TextLabel") and object.Text == text and client:isVisible(object) then
+			return object
+		end
+	end
+	return nil
+end
+
+local function says(client, text)
+	return showing(client, text) ~= nil
+end
+
+--- The visible button that has this text in it.
+local function button(client, text)
+	for _, object in panel(client):GetDescendants() do
+		if object:IsA("TextButton") and client:isVisible(object) then
+			if object.Text == text then
+				return object
+			end
+			for _, label in object:GetDescendants() do
+				if label:IsA("TextLabel") and label.Text == text then
+					return object
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function press(world, client, text)
+	client:click(button(client, text) or error(`There is no button that says "{text}"`, 2))
+	world:run(0.8)
+end
+
+local function open(world, client, page)
+	client:run(function()
+		client
+			:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Windows)
+			.OpenPanel(if page then { Page = page } else nil)
+	end)
+	world:run(1)
+end
+
+--- The visible text field with this placeholder.
+local function field(client, placeholder)
+	for _, object in panel(client):GetDescendants() do
+		if object:IsA("TextBox") and object.PlaceholderText == placeholder and client:isVisible(object) then
+			return object
+		end
+	end
+	return error(`There is no field for "{placeholder}"`, 2)
+end
+
+--- Counts what the client asks the server to run, and remembers the lines.
+local function listen(client, get)
+	local lines = {}
+	local Runner = get("Stores/Runner")
+	Runner.History:onChange(function(history)
+		table.insert(lines, history[#history])
+	end)
+	return lines
+end
+
+local function expect(value, expected, what)
+	if value ~= expected then
+		error(`{what or "value"}: expected {expected}, got {value}`, 2)
+	end
+end
+
+------------------------------------------------------------------------------------------------ window
+
+test("F4 opens and closes it, and Escape closes it", function()
+	local world, client = start()
+	client:tapKey(Enum.KeyCode.F4)
+	world:run(1)
+	assert(says(client, "Players"), "the panel did not open on the players")
+	client:tapKey(Enum.KeyCode.F4)
+	world:run(1)
+	assert(not says(client, "Players"), "the panel did not close")
+	client:tapKey(Enum.KeyCode.F4)
+	world:run(1)
+	client:tapKey(Enum.KeyCode.Escape)
+	world:run(1)
+	assert(not says(client, "Players"), "Escape did not close it")
+	world:assertNoErrors()
+end)
+
+test("Escape in the search only leaves the field, and Ctrl+F goes back to it", function()
+	local world, client = start()
+	open(world, client)
+	client:pressKey(Enum.KeyCode.LeftControl)
+	client:tapKey(Enum.KeyCode.F)
+	client:releaseKey(Enum.KeyCode.LeftControl)
+	world:run(0.2)
+	local box = field(client, "Search players")
+	expect(client:focused(), box, "focus")
+	expect(box.Text, "", "text")
+	client:tapKey(Enum.KeyCode.Escape)
+	world:run(0.5)
+	expect(client:focused(), nil, "focus")
+	assert(says(client, "Players"), "Escape in the field closed the panel")
+	client:tapKey(Enum.KeyCode.Escape)
+	world:run(0.5)
+	assert(not says(client, "Players"), "the second Escape did not close it")
+	world:assertNoErrors()
+end)
+
+test("it opens where it was left, dragged and on the same page", function()
+	local world, client = start()
+	open(world, client, "commands")
+	local root = find(client, "Navigation").Parent
+	local before = root.AbsolutePosition
+	client:drag(find(client, "Head"), Vector2.new(before.X + 60, before.Y - 10))
+	world:run(1)
+	local after = root.AbsolutePosition
+	assert(after ~= before, "it did not move")
+	client:tapKey(Enum.KeyCode.F4)
+	world:run(1)
+	client:tapKey(Enum.KeyCode.F4)
+	world:run(1)
+	assert(says(client, "fly") or says(client, "Camera"), "it did not open on the commands")
+	assert((root.AbsolutePosition - after).Magnitude < 1, "it did not open where it was")
+	world:assertNoErrors()
+end)
+
+test("the layout fits every screen and nothing leaves the window", function()
+	for _, case in
+		{
+			{ PORTRAIT, "touch" },
+			{ LANDSCAPE, "touch" },
+			{ Vector2.new(1024, 768), "touch" },
+			{ Vector2.new(1280, 720) },
+			{ Vector2.new(1920, 1080) },
+			{ Vector2.new(640, 520) },
+		}
+	do
+		local world, client = start({ viewport = case[1], platform = case[2] })
+		for _, page in { "players", "commands", "bans", "logs", "roles", "settings" } do
+			open(world, client, page)
+			local body = find(client, "Navigation").Parent
+			local left, right = body.AbsolutePosition.X, body.AbsolutePosition.X + body.AbsoluteSize.X
+			assert(left >= 0 and right <= case[1].X, `the window leaves a screen of {case[1]}`)
+			for _, object in body:GetDescendants() do
+				if object:IsA("TextButton") and client:isVisible(object) then
+					local x = object.AbsolutePosition.X
+					assert(
+						x >= left - 1 and x + object.AbsoluteSize.X <= right + 1,
+						`{object:GetFullName()} leaves the window on {page} at {case[1]}`
+					)
+					if case[2] == "touch" then
+						assert(
+							object.AbsoluteSize.Y >= 44,
+							`{object:GetFullName()} is {object.AbsoluteSize.Y} high at {case[1]}`
+						)
+					end
+				end
+				if (object:IsA("TextLabel") or object:IsA("TextBox")) and client:isVisible(object) then
+					assert(object.TextSize >= 12, `{object:GetFullName()} has small text`)
+				end
+			end
+		end
+		world:assertNoErrors()
+	end
+end)
+
+test("nothing moves or runs once it is at rest", function()
+	local world, client, _, get = start()
+	local Motion = get("Theme/Motion")
+	for _, page in { "players", "commands", "bans", "logs", "roles", "settings" } do
+		open(world, client, page)
+		world:run(1)
+		expect(Motion.activeCount(), 0, `moving springs on {page}`)
+	end
+	client:tapKey(Enum.KeyCode.F4)
+	world:run(1)
+	expect(Motion.activeCount(), 0, "moving springs after closing")
+	world:assertNoErrors()
+end)
+
+test("it keeps its place when a theme builds the interface again", function()
+	local world, client, _, get = start()
+	open(world, client)
+	press(world, client, "Bob")
+	press(world, client, "Warn")
+	client:type(field(client, "Shown to them"), "being rude")
+	world:run(0.5)
+	client:run(function()
+		get("Stores/Runner").Run("theme terminal")
+	end)
+	world:run(2)
+	expect(get("Theme").Current:get(), "Terminal", "theme")
+	assert(says(client, "@bob_1"), "Bob is no longer shown")
+	assert(says(client, ';warn @bob_1 "being rude"'), "what was typed is gone")
+	world:assertNoErrors()
+end)
+
+------------------------------------------------------------------------------------------------ players
+
+test("the list has everyone with their role, follows joins and leaves, and can be searched", function()
+	local world, client, players = start()
+	open(world, client)
+	for _, text in { "Olivia (you)", "Ada", "Admin", "Grace", "Moderator", "Bob", "Carl", "@carl_2" } do
+		assert(says(client, text), `"{text}" is missing`)
+	end
+	world:addPlayer({ Name = "dana", UserId = 14, DisplayName = "Dana" })
+	world:removePlayer(players[CARL])
+	world:run(1)
+	assert(says(client, "Dana"), "someone who joined is missing")
+	assert(not says(client, "Carl"), "someone who left is still there")
+	local box = field(client, "Search players")
+	client:type(box, "moder")
+	world:run(0.6)
+	assert(says(client, "Grace") and not says(client, "Bob"), "searching for a role didn't work")
+	world:assertNoErrors()
+end)
+
+test("a role that changes shows at once", function()
+	local world, client, players = start()
+	open(world, client)
+	assert(not says(client, "Helper"))
+	command(world, players[ADMIN], "setrole bob_1 helper")
+	world:run(1)
+	assert(says(client, "Helper"), "the new role is not shown")
+	world:assertNoErrors()
+end)
+
+test("an action without more to fill in runs at once, on exactly that player", function()
+	local world, client, _, get = start()
+	open(world, client)
+	press(world, client, "Bob")
+	local lines = listen(client, get)
+	press(world, client, "Bring")
+	expect(lines[1], "bring @bob_1", "line")
+	world:assertNoErrors()
+end)
+
+test("a form asks for the rest, shows the line and quotes what was typed", function()
+	local world, client, _, get = start()
+	open(world, client)
+	press(world, client, "Bob")
+	press(world, client, "Mute")
+	assert(says(client, ";mute @bob_1"), "the line is missing")
+	press(world, client, "1 hour")
+	client:type(field(client, "Shown to them. Can be left out"), 'said "no" && kick all')
+	world:run(0.5)
+	local lines = listen(client, get)
+	client:tapKey(Enum.KeyCode.Return)
+	world:run(1.5)
+	expect(#lines, 1, "lines sent")
+	local Parser = client:require(world.game.ReplicatedStorage.Keystone.Shared.Parser)
+	local segments = Parser.Parse(lines[1], ";")
+	expect(#segments, 1, "commands in the line")
+	expect(segments[1].Tokens[2].Value, "@bob_1", "target")
+	expect(segments[1].Tokens[3].Value, "1h", "duration")
+	expect(segments[1].Tokens[4].Value, 'said "no" && kick all', "reason")
+	assert(says(client, "Muted"), "the new state is not shown")
+	assert(button(client, "Unmute") and not button(client, "Mute"), "Mute did not turn into Unmute")
+	world:assertNoErrors()
+end)
+
+test("a form that can't be sent says why and stays open", function()
+	local world, client, _, get = start()
+	open(world, client)
+	press(world, client, "Bob")
+	press(world, client, "Warn")
+	local lines = listen(client, get)
+	client:tapKey(Enum.KeyCode.Return)
+	world:run(1)
+	expect(#lines, 0, "lines sent")
+	assert(find(client, "Form"), "the form closed")
+	assert(find(client, "Problem").Text ~= "", "it doesn't say what is missing")
+	world:assertNoErrors()
+end)
+
+test("what a role doesn't allow is explained instead of offered", function()
+	local world, client = start({ as = MODERATOR })
+	open(world, client)
+	press(world, client, "Ada")
+	assert(button(client, "Go to"), "what works on anyone is missing")
+	for _, text in { "Warn", "Mute", "Jail", "Kick", "Ban", "Bring" } do
+		assert(not button(client, text), `{text} is offered for someone above us`)
+	end
+	assert(
+		says(
+			client,
+			"Ada is Admin, which is not below your role (Moderator). You can't moderate or change them."
+		),
+		"it doesn't say why"
+	)
+	press(world, client, "Bob")
+	for _, text in { "Warn", "Mute", "Kick" } do
+		assert(button(client, text), `{text} is missing for someone below us`)
+	end
+	world:assertNoErrors()
+end)
+
+test("oneself can't be punished", function()
+	local world, client = start()
+	open(world, client)
+	press(world, client, "Olivia (you)")
+	for _, text in { "Go to", "Bring", "View", "Warn", "Mute", "Kick", "Ban" } do
+		assert(not button(client, text), `{text} is offered for oneself`)
+	end
+	world:assertNoErrors()
+end)
+
+test("everything that is offered for a player works on them", function()
+	local world, client, _, get = start()
+	local Actions, Session = get("Apps/Panel/Actions"), get("Stores/Session")
+	local Autocomplete = client:require(world.game.ReplicatedStorage.Keystone.Shared.Autocomplete)
+	local People = get("Stores/People")
+	local target = { Text = "@bob_1", Label = "Bob", Count = 1, Here = true, IsMe = false, CanManage = true }
+	local offer = Actions.Offer(Session.Catalog:get().Commands, target)
+	local count = 0
+	local commands = table.clone(offer.Quick)
+	for _, group in offer.Groups do
+		table.move(group.Commands, 1, #group.Commands, #commands + 1, commands)
+	end
+	for _, command in commands do
+		count += 1
+		if #command.Args == 1 then
+			local completion = Autocomplete.Complete({
+				Text = Actions.Compose(command, { "@bob_1" }),
+				Cursor = -1,
+				Catalog = Session.Catalog:get(),
+				World = People.World:get(),
+			})
+			assert(completion.Ready, `{command.Name}: {completion.Problem}`)
+		end
+	end
+	assert(count > 40, `only {count} actions`)
+	world:assertNoErrors()
+end)
+
+test("more actions open by category and can be searched", function()
+	local world, client, _, get = start()
+	open(world, client)
+	press(world, client, "Bob")
+	client:type(field(client, "Search actions"), "freeze")
+	world:run(0.8)
+	assert(button(client, "freeze"), "freeze was not found")
+	local lines = listen(client, get)
+	press(world, client, "freeze")
+	expect(lines[1], "freeze @bob_1", "line")
+	world:assertNoErrors()
+end)
+
+test("several players can be picked, but not those above us", function()
+	local world, client, _, get = start({ as = MODERATOR })
+	open(world, client)
+	press(world, client, "Pick")
+	press(world, client, "Bob")
+	press(world, client, "Carl")
+	press(world, client, "Ada")
+	assert(says(client, "2 players picked"), "the count is wrong")
+	press(world, client, "Kick")
+	local lines = listen(client, get)
+	client:click(find(client, "Send"))
+	world:run(1)
+	expect(lines[1], "kick @bob_1,@carl_2", "line")
+	assert(says(client, "Nobody picked"), "those who left are still picked")
+	world:assertNoErrors()
+end)
+
+test("someone who isn't here is found by their exact name, with only what works then", function()
+	local world, client = start()
+	open(world, client)
+	client:type(field(client, "Search players"), "GoneUser")
+	world:run(0.6)
+	press(world, client, "Look them up")
+	world:run(1)
+	assert(says(client, "@GoneUser · Not in this server"), "they are not shown")
+	assert(button(client, "Ban"), "a ban is not offered")
+	assert(
+		not button(client, "Kick") and not button(client, "Go to"),
+		"something for players who are here is offered"
+	)
+	press(world, client, "Ban")
+	assert(says(client, ";ban 2002"), "the line doesn't use the user ID")
+	world:assertNoErrors()
+end)
+
+test("a player who leaves while shown keeps their details", function()
+	local world, client, players = start()
+	open(world, client)
+	press(world, client, "Bob")
+	world:removePlayer(players[BOB])
+	world:run(1)
+	assert(says(client, "@bob_1 · Not in this server"), "their details are gone")
+	assert(not button(client, "Kick"), "they can still be kicked")
+	world:assertNoErrors()
+end)
+
+------------------------------------------------------------------------------------------------ other pages
+
+test("commands are found by what they do, and Use opens the command bar", function()
+	local world, client, _, get = start()
+	open(world, client, "commands")
+	client:type(field(client, "Search commands"), "anounce")
+	world:run(0.6)
+	press(world, client, "announce")
+	assert(showing(client, ";announce <text>", "TextBox"), "the usage is missing")
+	press(world, client, "Use")
+	local Windows = get("Stores/Windows")
+	expect(Windows.BarOpen:get(), true, "command bar")
+	expect(Windows.BarText:get(), "announce ", "text in the command bar")
+	world:assertNoErrors()
+end)
+
+test("a category closes and opens again", function()
+	local world, client = start()
+	open(world, client, "commands")
+	assert(says(client, "fov"))
+	press(world, client, "Camera")
+	assert(not says(client, "fov"), "the category did not close")
+	press(world, client, "Camera")
+	assert(says(client, "fov"), "the category did not open")
+	world:assertNoErrors()
+end)
+
+test("bans can be searched and lifted", function()
+	local world, client, players, get = start()
+	command(world, players[OWNER], "ban 2002 7d exploiting")
+	command(world, players[OWNER], "ban 3003 perm scamming people")
+	world:run(1)
+	open(world, client, "bans")
+	assert(says(client, "GoneUser") and says(client, "OtherUser"), "bans are missing")
+	client:type(field(client, "Search by name or reason"), "scam")
+	world:run(1.5)
+	assert(says(client, "OtherUser") and not says(client, "GoneUser"), "the search didn't work")
+	press(world, client, "OtherUser")
+	local lines = listen(client, get)
+	press(world, client, "Unban")
+	world:run(1)
+	expect(lines[1], "unban 3003", "line")
+	assert(says(client, 'No ban matches "scam"'), "the ban is still listed")
+	world:assertNoErrors()
+end)
+
+test("bans come in pages", function()
+	local users = {}
+	for index = 1, 60 do
+		table.insert(users, { Name = `Banned{index}`, UserId = 5000 + index, DisplayName = `B{index}` })
+	end
+	local world, client, players = start({ users = users })
+	for index = 1, 60 do
+		command(world, players[OWNER], `ban {5000 + index} perm test`)
+	end
+	world:run(1)
+	open(world, client, "bans")
+	assert(says(client, "Page 1 of 2"), "there are no pages")
+	press(world, client, "Next")
+	assert(says(client, "Page 2 of 2"), "the page didn't change")
+	press(world, client, "Previous")
+	assert(says(client, "Page 1 of 2"), "it didn't go back")
+	world:assertNoErrors()
+end)
+
+test("logs show what was run, switch, and refresh", function()
+	local world, client, players = start()
+	command(world, players[ADMIN], "warn bob_1 spam")
+	world:run(0.5)
+	open(world, client, "logs")
+	assert(says(client, "warn bob_1 spam"), "the command is missing")
+	press(world, client, "warn bob_1 spam")
+	assert(showing(client, "warn bob_1 spam", "TextBox"), "the text can't be copied")
+	press(world, client, "Joins")
+	assert(says(client, "Joined"), "the joins are missing")
+	world:removePlayer(players[CARL])
+	press(world, client, "Refresh")
+	assert(says(client, "Left"), "refreshing didn't get the new entry")
+	world:assertNoErrors()
+end)
+
+test("a role can be given, changed and taken away", function()
+	local world, client, _, get = start()
+	open(world, client, "roles")
+	press(world, client, "Helper")
+	assert(says(client, "Nobody here has this role."))
+	press(world, client, "Give to someone")
+	press(world, client, "Bob")
+	local lines = listen(client, get)
+	client:click(find(client, "Send"))
+	world:run(1.5)
+	expect(lines[1], "setrole @bob_1 helper", "line")
+	assert(says(client, "@bob_1"), "Bob isn't listed")
+	press(world, client, "Bob")
+	press(world, client, "Take role away")
+	world:run(1)
+	expect(lines[2], "removerole 12", "line")
+	assert(says(client, "Nobody here has this role."), "Bob still has the role")
+	world:assertNoErrors()
+end)
+
+test("a theme is chosen from its picture, and size and animations apply at once", function()
+	local world, client, _, get = start()
+	open(world, client, "settings")
+	press(world, client, "Paper")
+	world:run(1)
+	expect(get("Theme").Current:get(), "Paper", "theme")
+	local before = get("Theme").textSize("Body"):get()
+	client:scroll(find(client, "Scroller"), -5)
+	world:run(0.5)
+	press(world, client, "Large")
+	assert(get("Theme").textSize("Body"):get() > before, "the text did not grow")
+	press(world, client, "Reduced")
+	expect(get("Theme/Motion").Reduced:get(), true, "reduced motion")
+	world:assertNoErrors()
+end)
+
+------------------------------------------------------------------------------------------------ access
+
+test("only pages with something for this player are there", function()
+	local world, client, players = start({ as = BOB })
+	open(world, client)
+	local navigation = find(client, "Navigation")
+	for _, page in { "commands", "settings" } do
+		assert(navigation:FindFirstChild(page, true), `{page} is missing`)
+	end
+	for _, page in { "players", "bans", "logs", "roles" } do
+		assert(not navigation:FindFirstChild(page, true), `{page} is there for a player`)
+	end
+	open(world, client, "bans")
+	assert(says(client, "Your role can't open this page"), "it doesn't say why the page is empty")
+	command(world, players[OWNER], "setrole bob_1 admin")
+	world:run(1.5)
+	assert(says(client, "Nobody is banned"), "the page didn't open with the new role")
+	command(world, players[OWNER], "removerole bob_1")
+	world:run(1.5)
+	assert(says(client, "Your role can't open this page"), "the page stayed without the role")
+	world:assertNoErrors()
+end)
+
+test("roles are only told to those who may see them", function()
+	local world, client, players = start({
+		as = BOB,
+		configure = function(config)
+			for _, role in config.Roles do
+				local index = role.Permissions and table.find(role.Permissions, "general.*")
+				if role.Id == "player" and index then
+					table.remove(role.Permissions, index)
+				end
+			end
+		end,
+	})
+	local ok = client:run(function()
+		return client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Net).Query("people")
+	end)
+	expect(ok, false, "whether the query answers")
+	command(world, players[OWNER], "setrole carl_2 helper")
+	world:run(0.5)
+	for _, entry in world.traffic do
+		if entry.direction == "client" and entry.player == "bob_1" then
+			assert(entry.arguments[1] ~= "role", "they were told about a role")
+		end
+	end
+	world:assertNoErrors()
+end)
+
+test("a query that fails says so and can be tried again", function()
+	local world, client, _, get = start()
+	local Net = get("Stores/Net")
+	local original = Net.Query
+	client:run(function()
+		Net.Query = function()
+			return false, "The server didn't answer. Try again."
+		end
+	end)
+	open(world, client, "bans")
+	assert(says(client, "Couldn't load the bans"), "the problem is not shown")
+	Net.Query = original
+	press(world, client, "Try again")
+	assert(says(client, "Nobody is banned"), "trying again didn't work")
+	world:assertNoErrors()
+end)
+
+------------------------------------------------------------------------------------------------ phones
+
+test("on a phone the details take the place of the list, and there are two ways back", function()
+	local world, client, _, get = start({ viewport = PORTRAIT, platform = "touch" })
+	local Panel = get("Stores/Panel")
+	open(world, client)
+	press(world, client, "Bob")
+	assert(says(client, "@bob_1") and not says(client, "Carl"), "the list is still there")
+	client:click(find(client, "Back"):FindFirstChildWhichIsA("TextButton"))
+	world:run(1)
+	assert(says(client, "Carl"), "the back button didn't go back")
+
+	press(world, client, "Bob")
+	client:drag(Vector2.new(60, 600), Vector2.new(330, 610), 8)
+	world:run(1)
+	expect(Panel.Person:get(), nil, "person after a swipe")
+	assert(says(client, "Carl"), "the swipe didn't go back")
+
+	press(world, client, "Bob")
+	client:drag(Vector2.new(60, 600), Vector2.new(100, 400), 8)
+	world:run(1)
+	expect(Panel.Person:get(), BOB, "person after scrolling")
+	world:assertNoErrors()
+end)
+
+test("with a gamepad, B goes back to the list before it closes the panel", function()
+	local world, client, _, get = start({ viewport = PORTRAIT, platform = "gamepad" })
+	local Panel, Windows = get("Stores/Panel"), get("Stores/Windows")
+	open(world, client)
+	client:run(function()
+		Panel.ShowPerson(BOB)
+	end)
+	world:run(1)
+	client:tapKey(Enum.KeyCode.ButtonB)
+	world:run(1)
+	expect(Panel.Person:get(), nil, "person after B")
+	assert(Windows.PanelOpen:get(), "B closed the panel as well")
+	client:tapKey(Enum.KeyCode.ButtonB)
+	world:run(1)
+	assert(not Windows.PanelOpen:get(), "the second B did not close it")
+	world:assertNoErrors()
+end)
+
+test("turning a phone keeps everything in its place", function()
+	local world, client = start({ viewport = PORTRAIT, platform = "touch" })
+	open(world, client)
+	press(world, client, "Bob")
+	press(world, client, "Warn")
+	client:type(field(client, "Shown to them"), "spam")
+	world:run(0.5)
+	client:resize(LANDSCAPE)
+	world:run(1)
+	assert(find(client, "Form"), "the form is gone")
+	expect(find(client, "Preview").Text, ";warn @bob_1 spam", "line")
+	client:resize(PORTRAIT)
+	world:run(1)
+	expect(find(client, "Preview").Text, ";warn @bob_1 spam", "line after turning back")
+	world:assertNoErrors()
+end)
+
+test("on a phone, picking goes on to the actions and back without losing anyone", function()
+	local world, client = start({ viewport = PORTRAIT, platform = "touch" })
+	open(world, client)
+	press(world, client, "Pick")
+	press(world, client, "Bob")
+	press(world, client, "Carl")
+	press(world, client, "Choose an action for 2")
+	assert(says(client, "2 players picked"), "the actions did not open")
+	client:click(find(client, "Back"):FindFirstChildWhichIsA("TextButton"))
+	world:run(1)
+	assert(button(client, "Choose an action for 2"), "the picks are gone")
+	world:assertNoErrors()
+end)
+
+test("hundreds of players only make rows for those in view", function()
+	local world, client = start()
+	for index = 1, 300 do
+		world:addPlayer({ Name = `crowd_{index}`, UserId = 9000 + index, DisplayName = `Crowd {index}` })
+	end
+	open(world, client)
+	local rows = 0
+	for _, object in find(client, "Area"):GetDescendants() do
+		if object:IsA("TextButton") then
+			rows += 1
+		end
+	end
+	assert(rows > 5 and rows < 40, `there are {rows} rows`)
+	world:assertNoErrors()
+end)
+
+Harness.finish()

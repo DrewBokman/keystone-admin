@@ -1,0 +1,70 @@
+# Architecture
+
+## What is trusted
+
+Only the server. A client can send anything at any time, so nothing it says is taken as true.
+
+`src/Loader.server.luau` puts copies of `Shared`, `Themes` and `Client` into ReplicatedStorage. `Config`, `Server` and
+`API` are never copied, so clients can't read them. A client is told the names, levels and colours of roles and the
+commands and lists that its own role can use. For any other command it gets the same answer as for one that doesn't
+exist.
+
+Two remotes connect the sides, both made in `Server/Network.luau`:
+
+| Remote | Direction | Carries |
+| --- | --- | --- |
+| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex` |
+| `Push` | server to client | messages, new catalogs, effects to start and stop |
+
+Requests are limited in rate and in how many can run at once. `dex` only answers players for whom the server has opened
+Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decides what stays out of its reach.
+
+## What happens to a command
+
+`kick bob being rude`, whether typed in the bar, in chat, or made by a button in the panel:
+
+1. `Dispatcher.Execute` checks the text (length, encoding, control characters) and waits for the player's role.
+2. `Shared/Parser.luau` splits it into commands and words. Autocomplete uses the same parser, so both read a line alike.
+3. For each command: does it exist, and does the player's role have its permission **now**?
+4. `Arguments.luau` turns every word into a value. Player arguments go through `Targets.luau`, which leaves out or
+   refuses anyone who isn't below the caller, unless the argument has `Scope = "any"`.
+5. Looking someone up takes time, so the permission is checked again. Then the cooldown starts.
+6. `Run` does the work and returns a sentence. `context:Fail("...")` stops with a reason.
+7. The command goes into the log. A failure ends the rest of the line.
+
+`Permissions.luau` works out roles from `Config.luau`, ownership, groups, passes and saved assignments. When a lookup
+fails, the player has the role that could be proven, never a higher one.
+
+## Files
+
+| | |
+| --- | --- |
+| `src/Config.luau` | Settings of the experience. `Server/Settings.luau` checks them and fills in defaults. |
+| `src/API.luau` | For other server scripts. |
+| `src/Server` | The parts above, `Store` (saved data), `Bus` (messages between servers), `Effects`, `Filter`, `Log`. |
+| `src/Server/Commands` | One file per category. Each returns a list of definitions. |
+| `src/Server/Services` | What several commands share, such as moderation, teleporting and warps. |
+| `src/Server/Dex` | The explorer, kept apart from everything else. |
+| `src/Shared` | Used by both sides: the parser, autocomplete, wording, flight. |
+| `src/Client` | The interface, see [UI.md](UI.md), and `Effects`. |
+| `src/Themes` | See [THEMES.md](THEMES.md). |
+| `Tests` | Specs, a simulated Roblox (`Harness`) and a painter for the interface (`Preview`). |
+
+## Adding things
+
+**A command.** Add a definition to a file in `Server/Commands`; the header of `Server/Registry.luau` shows one. Leave
+`Scope` alone for anything that acts on someone. Text that others will see goes through `Filter`. Mark commands that are
+hard to undo as `Dangerous`, or as `AsksForGroups` if they are only risky for many players at once. Then add a line to
+`Tests/Commands.spec.luau` and run `lune run scripts/commands.luau`.
+
+**Something that lasts.** Use `Effects.Start(player, name, apply)`. It is applied again after a respawn, cleaned up when
+the player leaves, and shown as the attribute `Keystone_<name>`.
+
+**Something on the player's own device**, such as movement or the camera. Add `Client/Effects/<Name>.luau`, which returns
+`function(params)` that starts it and returns a function that stops it, and start it with `Effects.StartOnClient`. There
+is no request for a client to start one.
+
+**Data for the panel.** `Queries.Define(name, { Permission = ..., Read = ... })`. A query never changes anything, and its
+parameters are untrusted. Every action in the interface is a command.
+
+**Another kind of request.** Don't. A second way in would need every check above again.

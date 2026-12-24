@@ -1,0 +1,5 @@
+std = "roblox"
+exclude = ["Tests/**", "src/Server/Lumen/**"]
+
+[rules]
+multiple_statements = "allow"

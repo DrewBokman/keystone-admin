@@ -1,0 +1,169 @@
+--!strict
+--- Harmless commands that everyone may use by default.
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local Server = script.Parent.Parent
+local Describe = require(Server.Parent.Shared.Describe)
+local Duration = require(Server.Parent.Shared.Duration)
+local Format = require(Server.Format)
+local Network = require(Server.Network)
+local Parser = require(Server.Parent.Shared.Parser)
+local Permissions = require(Server.Permissions)
+local Registry = require(Server.Registry)
+local Settings = require(Server.Settings)
+local Themes = require(Server.Services.Themes)
+local Travel = require(Server.Services.Travel)
+
+type Context = Registry.Context
+
+local function showCommand(player: Player, command: Registry.Command)
+	local rows: { { Label: string, Detail: string? } } = {
+		{ Label = "What it does", Detail = command.Description },
+	}
+	if #command.Aliases > 0 then
+		table.insert(rows, { Label = "Other names", Detail = table.concat(command.Aliases, ", ") })
+	end
+	for _, arg in command.Args do
+		local values = if arg.Type == "theme" then Settings.Interface.Themes else nil
+		table.insert(rows, { Label = arg.Name, Detail = Describe.Argument(arg, values) })
+	end
+	table.insert(rows, { Label = "Permission", Detail = command.Permission })
+	Network.ShowList(player, { Title = Parser.Usage(command.Name, command.Args), Rows = rows })
+end
+
+local function describeServerKind(): string
+	if game.PrivateServerId == "" then
+		return "Public"
+	end
+	return if game.PrivateServerOwnerId ~= 0 then "Private server" else "Reserved server"
+end
+
+local commands: { Registry.Definition } = {
+	{
+		Name = "help",
+		Aliases = { "commands", "cmds" },
+		Category = "General",
+		Description = "Lists the commands you can use, or explains one.",
+		Args = {
+			{ Name = "command", Type = "string", Description = "The command to explain", Optional = true },
+		},
+		Run = function(context: Context, name: string?)
+			if not name then
+				Network.Push(context.Executor, "open", { Page = "commands" })
+				return nil
+			end
+			-- People often copy the prefix along with the name.
+			local command = Registry.Find((string.gsub(name, "^%p+", "")))
+			if not command or not Permissions.Has(context.Executor, command.Permission) then
+				context:Fail(`There is no command "{name}" you can use.`)
+			end
+			showCommand(context.Executor, command :: Registry.Command)
+			return nil
+		end,
+	},
+	{
+		Name = "panel",
+		Category = "General",
+		Description = "Opens the panel.",
+		Run = function(context: Context)
+			Network.Push(context.Executor, "open", {})
+			return nil
+		end,
+	},
+	{
+		Name = "ping",
+		Category = "General",
+		Description = "Shows how long messages take between you and the server.",
+		Run = function(context: Context)
+			return `Your ping is {math.round(context.Executor:GetNetworkPing() * 1000)} ms.`
+		end,
+	},
+	{
+		Name = "serverinfo",
+		Category = "General",
+		Description = "Shows details about this server.",
+		Run = function(context: Context)
+			Network.ShowList(context.Executor, {
+				Title = "Server",
+				Rows = {
+					{ Label = "Players", Detail = `{#Players:GetPlayers()} of {Players.MaxPlayers}` },
+					{ Label = "Running for", Detail = Duration.Format(Workspace.DistributedGameTime) },
+					{ Label = "Kind", Detail = describeServerKind() },
+					{ Label = "Place version", Detail = tostring(game.PlaceVersion) },
+					{
+						Label = "Server ID",
+						Detail = if game.JobId ~= "" then game.JobId else "None in Studio",
+					},
+				},
+			})
+			return nil
+		end,
+	},
+	{
+		Name = "whois",
+		Category = "General",
+		Description = "Shows who a player is.",
+		Args = {
+			{ Name = "player", Type = "player", Scope = "any", Default = "me" },
+		},
+		Run = function(context: Context, player: Player)
+			Network.ShowList(context.Executor, {
+				Title = player.DisplayName,
+				Rows = {
+					{ Label = "Username", Detail = `@{player.Name}` },
+					{ Label = "User ID", Detail = tostring(player.UserId) },
+					{ Label = "Account age", Detail = Format.Count(player.AccountAge, "day") },
+					{ Label = "Role", Detail = Permissions.GetRole(player).Name },
+					{ Label = "Team", Detail = if player.Team then player.Team.Name else "None" },
+				},
+			})
+			return nil
+		end,
+	},
+	{
+		Name = "rejoin",
+		Aliases = { "rj" },
+		Category = "General",
+		Description = "Leaves and joins this server again.",
+		Cooldown = 10,
+		Run = function(context: Context)
+			local player = context.Executor
+			local options: TeleportOptions? = nil
+			if game.PrivateServerId == "" then
+				local target = Instance.new("TeleportOptions")
+				target.ServerInstanceId = game.JobId
+				options = target
+			elseif game.PrivateServerOwnerId == 0 then
+				-- Entering a reserved server takes a code that only its creator script has.
+				context:Fail(
+					"You can't rejoin this kind of server. Leave and join from the experience's page."
+				)
+			end
+			-- Without options Roblox returns people to the private server they came from.
+			local ok, problem = Travel.ToPlace(player, { player }, game.PlaceId, options)
+			if not ok then
+				context:Fail(problem :: string)
+			end
+			return "Rejoining."
+		end,
+	},
+}
+
+if Settings.Interface.AllowThemeChoice then
+	table.insert(commands, {
+		Name = "theme",
+		Category = "General",
+		Description = "Changes how Keystone looks for you, here and wherever else you play this experience.",
+		Args = { { Name = "name", Type = "theme" } },
+		Run = function(context: Context, name: string)
+			local saved = Themes.Set(context.Executor, name)
+			return if saved
+				then `Switched to {name}.`
+				else `Switched to {name}. The choice couldn't be saved, so it lasts until you leave.`
+		end,
+	})
+end
+
+return commands

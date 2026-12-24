@@ -1,0 +1,6 @@
+{
+	"name": "Keystone",
+	"emitLegacyScripts": false,
+	"globIgnorePaths": ["**/Lumen/**", "**/Lumen"],
+	"tree": { "$path": "src" }
+}

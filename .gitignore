@@ -1,0 +1,8 @@
+roblox.yml
+sourcemap.json
+globalTypes.d.luau
+*.rbxl
+*.rbxm
+*.lock
+Tests/Preview/out/
+node_modules/

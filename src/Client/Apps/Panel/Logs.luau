@@ -1,0 +1,359 @@
+--!strict
+--- What was run, said, and who came and went.
+
+local Client = script.Parent.Parent.Parent
+local Button = require(Client.Components.Button)
+local Context = require(script.Parent.Context)
+local Each = require(Client.Core.Each)
+local Header = require(script.Parent.Header)
+local Icon = require(Client.Components.Icon)
+local Interaction = require(Client.Components.Interaction)
+local ListPage = require(script.Parent.ListPage)
+local ListSearch = require(script.Parent.ListSearch)
+local Measure = require(Client.Core.Measure)
+local Net = require(Client.Stores.Net)
+local New = require(Client.Core.New)
+local Pages = require(script.Parent.Pages)
+local Panel = require(Client.Stores.Panel)
+local Parts = require(script.Parent.Parts)
+local Scope = require(Client.Core.Scope)
+local Session = require(Client.Stores.Session)
+local Shape = require(Client.Components.Shape)
+local Split = require(script.Parent.Split)
+local State = require(Client.Core.State)
+local Status = require(script.Parent.Status)
+local Tabs = require(Client.Components.Tabs)
+local Theme = require(Client.Theme)
+local VirtualList = require(Client.Components.VirtualList)
+local Windows = require(Client.Stores.Windows)
+local Words = require(script.Parent.Words)
+
+--- As the "logs" query gives them, with a key that is still the same after the next refresh.
+type Entry = {
+	Key: string,
+	Time: number,
+	UserId: number,
+	Name: string,
+	Text: string,
+	Ok: boolean?,
+	CutId: number?,
+}
+
+type Kind = { Label: string, Icon: Icon.Name, Title: string, Text: string }
+
+local KINDS: { [string]: Kind } = {
+	commands = {
+		Label = "Commands",
+		Icon = "Prompt",
+		Title = "No commands yet",
+		Text = "Commands that anyone runs show up here.",
+	},
+	chat = {
+		Label = "Chat",
+		Icon = "List",
+		Title = "No messages yet",
+		Text = "What players say shows up here.",
+	},
+	joins = {
+		Label = "Joins",
+		Icon = "People",
+		Title = "Nobody came or went yet",
+		Text = "Players who join and leave show up here.",
+	},
+}
+
+local function keyOf(entry: Entry): string
+	return entry.Key
+end
+
+--- Gives every entry a key. The same thing may have happened twice in one second.
+local function read(entries: { any }): { Entry }
+	local seen: { [string]: number } = {}
+	local result: { Entry } = {}
+	-- From the oldest, as newer ones come in at the top.
+	for index = #entries, 1, -1 do
+		local entry = entries[index]
+		local key = `{entry.Time} {entry.UserId} {entry.Text}`
+		seen[key] = (seen[key] or 0) + 1
+		local copy = table.clone(entry)
+		copy.Key = `{key} {seen[key]}`
+		result[index] = copy
+	end
+	return result
+end
+
+local function details(scope: Scope.Scope, context: Context.Context, entry: Entry, parent: Frame)
+	local isCommand = entry.Ok ~= nil
+	Header(scope, context, {
+		Title = entry.Name,
+		Subtitle = State.computed(scope, { context.Now }, function(now)
+			return Words.ago(entry.Time, now)
+		end),
+		OnBack = function()
+			Panel.LogEntry:set(nil)
+		end,
+		Props = { Parent = parent },
+	})
+	local column = Parts.Column(scope, context, parent, 5)
+	local main = Parts.Section(scope, column, 1)
+	local text = State.value(entry.Text)
+	Parts.CopyBox(scope, main, 1, text, if isCommand then "Mono" else "Regular")
+	if entry.CutId then
+		-- The list only has the beginning of code.
+		task.spawn(function()
+			local ok, answer = Net.Query("logentry", { Id = entry.CutId })
+			if ok and answer.Text and not scope:IsDestroyed() then
+				text:set(answer.Text)
+			end
+		end)
+	end
+
+	local tools: { Instance } = { Shape.row(scope, 2, { Wraps = true }) }
+	if Pages.IsAllowed("players", Session.Catalog:get()) then
+		table.insert(
+			tools,
+			Button(scope, {
+				Label = "Show player",
+				OnActivated = function()
+					State.batch(function()
+						Panel.Go("players")
+						Panel.ShowPerson(entry.UserId)
+					end)
+				end,
+				Props = { LayoutOrder = 1 },
+			}) :: Instance
+		)
+	end
+	-- The bar has one line, and long code belongs in the editor.
+	if isCommand and not entry.CutId and not string.find(entry.Text, "\n", 1, true) then
+		local edit: TextButton
+		edit = Button(scope, {
+			Label = "Open in the command bar",
+			OnActivated = function()
+				Windows.OpenBar(entry.Text, Measure.center(edit))
+			end,
+			Props = { Name = "Edit", LayoutOrder = 2 },
+		}) :: TextButton
+		table.insert(tools, edit)
+	end
+	if #tools > 1 then
+		New(scope, "Frame", {
+			Name = "Tools",
+			LayoutOrder = 2,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.fromScale(1, 0),
+			Parent = main,
+		}, tools)
+	end
+
+	local facts = Parts.Section(scope, column, 2, "About")
+	Parts.Fact(scope, facts, 1, "Time", Words.exact(entry.Time))
+	if isCommand then
+		Parts.Fact(scope, facts, 2, "Result", if entry.Ok then "It worked" else "It didn't work")
+	end
+	Parts.Fact(scope, facts, 3, "User ID", tostring(entry.UserId), { Copy = true })
+end
+
+return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
+	local query = Panel.Logs
+	local search = Panel.Search.logs
+	local kind = Panel.LogKind
+	--- The answer, if it is about the log that is open now.
+	local data = State.computed(scope, { query.Data, kind }, function(answer, wanted)
+		return if answer and answer.Kind == wanted then answer else nil
+	end)
+	local entries = State.computed(scope, { data }, function(answer): { Entry }
+		return if answer then read(answer.Entries) else {}
+	end)
+	--- The logs this player may read. Only the server knows them.
+	local kinds = State.computed(scope, { query.Data }, function(answer): { string }
+		return if answer then answer.Kinds else {}
+	end)
+	local function load()
+		query.Load({ Kind = kind:get(), Search = search:get() })
+	end
+	scope:Add(context.Open:observe(function(isOpen)
+		if isOpen then
+			load()
+		end
+	end))
+	scope:Add(kind:onChange(load))
+	scope:Add(search:onChange(function(text)
+		query.LoadSoon({ Kind = kind:get(), Search = text })
+	end))
+
+	local list = Split(scope, context, {
+		Key = State.computed(scope, { Panel.LogEntry }, function(entry)
+			return if entry then entry.Key else nil
+		end),
+		Build = function(own, _, content)
+			local entry = Panel.LogEntry:get()
+			if entry then
+				details(own, context, entry, content)
+			end
+		end,
+		Placeholder = {
+			Icon = "List",
+			Title = "Select an entry",
+			Text = "See all of it, when it was, and copy it.",
+		},
+		Direction = function(from, to)
+			local before = ListPage.IndexOf(entries:get(), from, keyOf) or 0
+			local after = ListPage.IndexOf(entries:get(), to, keyOf) or 0
+			return if after < before then -1 else 1
+		end,
+		OnBack = function()
+			Panel.LogEntry:set(nil)
+		end,
+		ListWidth = 360,
+		Parent = parent,
+	})
+	Header(scope, context, {
+		Title = "Logs",
+		UnderClose = context.Narrow,
+		Tools = {
+			Button(scope, {
+				Label = State.computed(scope, { query.Loading }, function(loading)
+					return if loading then "Loading" else "Refresh"
+				end),
+				Variant = "ghost",
+				Disabled = query.Loading,
+				OnActivated = load,
+				Props = { Name = "Refresh" },
+			}) :: Instance,
+		},
+		Props = { Parent = list },
+	})
+
+	-- Tabs don't change once they are made, so there is one set per list of logs.
+	Each(
+		scope,
+		State.computed(scope, { kinds }, function(names): { string }
+			return if #names > 1 then { table.concat(names, " ") } else {}
+		end),
+		function(names)
+			return names
+		end,
+		function(entry)
+			local items = {}
+			for _, name in string.split(entry.Item:get(), " ") do
+				local known = KINDS[name]
+				table.insert(items, { Id = name, Label = if known then known.Label else name })
+			end
+			Tabs(entry.Scope, {
+				Items = items,
+				Selected = kind,
+				OnSelected = function(id)
+					State.batch(function()
+						Panel.LogEntry:set(nil)
+						kind:set(id)
+					end)
+				end,
+				Stretch = true,
+				Props = ListPage.Field(entry.Scope, context, list),
+			})
+			return nil
+		end
+	)
+	ListSearch(scope, context, {
+		Text = search,
+		Placeholder = "Search names and text",
+		OnMove = function(step)
+			local entry = ListPage.Neighbour(
+				entries:get(),
+				if Panel.LogEntry:get() then Panel.LogEntry:get().Key else nil,
+				keyOf,
+				step
+			)
+			if entry and not context.Narrow:get() then
+				Panel.LogEntry:set(entry)
+			end
+		end,
+		Props = ListPage.Field(scope, context, list, 1),
+	})
+
+	local area = ListPage.Area(scope, context, list, { Fields = 2 })
+	local view = VirtualList(scope, {
+		Items = entries,
+		RowHeight = Parts.TwoLines,
+		Padding = 6,
+		Key = keyOf,
+		Selected = State.computed(scope, { entries, Panel.LogEntry }, function(items, entry)
+			return if entry then ListPage.IndexOf(items, entry.Key, keyOf) else nil
+		end),
+		CreateRow = function(own, row)
+			local item = row.Item
+			local isPointedAt = State.computed(
+				own,
+				{ Interaction.watch(own, row.Button).State },
+				function(state)
+					return state ~= "rest"
+				end
+			)
+			Parts.Lines(own, {
+				Title = State.computed(own, { item }, function(entry: Entry)
+					return entry.Name
+				end),
+				Detail = State.computed(own, { item }, function(entry: Entry)
+					return entry.Text
+				end),
+				DetailFont = State.computed(
+					own,
+					{ item, Theme.font("Mono"), Theme.font("Regular") },
+					function(entry: Entry, mono, regular): Font
+						return if entry.Ok ~= nil then mono else regular
+					end
+				),
+				Aside = State.computed(
+					own,
+					{ item, context.Now, isPointedAt },
+					function(entry: Entry, now, pointed)
+						return if pointed then Words.exact(entry.Time) else Words.ago(entry.Time, now)
+					end
+				),
+				Below = State.computed(own, { item }, function(entry: Entry)
+					return if entry.Ok == false then "Failed" else ""
+				end),
+				Dot = State.computed(own, { item, Theme.color("Danger") }, function(entry: Entry, danger)
+					return if entry.Ok == false then danger else nil
+				end),
+				Parent = row.Button,
+			})
+		end,
+		OnActivated = function(entry: Entry)
+			Panel.LogEntry:set(entry)
+		end,
+		Props = { Parent = area },
+	})
+	view.Cascade()
+	scope:Add(kind:onChange(function()
+		view.ScrollToTop()
+	end))
+
+	Status.Create(scope, {
+		Info = State.computed(
+			scope,
+			{ data, query.Problem, query.Loading, search },
+			function(answer, problem, loading, text): Status.Info?
+				local waiting = Status.ofQuery(query, "the logs", answer, problem, loading)
+				if waiting or #answer.Entries > 0 then
+					return waiting
+				elseif not table.find(answer.Kinds, answer.Kind) then
+					return {
+						Icon = "Key",
+						Title = "Your role can't read this log",
+						Text = "Ask someone who manages roles here.",
+					}
+				elseif text ~= "" then
+					return {
+						Icon = "Search",
+						Title = `Nothing matches "{text}"`,
+						Text = "Try part of a name or of what was written.",
+					}
+				end
+				return KINDS[answer.Kind] :: any
+			end
+		),
+		Parent = area,
+	})
+end

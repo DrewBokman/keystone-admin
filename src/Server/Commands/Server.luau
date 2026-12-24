@@ -1,0 +1,190 @@
+--!strict
+--- Messages to players and control over this server.
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local Server = script.Parent.Parent
+local Bus = require(Server.Bus)
+local Duration = require(Server.Parent.Shared.Duration)
+local Filter = require(Server.Filter)
+local Format = require(Server.Format)
+local Moderation = require(Server.Services.Moderation)
+local Network = require(Server.Network)
+local Registry = require(Server.Registry)
+
+type Context = Registry.Context
+
+local MAX_MESSAGE = 300
+--- MessagingService accepts 1 kB in all. This leaves room for the name and the envelope.
+local MAX_BROADCAST_BYTES = 700
+local MAX_NAME_BYTES = 80
+
+--- What people see when they are removed because the server is shutting down.
+local closingMessage: string? = nil
+--- Set on Workspace while a countdown runs: when it ends, on the clock all devices share.
+--- Client/Shell/Countdown.luau shows it.
+local COUNTDOWN = "Keystone_Countdown"
+--- How long "Time is up" stays on screen, in seconds.
+local COUNTDOWN_LINGER = 3
+
+--- Seconds a message stays up, depending on how long it takes to read.
+local function readingTime(text: string): number
+	return math.clamp(3 + #text / 14, 5, 20)
+end
+
+--- Filters text that others will read. Stops the command when that isn't possible, or when the
+--- author is muted: this would be a way around it.
+local function filterText(context: Context, text: string): string
+	if Moderation.IsMuted(context.Executor) then
+		context:Fail("You are muted, so you can't send messages.")
+	end
+	if not string.find(text, "%S") then
+		context:Fail("Write a message first.")
+	end
+	local filtered = Filter.ForBroadcast(context.Executor, text)
+	if not filtered then
+		context:Fail("The message could not be checked by the text filter. Try again in a moment.")
+	end
+	return filtered :: string
+end
+
+local function announce(text: string, from: string, title: string)
+	Network.Announce(Players:GetPlayers(), {
+		Title = title,
+		Text = text,
+		From = from,
+		Duration = readingTime(text),
+	})
+end
+
+-- The sending server has checked permission and filtered the text. Only the shape is checked
+-- here, so that nothing malformed or oversized reaches players.
+Bus.On("broadcast", function(payload)
+	if type(payload) ~= "table" then
+		return
+	end
+	local text, from = payload.Text, payload.From
+	if type(text) ~= "string" or #text > MAX_BROADCAST_BYTES or not utf8.len(text) then
+		return
+	end
+	if type(from) ~= "string" or #from > MAX_NAME_BYTES or not utf8.len(from) then
+		return
+	end
+	announce(text, from, "Announcement to all servers")
+end)
+
+Players.PlayerAdded:Connect(function(player)
+	if closingMessage then
+		player:Kick(closingMessage)
+	end
+end)
+
+return {
+	{
+		Name = "announce",
+		Category = "Server",
+		Description = "Shows a large message to everyone in this server.",
+		Args = {
+			{ Name = "text", Type = "text", MaxLength = MAX_MESSAGE },
+		},
+		Run = function(context: Context, text: string)
+			announce(filterText(context, text), context.Executor.DisplayName, "Announcement")
+			return "Announcement sent."
+		end,
+	},
+	{
+		Name = "broadcast",
+		Category = "Server",
+		Description = "Shows a large message to everyone in every server.",
+		Dangerous = true,
+		Cooldown = 10,
+		Args = {
+			{ Name = "text", Type = "text", MaxLength = MAX_MESSAGE },
+		},
+		Run = function(context: Context, text: string)
+			local filtered = filterText(context, text)
+			if #filtered > MAX_BROADCAST_BYTES then
+				context:Fail("That message is too long to send to other servers. Shorten it.")
+			end
+			local from = context.Executor.DisplayName
+			if not Bus.Send("broadcast", { Text = filtered, From = from }) then
+				context:Fail("Other servers can't be reached right now. Use announce for this server only.")
+			end
+			announce(filtered, from, "Announcement to all servers")
+			return "Announcement sent to every server."
+		end,
+	},
+	{
+		Name = "message",
+		Aliases = { "pm" },
+		Category = "Server",
+		Description = "Shows a message only to the players you choose.",
+		Args = {
+			{ Name = "players", Type = "players" },
+			{ Name = "text", Type = "text", MaxLength = MAX_MESSAGE },
+		},
+		Run = function(context: Context, players: { Player }, text: string)
+			local filtered = filterText(context, text)
+			Network.Announce(players, {
+				Title = "Message for you",
+				Text = filtered,
+				From = context.Executor.DisplayName,
+				Duration = readingTime(filtered),
+			})
+			return `Message sent to {Format.Players(players)}.`
+		end,
+	},
+	{
+		Name = "countdown",
+		Category = "Server",
+		Description = "Counts down on everyone's screen. A new one replaces it.",
+		Args = {
+			{ Name = "seconds", Type = "integer", Min = 1, Max = 600 },
+		},
+		Run = function(_: Context, seconds: number)
+			local ends = Workspace:GetServerTimeNow() + seconds
+			Workspace:SetAttribute(COUNTDOWN, ends)
+			task.delay(seconds + COUNTDOWN_LINGER, function()
+				-- Another countdown may have replaced this one.
+				if Workspace:GetAttribute(COUNTDOWN) == ends then
+					Workspace:SetAttribute(COUNTDOWN, nil)
+				end
+			end)
+			return `Started a countdown of {Duration.Format(seconds)}.`
+		end,
+	},
+	{
+		Name = "stopcountdown",
+		Category = "Server",
+		Description = "Stops the countdown.",
+		Run = function(context: Context)
+			if not Workspace:GetAttribute(COUNTDOWN) then
+				context:Fail("There is no countdown running.")
+			end
+			Workspace:SetAttribute(COUNTDOWN, nil)
+			return "Stopped the countdown."
+		end,
+	},
+	{
+		Name = "shutdown",
+		Category = "Server",
+		Description = "Removes everyone and closes this server.",
+		Dangerous = true,
+		Args = {
+			{ Name = "reason", Type = "text", Optional = true, MaxLength = 200 },
+		},
+		Run = function(context: Context, reason: string?)
+			local message = "This server was shut down."
+			if reason then
+				message ..= ` Reason: {filterText(context, reason)}`
+			end
+			-- Set first, so nobody can slip back in while the others are being removed.
+			closingMessage = message
+			for _, player in Players:GetPlayers() do
+				player:Kick(message)
+			end
+			return nil
+		end,
+	},
+}

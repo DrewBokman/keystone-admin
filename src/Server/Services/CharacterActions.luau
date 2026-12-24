@@ -1,0 +1,90 @@
+--!strict
+--- What commands that act on characters share, so that all of them answer the same way.
+
+local Server = script.Parent.Parent
+local Characters = require(Server.Characters)
+local Effects = require(Server.Effects)
+local Format = require(Server.Format)
+local Registry = require(Server.Registry)
+
+local CharacterActions = {}
+
+--- Names of effects that have a command to end them, by the category of that command.
+local removable: { [string]: { string } } = {}
+
+--- The lasting effects that commands of a category can end.
+function CharacterActions.EffectsIn(category: string): { string }
+	return removable[category] or {}
+end
+
+--- Runs an action on everyone who has a living character. Fails when nobody does, and tells
+--- the executor who was left out when only some do. Returns the affected players for the
+--- reply, e.g. "Bob and Ann". The action must not yield.
+function CharacterActions.Each(
+	context: Registry.Context,
+	players: { Player },
+	action: (player: Player, parts: Characters.Parts) -> ()
+): string
+	local reached: { Player } = {}
+	local missing: { Player } = {}
+	for _, player in players do
+		local parts = Characters.Get(player)
+		if parts then
+			action(player, parts)
+			table.insert(reached, player)
+		else
+			table.insert(missing, player)
+		end
+	end
+
+	if #missing > 0 then
+		local verb = if #missing == 1 then "doesn't" else "don't"
+		local note = `{Format.Players(missing)} {verb} have a living character right now.`
+		if #reached == 0 then
+			context:Fail(note)
+		end
+		context:Reply(note, "warning")
+	end
+	return Format.Players(reached)
+end
+
+type Removal = {
+	Name: string,
+	Aliases: { string }?,
+	Category: string,
+	Description: string,
+	--- The effect it stops.
+	Effect: string,
+	--- What the effect is called in replies, without an article, e.g. "god mode".
+	Noun: string,
+}
+
+--- The command that ends a lasting effect, e.g. "ungod" for "god".
+function CharacterActions.Removal(removal: Removal): Registry.Definition
+	local effects = removable[removal.Category] or {}
+	removable[removal.Category] = effects
+	table.insert(effects, removal.Effect)
+	return {
+		Name = removal.Name,
+		Aliases = removal.Aliases,
+		Category = removal.Category,
+		Description = removal.Description,
+		Args = {
+			{ Name = "players", Type = "players", Default = "me" },
+		},
+		Run = function(context: Registry.Context, players: { Player })
+			local stopped: { Player } = {}
+			for _, player in players do
+				if Effects.Stop(player, removal.Effect) then
+					table.insert(stopped, player)
+				end
+			end
+			if #stopped == 0 then
+				context:Fail(`There is no {removal.Noun} to remove from {Format.Players(players)}.`)
+			end
+			return `Removed {removal.Noun} from {Format.Players(stopped)}.`
+		end,
+	}
+end
+
+return CharacterActions

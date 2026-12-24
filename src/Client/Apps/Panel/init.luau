@@ -1,0 +1,341 @@
+--!strict
+--[[
+	The panel: players, commands, code, bans, logs, roles and settings, as far as the player may see
+	them. Everything it does is a command, and everything it shows comes from the catalog, the
+	server's read-only queries or the game itself.
+
+	Stores/Panel.luau has where the player is in it. The window here only puts the navigation and
+	the page in place: next to each other on a computer, with tabs at the bottom on a phone.
+]]
+
+local UserInputService = game:GetService("UserInputService")
+
+local Client = script.Parent.Parent
+local Bans = require(script.Bans)
+local Code = require(script.Code)
+local Commands = require(script.Commands)
+local Context = require(script.Context)
+local Device = require(Client.Core.Device)
+local EmptyState = require(Client.Components.EmptyState)
+local Floating = require(Client.Shell.Floating)
+local Header = require(script.Header)
+local IconButton = require(Client.Components.IconButton)
+local Logs = require(script.Logs)
+local Nav = require(script.Nav)
+local New = require(Client.Core.New)
+local Pages = require(script.Pages)
+local Panel = require(Client.Stores.Panel)
+local Players = require(script.Players)
+local Questions = require(Client.Stores.Questions)
+local Roles = require(script.Roles)
+local Scope = require(Client.Core.Scope)
+local Session = require(Client.Stores.Session)
+local Settings = require(script.Settings)
+local Swap = require(Client.Components.Swap)
+local State = require(Client.Core.State)
+local Theme = require(Client.Theme)
+local Windows = require(Client.Stores.Windows)
+local Words = require(script.Words)
+
+export type Options = { Layer: ScreenGui }
+
+type Builder = (scope: Scope.Scope, context: Context.Context, parent: Frame) -> ()
+
+local BUILDERS: { [string]: Builder } = {
+	players = Players,
+	commands = Commands,
+	code = Code,
+	bans = Bans,
+	logs = Logs,
+	roles = Roles,
+	settings = Settings,
+}
+
+--- Part of the screen that the window takes, and between how many pixels.
+local PART = Vector2.new(0.58, 0.85)
+local SMALLEST = Vector2.new(900, 560)
+local LARGEST = Vector2.new(1080, 740)
+--- Widest sheet that Floating makes.
+local SHEET_WIDTH = 640
+--- Windows narrower than this have a rail instead of a sidebar.
+local SIDEBAR_FROM = 720
+--- A page with less room shows a list or its details instead of both.
+local TWO_COLUMNS_FROM = 620
+--- A screen this low has no room for headers above a keyboard.
+local LOW_SCREEN = 500
+--- Seconds between updates of times such as "5 min ago".
+local TICK = 20
+--- Leaving a text field and closing the window with the same press of Escape would be too much.
+local ESCAPE_PAUSE = 0.1
+
+--- Pages that this player has any use for.
+local function allowedPages(): { Pages.Page }
+	local pages = {}
+	for _, page in Pages.All do
+		if Pages.IsAllowed(page.Id, Session.Catalog:get()) then
+			table.insert(pages, page)
+		end
+	end
+	return pages
+end
+
+--- Escape closes the window unless it was meant for something else, and Ctrl+F goes to the search.
+local function bindKeys(scope: Scope.Scope, context: Context.Context)
+	-- The field may have lost the focus already when the key press is heard of, or not yet.
+	local isTyping = UserInputService:GetFocusedTextBox() ~= nil
+	local leftField = -math.huge
+	scope:Connect(UserInputService.TextBoxFocused, function()
+		isTyping = true
+	end)
+	scope:Connect(UserInputService.TextBoxFocusReleased, function()
+		isTyping = false
+		leftField = os.clock()
+	end)
+	scope:Connect(UserInputService.InputBegan, function(input: InputObject)
+		if not context.Open:get() or Questions.Current:get() or Windows.BarOpen:get() then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Escape then
+			local wasTyping = isTyping or os.clock() - leftField < ESCAPE_PAUSE
+			if not wasTyping and not Windows.Listing:get() then
+				Windows.ClosePanel()
+			end
+		elseif input.KeyCode == Enum.KeyCode.F then
+			local control = UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+				or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
+			local box = context.Search:get()
+			if control and box then
+				-- Focus given right now would have the key type itself into the field.
+				scope:Delay(0, function()
+					box:CaptureFocus()
+				end)
+			end
+		end
+	end)
+end
+
+--- Everything in the window. Made when it first opens.
+local function fill(
+	scope: Scope.Scope,
+	window: Floating.Floating,
+	width: State.State<number>,
+	context: Context.Context
+)
+	local style = State.computed(
+		scope,
+		{ window.Sheet, Device.Viewport, width },
+		function(isSheet, viewport, wide): Nav.Style
+			if isSheet and viewport.Y >= viewport.X then
+				return "bottom"
+			end
+			return if isSheet or wide < SIDEBAR_FROM then "rail" else "side"
+		end
+	)
+	--- Space the navigation takes at the left and at the bottom. A keyboard leaves none for tabs.
+	local taken = State.computed(scope, { style, Device.KeyboardHeight }, function(is, keyboard)
+		if is ~= "bottom" then
+			return Vector2.new(Nav.Size[is], 0)
+		end
+		return Vector2.new(0, if keyboard > 0 then 0 else Nav.Size.bottom)
+	end)
+	scope:Add(State.computed(scope, { width, taken }, function(wide, space)
+		return wide - space.X < TWO_COLUMNS_FROM
+	end):observe(function(isNarrow)
+		context.Narrow:set(isNarrow)
+	end))
+
+	Swap(scope, {
+		Key = Panel.Page,
+		Direction = Pages.Direction,
+		Axis = State.computed(scope, { style }, function(is): "X" | "Y"
+			return if is == "bottom" then "X" else "Y"
+		end),
+		Build = function(own, id, parent)
+			local builder = BUILDERS[id]
+			local isAllowed = State.computed(own, { Session.Catalog }, function(catalog)
+				return builder ~= nil and Pages.IsAllowed(id, catalog)
+			end)
+			-- Losing the permission while looking at it takes the contents away.
+			local contents = own:Child()
+			own:Add(isAllowed:observe(function(allowed)
+				contents:Clear()
+				if allowed then
+					builder(contents, context, parent)
+					return
+				end
+				local page = Pages.Find(id)
+				Header(contents, context, {
+					Title = if page then page.Label else "Page",
+					Props = { Parent = parent },
+				})
+				EmptyState(contents, {
+					Icon = "Key",
+					Title = "Your role can't open this page",
+					Text = "Ask someone who manages roles here if you need it.",
+					Props = { Parent = parent },
+				})
+			end))
+		end,
+		Props = {
+			Name = "Page",
+			Position = State.computed(scope, { taken }, function(space)
+				return UDim2.fromOffset(space.X, 0)
+			end),
+			Size = State.computed(scope, { taken }, function(space)
+				return UDim2.new(1, -space.X, 1, -space.Y)
+			end),
+			Parent = window.Body,
+		},
+	})
+
+	local pages = State.computed(scope, { Session.Catalog }, allowedPages)
+	local navScope = scope:Child()
+	local function buildNav()
+		navScope:Clear()
+		local is = style:get()
+		local isBottom = is == "bottom"
+		local size = Nav.Size[is]
+		local bar: Frame = New(navScope, "Frame", {
+			Name = "Navigation",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = if isBottom then UDim2.new(1, 0, 0, size) else UDim2.new(0, size, 1, 0),
+			Visible = State.computed(navScope, { taken }, function(space)
+				return space.X + space.Y > 0
+			end),
+			Parent = window.Body,
+		}, {
+			New(navScope, "Frame", {
+				Name = "Divider",
+				AnchorPoint = Vector2.new(if isBottom then 0 else 1, 0),
+				Position = UDim2.fromScale(if isBottom then 0 else 1, 0),
+				Size = if isBottom then UDim2.new(1, 0, 0, 1) else UDim2.new(0, 1, 1, 0),
+				BackgroundColor3 = Theme.color("Line"),
+				BackgroundTransparency = 0,
+			}),
+		})
+		Nav.Create(navScope, {
+			Pages = pages:get(),
+			Current = Panel.Page,
+			Style = is,
+			OnSelected = Panel.Go,
+			Context = context,
+			Parent = bar,
+		})
+	end
+	buildNav()
+	scope:Add(style:onChange(buildNav))
+	--- The catalog is sent again for reasons that don't change the pages.
+	local shown = pages:get()
+	scope:Add(pages:onChange(function(new)
+		local isSame = #new == #shown
+		for index, page in new do
+			isSame = isSame and shown[index] == page
+		end
+		shown = new
+		if not isSame then
+			buildNav()
+		end
+	end))
+
+	IconButton(scope, {
+		Icon = "Close",
+		Label = "Close",
+		OnActivated = Windows.ClosePanel,
+		Props = {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -10, 0, Context.HEADER / 2),
+			ZIndex = 5,
+			Visible = State.computed(scope, { context.Top }, function(top)
+				return top > 0
+			end),
+			Parent = window.Body,
+		},
+	})
+	bindKeys(scope, context)
+end
+
+return Theme.component("Panel", function(scope: Scope.Scope, options: Options)
+	local open = Windows.PanelOpen
+	local context: Context.Context
+	local window: Floating.Floating
+
+	local wantedWidth = State.computed(scope, { Device.Viewport }, function(viewport: Vector2)
+		return math.clamp(viewport.X * PART.X, SMALLEST.X, LARGEST.X)
+	end)
+	window = Floating(scope, {
+		Layer = options.Layer,
+		Name = "Panel",
+		Open = open,
+		Width = wantedWidth,
+		Height = State.computed(
+			scope,
+			{ Device.Viewport, Device.Compact },
+			function(viewport: Vector2, compact)
+				-- A phone gives it everything, and Floating keeps it on the screen.
+				return if compact then viewport.Y else math.clamp(viewport.Y * PART.Y, SMALLEST.Y, LARGEST.Y)
+			end
+		),
+		Moved = Panel.Moved,
+		From = Windows.PanelFrom,
+		Focus = function()
+			local navigation = window.Body:FindFirstChild("Navigation")
+			return if navigation then navigation:FindFirstChild(Panel.Page:get(), true) :: GuiObject? else nil
+		end,
+		-- With one column, B on a gamepad goes from the details back to the list first.
+		OnDismiss = function()
+			local back = context.Back:get()
+			if back and Device.Input:get() == "gamepad" then
+				back()
+			else
+				Windows.ClosePanel()
+			end
+		end,
+	})
+	context = {
+		Narrow = State.value(false),
+		Top = State.computed(
+			scope,
+			{ Device.Viewport, Device.KeyboardHeight },
+			function(viewport: Vector2, keyboard)
+				return if keyboard > 0 and viewport.Y < LOW_SCREEN then 0 else Context.HEADER
+			end
+		),
+		Open = open,
+		Now = State.value(Words.now()),
+		Search = State.value(nil :: TextBox?),
+		Back = State.value(nil :: (() -> ())?),
+		DragFrom = window.DragFrom,
+		Layer = options.Layer,
+	}
+	--- What it gets, which is less on a small screen.
+	local width = State.computed(
+		scope,
+		{ wantedWidth, Device.Viewport, window.Sheet },
+		function(wanted, viewport, isSheet)
+			return math.min(if isSheet then SHEET_WIDTH else wanted, viewport.X)
+		end
+	)
+
+	local clock = scope:Child()
+	local function tick()
+		context.Now:set(Words.now())
+		clock:Delay(TICK, tick)
+	end
+	local isFilled = false
+	scope:Add(open:observe(function(isOpen)
+		clock:Clear()
+		if not isOpen then
+			return
+		end
+		tick()
+		if Panel.Page:get() == "" then
+			Panel.Page:set(allowedPages()[1].Id)
+		end
+		if not isFilled then
+			isFilled = true
+			fill(scope, window, width, context)
+		end
+	end))
+	return window.Root
+end)

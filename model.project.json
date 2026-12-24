@@ -1,0 +1,5 @@
+{
+	"name": "Keystone",
+	"emitLegacyScripts": false,
+	"tree": { "$path": "src" }
+}

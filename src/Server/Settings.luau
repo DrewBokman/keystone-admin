@@ -1,0 +1,351 @@
+--!strict
+--[[
+	Reads Config.luau once, checks it and exposes it with every field filled in.
+	Mistakes are reported with the path of the offending field instead of failing later.
+]]
+
+local RunService = game:GetService("RunService")
+
+local Keystone = script.Parent.Parent
+local Config = require(Keystone.Config) :: any
+local CodeLimits = require(Keystone.Shared.CodeLimits)
+local Flight = require(Keystone.Shared.Flight)
+
+--- The theme that is used when the configured one doesn't exist.
+local DEFAULT_THEME = "Graphite"
+
+export type GroupRule = { Id: number, Rank: number?, MinRank: number? }
+
+export type RoleConfig = {
+	Id: string,
+	Name: string,
+	Level: number,
+	Color: string,
+	Inherits: string?,
+	Permissions: { string },
+	Users: { [number]: boolean },
+	Groups: { GroupRule },
+	GamePasses: { number },
+}
+
+export type CommandOverride = { Permission: string?, Disabled: boolean?, Cooldown: number? }
+
+local function problem(path: string, message: string)
+	warn(`[Keystone] Config.{path}: {message}`)
+end
+
+--- Returns the field when it has the same type as the fallback, and the fallback otherwise.
+local function field<T>(container: any, path: string, key: string, fallback: T): T
+	local value = if type(container) == "table" then container[key] else nil
+	if value == nil then
+		return fallback
+	end
+	if typeof(value) ~= typeof(fallback) then
+		problem(
+			`{path}{key}`,
+			`expected {typeof(fallback)}, got {typeof(value)}. Using {tostring(fallback)}.`
+		)
+		return fallback
+	end
+	return value
+end
+
+local function numberField(container: any, path: string, key: string, fallback: number, min: number): number
+	local value = field(container, path, key, fallback)
+	if value ~= value or value < min then
+		problem(`{path}{key}`, `must be at least {min}. Using {fallback}.`)
+		return fallback
+	end
+	return value
+end
+
+--- The setting for blur: on, off, or on in Studio only.
+local function readBlur(container: any): boolean
+	local value = if container.Blur == nil then "studio" else container.Blur
+	if value == "studio" then
+		return RunService:IsStudio()
+	elseif type(value) ~= "boolean" then
+		problem("Interface.Blur", 'must be true, false or "studio". Using false.')
+		return false
+	end
+	return value
+end
+
+--- The key that toggles flight. It has to exist and to be free.
+local function readFlightKey(container: any, commandBarKey: string, panelKey: string): Enum.KeyCode
+	local function read(name: string): (Enum.KeyCode?, string?)
+		local key = Enum.KeyCode:FromName(name)
+		if not key or key == Enum.KeyCode.None then
+			return nil, `there is no key called "{name}"`
+		elseif table.find(Flight.RESERVED_KEYS, key) then
+			return nil, `{name} already does something else in flight`
+		elseif name == commandBarKey then
+			return nil, `{name} already opens the command bar`
+		elseif name == panelKey then
+			return nil, `{name} already opens the panel`
+		end
+		return key, nil
+	end
+
+	local wanted = field(container, "Interface.", "FlightKey", "E")
+	local key, reason = read(wanted)
+	if key then
+		return key
+	end
+	-- The command bar and the panel can't have taken all of these.
+	for _, name in { "E", "F", "G" } do
+		local free = read(name)
+		if free then
+			problem("Interface.FlightKey", `{reason}. Using {name}.`)
+			return free
+		end
+	end
+	return Enum.KeyCode.E
+end
+
+local function hexField(container: any, path: string, key: string, fallback: string): string
+	local value = field(container, path, key, fallback)
+	if not string.match(value, "^#%x%x%x%x%x%x$") then
+		problem(`{path}{key}`, `"{value}" is not a colour like "#5EC2B7".`)
+		return fallback
+	end
+	return value
+end
+
+local function readRole(source: any, index: number): RoleConfig?
+	local path = `Roles[{index}].`
+	if type(source) ~= "table" or type(source.Id) ~= "string" or not string.match(source.Id, "^[%w_]+$") then
+		problem(`Roles[{index}]`, "needs an Id made of letters, digits or underscores. Role ignored.")
+		return nil
+	end
+	if type(source.Level) ~= "number" or source.Level < 0 or source.Level ~= source.Level then
+		problem(`{path}Level`, "must be a number, 0 or higher. Role ignored.")
+		return nil
+	end
+
+	local members = field(source, path, "Members", {} :: any)
+	local users: { [number]: boolean } = {}
+	for _, userId in field(members, `{path}Members.`, "Users", {} :: any) do
+		if type(userId) == "number" then
+			users[userId] = true
+		else
+			problem(
+				`{path}Members.Users`,
+				`{tostring(userId)} is not a user ID. Names are not accepted because they can change.`
+			)
+		end
+	end
+
+	local groups: { GroupRule } = {}
+	for _, rule in field(members, `{path}Members.`, "Groups", {} :: any) do
+		local hasRank = type(rule) == "table"
+			and (type(rule.Rank) == "number" or type(rule.MinRank) == "number")
+		if hasRank and type(rule.Id) == "number" then
+			table.insert(groups, { Id = rule.Id, Rank = rule.Rank, MinRank = rule.MinRank })
+		else
+			problem(
+				`{path}Members.Groups`,
+				"each entry needs an Id and either a Rank or a MinRank. Entry ignored."
+			)
+		end
+	end
+
+	local passes: { number } = {}
+	for _, passId in field(members, `{path}Members.`, "GamePasses", {} :: any) do
+		if type(passId) == "number" then
+			table.insert(passes, passId)
+		end
+	end
+
+	local permissions: { string } = {}
+	for _, pattern in field(source, path, "Permissions", {} :: any) do
+		if type(pattern) == "string" and string.match(pattern, "^%-?[%w_%.%*]+$") then
+			table.insert(permissions, string.lower(pattern))
+		else
+			problem(`{path}Permissions`, `{tostring(pattern)} is not a permission. Entry ignored.`)
+		end
+	end
+
+	return {
+		Id = string.lower(source.Id),
+		Name = field(source, path, "Name", source.Id :: string),
+		Level = source.Level,
+		Color = hexField(source, path, "Color", "#A3ABB8"),
+		Inherits = if type(source.Inherits) == "string" then string.lower(source.Inherits) else nil,
+		Permissions = permissions,
+		Users = users,
+		Groups = groups,
+		GamePasses = passes,
+	}
+end
+
+--- Roles sorted from highest to lowest. The last one is always the default role at level 0.
+local function readRoles(): { RoleConfig }
+	local roles: { RoleConfig } = {}
+	local seen: { [string]: boolean } = {}
+	local default: RoleConfig? = nil
+
+	for index, source in field(Config, "", "Roles", {} :: any) do
+		local role = readRole(source, index)
+		if not role then
+			continue
+		end
+		if seen[role.Id] then
+			problem(`Roles[{index}]`, `another role already uses the Id "{role.Id}". Role ignored.`)
+			continue
+		end
+		if role.Level == 0 then
+			if default then
+				problem(
+					`Roles[{index}]`,
+					`"{default.Id}" is already the default role at level 0. Role ignored.`
+				)
+				continue
+			end
+			default = role
+		end
+		seen[role.Id] = true
+		table.insert(roles, role)
+	end
+
+	if not default then
+		problem("Roles", "no role has level 0. Adding a default role without permissions.")
+		local id = if seen.player then "default_player" else "player"
+		table.insert(roles, {
+			Id = id,
+			Name = "Player",
+			Level = 0,
+			Color = "#A3ABB8",
+			Permissions = {},
+			Users = {},
+			Groups = {},
+			GamePasses = {},
+		})
+	end
+
+	table.sort(roles, function(a: RoleConfig, b: RoleConfig)
+		return a.Level > b.Level
+	end)
+	return roles
+end
+
+local function readWarps(): { [string]: Vector3 }
+	local warps: { [string]: Vector3 } = {}
+	for name, position in field(Config, "", "Warps", {} :: any) do
+		if type(name) == "string" and typeof(position) == "Vector3" then
+			warps[name] = position
+		else
+			problem(`Warps.{tostring(name)}`, "must be a Vector3. Warp ignored.")
+		end
+	end
+	return warps
+end
+
+--- The highest limits for code that people run. 0 is none, except where there always has to be one.
+local function readCodeMaximum(container: any): CodeLimits.Limits
+	local maximum: any = {}
+	for _, limit in CodeLimits.Fields do
+		local fallback = if limit.Always then limit.Max else 0
+		local value = numberField(container, "CodeExecution.Maximum.", limit.Id, fallback, 0)
+		if value ~= 0 and (value < limit.Min or value > limit.Max) then
+			problem(
+				`CodeExecution.Maximum.{limit.Id}`,
+				`must be from {limit.Min} to {limit.Max}. Using {math.clamp(value, limit.Min, limit.Max)}.`
+			)
+			value = math.clamp(value, limit.Min, limit.Max)
+		end
+		maximum[limit.Id] = if value == 0 then fallback else value
+	end
+	return maximum
+end
+
+local code = field(Config, "", "CodeExecution", {} :: any)
+local interface = field(Config, "", "Interface", {} :: any)
+local moderation = field(Config, "", "Moderation", {} :: any)
+local limits = field(Config, "", "Limits", {} :: any)
+
+local prefix = field(interface, "Interface.", "Prefix", ";")
+if prefix == "" or string.find(prefix, '[%s%w"]') then
+	problem("Interface.Prefix", "must be punctuation. Using ;")
+	prefix = ";"
+end
+
+--- Names of the modules in the Themes folder. The clients check what is in them.
+local themes: { string } = {}
+for _, module in Keystone.Themes:GetChildren() do
+	table.insert(themes, module.Name)
+end
+table.sort(themes)
+
+local theme = field(interface, "Interface.", "Theme", DEFAULT_THEME)
+if not table.find(themes, theme) then
+	problem("Interface.Theme", `there is no theme called "{theme}". Using {DEFAULT_THEME}.`)
+	theme = DEFAULT_THEME
+end
+
+local commandBarKey = field(interface, "Interface.", "CommandBarKey", "Semicolon")
+local panelKey = field(interface, "Interface.", "PanelKey", "F4")
+
+local commandOverrides: { [string]: CommandOverride } = {}
+for name, override in field(Config, "", "Commands", {} :: any) do
+	if type(override) == "table" then
+		commandOverrides[string.lower(tostring(name))] = {
+			Permission = if type(override.Permission) == "string"
+				then string.lower(override.Permission)
+				else nil,
+			Disabled = override.Disabled == true,
+			Cooldown = if type(override.Cooldown) == "number" then override.Cooldown else nil,
+		}
+	else
+		problem(`Commands.{tostring(name)}`, "must be a table.")
+	end
+end
+
+local Settings = {
+	Roles = readRoles(),
+	CreatorIsOwner = field(Config, "", "CreatorIsOwner", true),
+	StudioIsOwner = field(Config, "", "StudioIsOwner", true),
+	Commands = commandOverrides,
+	Warps = readWarps(),
+	ToolFolders = field(Config, "", "ToolFolders", {} :: { string }),
+	ChatCommands = field(Config, "", "ChatCommands", true),
+	DataStoreName = field(Config, "", "DataStoreName", "Keystone_v1"),
+	Interface = {
+		Prefix = prefix,
+		CommandBarKey = commandBarKey,
+		PanelKey = panelKey,
+		FlightKey = readFlightKey(interface, commandBarKey, panelKey),
+		Theme = theme,
+		Themes = themes,
+		AllowThemeChoice = field(interface, "Interface.", "AllowThemeChoice", true),
+		--- Nil leaves every theme its own.
+		Accent = if interface.Accent ~= nil
+			then hexField(interface, "Interface.", "Accent", "#5EC2B7")
+			else nil,
+		Blur = readBlur(interface),
+		--- Not in beta, so only turned off along with the rest.
+		SceneBlur = interface.Blur ~= false,
+	},
+	Moderation = {
+		WarningsBeforeKick = numberField(moderation, "Moderation.", "WarningsBeforeKick", 3, 0),
+		BanAltAccounts = field(moderation, "Moderation.", "BanAltAccounts", true),
+		HideInvisibleStaff = field(moderation, "Moderation.", "HideInvisibleStaff", true),
+	},
+	--- Whether people can run code. Server/Code also needs the Lumen folder, so ask Code.IsOn.
+	CodeExecution = {
+		Enabled = field(code, "CodeExecution.", "Enabled", false),
+		Server = field(code, "CodeExecution.", "Server", true),
+		Clients = field(code, "CodeExecution.", "Clients", true),
+		MaxCodeLength = numberField(code, "CodeExecution.", "MaxCodeLength", 50000, 100),
+		Maximum = readCodeMaximum(field(code, "CodeExecution.", "Maximum", {} :: any)),
+	},
+	Limits = {
+		CommandBurst = numberField(limits, "Limits.", "CommandBurst", 12, 1),
+		CommandRate = numberField(limits, "Limits.", "CommandRate", 3, 0.1),
+		MaxChain = numberField(limits, "Limits.", "MaxChain", 8, 1),
+		MaxInputLength = numberField(limits, "Limits.", "MaxInputLength", 600, 50),
+		LogLength = numberField(limits, "Limits.", "LogLength", 500, 10),
+	},
+}
+
+return Settings

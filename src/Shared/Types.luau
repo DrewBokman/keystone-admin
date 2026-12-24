@@ -1,0 +1,126 @@
+--[[
+	Types shared by the server and the client.
+
+	Everything in a `Catalog*` type crosses the network, so those hold plain data only.
+]]
+
+--- One word of command input. Positions are byte offsets into the original text, inclusive.
+export type Token = {
+	Raw: string,
+	--- The word with quotes and escapes resolved.
+	Value: string,
+	Start: number,
+	Finish: number,
+	Quoted: boolean,
+	--- False while a quoted word is still missing its closing quote.
+	Closed: boolean,
+}
+
+--- One command invocation inside a (possibly chained) line of input.
+export type Segment = {
+	Start: number,
+	Finish: number,
+	Tokens: { Token },
+}
+
+--- Which players an argument may resolve to.
+--- "manage": only the caller and people ranked below them. "any": everyone.
+export type TargetScope = "manage" | "any"
+
+export type ArgSpec = {
+	Name: string,
+	--- A type registered in Server/Arguments.luau, e.g. "players", "number", "text".
+	Type: string,
+	Description: string?,
+	Optional: boolean?,
+	--- Used when the argument is left out. Parsed exactly like typed input, so it is written as text.
+	Default: string?,
+	--- Allowed values for the "option" type.
+	Options: { string }?,
+	Min: number?,
+	Max: number?,
+	MaxLength: number?,
+	--- Only for player arguments. Defaults to "manage".
+	Scope: TargetScope?,
+}
+
+export type CatalogCommand = {
+	Name: string,
+	Aliases: { string },
+	Category: string,
+	Description: string,
+	Args: { ArgSpec },
+	--- The interface asks for confirmation before sending these.
+	Dangerous: boolean,
+	--- The same, but only when a selector such as "all" says who it is for.
+	AsksForGroups: boolean,
+}
+
+export type CatalogRole = {
+	Id: string,
+	Name: string,
+	Level: number,
+	--- Hex colour, e.g. "#5EC2B7".
+	Color: string,
+}
+
+--- What a client is told about itself when it connects or its role changes.
+export type Catalog = {
+	Role: CatalogRole,
+	Roles: { CatalogRole },
+	Commands: { CatalogCommand },
+	--- Panel pages this player may open, keyed by query name.
+	Queries: { [string]: boolean },
+	--- Values that only the server knows, used by autocomplete. Keyed by argument type.
+	Lists: { [string]: { string } },
+	Interface: InterfaceSettings,
+}
+
+export type InterfaceSettings = {
+	Prefix: string,
+	CommandBarKey: string,
+	PanelKey: string,
+	--- File name of the theme: the player's own choice or the experience's.
+	Theme: string,
+	--- Hex colour that replaces the theme's accent.
+	Accent: string?,
+	--- Whether windows may blur what is behind them, and dialogs the whole scene.
+	Blur: boolean,
+	SceneBlur: boolean,
+	MaxInputLength: number,
+	--- For code, on top of the command it belongs to. Nil when nobody can run any.
+	MaxCodeLength: number?,
+}
+
+export type MessageKind = "success" | "error" | "info" | "warning"
+
+export type CommandResult = {
+	Command: string?,
+	Ok: boolean,
+	Message: string?,
+	--- IDs of the code that it started.
+	Runs: { number }?,
+}
+
+--- Payloads the server sends through the Push remote, by kind.
+export type Toast = { Kind: MessageKind, Title: string?, Text: string, Duration: number? }
+export type Announcement = { Title: string, Text: string, From: string?, Duration: number }
+export type EffectUpdate = { Name: string, Enabled: boolean, Params: { [string]: any } }
+export type Listing = { Title: string, Rows: { { Label: string, Detail: string? } }, Empty: string? }
+--- A poll as one player may see it. Counts are per option, for staff and once it is over.
+export type PollUpdate = {
+	Id: number,
+	Question: string,
+	Options: { string },
+	From: string,
+	--- When it ends, on the clock of Workspace:GetServerTimeNow().
+	Ends: number,
+	IsOver: boolean,
+	--- What this player voted for.
+	Choice: number?,
+	Counts: { number }?,
+}
+--- Opens the panel, on its first page when none is given.
+export type OpenRequest = { Page: string?, Tab: string?, Search: string? }
+
+return {}

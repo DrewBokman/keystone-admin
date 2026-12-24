@@ -1,0 +1,379 @@
+--[[
+	Every registered command, run once by the owner and once by someone who may not use it.
+
+	The list below has to name each command, so a new one fails here until it is added.
+]]
+
+local Harness = require("./Harness")
+local Enum = Harness.types.Enum
+local test = Harness.test
+
+local OWNER, ADMIN, MODERATOR, HELPER = 1, 2, 3, 4
+local PEOPLE = {
+	{ Name = "Olivia", UserId = OWNER },
+	{ Name = "Adam", UserId = ADMIN },
+	{ Name = "Mia", UserId = MODERATOR },
+	{ Name = "Hugo", UserId = HELPER },
+	{ Name = "Bob", UserId = 10 },
+	{ Name = "Cleo", UserId = 11 },
+	{ Name = "Dan", UserId = 12 },
+}
+
+--- In an order where whatever a command undoes was done before.
+local LINES = {
+	-- General
+	"roll 20",
+	"coinflip",
+	"choose pizza, pasta",
+	"eightball will it work?",
+	"help",
+	"help kick",
+	"panel",
+	"ping",
+	"serverinfo",
+	"whois bob",
+	"theme paper",
+	-- Characters
+	"god bob",
+	"ungod bob",
+	"speed bob 30",
+	"jumppower bob 60",
+	"hipheight bob 3",
+	"resetstats bob",
+	"freeze bob",
+	"thaw bob",
+	"sit bob",
+	"jump bob",
+	"trip bob",
+	"stun bob",
+	"unstun bob",
+	"size bob 1.5",
+	"invisible bob",
+	"visible bob",
+	"forcefield bob",
+	"unforcefield bob",
+	"damage bob 10",
+	"heal bob",
+	"health bob 50",
+	"team bob red",
+	"become bob Offline",
+	"unbecome bob",
+	"removehats bob",
+	"refresh bob",
+	"respawn bob",
+	"kill bob",
+	"respawn bob",
+	-- Movement
+	"fly bob 80",
+	"flyspeed bob 90",
+	"unfly bob",
+	"noclip bob",
+	"clip bob",
+	"infinitejump bob",
+	"uninfinitejump bob",
+	"float bob",
+	"unfloat bob",
+	-- Teleporting
+	"goto bob",
+	"bring bob",
+	"send bob mia",
+	"return bob",
+	"position 10 20 30",
+	"offset 0 5 0",
+	"coords bob",
+	"setwarp Tower",
+	"warp tower bob",
+	"warps",
+	"removewarp tower",
+	"spawnpoint bob",
+	"unspawnpoint bob",
+	"place dan 5000",
+	-- World
+	"time 18:30",
+	"day",
+	"night",
+	"brightness 3",
+	"ambient red",
+	"fog 200",
+	"nofog",
+	"gravity 100",
+	"restorelighting",
+	"rain",
+	"snow",
+	"storm",
+	"clearweather",
+	"music 1837",
+	"musicvolume 40",
+	"stopmusic",
+	"cleartools",
+	-- Camera
+	"view bob",
+	"unview",
+	"freecam",
+	"unfreecam",
+	"fov 90",
+	"resetfov",
+	"track bob",
+	"untrack",
+	"esp",
+	"esp bob names",
+	"unesp",
+	"inspect bob",
+	"uninspect",
+	"trace bob 10",
+	"untrace",
+	"hitboxes",
+	"unhitboxes",
+	"xray 0.5",
+	"unxray",
+	"fullbright",
+	"unfullbright",
+	-- Tools
+	"tools",
+	"give bob sword",
+	"backpack bob",
+	"copytools bob",
+	"removetools bob",
+	-- Fun
+	"explode bob",
+	"respawn bob",
+	"fire bob",
+	"unfire bob",
+	"smoke bob",
+	"unsmoke bob",
+	"sparkles bob",
+	"unsparkles bob",
+	"spin bob",
+	"unspin bob",
+	"light bob blue",
+	"unlight bob",
+	"emote bob wave",
+	"unemote bob",
+	"rainbow bob",
+	"unrainbow bob",
+	"color bob red",
+	"uncolor bob",
+	"material bob ghost",
+	"unmaterial bob",
+	"trail bob blue",
+	"untrail bob",
+	"headsize bob 2",
+	"bighead bob",
+	"unheadsize bob",
+	"width bob 1.5",
+	"unwidth bob",
+	"paper bob",
+	"unpaper bob",
+	"giant bob",
+	"tiny bob",
+	"unsize bob",
+	"hearts bob",
+	"unhearts bob",
+	"bubbles bob",
+	"unbubbles bob",
+	"halo bob",
+	"unhalo bob",
+	"crown bob",
+	"uncrown bob",
+	"cape bob",
+	"uncape bob",
+	"balloon bob",
+	"unballoon bob",
+	"noface bob",
+	"face bob",
+	"title bob Champion",
+	"untitle bob",
+	"hat bob 1001",
+	"unhat bob",
+	"confetti bob",
+	"fireworks bob",
+	"clone bob",
+	"unclone bob",
+	"hearts bob",
+	"clearfx bob",
+	"launch cleo 50",
+	"rocket hugo",
+	"bounce bob",
+	"unbounce bob",
+	"moongravity bob",
+	"unmoongravity bob",
+	"slippery bob",
+	"unslippery bob",
+	"swap bob",
+	"conga me bob",
+	"unconga bob",
+	"dance bob 1",
+	"undance bob",
+	"dizzy bob",
+	"undizzy bob",
+	"disco 30",
+	"party",
+	"unparty",
+	-- Server
+	"announce Hello everyone",
+	"broadcast Hello everywhere",
+	"message bob Hello",
+	"countdown 30",
+	"stopcountdown",
+	"poll Which map? | Desert | Forest",
+	"vote 1",
+	"endpoll",
+	-- Moderation
+	"warn bob Too loud",
+	"warnings bob",
+	"unwarn bob",
+	"mute bob 10m",
+	"mutes",
+	"unmute bob",
+	"jail bob",
+	"unjail bob",
+	"lock moderator",
+	"unlock",
+	"ban Offline 7d Cheating",
+	"baninfo Offline",
+	"bans",
+	"unban Offline",
+	-- Roles
+	"role bob",
+	"roles",
+	"setrole bob helper",
+	"removerole bob",
+	"temprole bob helper 1h",
+	-- Logs
+	"logs",
+	"chatlogs",
+	"joinlogs",
+	-- Developer
+	"dex",
+	"undex",
+	-- These send people away.
+	"kick cleo Bye",
+	"rejoin",
+	"shutdown Maintenance",
+}
+
+local function configure(config)
+	local users = { owner = OWNER, admin = ADMIN, moderator = MODERATOR, helper = HELPER }
+	for _, role in config.Roles do
+		if users[role.Id] then
+			role.Members.Users = { users[role.Id] }
+		end
+	end
+end
+
+local function newGame()
+	local world = Harness.new({
+		configure = configure,
+		gameId = 99,
+		placeId = 4999,
+		users = { { Name = "Offline", UserId = 50 } },
+		places = { [5000] = { Name = "Other place" } },
+		products = { [1001] = { Name = "Fedora", AssetTypeId = Enum.AssetType.Hat.Value } },
+	})
+	local env = world:env()
+	local team = env.Instance.new("Team")
+	team.Name, team.AutoAssignable = "Red", false
+	team.Parent = world:service("Teams")
+	local sword = env.Instance.new("Tool")
+	sword.Name = "Sword"
+	sword.Parent = world:service("ServerStorage")
+
+	world:bootServer()
+	local players, clients = {}, {}
+	for _, person in PEOPLE do
+		local player = world:addPlayer(table.clone(person))
+		players[person.Name] = player
+		clients[person.Name] = world:bootClient(player)
+	end
+	world:run(1)
+	return world, players, clients
+end
+
+local function request(world, player, ...)
+	return world:invokeRemote(player, world.game.ReplicatedStorage.Keystone.Request, ...)
+end
+
+local function catalogOf(world, player)
+	-- Long enough for the allowance to be full again.
+	world:run(5)
+	return request(world, player, "hello").Catalog
+end
+
+test("every command works for the owner, with everyone's client running", function()
+	local world, players = newGame()
+	local left = {}
+	for _, command in catalogOf(world, players.Olivia).Commands do
+		left[command.Name] = true
+	end
+
+	-- For "cleartools", which removes tools that lie around.
+	world.game.ServerStorage.Sword:Clone().Parent = world.game.Workspace
+
+	for _, line in LINES do
+		world:run(0.5)
+		local response = request(world, players.Olivia, "run", line)
+		assert(response.Ok, `"{line}": {response.Message}`)
+		local result = response.Results[1]
+		assert(#response.Results == 1 and result.Ok, `"{line}": {result.Message}`)
+		left[result.Command] = nil
+		world:run(0.2)
+		local ok, problem = pcall(world.assertNoErrors, world)
+		assert(ok, `after "{line}": {problem}`)
+	end
+	assert(next(left) == nil, `no line in this test uses {next(left)}`)
+end)
+
+test("nobody can run a command that their role doesn't have, or find out that it exists", function()
+	local world, players = newGame()
+	local usual = string.gsub(
+		request(world, players.Bob, "run", "nosuchcommand bob").Results[1].Message,
+		"nosuchcommand",
+		"NAME"
+	)
+	local refused = 0
+	for _, name in { "Bob", "Hugo", "Mia", "Adam" } do
+		local allowed = {}
+		for _, command in catalogOf(world, players[name]).Commands do
+			allowed[command.Name] = true
+			for _, alias in command.Aliases do
+				allowed[alias] = true
+			end
+		end
+		for _, line in LINES do
+			local word = string.match(line, "^%a+")
+			if allowed[word] then
+				continue
+			end
+			world:run(0.35)
+			local result = request(world, players[name], "run", line).Results[1]
+			local expected = string.gsub(usual, "NAME", word)
+			assert(
+				not result.Ok and result.Message == expected and result.Command == nil,
+				`{name} got "{result.Message}" for "{line}"`
+			)
+			refused += 1
+		end
+	end
+	assert(refused > 150, `only {refused} refusals`)
+	assert(players.Bob.Character.Humanoid.Health == 100)
+	assert(#world:service("Players"):GetPlayers() == #PEOPLE)
+	world:assertNoErrors()
+end)
+
+test("the command bar and the panel work for every role", function()
+	local world, _, clients = newGame()
+	for name, client in clients do
+		client:tapKey(Enum.KeyCode.Semicolon)
+		world:run(0.5)
+		client:type(assert(client:focused(), `{name} has no command bar`), "ping")
+		client:tapKey(Enum.KeyCode.Return)
+		world:run(1)
+		client:tapKey(Enum.KeyCode.F4)
+		world:run(1)
+		local windows = client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Windows)
+		assert(windows.PanelOpen:get(), `{name} has no panel`)
+	end
+	world:assertNoErrors()
+end)
+
+Harness.finish()

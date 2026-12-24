@@ -10,6 +10,7 @@ local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
 local Effects = require(Server.Effects)
 local Filter = require(Server.Filter)
+local Fireworks = require(Server.Services.Fireworks)
 local Format = require(Server.Format)
 local Looks = require(Server.Services.Looks)
 local Registry = require(Server.Registry)
@@ -19,7 +20,7 @@ type Context = Registry.Context
 type Parts = Characters.Parts
 type Layer = Looks.Layer
 
---- The one particle texture that is part of Roblox.
+--- A particle texture that is part of Roblox.
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 
 --- Seconds in which a rainbow goes through every colour, and between two steps of it.
@@ -28,11 +29,6 @@ local RAINBOW_STEP = 0.1
 --- With more rainbows than this, each changes less often, so that they send no more.
 local FULL_RAINBOWS = 10
 
---- Seconds between two bursts of fireworks, no matter how many shows run at once. Each one gets
---- brighter and darker, and three of these changes in a second are the most that is safe for people
---- with photosensitive epilepsy.
-local BEAT = 0.7
-local SHELLS = 3
 --- Seconds for which a burst gives off particles, and until the last one is gone.
 local BURST_SECONDS = 0.2
 local BURST_LIFETIME = 3
@@ -563,13 +559,76 @@ local function addHalo(parts: Parts, layer: Layer)
 	folder.Parent = parts.Character
 end
 
+--- Width of a crown, and how deep it is pressed into hair.
+local CROWN_WIDTH = 1.3
+local CROWN_DEPTH = 0.1
+--- Studs above the head up to which it looks for hair and hats.
+local CROWN_REACH = 3
+
+--- Whether a handle is something on top of the head that a crown can rest on. Wings aren't, and neither is a
+--- halo that hangs in the air.
+local function isOnHead(handle: BasePart, head: BasePart, top: number, scale: number): boolean
+	local attachment = handle:FindFirstChildOfClass("Attachment")
+	if attachment and not head:FindFirstChild(attachment.Name) then
+		return false
+	end
+	local bottom = head.CFrame:PointToObjectSpace(handle.Position).Y - handle.Size.Y / 2
+	return bottom < top + 0.2 * scale
+end
+
+--- Studs from the middle of the head to where a crown rests: on the hair or hat, or on the head itself. The
+--- effect is applied anew when they change.
+local function followCrownSeat(parts: Parts, layer: Layer, head: BasePart, scale: number): number
+	local top = followHeadTop(parts, layer)
+	local worn: { Instance } = {}
+	for _, child in parts.Character:GetChildren() do
+		local handle = child:IsA("Accoutrement") and child:FindFirstChild("Handle")
+		if handle and handle:IsA("BasePart") then
+			Looks.Follow(layer, handle, "Size")
+			if isOnHead(handle, head, top, scale) then
+				table.insert(worn, handle)
+			end
+		end
+	end
+	local function onAccessory(child: Instance)
+		if child:IsA("Accoutrement") then
+			Looks.Refit(layer)
+		end
+	end
+	for _, changed in { parts.Character.ChildAdded, parts.Character.ChildRemoved } do
+		local connection = changed:Connect(onAccessory)
+		table.insert(layer.Cleanups, function()
+			connection:Disconnect()
+		end)
+	end
+	if #worn == 0 then
+		return top
+	end
+
+	-- Hair is rarely even, and its box says nothing about its shape. So it is felt from above, all around
+	-- where the band goes.
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = worn
+	local height = top + CROWN_REACH * scale
+	local sum, count = 0, 8
+	for index = 1, count do
+		local angle = index / count * 2 * math.pi
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * CROWN_WIDTH / 2 * 0.9 * scale
+		local from = head.CFrame:PointToWorldSpace(out + Vector3.yAxis * height)
+		local hit = Workspace:Raycast(from, head.CFrame.UpVector * (top - height), params)
+		sum += if hit then height - hit.Distance - CROWN_DEPTH * scale else top
+	end
+	return math.max(top, sum / count)
+end
+
 local function addCrown(parts: Parts, layer: Layer)
 	local head, scale = getHead(parts), parts.Character:GetScale()
 	local folder = addFolder(layer, "Crown")
 	local gold = Color3.fromRGB(240, 190, 60)
-	local top = CFrame.new(0, followHeadTop(parts, layer), 0)
+	local top = CFrame.new(0, followCrownSeat(parts, layer, head, scale), 0)
 
-	local band = newPart("Band", Vector3.new(0.3, 1.3, 1.3) * scale, gold)
+	local band = newPart("Band", Vector3.new(0.3, CROWN_WIDTH, CROWN_WIDTH) * scale, gold)
 	band.Shape = Enum.PartType.Cylinder
 	band.Material = Enum.Material.Metal
 	weld(band, head, top * CFrame.new(0, 0.1 * scale, 0) * CFrame.Angles(0, 0, math.pi / 2))
@@ -587,17 +646,38 @@ local function addCrown(parts: Parts, layer: Layer)
 	folder.Parent = parts.Character
 end
 
+--- The strips of a plain cape from the shoulders down: how wide each is, in widths of the torso, and how
+--- far it leans away from the strip above, in degrees.
+local CAPE_STRIPS = { { Width = 0.95, Lean = 9 }, { Width = 1, Lean = -2 }, { Width = 1.05, Lean = -2 } }
+--- What a strip shares with the one above, so that no gap opens when they bend.
+local CAPE_OVERLAP = 0.12
+local CAPE_HEIGHT = 3.2
+
+--- Three strips, each jointed to the one above and the first to the back. Client/Capes.luau sways them. Its
+--- header says what else may rely on the names, the joints and the tag.
 local function addCape(parts: Parts, layer: Layer, _: Player, color: Color3)
 	local torso, scale = getTorso(parts), parts.Character:GetScale()
 	Looks.Follow(layer, torso, "Size")
 	local folder = addFolder(layer, "Cape")
-	local height = 3.2 * scale
-	local cape = newPart("Cape", Vector3.new(torso.Size.X * 0.95, height, 0.1 * scale), color)
-	cape.Material = Enum.Material.Fabric
-	local shoulders = CFrame.new(0, torso.Size.Y / 2, torso.Size.Z / 2 + 0.08 * scale)
-	-- Leaning away from the legs.
-	weld(cape, torso, shoulders * CFrame.Angles(math.rad(-12), 0, 0) * CFrame.new(0, -height / 2, 0))
-	cape.Parent = folder
+	local reach, overlap = CAPE_HEIGHT * scale / #CAPE_STRIPS, CAPE_OVERLAP * scale
+	local above = torso
+	local offset = CFrame.new(0, torso.Size.Y / 2, torso.Size.Z / 2 + 0.08 * scale)
+	for index, look in CAPE_STRIPS do
+		local size = Vector3.new(torso.Size.X * look.Width, reach + overlap, 0.08 * scale)
+		local strip = newPart(if index == 1 then "Cape" else `Cape{index}`, size, color)
+		strip.Material = Enum.Material.Fabric
+		local joint = Instance.new("Motor6D")
+		joint.Name = "CapeJoint"
+		joint.Part0 = above
+		joint.Part1 = strip
+		joint.C0 = offset * CFrame.Angles(math.rad(-look.Lean), 0, 0)
+		joint.C1 = CFrame.new(0, reach / 2, 0)
+		strip.CFrame = above.CFrame * joint.C0 * joint.C1:Inverse()
+		joint.Parent = strip
+		strip.Parent = folder
+		above, offset = strip, CFrame.new(0, -reach / 2, 0)
+	end
+	folder:AddTag("KeystoneCape")
 	folder.Parent = parts.Character
 end
 
@@ -798,41 +878,9 @@ local function throwConfetti(parts: Parts)
 	end)
 end
 
---- Waits for the next moment at which fireworks may burst. All shows share these moments.
-local function awaitBeat()
-	local now = os.clock()
-	-- Rounded, so that waking up a little early or late never skips or doubles a beat.
-	task.wait((math.floor(now / BEAT + 0.5) + 1) * BEAT - now)
-end
-
 local function launchFireworks(player: Player, parts: Parts)
 	bursts += 1
-	task.spawn(function()
-		local position = parts.Root.Position
-		local first = math.random(#PARTY_COLORS)
-		for shell = 1, SHELLS do
-			awaitBeat()
-			local current = Characters.Get(player)
-			-- Someone who has turned invisible meanwhile isn't followed.
-			if current and not Effects.Has(player, "Invisible") then
-				position = current.Root.Position
-			end
-			local place = position + Vector3.new(math.random(-8, 8), math.random(20, 28), math.random(-8, 8))
-			local color = PARTY_COLORS[(first + shell) % #PARTY_COLORS + 1]
-			burst(place, { color }, function(emitter)
-				emitter.Rate = 300
-				emitter.Lifetime = NumberRange.new(1.2, 1.8)
-				emitter.Speed = NumberRange.new(20, 26)
-				emitter.SpreadAngle = Vector2.new(180, 180)
-				emitter.Acceleration = Vector3.new(0, -8, 0)
-				emitter.Drag = 2.5
-				emitter.LightEmission = 0.5
-				emitter.LightInfluence = 0
-				emitter.Size = NumberSequence.new(0.7, 0.1)
-				emitter.Transparency = NumberSequence.new(0, 1)
-			end)
-		end
-		task.wait(BURST_LIFETIME)
+	Fireworks.Launch(player, parts, function()
 		bursts -= 1
 	end)
 end

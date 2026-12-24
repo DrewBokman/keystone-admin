@@ -169,10 +169,9 @@ function Log.Find(name: LogName, id: number): Entry?
 	return nil
 end
 
---- The newest entries first, optionally only those whose name or text contains something. textOf gives the
---- text of an entry that may be searched, which is all of it when left out.
-function Log.Read(
-	name: LogName,
+--- The newest entries of some parts that contain a text, newest first.
+local function readParts(
+	parts: { string },
 	limit: number,
 	search: string?,
 	textOf: ((entry: Entry) -> string)?
@@ -180,7 +179,7 @@ function Log.Read(
 	local result = {}
 	local lowered = if search then string.lower(search) else ""
 	local position: { [string]: number } = {}
-	for _, part in PARTS[name] do
+	for _, part in parts do
 		position[part] = #logs[part]
 	end
 	while #result < limit do
@@ -205,6 +204,29 @@ function Log.Read(
 		end
 		table.insert(result, newest)
 	end
+	return result
+end
+
+--- The newest entries first, optionally only those whose name or text contains something. textOf gives the
+--- text of an entry that may be searched, which is all of it when left out. Of commands, minor ones get at
+--- most half of the limit while there are enough others.
+function Log.Read(
+	name: LogName,
+	limit: number,
+	search: string?,
+	textOf: ((entry: Entry) -> string)?
+): { Entry }
+	if name ~= "commands" then
+		return readParts(PARTS[name], limit, search, textOf)
+	end
+	local minor = readParts({ "minorCommands" }, limit, search, textOf)
+	local others = readParts({ "commands", "commandsWithCode" }, limit, search, textOf)
+	local places = math.max(limit // 2, limit - #minor)
+	local result = table.move(others, 1, math.min(#others, places), 1, {})
+	table.move(minor, 1, math.min(#minor, limit - #result), #result + 1, result)
+	table.sort(result, function(a: Entry, b: Entry)
+		return a.Id > b.Id
+	end)
 	return result
 end
 

@@ -283,6 +283,25 @@ test("typing mistakes are guessed only when nothing begins with the text", funct
 	listEqual(labels("ban"), { "ban" })
 end)
 
+test("a misspelled command is still offered after more was typed", function()
+	equal(accept("kikc ada", "kick"), "kick ada|")
+	equal(accept(";kikc bob some| reason", "kick"), ";kick bob some| reason")
+	equal(accept("fly && kikc bob", "kick"), "fly && kick bob|")
+	equal(complete("kikc ada").Problem, 'There is no command "kikc" you can use. Did you mean kick?')
+	equal(complete("kikc ada").Ready, false)
+	for _, typed in { "kikc", "kik", "kiick", "kixk", "kic", "kicj", "kickk", "KIKC" } do
+		equal(
+			complete(`{typed} ada`).Problem,
+			`There is no command "{typed}" you can use. Did you mean kick?`
+		)
+	end
+	for _, typed in { "kjjk", "ckik", "ki", "kicking", "bat" } do
+		equal(complete(`{typed} ada`).Problem, `There is no command "{typed}" you can use.`)
+	end
+	-- Only whole names, not the beginning of one.
+	equal(complete("clera bob").Problem, 'There is no command "clera" you can use.')
+end)
+
 test("descriptions are searched when no name fits", function()
 	equal(labels("make fly")[1], "fly")
 	equal(accept("please make me fly", "fly"), "fly |")
@@ -1235,7 +1254,12 @@ local function newServer(people)
 
 	local loadServer = newLoader({
 		["src/Server/Permissions"] = Permissions,
-		["src/Server/Log"] = { Add = function() end },
+		["src/Server/Log"] = {
+			Add = function() end,
+			IsStaff = function()
+				return true
+			end,
+		},
 		["src/Server/Network"] = {},
 		["src/Server/Settings"] = {
 			Interface = catalog.Interface,
@@ -1249,6 +1273,9 @@ local function newServer(people)
 			FindArgs = function(name)
 				local found = commands[string.lower(name)]
 				return found and found.Args
+			end,
+			GetAvailable = function()
+				return catalog.Commands
 			end,
 		},
 	}, {

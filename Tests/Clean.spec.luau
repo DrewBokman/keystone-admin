@@ -972,7 +972,7 @@ end)
 local CARRIES = { launch = true, rocket = true, bounce = true, conga = true }
 
 test("everything on 40 people at once stays within limits, and ends", function()
-	local world, people = start("R15")
+	local world, people, clients = start("R15")
 	for index = 1, 37 do
 		local guest = world:addPlayer({ Name = `Guest{index}`, UserId = 100 + index })
 		guest.Character:PivotTo(CFrame.new(index % 8 * 12 - 40, 3, math.floor(index / 8) * 12 + 20))
@@ -1017,16 +1017,20 @@ test("everything on 40 people at once stays within limits, and ends", function()
 	giveAll(function(name)
 		return not CARRIES[name]
 	end, function()
-		local lights, rigs, copies = 0, 0, 0
-		for _, instance in world.game.Workspace:GetDescendants() do
-			lights += if instance:IsA("Light") then 1 else 0
-			rigs += if instance.Name == "KeystoneDisco" then 1 else 0
-			copies += if instance.Name == "KeystoneCopy" then 1 else 0
-		end
-		assert(rigs > 0 and rigs <= 6, `{rigs} sets of lights`)
+		local lights, balls, copies = 0, 0, 0
+		clients[1]:run(function()
+			for _, instance in world.game.Workspace:GetDescendants() do
+				lights += if instance:IsA("Light") then 1 else 0
+				copies += if instance.Name == "KeystoneCopy" then 1 else 0
+			end
+			for _, part in world.game.Workspace.KeystoneDisco:GetChildren() do
+				balls += if part.Name == "Ball" then 1 else 0
+			end
+		end)
+		assert(balls > 0 and balls <= 6, `{balls} sets of lights`)
 		assert(copies <= 10, `{copies} copies`)
-		-- Those of the light command, and those of the disco.
-		assert(lights <= 40 + 6 * 5, `{lights} lights`)
+		-- Those of the light command, those of the disco, and those of fireworks.
+		assert(lights <= 40 + 6 * 5 + 6 * 2, `{lights} lights`)
 		local before = #world.traffic
 		world:run(5)
 		local perSecond = (#world.traffic - before) / 5

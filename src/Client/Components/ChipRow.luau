@@ -78,8 +78,8 @@ return Theme.component("ChipRow", function(scope: Scope.Scope, options: Options)
 			Dot = first.Dot,
 			Props = {
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = State.computed(entry.Scope, { width }, function(full)
-					return UDim2.new(0, full / 2, 0.5, 0)
+				Position = State.computed(entry.Scope, { width, room.Value }, function(full, open)
+					return UDim2.new(0, full / 2 * open, 0.5, 0)
 				end),
 				Changed = {
 					AbsoluteSize = function()
@@ -89,9 +89,15 @@ return Theme.component("ChipRow", function(scope: Scope.Scope, options: Options)
 			},
 		})
 		New(entry.Scope, "UIScale", {
-			Scale = State.computed(entry.Scope, { size.Value }, function(value)
-				return math.max(0.01, 0.5 + value / 2)
-			end),
+			-- No larger than its place, so that it never lies over what comes after it.
+			Scale = State.computed(
+				entry.Scope,
+				{ size.Value, width, room.Value },
+				function(value, full, open)
+					local most = if full > 0 then (full + GAP) * open / full else 0
+					return math.max(0.01, math.min(0.5 + value / 2, most))
+				end
+			),
 			Parent = chip,
 		})
 		-- Holds the chip's place in the row, which opens and closes at its own pace.

@@ -9,7 +9,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { backdropHtml, topbarSvg } from "./backdrop.mjs";
+import { backdropHtml, keyboardSvg, topbarSvg } from "./backdrop.mjs";
 import { load } from "./snapshot.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -783,13 +783,14 @@ export function buildPage(snapshot, options = {}) {
 	const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 ${-TOPBAR} ${width} ${height}">`;
 	const svg = painter.stackLayers(body, open);
 	const topbar = (options.topbar ?? backdrop === "game") ? topbarSvg(width) : "";
+	const keyboard = snapshot.Keyboard > 0 ? keyboardSvg(width, snapshot.Keyboard) : "";
 	const html =
 		`<!doctype html><meta charset="utf-8"><style>${fontCss()}` +
 		`*{margin:0}html,body{width:${width}px;height:${height}px;overflow:hidden;background:transparent}` +
 		`#ui,#top{position:absolute;inset:0}#ui>svg{position:absolute;inset:0}svg{display:block}` +
 		`text{white-space:pre;font-kerning:none;font-variant-ligatures:none;text-rendering:geometricPrecision}` +
 		`</style><div style="${sceneBlur > 0 ? `filter:blur(${n(sceneBlur / 3)}px)` : ""}">` +
-		`${backdropHtml(backdrop, width, height)}</div><div id="top">${topbar}</div><div id="ui">${svg}</div>`;
+		`${backdropHtml(backdrop, width, height)}</div><div id="ui">${svg}</div><div id="top">${topbar}${keyboard}</div>`;
 	const find = (name) => {
 		const search = (node) => (node.name === name ? node : node.children.map(search).find(Boolean));
 		return roots.map(search).find(Boolean);

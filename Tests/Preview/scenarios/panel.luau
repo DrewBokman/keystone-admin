@@ -140,6 +140,18 @@ local function tour(options)
 	end
 end
 
+--- Lets two messages come up, one after the other.
+local function notify(world, client)
+	local Toasts = client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Toasts)
+	client:run(function()
+		Toasts.Show({ Kind = "success", Text = "Muted Alan for 1 hour." })
+	end)
+	world:run(0.1)
+	client:run(function()
+		Toasts.Show({ Kind = "error", Text = "Ada is no longer here." })
+	end)
+end
+
 --- Film strips of what moves.
 local function motion(harness, _, film)
 	local world, client = start(harness)
@@ -159,6 +171,14 @@ local function motion(harness, _, film)
 	world:run(1)
 	client:click(button(client, "Pick"))
 	film(client, "pick", { seconds = 0.3, every = 1 / 20, columns = 3 })
+	world:run(1)
+	client:type(find(client, "Input"), "ala")
+	film(client, "list", { seconds = 0.4, every = 1 / 20, columns = 3 })
+	world:run(1)
+	client:click(client:gui().KeystoneLauncher:FindFirstChild("Panel", true))
+	film(client, "close", { seconds = 0.4, every = 1 / 20, columns = 3 })
+	notify(world, client)
+	film(client, "toast", { seconds = 0.4, every = 1 / 20, columns = 3 })
 end
 
 local function phoneMotion(harness, _, film)
@@ -171,6 +191,19 @@ local function phoneMotion(harness, _, film)
 	world:run(1)
 	client:click(find(client, "Navigation"):FindFirstChild("bans", true))
 	film(client, "page", { seconds = 0.35, every = 1 / 20, columns = 8 })
+	notify(world, client)
+	film(client, "toast", { seconds = 0.35, every = 1 / 20, columns = 8 })
+	world:run(1)
+	client:click(client:gui().KeystoneLauncher:FindFirstChild("Panel", true))
+	film(client, "close", { seconds = 0.35, every = 1 / 20, columns = 8 })
+	world:run(1)
+	client:click(client:gui().KeystoneLauncher:FindFirstChild("Commands", true))
+	film(client, "bar", { seconds = 0.35, every = 1 / 20, columns = 8 })
+	client:type(client:focused(), "kick a")
+	film(client, "typing", { seconds = 0.35, every = 1 / 20, columns = 8 })
+	world:run(1)
+	client:click(client:gui().KeystoneLauncher:FindFirstChild("Commands", true))
+	film(client, "unbar", { seconds = 0.35, every = 1 / 20, columns = 8 })
 end
 
 --- What is less common: nothing found, several picked, someone above us, no permission, errors.

@@ -564,7 +564,41 @@ Instances.define("getters", "AnimationTrack", {
 })
 Instances.fires("AnimationTrack.Stopped AnimationTrack.Ended Animator.AnimationPlayed")
 
+--- What an Animator may do to joints and bones that no animation moves: it puts them back in every frame,
+--- between PreAnimation and PreSimulation, on each device. Whether Roblox always does is not documented, so this
+--- is the worst case, for options.resetsPoses. Client:getDrawn tells what the last picture showed.
+function World:resetPoses()
+	if not self.options.resetsPoses then
+		return
+	end
+	self.scheduler:flush()
+	for _, side in self.clients do
+		local drawn = {}
+		self.drawn[side] = drawn
+		Context.with(side, function()
+			for _, player in self.players do
+				local character = Instances.record(read(player, "Character"))
+				if not character then
+					continue
+				end
+				Instances.descend(character, function(record)
+					local isBone = record.class.name == "Bone"
+					if isBone or record.class.name == "Motor6D" then
+						if isBone then
+							drawn[record] = record.proxy.Transform
+						end
+						record.proxy.Transform = CFrame.identity
+					end
+				end, side)
+			end
+		end)
+	end
+end
+
 World.extend({
+	setup = function(world)
+		world.drawn = {}
+	end,
 	beforeRemoved = onRemoved,
 	step = {
 		simulate = function(world, dt)

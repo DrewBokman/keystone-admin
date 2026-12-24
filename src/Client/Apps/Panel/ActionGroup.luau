@@ -31,6 +31,8 @@ export type Options = {
 	Commands: State.State<{ Command }>,
 	--- Shows what commands are called rather than what they do, for long lists. Off by default.
 	ByName: boolean?,
+	--- See Components/Choices.luau.
+	Even: boolean?,
 	Target: State.State<Actions.Target>,
 	--- Something was run, so what is known about the target may have changed.
 	OnRan: () -> (),
@@ -54,6 +56,7 @@ return function(scope: Scope.Scope, options: Options): Frame
 			end
 			return items
 		end),
+		Even = options.Even,
 		Form = function(name)
 			local command = Session.FindCommand(name)
 			return if command and Actions.AsksForMore(command)

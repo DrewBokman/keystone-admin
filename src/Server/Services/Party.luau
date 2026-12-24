@@ -2,12 +2,12 @@
 --[[
 	Dances, the disco and party that are for everyone, rockets, and words above someone's head.
 
-	One show runs at a time, and a new one takes its place. Its lights are the same colours all the
-	time and only move, slowly enough that no spot gets brighter or darker more than three times a
-	second: faster changes can cause seizures. They light up nothing but themselves and what they shine on,
-	so the commands that change lighting work as always.
+	One show runs at a time, and a new one takes its place. Each device draws the lights and confetti itself,
+	which costs the server nothing and lets weak devices draw less. They light up nothing but themselves and
+	what they shine on, so the commands that change lighting work as always.
 ]]
 
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
@@ -20,6 +20,7 @@ type Dance = { R15: { number }, R6: { number } }
 
 --- Shared with the emote command, so that one ends the other and unemote ends both.
 local EMOTE = "Emote"
+local DISCO = "Disco"
 --- Studs a dancer can be moved before it counts as walking away, and seconds between checks.
 local WALK_DISTANCE = 2
 local WALK_INTERVAL = 0.2
@@ -40,29 +41,13 @@ local MAX_RIGS = 6
 --- Studs above people's middle, and the least below a low ceiling.
 local RIG_HEIGHT = 14
 local MIN_RIG_HEIGHT = 3
---- Every light that passes is two changes of brightness, and there may be 3 per second.
-local LIGHTS = 5
-local TURNS_PER_SECOND = 0.25
---- How far down the lights point, in degrees, and how long their beams are.
-local TILT = 55
-local BEAM_LENGTH = 18
---- Pieces of confetti of each colour per second and set, and how many seconds they fall.
-local CONFETTI_RATE = 8
-local CONFETTI_SECONDS = 4
-local COLORS = {
-	Color3.fromRGB(240, 90, 90),
-	Color3.fromRGB(245, 200, 70),
-	Color3.fromRGB(90, 200, 120),
-	Color3.fromRGB(80, 150, 245),
-	Color3.fromRGB(185, 110, 235),
-}
-
 --- Seconds and studs that words above a head can be seen for.
 local WORDS_SECONDS = 6
 local WORDS_DISTANCE = 60
 
 type Show = {
-	Rigs: { Instance },
+	--- What Client/Effects/Disco.luau draws.
+	Params: { [string]: any },
 	--- The dances it started, to end no others.
 	Dancers: { [Player]: {} },
 }
@@ -140,88 +125,6 @@ function Party.StopDance(player: Player, token: {})
 	end
 end
 
---- A ball with coloured lights that turns by itself above a place.
-local function createRig(place: Vector3, confetti: boolean): BasePart
-	local ball = Instance.new("Part")
-	ball.Name = "KeystoneDisco"
-	ball.Shape = Enum.PartType.Ball
-	ball.Size = Vector3.new(2, 2, 2)
-	ball.Color = Color3.fromRGB(200, 205, 215)
-	ball.Material = Enum.Material.Metal
-	ball.Reflectance = 0.4
-	ball.CanCollide = false
-	ball.CanTouch = false
-	ball.CanQuery = false
-	ball.Position = place
-
-	-- Turned by physics, which devices see move smoothly. Moving it by script would be jerky.
-	local middle = Instance.new("Attachment")
-	middle.Parent = ball
-	local hold = Instance.new("AlignPosition")
-	hold.Mode = Enum.PositionAlignmentMode.OneAttachment
-	hold.MaxForce = math.huge
-	hold.Position = place
-	hold.Attachment0 = middle
-	hold.Parent = ball
-	local turn = Instance.new("AngularVelocity")
-	turn.RelativeTo = Enum.ActuatorRelativeTo.World
-	turn.MaxTorque = math.huge
-	turn.AngularVelocity = Vector3.new(0, TURNS_PER_SECOND * 2 * math.pi, 0)
-	turn.Attachment0 = middle
-	turn.Parent = ball
-
-	for index = 1, LIGHTS do
-		local color = COLORS[(index - 1) % #COLORS + 1]
-		local lamp = Instance.new("Attachment")
-		lamp.CFrame = CFrame.Angles(0, index / LIGHTS * 2 * math.pi, 0) * CFrame.Angles(-math.rad(TILT), 0, 0)
-		local far = Instance.new("Attachment")
-		far.CFrame = lamp.CFrame * CFrame.new(0, 0, -BEAM_LENGTH)
-		lamp.Parent = ball
-		far.Parent = ball
-
-		local light = Instance.new("SpotLight")
-		light.Color = color
-		light.Face = Enum.NormalId.Front
-		light.Angle = 40
-		light.Range = 40
-		light.Brightness = 3
-		light.Parent = lamp
-		-- Lights alone can't be seen by day.
-		local beam = Instance.new("Beam")
-		beam.Color = ColorSequence.new(color)
-		beam.Transparency = NumberSequence.new(0.6, 1)
-		beam.LightEmission = 0.6
-		beam.LightInfluence = 0
-		beam.FaceCamera = true
-		beam.Width0 = 0.4
-		beam.Width1 = 5
-		beam.Segments = 1
-		beam.Attachment0 = lamp
-		beam.Attachment1 = far
-		beam.Parent = lamp
-
-		if confetti then
-			local paper = Instance.new("ParticleEmitter")
-			paper.Color = ColorSequence.new(color)
-			paper.LightInfluence = 0.5
-			paper.Rate = CONFETTI_RATE
-			paper.Lifetime = NumberRange.new(CONFETTI_SECONDS)
-			paper.Speed = NumberRange.new(10, 18)
-			paper.SpreadAngle = Vector2.new(180, 180)
-			paper.Drag = 1.5
-			paper.Acceleration = Vector3.new(0, -8, 0)
-			paper.Size = NumberSequence.new(0.35)
-			paper.Rotation = NumberRange.new(0, 360)
-			paper.RotSpeed = NumberRange.new(-120, 120)
-			paper.Parent = middle
-		end
-	end
-
-	ball.Parent = Workspace
-	ball:SetNetworkOwner(nil)
-	return ball
-end
-
 --- Places for lights, so that most people are near one. Invisible people get none, because it
 --- would show where they are.
 local function findPlaces(players: { Player }): { Vector3 }
@@ -246,6 +149,18 @@ local function findPlaces(players: { Player }): { Vector3 }
 	return places
 end
 
+--- Shows the lights on a player's device.
+local function light(player: Player, current: Show)
+	-- Without an attribute, since it is nothing that a player has.
+	Effects.StartOnClient(player, DISCO, current.Params, true)
+end
+
+Players.PlayerAdded:Connect(function(player)
+	if show then
+		light(player, show)
+	end
+end)
+
 --- Ends the show. Returns false when there is none.
 function Party.StopShow(): boolean
 	local current = show
@@ -253,8 +168,8 @@ function Party.StopShow(): boolean
 	if not current then
 		return false
 	end
-	for _, rig in current.Rigs do
-		rig:Destroy()
+	for _, player in Players:GetPlayers() do
+		Effects.Stop(player, DISCO)
 	end
 	for player, token in current.Dancers do
 		Party.StopDance(player, token)
@@ -266,10 +181,11 @@ end
 --- dancers dance until it ends. The first players get lights first.
 function Party.StartShow(players: { Player }, seconds: number, confetti: boolean, dancers: { Player })
 	Party.StopShow()
-	local current: Show = { Rigs = {}, Dancers = {} }
+	local params = { Places = findPlaces(players), Began = Workspace:GetServerTimeNow(), Confetti = confetti }
+	local current: Show = { Params = params, Dancers = {} }
 	show = current
-	for _, place in findPlaces(players) do
-		table.insert(current.Rigs, createRig(place, confetti))
+	for _, player in Players:GetPlayers() do
+		light(player, current)
 	end
 	for index, player in dancers do
 		current.Dancers[player] = Party.Dance(player, index % #DANCES + 1)

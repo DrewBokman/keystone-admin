@@ -36,6 +36,9 @@ local State = require(Client.Core.State)
 local Surface = require(Client.Components.Surface)
 local Theme = require(Client.Theme)
 
+--- May lie above the layer, in the top bar.
+export type Place = (available: Vector2, size: Vector2) -> Vector2
+
 export type Options = {
 	Layer: ScreenGui,
 	Name: string,
@@ -43,8 +46,9 @@ export type Options = {
 	--- What it would like. Kept inside the screen.
 	Width: State.Can<number>,
 	Height: State.Can<number>,
-	--- Where the top left corner of a window of this size goes. Centred without it.
-	Place: ((available: Vector2, size: Vector2) -> Vector2)?,
+	--- Where the top left corner of a window of this size goes. Centred without it. As a state, the window
+	--- moves when it changes.
+	Place: State.Can<Place>?,
 	--- How far the player has dragged it from there. Give a state from a store to have it kept
 	--- when the interface is built again.
 	Moved: State.State<Vector2>?,
@@ -106,6 +110,10 @@ local DISMISS_PRIORITY = Enum.ContextActionPriority.High.Value
 local PRESET_SHEET: Motion.Preset = { Speed = 22, Bounce = 0.14 }
 local PRESET_SIZE: Motion.Preset = { Speed = 28, Bounce = 0.2 }
 
+local function centre(available: Vector2, size: Vector2): Vector2
+	return (available - size) / 2
+end
+
 local created = 0
 
 return function(scope: Scope.Scope, options: Options): Floating
@@ -117,6 +125,7 @@ return function(scope: Scope.Scope, options: Options): Floating
 	local from = options.From or State.value(nil :: Vector2?) :: State.State<Vector2?>
 	local offset = options.Offset or Vector2.new(0, 14)
 	local startScale = options.Scale or 0.94
+	local place = State.from(options.Place or centre) :: State.State<Place>
 	local wantedWidth = State.from(options.Width) :: State.State<number>
 	local wantedHeight = State.from(options.Height) :: State.State<number>
 
@@ -270,8 +279,8 @@ return function(scope: Scope.Scope, options: Options): Floating
 		else
 			local margin = Vector2.new(MARGIN, MARGIN)
 			extent = wanted:Min(room - margin * 2):Max(Vector2.one):Floor()
-			local home = if options.Place then options.Place(room, extent) else (room - extent) / 2
-			target = (home + moved:get()):Min(room - extent - margin):Max(margin)
+			local home = place:get()(room, extent)
+			target = (home + moved:get()):Min(room - extent - margin):Max(margin:Min(home))
 			moved:set(target - home)
 		end
 		bottom:set(target.Y + extent.Y - (if sheet:get() then OVERHANG else 0))
@@ -355,7 +364,7 @@ return function(scope: Scope.Scope, options: Options): Floating
 		moved:set(Vector2.zero)
 		arrange(true)
 	end))
-	for _, state in { available, wantedWidth, wantedHeight } :: { any } do
+	for _, state in { available, wantedWidth, wantedHeight, place } :: { any } do
 		scope:Add(state:onChange(function()
 			if visible:get() then
 				arrange()

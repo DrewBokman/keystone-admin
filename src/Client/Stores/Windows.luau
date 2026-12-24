@@ -25,10 +25,18 @@ Windows.PanelOpen = State.value(false)
 --- Where in the panel to go. Each request is a new table, so asking again goes there again.
 Windows.PanelRequest = State.value({} :: Types.OpenRequest)
 Windows.PanelFrom = State.value(nil :: Vector2?)
+--- Pixels at the bottom of the screen that the tabs of the open panel take, or 0. The panel sets it.
+Windows.PanelTabs = State.value(0)
+--- Pixels right above those that are taken by buttons which stay there, or 0. The page with them sets it.
+Windows.PanelButtons = State.value(0)
+--- Pixels between the panel and the bottom of the screen or an on-screen keyboard. The panel sets it.
+Windows.PanelBelow = State.value(0)
 
 --- The open listing, or nil.
 Windows.Listing = State.value(nil :: Types.Listing?)
 Windows.ListingFrom = State.value(nil :: Vector2?)
+--- How high the open listing would like to be, in pixels. The listing sets it.
+Windows.ListingHeight = State.value(0)
 
 --- Opens the command bar with some text already typed.
 function Windows.OpenBar(text: string?, from: Vector2?)

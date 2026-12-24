@@ -61,6 +61,8 @@ local LENGTHS: { Choices.Item } = {
 	{ Id = "perm", Label = "Permanent" },
 }
 local OTHER = "other"
+--- What a dangerous command starts with instead of lasting forever, which has to be chosen.
+local SAFE_LENGTH = "1d"
 
 --- More values than this are searched instead of all shown.
 local MAX_CHOICES = 8
@@ -118,13 +120,21 @@ return function(scope: Scope, options: Options): Frame
 	local kept = Panel.Form:get()
 	local entered = if kept and kept.Place == options.Place then kept.Values else {}
 
+	--- Whether an argument would last forever when it is left out, in a command that is hard to undo.
+	local function needsLength(arg: Types.ArgSpec): boolean
+		return arg.Type == "duration"
+			and command.Dangerous
+			and arg.Default ~= nil
+			and Duration.Parse(arg.Default) == Duration.PERMANENT
+	end
+
 	--- What was typed or chosen for each argument that is asked for.
 	local values: { [number]: State.State<string> } = {}
 	local all: { State.State<string> } = {}
-	for index in command.Args do
+	for index, arg in command.Args do
 		local value = options.Fixed[index]
 		if not value then
-			local own = State.value(entered[index] or "")
+			local own = State.value(entered[index] or if needsLength(arg) then SAFE_LENGTH else "")
 			scope:Add(own:onChange(function(text)
 				local form = Panel.Form:get()
 				if form and form.Place == options.Place then
@@ -142,12 +152,22 @@ return function(scope: Scope, options: Options): Frame
 	local line = State.computed(scope, all, function(...)
 		return Actions.Compose(command, { ... })
 	end)
+	local lacksLength = State.computed(scope, all, function(...: string)
+		for index, text in { ... } do
+			if text == "" and needsLength(command.Args[index]) then
+				return true
+			end
+		end
+		return false
+	end)
 	--- Why it can't be sent yet, or "".
 	local problem = State.computed(
 		scope,
-		{ line, Session.Catalog, People.World },
-		function(text, catalog, world): string
-			if #text > catalog.Interface.MaxInputLength then
+		{ line, lacksLength, Session.Catalog, People.World },
+		function(text, isLacking, catalog, world): string
+			if isLacking then
+				return "Enter how long it lasts."
+			elseif #text > catalog.Interface.MaxInputLength then
 				return "This is too long to send at once. Shorten it or select fewer players."
 			end
 			local completion = Autocomplete.Complete({
@@ -232,6 +252,7 @@ return function(scope: Scope, options: Options): Frame
 		if not value then
 			continue
 		end
+		local canSkip = (arg.Optional or arg.Default ~= nil) and not needsLength(arg)
 		local part: Frame = New(scope, "Frame", {
 			Name = arg.Name,
 			LayoutOrder = index,
@@ -242,7 +263,7 @@ return function(scope: Scope, options: Options): Frame
 			Shape.column(scope, 1.5),
 			Label(scope, {
 				Text = (string.gsub(arg.Name, "^%l", string.upper))
-					.. (if arg.Optional or arg.Default then " (optional)" else ""),
+					.. (if canSkip then " (optional)" else ""),
 				Size = "Small",
 				Font = "Medium",
 				Props = { Name = "Heading", LayoutOrder = 0 },
@@ -253,8 +274,7 @@ return function(scope: Scope, options: Options): Frame
 			return if text == "" then arg.Default or "" else text
 		end)
 		local function choose(id: string)
-			local isOptional = arg.Optional or arg.Default ~= nil
-			value:set(if isOptional and id == value:get() then "" else id)
+			value:set(if canSkip and id == value:get() then "" else id)
 		end
 
 		if arg.Type == "duration" then
@@ -267,7 +287,8 @@ return function(scope: Scope, options: Options): Frame
 				end
 				return text == ""
 			end
-			local isOther = State.value(not isOffered(value:get()))
+			local isOther =
+				State.value(not isOffered(value:get()) or (value:get() == "" and needsLength(arg)))
 			Choices(scope, {
 				Items = lengths,
 				Selected = State.computed(scope, { isOther, chosen }, function(other, id)

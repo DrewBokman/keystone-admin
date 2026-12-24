@@ -789,6 +789,118 @@ test("help explains commands without revealing others", function()
 	world:assertNoErrors()
 end)
 
+test("a misspelled command is guessed, but only among those the player may use", function()
+	local world = start()
+	local bob = world:addPlayer({ Name = "Bob", UserId = 30 })
+	local mod = world:addPlayer({ Name = "Mod", UserId = MOD })
+	local unknown = 'There is no command "%s" you can use.'
+	local function answer(player, line, expected)
+		local ok, message = run(world, player, line)
+		assert(not ok and message == expected, message)
+	end
+	answer(mod, "kikc bob", `{string.format(unknown, "kikc")} Did you mean kick?`)
+	answer(bob, "kikc mod", string.format(unknown, "kikc"))
+	answer(bob, "kick mod", string.format(unknown, "kick"))
+	answer(bob, "whosi mod", `{string.format(unknown, "whosi")} Did you mean whois?`)
+	assert(bob.Parent, "the guess was run")
+	world:assertNoErrors()
+end)
+
+test(
+	"a second Keystone in ReplicatedStorage is refused, so that nobody can take one for the other",
+	function()
+		local world = Harness.new()
+		create(world, "Folder", { Name = "Keystone", Parent = world.game.ReplicatedStorage })
+		world:bootServer()
+		world:run(0.5)
+		local found = 0
+		for _, child in world.game.ReplicatedStorage:GetChildren() do
+			if child.Name == "Keystone" then
+				found += 1
+			end
+		end
+		assert(found == 1, `there are {found}`)
+		local ok, problem = pcall(world.assertNoErrors, world)
+		assert(not ok and string.find(tostring(problem), "installed twice", 1, true), problem)
+	end
+)
+
+test("players can't push the commands of staff out of the log", function()
+	local world = start({
+		configure = function(config)
+			config.Limits.LogLength = 10
+		end,
+	})
+	local bob = world:addPlayer({ Name = "Bob", UserId = 30 })
+	local mod = world:addPlayer({ Name = "Mod", UserId = MOD })
+	for index = 1, 5 do
+		succeed(world, mod, `whois bob && ping`)
+		run(world, bob, `nonsense{index}`)
+	end
+	for index = 1, 300 do
+		run(world, bob, `flood{index}`)
+		world:run(0.05)
+	end
+	succeed(world, mod, "whois mod")
+	local request = world.game.ReplicatedStorage.Keystone.Request
+	local entries = world:invokeRemote(
+		mod,
+		request,
+		"query",
+		{ Name = "logs", Params = { Kind = "commands" } }
+	).Data.Entries
+	local mine, others = 0, 0
+	for index, entry in entries do
+		if entry.UserId == MOD then
+			mine += 1
+		else
+			others += 1
+		end
+		assert(index == 1 or entry.Time <= entries[index - 1].Time, "they are out of order")
+	end
+	assert(entries[1].Text == ";whois mod" or entries[1].Text == "whois mod", entries[1].Text)
+	assert(mine == 11 or mine == 10, `{mine} entries of staff are left`)
+	assert(others >= 10 and others <= 12, `{others} entries of others are left`)
+	world:assertNoErrors()
+end)
+
+test("commands of staff have half of the places on the page of the log, and others get the rest", function()
+	local world = start()
+	local bob = world:addPlayer({ Name = "Bob", UserId = 30 })
+	local mod = world:addPlayer({ Name = "Mod", UserId = MOD })
+	local Log = world:require(world.game.ServerScriptService.Keystone.Server.Log)
+	world:run(1)
+	local function read(limit, search)
+		local staff, last = 0, math.huge
+		local entries = Log.Read("commands", limit, search)
+		for _, entry in entries do
+			assert(entry.Id < last, "they are out of order")
+			last = entry.Id
+			staff += if entry.UserId == MOD then 1 else 0
+			assert(Log.Find("commands", entry.Id) == entry, "it can't be found by its ID")
+		end
+		return #entries, staff
+	end
+	local function check(all, staff, limit, search)
+		local gotAll, gotStaff = read(limit, search)
+		assert(gotAll == all and gotStaff == staff, `{gotAll} entries, {gotStaff} of staff`)
+	end
+	for index = 1, 30 do
+		Log.Add("commands", mod, `kick {index}`, true)
+	end
+	check(20, 20, 20)
+	for index = 1, 2000 do
+		Log.Add("commands", bob, `flood {index}`, false, { IsMinor = true })
+	end
+	check(20, 10, 20)
+	check(100, 30, 100)
+	check(1, 1, 20, "kick 30")
+	-- What someone did while they had a role stays with that of staff.
+	Log.Add("commands", bob, "ping", true)
+	check(1, 0, 20, "ping")
+	world:assertNoErrors()
+end)
+
 test("whois, serverinfo, ping and panel", function()
 	local world, game = start()
 	local bob = world:addPlayer({ Name = "Bob", DisplayName = "Bobby", UserId = 30, AccountAge = 1 })

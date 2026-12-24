@@ -217,6 +217,9 @@ return Theme.component("VirtualList", function(scope: Scope.Scope, options: Opti
 		table.insert(spare, slot)
 	end
 
+	--- How far down the list is, in the units of the rows.
+	local scroll = Motion.spring(scope, 0, Motion.Size)
+
 	--- Gives an index a row, at its place at once.
 	local function place(index: number): Slot
 		local item = items:get()[index]
@@ -238,7 +241,7 @@ return Theme.component("VirtualList", function(scope: Scope.Scope, options: Opti
 		return Window.range(
 			#items:get(),
 			rowHeight:get(),
-			math.max(0, root.CanvasPosition.Y - padding),
+			math.max(0, scroll.Value:get() - padding),
 			viewHeight(),
 			OVERSCAN
 		)
@@ -264,7 +267,7 @@ return Theme.component("VirtualList", function(scope: Scope.Scope, options: Opti
 		if Motion.Reduced:get() then
 			return
 		end
-		local top = root.CanvasPosition.Y
+		local top = scroll.Value:get()
 		local order = 0
 		local count = #items:get()
 		for position = 1, count do
@@ -284,7 +287,7 @@ return Theme.component("VirtualList", function(scope: Scope.Scope, options: Opti
 	local function leave(slot: Slot)
 		slot.Button.Interactable = false
 		slot.Offset:To(ASIDE, Motion.Close)
-		slot.Opacity:To(0, nil, function()
+		slot.Opacity:To(0, Motion.Vanish, function()
 			release(slot)
 		end)
 	end
@@ -360,11 +363,15 @@ return Theme.component("VirtualList", function(scope: Scope.Scope, options: Opti
 	-- What was last written to the list. Any other position means the player scrolled.
 	local scrolledTo = 0
 	local isPlayer = false
-	local scroll = Motion.spring(scope, 0, Motion.Size)
-	scope:Add(scroll.Value:onChange(function(value)
+	--- While a window is larger than usual as it swings open, so is the canvas. Smaller ones cut the position
+	--- off at the end.
+	local function write()
+		scrolledTo = math.round(scroll.Value:get() * math.max(1, Measure.scale(root)))
+		root.CanvasPosition = Vector2.new(0, scrolledTo)
+	end
+	scope:Add(scroll.Value:onChange(function()
 		if not isPlayer then
-			scrolledTo = math.round(value)
-			root.CanvasPosition = Vector2.new(0, scrolledTo)
+			write()
 		end
 	end))
 
@@ -375,6 +382,7 @@ return Theme.component("VirtualList", function(scope: Scope.Scope, options: Opti
 	--- Goes back to where the list starts.
 	local function rewind()
 		scroll:Jump(if fromEnd:get() then furthest() else 0)
+		write()
 	end
 
 	local function show(index: number, instantly: boolean?)
@@ -402,7 +410,7 @@ return Theme.component("VirtualList", function(scope: Scope.Scope, options: Opti
 		if math.abs(position - scrolledTo) >= 1 then
 			-- Only taken note of. Writing a position back would cut off a flick on touch screens.
 			isPlayer = true
-			scroll:Jump(position)
+			scroll:Jump(position / math.min(1, Measure.scale(root)))
 			isPlayer = false
 			scrolledTo = position
 		end

@@ -1,6 +1,8 @@
 --!strict
 --[[
-	The running countdown, as a pill in the middle of the top bar.
+	The running countdown, as a pill in the middle of the top bar. On a phone held upright it moves over
+	for the launcher, and only shows the time. On one held sideways it is away while the command bar is
+	open, because the top bar is all the room that is left for replies.
 
 	The server puts the moment it ends in an attribute on Workspace, on the clock that every
 	device shares. That way late joiners see it too, and it disappears when the attribute does.
@@ -12,8 +14,10 @@ local Client = script.Parent.Parent
 local Counter = require(Client.Components.Counter)
 local Fade = require(Client.Components.Fade)
 local Label = require(Client.Components.Label)
+local Measure = require(Client.Core.Measure)
 local Motion = require(Client.Theme.Motion)
 local New = require(Client.Core.New)
+local Room = require(script.Parent.Room)
 local Scope = require(Client.Core.Scope)
 local Shape = require(Client.Components.Shape)
 local State = require(Client.Core.State)
@@ -22,10 +26,17 @@ local Theme = require(Client.Theme)
 export type Options = {
 	--- Covers the free part of the top bar.
 	Layer: ScreenGui,
+	--- Pixels at the right end of the layer that are taken.
+	Taken: State.State<number>,
+	Room: Room.Room,
 }
 
 local ATTRIBUTE = "Keystone_Countdown"
 local HEIGHT = 36
+--- Space to whatever is next to it.
+local GAP = 8
+--- Without this much room the word is left out.
+local WORD_ROOM = 170
 --- The time changes colour, and jumps every second, for this many last seconds.
 local URGENT_SECONDS = 10
 
@@ -48,14 +59,35 @@ return Theme.component("Countdown", function(scope: Scope.Scope, options: Option
 			return if seconds <= URGENT_SECONDS then warning else text
 		end
 	)
-	local root: Frame = New(scope, "Frame", {
+	--- The width of the layer, of which Taken isn't free, and that of the pill.
+	local across = State.value(options.Layer.AbsoluteSize.X)
+	scope:Connect(options.Layer:GetPropertyChangedSignal("AbsoluteSize"), function()
+		across:set(options.Layer.AbsoluteSize.X)
+	end)
+	local width = State.value(0)
+	local isTight = State.computed(scope, { across, options.Taken }, function(whole, taken)
+		return whole - taken < WORD_ROOM
+	end)
+
+	local root: Frame
+	root = New(scope, "Frame", {
 		Name = "Countdown",
 		AnchorPoint = Vector2.new(0.5, 1),
 		AutomaticSize = Enum.AutomaticSize.X,
 		-- In line with Roblox's top bar buttons, which are taller and sit low in the bar.
-		Position = State.computed(scope, { shown.Value }, function(value)
-			return UDim2.new(0.5, 0, 1, -7 - 16 * (1 - value))
-		end),
+		Position = State.computed(
+			scope,
+			{ shown.Value, across, options.Taken, width },
+			function(value, whole, taken, own)
+				local x = math.min(whole / 2, whole - taken - GAP - own / 2)
+				return UDim2.new(0, math.floor(x), 1, -7 - 16 * (1 - value))
+			end
+		),
+		Changed = {
+			AbsoluteSize = function()
+				width:set(Measure.size(root).X)
+			end,
+		},
 		Size = UDim2.fromOffset(0, HEIGHT),
 		BackgroundColor3 = Theme.color("Base"),
 		BackgroundTransparency = Theme.token("Surface", "Solid"),
@@ -74,7 +106,12 @@ return Theme.component("Countdown", function(scope: Scope.Scope, options: Option
 				return if seconds > 0 then "Countdown" else "Time is up"
 			end),
 			Color = "Secondary",
-			Props = { LayoutOrder = 1 },
+			Props = {
+				LayoutOrder = 1,
+				Visible = State.computed(scope, { isTight, left }, function(tight, seconds)
+					return not tight or seconds == 0
+				end),
+			},
 		}) :: Instance,
 		Counter(scope, {
 			Text = State.computed(scope, { left }, format),
@@ -103,11 +140,18 @@ return Theme.component("Countdown", function(scope: Scope.Scope, options: Option
 		return if seconds > 0 then exact - (seconds - 1) else nil
 	end
 
+	local isRunning = State.value(false)
+	scope:Add(State.computed(scope, { isRunning, options.Room.Top }, function(running, top: number): boolean
+		return running and top >= 0
+	end):observe(function(isShown)
+		shown:To(if isShown then 1 else 0, if isShown then Motion.Open else Motion.Close)
+		opacity:To(if isShown then 1 else 0)
+	end))
+
 	local ticking = scope:Child()
 	local function update()
 		ticking:Clear()
 		local ends = Workspace:GetAttribute(ATTRIBUTE)
-		local isRunning = type(ends) == "number"
 		if type(ends) == "number" then
 			ticking:Add(task.spawn(function()
 				local wait = draw(ends)
@@ -117,8 +161,7 @@ return Theme.component("Countdown", function(scope: Scope.Scope, options: Option
 				end
 			end))
 		end
-		shown:To(if isRunning then 1 else 0, if isRunning then Motion.Open else Motion.Close)
-		opacity:To(if isRunning then 1 else 0)
+		isRunning:set(type(ends) == "number")
 	end
 	scope:Connect(Workspace:GetAttributeChangedSignal(ATTRIBUTE), update)
 	update()

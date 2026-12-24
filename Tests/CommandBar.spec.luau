@@ -353,6 +353,24 @@ test("Enter finishes a word that can't run yet, and runs a line that can", funct
 	expect(#bar.toasts(), 1, "toasts")
 end)
 
+test("a misspelled command is put right by Tab or Enter, and not run by it", function()
+	for _, key in { "Tab", "Return" } do
+		local bar = start()
+		bar.open()
+		bar.type("spede bob 40")
+		expect(bar.rows()[1], "speed", "first suggestion")
+		bar.press(key)
+		expect(bar.text(), "speed bob 40", key)
+		expect(bar.isOpen(), true, "open")
+		bar.world:run(0.5)
+		expect(bar.speedOf(bar.others.Bob), 16, "speed before it was run")
+		bar.press("Return")
+		bar.world:run(0.5)
+		expect(bar.speedOf(bar.others.Bob), 40, "speed")
+		bar.world:assertNoErrors()
+	end
+end)
+
 test("Enter never picks someone for an empty word, and says what is missing", function()
 	local bar = start()
 	bar.open()
@@ -446,6 +464,32 @@ test("a line that was closed without running it is still there", function()
 end)
 
 ------------------------------------------------------------------------------------- what it says back
+
+test("a person who comes into the line never covers what is said after them", function()
+	local bar = start()
+	bar.open()
+	bar.type("speed bo")
+	bar.world:run(1)
+	bar.press("Down")
+	bar.press("Tab")
+	local seen = false
+	for _ = 1, 30 do
+		bar.world:run(1 / 60)
+		local sentence = bar.part("Readback").Sentence
+		local rest = sentence.Rest.AbsolutePosition.X
+		for _, place in sentence.Chips:GetChildren() do
+			if place.Name == "Place" then
+				for _, chip in place:GetChildren() do
+					local right = chip.AbsolutePosition.X + chip.AbsoluteSize.X
+					assert(right <= rest + 1, `it covers {right - rest} pixels`)
+					seen = seen or chip.AbsoluteSize.X > 20
+				end
+			end
+		end
+	end
+	assert(seen, "nobody came in")
+	bar.world:assertNoErrors()
+end)
 
 test("the bar says who and what a line is for", function()
 	local bar = start()
@@ -627,6 +671,23 @@ test("on a phone the bar is above the keyboard, with the best row next to the li
 	for _, row in rows do
 		assert(row.AbsoluteSize.Y >= 44, "a row is too small to touch")
 	end
+end)
+
+test("the list stays at its end while the bar swings open above the keyboard", function()
+	local bar = start({ viewport = PHONE, platform = "touch" })
+	bar.client:click(bar.layer("Launcher"):FindFirstChild("Commands", true))
+	local largest = 0
+	for _ = 1, 30 do
+		bar.world:run(1 / 60)
+		local list = bar.part("ListArea"):FindFirstChild("List", true)
+		if list.AbsoluteWindowSize.Y > 0 then
+			local rest = list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - list.CanvasPosition.Y
+			assert(math.abs(rest) < 2, `it is {rest} pixels away from its end`)
+			largest = math.max(largest, bar.root().AbsoluteSize.Y)
+		end
+	end
+	assert(largest > bar.root().AbsoluteSize.Y, "it doesn't swing past its size")
+	bar.world:assertNoErrors()
 end)
 
 test("quick keys write a line without the keyboard", function()

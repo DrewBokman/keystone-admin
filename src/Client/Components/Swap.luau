@@ -9,9 +9,9 @@
 			Props = { Parent = window.Body },
 		})
 
-	The new one comes in from the way it lies in and the old one leaves the other way. Contents are
-	built when their key comes up and end once they have left. Coming back before that turns them
-	around. The first one is just there.
+	The old one leaves first and the new one comes in from the way it lies in, so that their texts
+	are never readable over each other. Contents are built when their key comes up and end once they
+	have left. Coming back before that turns them around. The first one is just there.
 ]]
 
 local Client = script.Parent.Parent
@@ -36,8 +36,8 @@ export type Options = {
 	Props: New.Properties?,
 }
 
---- Leaves quickly, so that two contents are hardly ever readable over each other.
-local LEAVE: Motion.Preset = { Speed = 64, Bounce = 0 }
+--- The old one is nearly gone when this starts.
+local ENTER = Motion.after(0.05, Motion.Fade)
 
 return function(scope: Scope.Scope, options: Options): Frame
 	local key = options.Key
@@ -84,10 +84,13 @@ return function(scope: Scope.Scope, options: Options): Frame
 		entry.Scope:Add(entry.Present:observe(function(present)
 			if present then
 				away:To(0, Motion.Open)
-				opacity:To(1)
+				opacity:To(1, if opacity.Value:get() == 0 then ENTER else Motion.Fade)
+			elseif Motion.Reduced:get() then
+				-- Without movement nothing would tell the two apart.
+				entry.Remove()
 			else
 				away:To(-way * distance, Motion.Close)
-				opacity:To(0, LEAVE, entry.Remove)
+				opacity:To(0, Motion.Vanish, entry.Remove)
 			end
 		end))
 		return true

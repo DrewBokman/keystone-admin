@@ -7,6 +7,7 @@
 		Viewport = { 1280, 720 },
 		Roots = { Node, ... },            -- every ScreenGui in the PlayerGui, disabled ones included
 		SceneBlur = 0,                    -- Size of all BlurEffects that this client sees
+		Keyboard = 0,                     -- height of the on-screen keyboard, 0 while it isn't up
 	}
 	Node = {
 		ClassName = "TextLabel",
@@ -148,9 +149,11 @@ end
 --- Captures the screen of a client side.
 function Snapshot.capture(world, side)
 	local roots = {}
-	local blur = 0
+	local blur, keyboard = 0, 0
 	Context.with(side, function()
 		blur = sceneBlur(world)
+		local input = world.game:GetService("UserInputService")
+		keyboard = if input.OnScreenKeyboardVisible then input.OnScreenKeyboardSize.Y else 0
 		Instances.descend(side.playerGui, function(child)
 			if child.class.name == "ScreenGui" then
 				world:ensureLayout(child)
@@ -158,7 +161,7 @@ function Snapshot.capture(world, side)
 			end
 		end, side)
 	end)
-	return { Viewport = encode(side.viewport), Roots = roots, SceneBlur = blur }
+	return { Viewport = encode(side.viewport), Roots = roots, SceneBlur = blur, Keyboard = keyboard }
 end
 
 return Snapshot

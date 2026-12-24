@@ -355,8 +355,12 @@ test("nobody can run a command that their role doesn't have, or find out that it
 			world:run(0.35)
 			local result = request(world, players[name], "run", line).Results[1]
 			local expected = string.gsub(usual, "NAME", word)
+			-- A guess is fine, as long as it is something that they may use.
+			local guess = string.match(result.Message, " Did you mean (%w+)%?$")
+			local message = string.gsub(result.Message, " Did you mean %w+%?$", "")
+			assert(not guess or allowed[guess], `{name} was told about {guess}`)
 			assert(
-				not result.Ok and result.Message == expected and result.Command == nil,
+				not result.Ok and message == expected and result.Command == nil,
 				`{name} got "{result.Message}" for "{line}"`
 			)
 			refused += 1

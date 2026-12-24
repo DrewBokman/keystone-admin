@@ -5,9 +5,9 @@
 	They grow out of what caused them and land in a stack, which makes room and closes gaps.
 	The time waits while the pointer is on one. A click, tap or swipe sends it off.
 
-	They sit at the bottom right with a mouse and at the top with touch, where the bottom
-	corners hold the movement controls. There they stay below an announcement. Phones have them in
-	the middle and tablets at the right, so that they leave a window's title free.
+	They sit at the bottom right with a mouse. With touch the bottom corners hold the movement
+	controls, so there they are in the middle of the edge that has room, see Room. They never
+	cover an announcement.
 ]]
 
 local TweenService = game:GetService("TweenService")
@@ -20,16 +20,19 @@ local Input = require(Client.Core.Input)
 local Measure = require(Client.Core.Measure)
 local Motion = require(Client.Theme.Motion)
 local New = require(Client.Core.New)
+local Room = require(script.Parent.Room)
 local Scope = require(Client.Core.Scope)
 local State = require(Client.Core.State)
 local Theme = require(Client.Theme)
 local Toast = require(Client.Components.Toast)
 local Toasts = require(Client.Stores.Toasts)
+local Windows = require(Client.Stores.Windows)
 
 export type Options = {
 	Layer: ScreenGui,
-	--- Pixels at the top of the layer that an announcement covers.
-	Covered: State.State<number>,
+	Room: Room.Room,
+	--- Pixels that an announcement covers at the top of the layer, as X, and at its bottom, as Y.
+	Covered: State.State<Vector2>,
 }
 
 --- What the stack knows about a toast.
@@ -42,9 +45,14 @@ local MARGIN_ON_TOUCH = 8
 --- More than this and the oldest leaves early.
 local MAX_VISIBLE = 5
 local MAX_VISIBLE_ON_TOUCH = 3
+--- How far the stack reaches from the top while the command bar is open, and from the bottom, as parts of
+--- the height that isn't under a keyboard. The line of the bar starts right below the first, and searches in
+--- the panel end above the second.
+local MOST_WITH_BAR, MOST_AT_BOTTOM = 0.62, 0.42
 --- Where it comes from when nothing caused it.
 local FROM_SIDE = Vector2.new(56, 0)
 local FROM_TOP = Vector2.new(0, -44)
+local FROM_BOTTOM = Vector2.new(0, 44)
 --- A swipe that goes this far, or this fast, sends it off.
 local SWIPE_DISTANCE = 80
 local SWIPE_SPEED = 500
@@ -110,14 +118,20 @@ local function createTimer(scope: Scope.Scope, seconds: number, bar: Frame, onEn
 	return timer
 end
 
-type Place = "Bottom right" | "Top" | "Top right"
+type Place = "Bottom right" | "Bottom" | "Top"
 
-local function createToast(entry: Each.Entry<Toasts.Entry>, layer: ScreenGui, place: Place): Placed
+--- Aside is how far those in the middle are moved, in pixels.
+local function createToast(
+	entry: Each.Entry<Toasts.Entry>,
+	layer: ScreenGui,
+	place: Place,
+	aside: State.State<number>
+): Placed
 	local scope = entry.Scope
 	local toast = entry.Item:get()
 	local id = toast.Id
-	local atTop, centered = place ~= "Bottom right", place == "Top"
-	local side = if atTop then MARGIN_ON_TOUCH else MARGIN
+	local atTop, centered = place == "Top", place ~= "Bottom right"
+	local side = if centered then MARGIN_ON_TOUCH else MARGIN
 
 	--- Distance from the edge the stack starts at.
 	local slot = Motion.spring(scope, 0, STACK)
@@ -126,7 +140,8 @@ local function createToast(entry: Each.Entry<Toasts.Entry>, layer: ScreenGui, pl
 	local swiped = Motion.spring(scope, Vector2.zero, STACK)
 	local shaken = Motion.spring(scope, 0, Motion.Shake)
 	local height = State.value(0)
-	local start: State.State<Vector2> = State.value(if centered then FROM_TOP else FROM_SIDE)
+	local start: State.State<Vector2> =
+		State.value(if atTop then FROM_TOP elseif centered then FROM_BOTTOM else FROM_SIDE)
 
 	local count = State.computed(scope, { entry.Item }, function(item)
 		return item.Count
@@ -168,10 +183,10 @@ local function createToast(entry: Each.Entry<Toasts.Entry>, layer: ScreenGui, pl
 	local root: Frame = New(scope, "Frame", {
 		Name = "Toast",
 		AnchorPoint = Vector2.new(if centered then 0.5 else 1, if atTop then 0 else 1),
-		Position = State.computed(scope, { slot.Value }, function(distance)
+		Position = State.computed(scope, { slot.Value, aside }, function(distance, pixels)
 			return UDim2.new(
 				if centered then 0.5 else 1,
-				if centered then 0 else -side,
+				if centered then pixels else -side,
 				if atTop then 0 else 1,
 				if atTop then distance else -distance
 			)
@@ -213,9 +228,12 @@ local function createToast(entry: Each.Entry<Toasts.Entry>, layer: ScreenGui, pl
 		end
 		held = true
 		timer.Pause()
-		--- Up as well when it is at the top. The other way it resists.
+		--- Towards the edge as well when it is in the middle of one. The other way it resists.
 		local function limit(delta: Vector2): Vector2
-			return Vector2.new(delta.X, if atTop then math.min(delta.Y, 0) else 0)
+			if not centered then
+				return Vector2.new(delta.X, 0)
+			end
+			return Vector2.new(delta.X, if atTop then math.min(delta.Y, 0) else math.max(delta.Y, 0))
 		end
 		Input.drag(scope, input, {
 			OnMove = function(delta)
@@ -258,7 +276,9 @@ local function createToast(entry: Each.Entry<Toasts.Entry>, layer: ScreenGui, pl
 			local size = layer.AbsoluteSize
 			local inward = distance + height:get() / 2
 			local middle = Vector2.new(
-				if centered then size.X / 2 else size.X - side - math.min(WIDTH, size.X - side * 2) / 2,
+				if centered
+					then size.X / 2 + aside:get()
+					else size.X - side - math.min(WIDTH, size.X - side * 2) / 2,
 				if atTop then inward else size.Y - inward
 			)
 			start:set(from - layer.AbsolutePosition - middle)
@@ -292,26 +312,49 @@ end
 
 return Theme.component("Toasts", function(scope: Scope.Scope, options: Options)
 	local layer = options.Layer
-	local place = State.computed(scope, { Device.Input, Device.Compact }, function(input, compact): Place
-		return if input ~= "touch" then "Bottom right" elseif compact then "Top" else "Top right"
+	local place = State.computed(scope, { Device.Input, options.Room.AtTop }, function(input, atTop): Place
+		return if input ~= "touch" then "Bottom right" elseif atTop then "Top" else "Bottom"
+	end)
+	--- To the left as far as it takes to be next to a poll.
+	local aside = State.computed(scope, { options.Room.Right, Device.Viewport }, function(right): number
+		local across = layer.AbsoluteSize.X
+		return if right > 0 then math.min(0, across / 2 - right - GAP - WIDTH / 2) else 0
 	end)
 	--- Oldest first, without the ones that are leaving.
 	local stack: { Placed } = {}
 
 	--- Puts every toast in its place. The newest is nearest the edge of the screen.
 	local function arrange()
-		local atTop = place:get() ~= "Bottom right"
+		local atTop, onTouch = place:get() == "Top", place:get() ~= "Bottom right"
 		local covered = options.Covered:get()
-		local distance = if atTop then MARGIN_ON_TOUCH + covered else MARGIN
-		-- At the top they sit over whatever is being used, so they leave it at least half.
+		--- Where the stack starts, without a margin.
+		local start: number
+		local keyboard = Device.coveredBy(Device.KeyboardHeight:get(), layer)
+		if atTop then
+			start = if covered.X > 0 then covered.X else options.Room.Top:get()
+		else
+			start = if covered.Y > 0
+				then covered.Y
+				elseif onTouch then options.Room.Bottom:get() + keyboard
+				else 0
+		end
+		local distance = start + (if onTouch then MARGIN_ON_TOUCH else MARGIN)
+		-- With touch they sit over whatever is being used, so they leave it a good part.
 		local tall = layer.AbsoluteSize.Y
-		local room = math.min(tall - covered - MARGIN, if atTop then tall / 2 else math.huge)
-		local most = if atTop then MAX_VISIBLE_ON_TOUCH else MAX_VISIBLE
+		local room = tall - start - MARGIN
+		if atTop and Windows.BarOpen:get() then
+			room = math.min(room, (tall - keyboard) * MOST_WITH_BAR - start)
+		elseif atTop then
+			room = math.min(room, tall / 2)
+		elseif onTouch then
+			room = math.min(room, (tall - keyboard) * MOST_AT_BOTTOM - options.Room.Bottom:get())
+		end
+		local most = if onTouch then MAX_VISIBLE_ON_TOUCH else MAX_VISIBLE
 		local extra: { number } = {}
 		for index = #stack, 1, -1 do
 			local placed = stack[index]
 			local isNewest = index == #stack
-			local used = distance + placed.Height:get() - (if atTop then covered else 0)
+			local used = distance + placed.Height:get() - start
 			if not isNewest and (#stack - index >= most or used > room) then
 				table.insert(extra, placed.Id)
 			end
@@ -328,7 +371,7 @@ return Theme.component("Toasts", function(scope: Scope.Scope, options: Options)
 		Each(own, Toasts.List, function(entry: Toasts.Entry)
 			return entry.Id
 		end, function(entry)
-			local placed = createToast(entry, layer, place:get())
+			local placed = createToast(entry, layer, place:get(), aside)
 			table.insert(stack, placed)
 			entry.Scope:Add(entry.Present:onChange(function(present)
 				local index = table.find(stack, placed)
@@ -347,7 +390,11 @@ return Theme.component("Toasts", function(scope: Scope.Scope, options: Options)
 
 	local own = scope:Child()
 	mount(own)
-	scope:Add(options.Covered:onChange(arrange))
+	for _, state in
+		{ options.Covered, Windows.BarOpen, options.Room.Top, options.Room.Bottom, Device.KeyboardHeight } :: { State.State<any> }
+	do
+		scope:Add(state:onChange(arrange))
+	end
 	scope:Connect(layer:GetPropertyChangedSignal("AbsoluteSize"), arrange)
 	scope:Add(place:onChange(function()
 		own:Clear()

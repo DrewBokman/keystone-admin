@@ -442,6 +442,55 @@ test("crowns, halos and capes fit after a change of the body", function()
 	world:assertNoErrors()
 end)
 
+test("a crown rests on hair and hats, and on nothing else", function()
+	local world, owner, bob = start()
+	local head = bob.Character.Head
+	local top = head.Size.Y / 2
+	bob.Character.Hair:Destroy()
+	--- Wears a box whose middle is that far above the head's.
+	local function wear(name: string, size, height: number, attachment: string?)
+		local accessory = world:env().Instance.new("Accessory")
+		accessory.Name = name
+		local handle = world:env().Instance.new("Part")
+		handle.Name = "Handle"
+		handle.Size = size
+		handle.CFrame = head.CFrame * Datatypes.CFrame.new(0, height, 0)
+		handle.Parent = accessory
+		if attachment then
+			local point = world:env().Instance.new("Attachment")
+			point.Name = attachment
+			point.Parent = handle
+		end
+		accessory.Parent = bob.Character
+		world:run(0.2)
+		return accessory
+	end
+	local function getHeight(): number
+		return bob.Character.KeystoneCrown.Band.Position.Y - head.Position.Y
+	end
+	succeed(world, owner, "crown bob")
+	local bare = getHeight()
+	local wide = Datatypes.Vector3.new(1.6, 1, 1.6)
+
+	local hair = wear("Hair", wide, top)
+	near(getHeight() - bare, 0.4, "how much hair lifts the crown")
+	hair.Handle.Size *= Datatypes.Vector3.new(1, 1.4, 1)
+	world:run(0.2)
+	near(getHeight() - bare, 0.6, "how much larger hair lifts it")
+	hair:Destroy()
+	world:run(0.2)
+	near(getHeight(), bare, "the height without hair")
+
+	wear("Halo", Datatypes.Vector3.new(1.6, 0.2, 1.6), top + 0.8)
+	wear("Wings", Datatypes.Vector3.new(6, 5, 0.5), 0, "BodyBackAttachment")
+	wear("Antenna", Datatypes.Vector3.new(0.3, 2, 0.3), top + 1)
+	near(getHeight(), bare, "the height with a halo, wings and an antenna")
+	succeed(world, owner, "uncrown bob")
+	wear("Hair", wide, top)
+	assert(not bob.Character:FindFirstChild("KeystoneCrown"), "the crown came back")
+	world:assertNoErrors()
+end)
+
 test("a head with a mesh gets its own size back, also as a giant", function()
 	local world, owner, bob = start()
 	humanoidOf(bob).HeadScale:Destroy()
@@ -653,23 +702,32 @@ test("there is a limit to copies, and a failed avatar doesn't use it up", functi
 	world:assertNoErrors()
 end)
 
---- Counts the bursts in the sky and remembers when they came.
-local function watchBursts(world)
-	local times = {}
-	world.game.Workspace.Terrain.ChildAdded:Connect(function(child)
-		if child.Name == "KeystoneBurst" then
-			table.insert(times, world.scheduler.now)
+--- The volleys of fireworks that were sent to a player, and when they burst.
+local function getVolleys(world, player)
+	local volleys = {}
+	for _, entry in world.traffic do
+		local update = entry.arguments[2]
+		if
+			entry.direction == "client"
+			and entry.player == player.Name
+			and entry.arguments[1] == "effect"
+			and update.Name == "Fireworks"
+		then
+			table.insert(volleys, update.Params)
 		end
-	end)
-	return times
+	end
+	return volleys
 end
 
 test("confetti and fireworks clean up after themselves", function()
 	local world, owner, bob = start()
-	local times = watchBursts(world)
+	local bursts = 0
+	world.game.Workspace.Terrain.ChildAdded:Connect(function(child)
+		bursts += if child.Name == "KeystoneBurst" then 1 else 0
+	end)
 	succeed(world, owner, "confetti bob", "Threw confetti over Bob.")
 	world:run(0.1)
-	expect(#times, 1, "the number of bursts")
+	expect(bursts, 1, "the number of bursts")
 	local emitters = world.game.Workspace.Terrain.KeystoneBurst:GetChildren()
 	expect(#emitters, 5, "the number of colours")
 	expect(emitters[1].Enabled, true, "whether confetti comes out")
@@ -678,52 +736,133 @@ test("confetti and fireworks clean up after themselves", function()
 	world:run(4)
 	expect(#world.game.Workspace.Terrain:GetChildren(), 0, "what is left of the confetti")
 
+	local client = world:bootClient(owner)
+	world:run(1)
 	succeed(world, owner, "fireworks bob", "Set off fireworks above Bob.")
 	world:run(0.1)
 	-- Leaving doesn't leave anything in the sky.
 	world:removePlayer(bob)
+	world:run(1.5)
+	client:run(function()
+		assert(world.game.Workspace:FindFirstChild("KeystoneFireworks"), "there is nothing in the sky")
+	end)
 	world:run(8)
-	expect(#times, 4, "the number of bursts")
-	expect(#world.game.Workspace.Terrain:GetChildren(), 0, "what is left of the fireworks")
+	expect(#getVolleys(world, owner), 4, "the number of shells")
+	client:run(function()
+		assert(not world.game.Workspace:FindFirstChild("KeystoneFireworks"), "something is still in the sky")
+	end)
 	world:assertNoErrors()
+end)
+
+test("a shell rises, bursts when the server says, and is drawn with less on weak devices", function()
+	--- Particles that a burst gives off, and lights that it needs.
+	local function draw(options)
+		local world, owner = start()
+		local client = world:bootClient(owner, options)
+		if options.Reduced then
+			client:set(world:service("GuiService"), "ReducedMotionEnabled", true)
+		end
+		world:run(1)
+		client:run(function()
+			world.game.Lighting.ClockTime = 0
+		end)
+		succeed(world, owner, "fireworks me")
+		world:run(0.4)
+		local sky = client:run(function()
+			return world.game.Workspace.KeystoneFireworks
+		end)
+		local height, sparks, lights = 0, 0, 0
+		client:run(function()
+			for _, instance in sky:GetDescendants() do
+				lights += if instance:IsA("Light") then 1 else 0
+				if instance:IsA("ParticleEmitter") then
+					sparks += instance.Rate
+				end
+			end
+			height = sky.Shell.Position.Y
+		end)
+		local volley = getVolleys(world, owner)[1]
+		local shell = volley.Shells[1]
+		assert(height > shell.From.Y + 3 and height < shell.To.Y, `it is at {height}`)
+		assert(shell.To.Y - shell.From.Y >= 25, "it doesn't go high")
+		world:run(volley.At - world.game.Workspace:GetServerTimeNow() + 0.1)
+		client:run(function()
+			near(sky.Shell.Position.Y, shell.To.Y, "where it bursts")
+			expect(sky.Shell.Trail.Enabled, false, "whether it still has a tail")
+		end)
+		world:assertNoErrors()
+		return sparks, lights
+	end
+	local sparks, lights = draw({})
+	assert(sparks > 0 and lights == 1, `{sparks} sparks and {lights} lights`)
+	local fewer, none = draw({ platform = "touch", viewport = Datatypes.Vector2.new(844, 390) })
+	assert(fewer > 0 and fewer < sparks, `a phone has {fewer} sparks`)
+	expect(none, 0, "the lights on a phone")
+	fewer, none = draw({ Reduced = true })
+	expect(fewer + none, 0, "sparks and lights with reduced motion")
 end)
 
 test("fireworks never flash more than three times a second, however many there are", function()
 	local world, owner = start()
-	local times = watchBursts(world)
 	for _ = 1, 12 do
 		run(world, owner, "fireworks all")
 		world:run(0.23)
 	end
 	world:run(8)
-	assert(#times >= 20, `only {#times} bursts`)
-	table.sort(times)
-	local moments = {}
-	for _, time in times do
-		if #moments == 0 or time - moments[#moments] > 0.05 then
-			table.insert(moments, time)
+	local volleys = getVolleys(world, owner)
+	assert(#volleys >= 6, `only {#volleys} volleys`)
+	local shells = 0
+	for index, volley in volleys do
+		shells += #volley.Shells
+		if index > 1 then
+			-- Each one gets brighter and darker, which are two changes.
+			local changes = 2 / (volley.At - volleys[index - 1].At)
+			assert(changes <= 3, `there are {changes} changes a second`)
 		end
 	end
-	for index = 2, #moments do
-		-- Each one gets brighter and darker, which are two changes.
-		local changes = 2 / (moments[index] - moments[index - 1])
-		assert(changes <= 3, `there are {changes} changes a second`)
+	assert(shells >= 20, `only {shells} shells`)
+	world:assertNoErrors()
+end)
+
+test("the glows of many shells at night don't add up to one bright flash", function()
+	local world, owner = start()
+	for index = 1, 10 do
+		world:addPlayer({ Name = `Guest{index}`, UserId = 100 + index })
 	end
+	local client = world:bootClient(owner)
+	world:run(1)
+	client:run(function()
+		world.game.Lighting.ClockTime = 0
+	end)
+	succeed(world, owner, "fireworks all")
+	world:run(0.4)
+	client:run(function()
+		local shells, glows = 0, 0
+		for _, shell in world.game.Workspace.KeystoneFireworks:GetChildren() do
+			shells += 1
+			for _, emitter in shell:GetChildren() do
+				-- Nothing else is that large.
+				if emitter:IsA("ParticleEmitter") and emitter.Size.Keypoints[1].Value > 20 then
+					glows += 1
+				end
+			end
+		end
+		assert(shells >= 10, `there are only {shells} shells`)
+		expect(glows, 3, "the number of glows")
+	end)
 	world:assertNoErrors()
 end)
 
 test("fireworks don't follow someone who turns invisible", function()
 	local world, owner, bob = start()
-	local places = {}
-	world.game.Workspace.Terrain.ChildAdded:Connect(function(child)
-		table.insert(places, child.Position)
-	end)
 	succeed(world, owner, "fireworks bob && invisible bob")
 	bob.Character:PivotTo(Datatypes.CFrame.new(500, 3, 0))
 	world:run(8)
-	expect(#places, 3, "the number of bursts")
-	for _, place in places do
-		assert(place.X < 100, `one burst at {place}`)
+	local volleys = getVolleys(world, owner)
+	expect(#volleys, 4, "the number of shells")
+	for _, volley in volleys do
+		local shell = volley.Shells[1]
+		assert(shell.From.X < 100 and shell.To.X < 100, `one shell goes to {shell.To}`)
 	end
 	world:assertNoErrors()
 end)

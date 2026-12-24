@@ -265,6 +265,57 @@ function Commands.Find(catalog: Types.Catalog, name: string): CatalogCommand?
 	return prepare(catalog).ByName[string.lower(name)]
 end
 
+--- What names a command.
+type Named = { Name: string, Aliases: { string } }
+
+--- Whether a name was typed with one mistake: a letter too many, too few or wrong, or two swapped.
+local function isMistyped(name: string, typed: string): boolean
+	local all = #name
+	-- Fuzzy takes a wrong or missing last letter for the beginning of something longer.
+	if all >= 4 and (#typed == all or #typed == all - 1) then
+		if string.sub(typed, 1, all - 1) == string.sub(name, 1, all - 1) then
+			return true
+		end
+	end
+	local class, covered = Fuzzy.Guess(Fuzzy.Prepare(name), typed)
+	return class == Fuzzy.TYPO and #covered == all
+end
+
+--- The command whose name or alias is one typing mistake away, or nil. The result is only a guess, so it
+--- must never be run without asking.
+function Commands.Closest<T>(commands: { T & Named }, typed: string): T?
+	local lowered = string.lower(typed)
+	local best: (T & Named)? = nil
+	local least = math.huge
+	for _, command in commands do
+		local function consider(name: string, penalty: number)
+			local rank = math.abs(#name - #lowered) * 2 + penalty
+			-- One mistake changes the length by one at most.
+			if
+				math.abs(#name - #lowered) <= 1
+				and rank < least
+				and name ~= lowered
+				and isMistyped(name, lowered)
+			then
+				best, least = command, rank
+			end
+		end
+		consider(command.Name, 0)
+		for _, alias in command.Aliases do
+			consider(alias, 1)
+		end
+	end
+	return best
+end
+
+--- The answer to a name that isn't a command. Only give it commands that the player may use, since it
+--- may name one of them.
+function Commands.Unknown<T>(commands: { T & Named }, typed: string): string
+	local closest: Named? = Commands.Closest(commands, typed) :: any
+	local guess = if closest then ` Did you mean {closest.Name}?` else ""
+	return `There is no command "{typed}" you can use.{guess}`
+end
+
 --- A suggestion that is still missing the position it goes to.
 local function toSuggestion(command: CatalogCommand, detail: string?, matches: { number }?): Suggestion
 	return {
@@ -279,6 +330,12 @@ local function toSuggestion(command: CatalogCommand, detail: string?, matches: {
 		KeepOpen = false,
 		Continues = #command.Args > 0,
 	}
+end
+
+--- The command that was probably meant by a misspelled name, as a suggestion for that name.
+function Commands.Correct(catalog: Types.Catalog, typed: string): Suggestion?
+	local command = Commands.Closest(catalog.Commands, typed)
+	return if command then toSuggestion(command) else nil
 end
 
 --- Commands that fit a phrase such as "make fly". Positions are left for the caller to fill in.

@@ -908,8 +908,9 @@ function Instances.clone(record, side)
 			end
 		end
 		target.attributes = if source.attributes then table.clone(source.attributes) else nil
-		target.tags = if source.tags then table.clone(source.tags) else nil
+		target.tags = if source.tags or source.sideTags then Instances.tagsOf(source, side) else nil
 		target.source = source.source
+		target.mesh = source.mesh
 		for _, child in source.children do
 			if visibleHere(child, side) and read(child, "Archivable") ~= false then
 				local childCopy = copy(child)
@@ -1133,6 +1134,55 @@ local objectMethods = {
 objectMethods.isA = objectMethods.IsA
 Instances.define("methods", "Object", objectMethods)
 
+--- The tags of a record as a side sees them, in the order they were added. A client that adds or removes one
+--- of a shared instance only does so for itself (record.sideTags), until the server changes the same tag.
+function Instances.tagsOf(record, side)
+	local own = record.sideTags and side and record.sideTags[side] or {}
+	local tags = {}
+	for _, tag in record.tags or {} do
+		if own[tag] ~= false then
+			table.insert(tags, tag)
+		end
+	end
+	for tag, isOn in own do
+		if isOn and not table.find(tags, tag) then
+			table.insert(tags, tag)
+		end
+	end
+	return tags
+end
+
+function Instances.hasTag(record, tag, side): boolean
+	local own = record.sideTags and side and record.sideTags[side]
+	if own and own[tag] ~= nil then
+		return own[tag]
+	end
+	return record.tags ~= nil and table.find(record.tags, tag) ~= nil
+end
+
+local function setTag(record, world, tag, isOn)
+	local side = Context.side
+	if Instances.hasTag(record, tag, side) == isOn then
+		return
+	elseif side and side.kind == "client" and record.side ~= side then
+		record.sideTags = record.sideTags or {}
+		record.sideTags[side] = record.sideTags[side] or {}
+		record.sideTags[side][tag] = isOn
+		world:tagChanged(record, tag, isOn, side)
+		return
+	end
+	record.tags = record.tags or {}
+	if isOn then
+		table.insert(record.tags, tag)
+	else
+		table.remove(record.tags, table.find(record.tags, tag))
+	end
+	for _, own in record.sideTags or {} do
+		own[tag] = nil
+	end
+	world:tagChanged(record, tag, isOn)
+end
+
 local instanceMethods = {
 	GetChildren = function(record)
 		return list(record, false)
@@ -1229,24 +1279,16 @@ local instanceMethods = {
 		return signal.proxy
 	end,
 	AddTag = function(record, world, tag)
-		record.tags = record.tags or {}
-		if not table.find(record.tags, tag) then
-			table.insert(record.tags, tag)
-			world:tagChanged(record, tag, true)
-		end
+		setTag(record, world, tag, true)
 	end,
 	RemoveTag = function(record, world, tag)
-		local position = record.tags and table.find(record.tags, tag)
-		if position then
-			table.remove(record.tags, position)
-			world:tagChanged(record, tag, false)
-		end
+		setTag(record, world, tag, false)
 	end,
 	HasTag = function(record, _, tag)
-		return record.tags ~= nil and table.find(record.tags, tag) ~= nil
+		return Instances.hasTag(record, tag, Context.side)
 	end,
 	GetTags = function(record)
-		return if record.tags then table.clone(record.tags) else {}
+		return Instances.tagsOf(record, Context.side)
 	end,
 	IsPropertyModified = function(record, _, name)
 		local member = record.class.members[name]

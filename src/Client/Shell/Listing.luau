@@ -115,20 +115,27 @@ local function show(
 	end)
 	local footer = Motion.follow(scope, reading, Motion.Size)
 
+	local wanted = State.computed(
+		scope,
+		{ listTop, Theme.Control, reading },
+		function(top, rowHeight, isReading): number
+			local content = if #rows == 0 then EMPTY_HEIGHT else #rows * rowHeight + LIST_PADDING * 2
+			return math.min(top + content + isReading * FOOTER_HEIGHT, MAX_HEIGHT)
+		end
+	)
+	scope:Add(wanted:observe(function(pixels)
+		if present:get() then
+			Windows.ListingHeight:set(pixels)
+		end
+	end))
+
 	local list: VirtualList.VirtualList
 	local window = Floating(scope, {
 		Layer = layer,
 		Name = "Listing",
 		Open = present,
 		Width = WIDTH,
-		Height = State.computed(
-			scope,
-			{ listTop, Theme.Control, reading },
-			function(top, rowHeight, isReading)
-				local content = if #rows == 0 then EMPTY_HEIGHT else #rows * rowHeight + LIST_PADDING * 2
-				return math.min(top + content + isReading * FOOTER_HEIGHT, MAX_HEIGHT)
-			end
-		),
+		Height = wanted,
 		From = Windows.ListingFrom,
 		BlurRank = 2,
 		Focus = function(): GuiObject?

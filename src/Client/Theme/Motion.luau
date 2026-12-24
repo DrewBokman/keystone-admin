@@ -86,6 +86,8 @@ Motion.Press = { Speed = 46, Bounce = 0.45 } :: Preset
 Motion.Hover = { Speed = 42, Bounce = 0 } :: Preset
 --- For opacity.
 Motion.Fade = { Speed = 32, Bounce = 0 } :: Preset
+--- For the opacity of what makes room for something else, so that they are hardly readable over each other.
+Motion.Vanish = { Speed = 80, Bounce = 0 } :: Preset
 --- For errors: Push a spring that rests at 0 by SHAKE_SPEED.
 Motion.Shake = { Speed = 46, Bounce = 0.76 } :: Preset
 Motion.SHAKE_SPEED = 620

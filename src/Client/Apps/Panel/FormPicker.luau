@@ -35,6 +35,8 @@ export type Contents = {
 export type Options = {
 	Name: string,
 	Items: State.State<{ Choices.Item }>,
+	--- See Components/Choices.luau.
+	Even: boolean?,
 	Form: (id: string) -> Contents?,
 	OnPressed: ((id: string, from: Vector2) -> ())?,
 	--- A form was sent and it worked. It has closed by then.
@@ -73,6 +75,7 @@ return function(scope: Scope.Scope, options: Options): Frame
 	}, { Shape.column(scope, 0) })
 	Choices(scope, {
 		Items = options.Items,
+		Even = options.Even,
 		Selected = open,
 		OnSelected = function(id, from)
 			if options.Form(id) then

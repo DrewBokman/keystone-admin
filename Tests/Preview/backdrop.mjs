@@ -82,3 +82,26 @@ export const topbarSvg = (width) =>
 	`<path d="M31 24l17 4.500-4.500 17-17-4.500zM35.700 31.300l-1.200 4.600 4.600 1.200 1.200-4.600z" fill="#fff" fill-rule="evenodd"/>` +
 	`<path d="M79 26h18v12h-9l-5 4v-4h-4z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>` +
 	`<g fill="#fff"><circle cx="126" cy="33" r="2"/><circle cx="133" cy="33" r="2"/><circle cx="140" cy="33" r="2"/></g></svg>`;
+
+const KEY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+
+/** A stand-in for the on-screen keyboard of a phone or tablet, to judge what it covers. Real ones differ in height. */
+export function keyboardSvg(width, height) {
+	const gap = 6;
+	const pitch = (height - gap) / (KEY_ROWS.length + 1);
+	const side = (width - gap) / 10;
+	const key = (x, y, w, label, fill = "#6b6e75") =>
+		`<rect x="${x}" y="${y}" width="${w - gap}" height="${pitch - gap}" rx="6" fill="${fill}"/>` +
+		`<text x="${x + (w - gap) / 2}" y="${y + (pitch - gap) / 2 + 6}" text-anchor="middle">${label}</text>`;
+	const letters = KEY_ROWS.map((row, index) => {
+		const left = (width + gap - row.length * side) / 2;
+		return [...row].map((letter, column) => key(left + column * side, gap + index * pitch, side, letter)).join("");
+	});
+	const bottom = gap + KEY_ROWS.length * pitch;
+	return (
+		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" fill="#fff" ` +
+		`style="position:absolute;left:0;bottom:0;font:18px 'KS BuilderSans'"><rect width="${width}" height="${height}" fill="#2b2d31"/>` +
+		`${letters.join("")}${key(gap, bottom, side * 2, "123", "#46494f")}${key(gap + side * 2, bottom, side * 5, "space")}` +
+		`${key(gap + side * 7, bottom, width - gap - side * 7, "return", "#46494f")}</svg>`
+	);
+}

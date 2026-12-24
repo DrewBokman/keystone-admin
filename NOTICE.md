@@ -85,3 +85,6 @@ code execution plugin that DrewBokman made for Dex, and was changed to work in K
   [Infinite Yield](https://github.com/EdgeIY/infiniteyield) by EdgeIY (MIT). `docs/MIGRATION.md` lists them.
 - How the command bar completes what you type follows Drew Bokman's
   [pull request 2234](https://github.com/Epix-Incorporated/Adonis/pull/2234) for Adonis.
+- That a skeleton can move like cloth, in the optional `addons/SmartCape`, comes from
+  [SmartBone](https://github.com/CelnakRBLX/SmartBone) and
+  [SmartBone 2](https://github.com/smartbone-org/SmartBone-2) (both MIT). The solver there is Keystone's own.

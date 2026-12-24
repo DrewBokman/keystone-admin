@@ -85,6 +85,13 @@ function World.new(options)
 	end
 	assert(fs.isDir(source), `{source} is not a folder`)
 	world.root = Mount.mount(world, source, options.name or "Keystone")
+	if options.addons then
+		local folder = Instances.build(world, "Folder", { Name = "Addons" }, world.root)
+		for name, path in options.addons do
+			local full = debug.info(1, "s"):gsub("[^/]+/[^/]+/[^/]+$", "") .. path
+			Instances.setParent(Mount.mount(world, full, name), folder)
+		end
+	end
 	Instances.setParent(world.root, Instances.record(world:service("ServerScriptService")))
 	world.scheduler:flush()
 	return world

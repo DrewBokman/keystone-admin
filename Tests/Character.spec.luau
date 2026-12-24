@@ -201,14 +201,16 @@ test("speed, jump power and hip height last until resetstats", function()
 	world:assertNoErrors()
 end)
 
-test("resetting the hip height respects a size set meanwhile", function()
+test("resetstats undoes the size as well, in whichever order things were set", function()
 	local world, owner, bob = start()
 	local humanoid = humanoidOf(bob)
 	local normal = humanoid.HipHeight
-	succeed(world, owner, "hipheight bob 10 && size bob 2 && resetstats bob")
-	assert(math.abs(humanoid.HipHeight - normal * 2) < 1e-3, `the hip height is {humanoid.HipHeight}`)
-	succeed(world, owner, "size bob 1")
-	assert(math.abs(humanoid.HipHeight - normal) < 1e-3, `the hip height is {humanoid.HipHeight}`)
+	for _, line in { "hipheight bob 10 && size bob 2", "size bob 2 && hipheight bob 10", "size bob 0.5" } do
+		succeed(world, owner, `{line} && resetstats bob`)
+		assert(math.abs(humanoid.HipHeight - normal) < 1e-3, `{line}: hip height {humanoid.HipHeight}`)
+		assert(math.abs(bob.Character:GetScale() - 1) < 1e-3, `{line}: size {bob.Character:GetScale()}`)
+	end
+	refuse(world, owner, "resetstats bob", "")
 	world:assertNoErrors()
 end)
 

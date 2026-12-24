@@ -195,6 +195,51 @@ test("Escape in the search only leaves the field, and Ctrl+F goes back to it", f
 	world:assertNoErrors()
 end)
 
+test("while the page changes, titles are never readable over each other", function()
+	for _, case in
+		{
+			{ PORTRAIT, "touch", false },
+			{ Vector2.new(1280, 720), "desktop", false },
+			{ Vector2.new(1280, 720), "desktop", true },
+		}
+	do
+		local viewport = case[1]
+		local world, client = start({ viewport = viewport, platform = case[2] })
+		client:set(world:service("GuiService"), "ReducedMotionEnabled", case[3])
+		open(world, client)
+		client:click(find(client, "Navigation"):FindFirstChild("bans", true))
+		--- How visible a title is, with everything that it is in.
+		local function opacity(text)
+			local most = 0
+			for _, object in panel(client):GetDescendants() do
+				if object:IsA("TextLabel") and object.Name == "Title" and object.Text == text then
+					local value = 1 - object.TextTransparency
+					local around = object.Parent
+					while around and around:IsA("GuiObject") do
+						if around:IsA("CanvasGroup") then
+							value *= 1 - around.GroupTransparency
+						end
+						value = if around.Visible then value else 0
+						around = around.Parent
+					end
+					most = math.max(most, value)
+				end
+			end
+			return most
+		end
+		local seen = 0
+		for _ = 1, 30 do
+			world:run(1 / 60)
+			local old, new = opacity("Players"), opacity("Bans")
+			assert(math.min(old, new) < 0.2, `{old} and {new} at {viewport}`)
+			seen = math.max(seen, new)
+		end
+		assert(seen > 0.9, "the new title never shows")
+		expect(opacity("Players"), 0, "the old title at the end")
+		world:assertNoErrors()
+	end
+end)
+
 test("it opens where it was left, dragged and on the same page", function()
 	local world, client = start()
 	open(world, client, "commands")
@@ -348,6 +393,131 @@ test("a form asks for the rest, shows the line and quotes what was typed", funct
 	world:assertNoErrors()
 end)
 
+test("a ban starts with a day, only lasts forever when that is chosen, and asks first", function()
+	local world, client, _, get = start()
+	open(world, client)
+	press(world, client, "Bob")
+	press(world, client, "Ban")
+	assert(says(client, ";ban @bob_1 1d"), "it doesn't start with a day")
+	press(world, client, "1 day")
+	assert(says(client, ";ban @bob_1 1d"), "a second press takes the length away")
+	press(world, client, "Other")
+	local lines = listen(client, get)
+	client:type(field(client, "Such as 45m, 12h or 3d"), "0")
+	client:tapKey(Enum.KeyCode.Backspace)
+	world:run(0.5)
+	expect(find(client, "Problem").Text, "Enter how long it lasts.", "problem")
+	client:tapKey(Enum.KeyCode.Return)
+	world:run(1)
+	expect(#lines, 0, "lines sent without a length")
+
+	press(world, client, "Permanent")
+	client:click(find(client, "Send"))
+	world:run(1)
+	local function answer(agrees)
+		local buttons = client:gui().KeystoneConfirm:FindFirstChild("Buttons", true)
+		for _, object in buttons:GetChildren() do
+			if object:IsA("TextButton") and object.LayoutOrder == (if agrees then 3 else 2) then
+				client:click(object)
+			end
+		end
+		world:run(1.5)
+	end
+	expect(world.game.Players:FindFirstChild("bob_1") ~= nil, true, "Bob being here before the answer")
+	answer(false)
+	expect(world.game.Players:FindFirstChild("bob_1") ~= nil, true, "Bob being here after cancelling")
+	assert(says(client, ";ban @bob_1 perm"), "cancelling lost the form")
+	client:click(find(client, "Send"))
+	world:run(1)
+	answer(true)
+	expect(world.game.Players:FindFirstChild("bob_1"), nil, "Bob")
+	expect(#lines, 1, "lines sent")
+	world:assertNoErrors()
+end)
+
+test("a length of only spaces is no length either", function()
+	local world, client, _, get = start()
+	open(world, client)
+	press(world, client, "Bob")
+	press(world, client, "Ban")
+	press(world, client, "Other")
+	local lines = listen(client, get)
+	client:type(field(client, "Such as 45m, 12h or 3d"), "  \n")
+	world:run(1)
+	expect(#lines, 0, "lines sent")
+	expect(client:gui().KeystoneConfirm:FindFirstChild("Buttons", true), nil, "a question")
+	assert(find(client, "Problem").Text ~= "", "it doesn't say why")
+	world:assertNoErrors()
+end)
+
+test("messages leave the button for picked players free", function()
+	for _, viewport in { PORTRAIT, LANDSCAPE, Vector2.new(768, 1024) } do
+		local world, client, _, get = start({ viewport = viewport, platform = "touch" })
+		open(world, client)
+		client:click(button(client, "Pick"))
+		world:run(0.5)
+		press(world, client, "Ada")
+		local review = find(client, "Review")
+		local function check(name)
+			local layer = client:gui()[`Keystone{name}`]
+			local seen = 0
+			for _, object in layer:GetChildren() do
+				if object:IsA("GuiObject") and client:isVisible(object) then
+					seen += 1
+					local from, to =
+						object.AbsolutePosition.Y, object.AbsolutePosition.Y + object.AbsoluteSize.Y
+					assert(
+						to <= review.AbsolutePosition.Y
+							or from >= review.AbsolutePosition.Y + review.AbsoluteSize.Y,
+						`{name} cover the button at {viewport}`
+					)
+				end
+			end
+			assert(seen > 0, `there are no {name} at {viewport}`)
+		end
+		client:run(function()
+			get("Stores/Toasts").Show({
+				Kind = "info",
+				Text = "Something happened that needs a second line to tell.",
+			})
+			get("Stores/Toasts").Show({ Kind = "info", Text = "Something else happened." })
+			get("Stores/Announcements").Show({ Title = "Restart", Text = "Soon.", Duration = 9 })
+		end)
+		world:run(1)
+		check("Toasts")
+		world:run(7)
+		check("Announcements")
+		client:click(review)
+		world:run(1)
+		assert(says(client, "1 player picked"), "the button didn't work")
+		client:run(get("Stores/Panel").Go, "bans")
+		world:run(1)
+		expect(get("Stores/Windows").PanelButtons:get(), 0, "space for buttons on another page")
+		world:assertNoErrors()
+	end
+end)
+
+test("the actions fill their lines evenly, with none left alone", function()
+	for _, viewport in { Vector2.new(1280, 720), Vector2.new(1024, 768), PORTRAIT } do
+		local world, client = start({ viewport = viewport })
+		open(world, client)
+		press(world, client, "Bob")
+		local lines, widths = {}, {}
+		for _, name in { "Go to", "Bring", "View", "Warn", "Mute", "Jail", "Kick", "Ban" } do
+			local found = button(client, name)
+			local y = found.AbsolutePosition.Y
+			lines[y] = (lines[y] or 0) + 1
+			widths[found.AbsoluteSize.X] = true
+		end
+		for _, count in lines do
+			assert(count >= 4, `a line has only {count} at {viewport}`)
+		end
+		local width = next(widths)
+		expect(next(widths, width), nil, "another width")
+		world:assertNoErrors()
+	end
+end)
+
 test("a form that can't be sent says why and stays open", function()
 	local world, client, _, get = start()
 	open(world, client)
@@ -466,7 +636,7 @@ test("someone who isn't here is found by their exact name, with only what works 
 		"something for players who are here is offered"
 	)
 	press(world, client, "Ban")
-	assert(says(client, ";ban 2002"), "the line doesn't use the user ID")
+	assert(says(client, ";ban 2002 1d"), "the line doesn't use the user ID")
 	world:assertNoErrors()
 end)
 

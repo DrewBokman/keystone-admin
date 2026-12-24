@@ -4,7 +4,8 @@
 
 	It doesn't take the keyboard. With a mouse it sits at the bottom left, across from the toasts.
 	On touch screens it is at the top right, above the jump button and away from where people steer,
-	and on a phone held upright in the middle. It can be dragged and closed.
+	and below an announcement, which leaves it room on a phone held sideways. On one held upright it is
+	in the middle, low enough for toasts to have room above it. It can be dragged and closed.
 
 	The bars and counts show up when the server sends them: to staff all along, to others at the end.
 ]]
@@ -32,16 +33,18 @@ local State = require(Client.Core.State)
 local Theme = require(Client.Theme)
 local Types = require(Client.Parent.Shared.Types)
 
-export type Options = { Layer: ScreenGui }
+export type Options = {
+	Layer: ScreenGui,
+	--- Pixels that an announcement covers at the top of the layer, as X, and at its bottom, as Y.
+	Covered: State.State<Vector2>,
+}
 
 type Poll = State.State<Types.PollUpdate>
 
 local WIDTH = 320
---- On a phone held sideways, where toasts have the middle.
-local NARROW_WIDTH = 240
 --- Space to the edges of the screen.
 local MARGIN = 16
-local MARGIN_ON_TOUCH = 8
+local MARGIN_ON_TOUCH = PollStore.MARGIN_ON_TOUCH
 --- At most this part of the screen's height, and less where the jump button is below it.
 local MAX_HEIGHT = 0.8
 local MAX_HEIGHT_SIDEWAYS = 0.6
@@ -157,7 +160,7 @@ end
 
 local function show(
 	scope: Scope.Scope,
-	layer: ScreenGui,
+	options: Options,
 	poll: Poll,
 	present: State.State<boolean>,
 	onClosed: () -> ()
@@ -200,9 +203,9 @@ local function show(
 		end
 	)
 
-	local options: { Instance } = { Shape.column(scope, 1.5) }
+	local rows: { Instance } = { Shape.column(scope, 1.5) }
 	for index in first.Options do
-		table.insert(options, option(scope, poll, index, vote))
+		table.insert(rows, option(scope, poll, index, vote))
 	end
 
 	local column: Frame
@@ -230,7 +233,7 @@ local function show(
 			LayoutOrder = 2,
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Size = UDim2.fromScale(1, 0),
-		}, options),
+		}, rows),
 		New(scope, "Frame", {
 			Name = "Footer",
 			LayoutOrder = 3,
@@ -263,23 +266,27 @@ local function show(
 	})
 
 	local window = Floating(scope, {
-		Layer = layer,
+		Layer = options.Layer,
 		Name = "Poll",
 		Open = present,
 		Width = State.computed(scope, { isSideways }, function(sideways)
-			return if sideways then NARROW_WIDTH else WIDTH
+			return if sideways then PollStore.NARROW_WIDTH else WIDTH
 		end),
 		Height = height,
 		Sheet = false,
-		Place = function(available, size)
-			if Device.Input:get() ~= "touch" then
-				return Vector2.new(MARGIN, available.Y - size.Y - MARGIN)
+		Place = State.computed(scope, { options.Covered }, function(covered: Vector2): Floating.Place
+			return function(available, size)
+				if Device.Input:get() ~= "touch" then
+					return Vector2.new(MARGIN, available.Y - size.Y - MARGIN)
+				end
+				if Device.Compact:get() and not isSideways:get() then
+					local top = math.max((available.Y - size.Y) * 0.6, covered.X + MARGIN_ON_TOUCH)
+					return Vector2.new((available.X - size.X) / 2, top)
+				end
+				local top = if isSideways:get() then 0 else covered.X
+				return Vector2.new(available.X - size.X - MARGIN_ON_TOUCH, top + MARGIN_ON_TOUCH)
 			end
-			if Device.Compact:get() and not isSideways:get() then
-				return Vector2.new((available.X - size.X) / 2, (available.Y - size.Y) * 0.4)
-			end
-			return Vector2.new(available.X - size.X - MARGIN_ON_TOUCH, MARGIN_ON_TOUCH)
-		end,
+		end),
 		OnDismiss = PollStore.Dismiss,
 		OnClosed = onClosed,
 	})
@@ -305,7 +312,7 @@ return Theme.component("Poll", function(scope: Scope.Scope, options: Options)
 	Each(scope, list, function(poll)
 		return poll.Id
 	end, function(entry)
-		show(entry.Scope, options.Layer, entry.Item, entry.Present, entry.Remove)
+		show(entry.Scope, options, entry.Item, entry.Present, entry.Remove)
 		return true
 	end)
 	return options.Layer

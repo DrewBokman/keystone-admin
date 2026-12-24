@@ -81,6 +81,12 @@ function Client:set(instance, name, value)
 	return self
 end
 
+--- The Transform that a bone had when the last picture was drawn. With options.resetsPoses it is gone again when
+--- a step is over. Joints are taken over later in a frame, so theirs can be read as they are.
+function Client:getDrawn(bone)
+	return (self.world.drawn[self.side] or {})[Instances.record(bone)] or bone.Transform
+end
+
 --- Changes the size of the window.
 function Client:resize(viewport)
 	local world, side = self.world, self.side

@@ -151,10 +151,23 @@ local function suggest(
 	end
 
 	if not command then
-		-- The first word is not a command, so this may be a description of what is wanted.
+		-- The first word is not a command, so it is misspelled or this is a description of what is wanted.
 		local first = tokens[1]
 		local suggestions = Commands.Search(request.Catalog, string.sub(text, first.Start, caret - 1), usage)
 		placeCommands(suggestions, first.Start, math.max(word.Finish, caret - 1), false)
+		local corrected = Commands.Correct(request.Catalog, first.Value)
+		if corrected then
+			placeCommands({ corrected }, first.Start, first.Finish, false)
+			-- What was typed after it stays, and so does the caret.
+			corrected.Caret = #corrected.Insert + caret - first.Finish - 1
+			for index, suggestion in suggestions do
+				if suggestion.Label == corrected.Label then
+					table.remove(suggestions, index)
+					break
+				end
+			end
+			table.insert(suggestions, 1, corrected)
+		end
 		return suggestions, false
 	end
 
@@ -235,7 +248,7 @@ local function readSegment(
 		return {
 			Problem = if isPending
 				then "Finish typing the command."
-				else `There is no command "{nameToken.Value}" you can use.`,
+				else Commands.Unknown(request.Catalog.Commands, nameToken.Value),
 		}
 	end
 	addSpan(nameToken.Start, nameToken.Finish, "command")

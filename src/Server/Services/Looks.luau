@@ -235,20 +235,22 @@ function Looks.Fade(player: Player, layer: Layer, instances: { Instance }, trans
 	whenVisible(player, fade)
 end
 
+--- Applies an effect anew soon, because something changed that it was fitted to.
+function Looks.Refit(layer: Layer)
+	-- Several parts and properties change together, and the first of these ends the layer.
+	task.defer(function()
+		if not layer.Ended and layer.Refresh then
+			layer.Refresh()
+		end
+	end)
+end
+
 --- Applies an effect anew when a property changes that it was fitted to, such as the size of a head.
 function Looks.Follow(layer: Layer, instance: Instance, property: string)
-	local isWaiting = false
 	local changed = instance:GetPropertyChangedSignal(property):Connect(function()
-		if isWaiting then
-			return
+		if instance:IsDescendantOf(game) then
+			Looks.Refit(layer)
 		end
-		isWaiting = true
-		-- Several parts and properties change together.
-		task.defer(function()
-			if not layer.Ended and layer.Refresh and instance:IsDescendantOf(game) then
-				layer.Refresh()
-			end
-		end)
 	end)
 	table.insert(layer.Cleanups, function()
 		changed:Disconnect()

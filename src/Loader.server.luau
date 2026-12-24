@@ -23,5 +23,27 @@ Main.Start(replicated)
 Keystone.Shared:Clone().Parent = replicated
 Keystone.Themes:Clone().Parent = replicated
 Keystone.Client:Clone().Parent = replicated
+
+-- Add-ons are ModuleScripts in a folder called Addons. There are none unless someone puts them there.
+-- Each may add to what players get. One that fails or waits doesn't keep the rest from them. See
+-- docs/ARCHITECTURE.md.
+for _, folder in Keystone:GetChildren() do
+	for _, addon in if folder.Name == "Addons" then folder:GetChildren() else {} do
+		local hasEnded = false
+		task.spawn(function()
+			local ok, problem = pcall(function()
+				(require :: any)(addon).Start(replicated)
+			end)
+			hasEnded = true
+			if not ok then
+				warn(`[Keystone] The add-on {addon.Name} did not start: {problem}`)
+			end
+		end)
+		if not hasEnded then
+			warn(`[Keystone] The add-on {addon.Name} waits in Start. Keystone goes on without it.`)
+		end
+	end
+end
+
 -- Parented last, so clients never see it half built.
 replicated.Parent = ReplicatedStorage

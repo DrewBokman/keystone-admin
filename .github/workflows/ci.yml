@@ -27,4 +27,5 @@ jobs:
           path: |
             Keystone.rbxm
             Keystone-NoLumen.rbxm
+            KeystoneSmartCape.rbxm
           if-no-files-found: error

@@ -54,6 +54,7 @@ it once. It makes those objects on the server. Roblox doesn't document them for 
 | `src/Shared` | Used by both sides: the parser, autocomplete, wording, flight. |
 | `src/Client` | The interface, see [UI.md](UI.md), and `Effects`. |
 | `src/Themes` | See [THEMES.md](THEMES.md). |
+| `addons` | Optional extras, each a folder with its own project file and README. Not part of Keystone's model. |
 | `Tests` | Specs, a simulated Roblox (`Harness`) and a painter for the interface (`Preview`). |
 
 ## Adding things
@@ -79,6 +80,13 @@ when the key belongs to one person. Text that was saved goes through `Filter.Sav
 
 **Data for the panel.** `Queries.Define(name, { Permission = ..., Read = ... })`. A query never changes anything, and its
 parameters are untrusted. Every action in the interface is a command.
+
+**An add-on**, for something that not everyone wants. It is a ModuleScript in a folder called `Addons` inside Keystone, and
+returns a table with `Start(replicated)`. `Loader.server.luau` calls that once when the server starts, with the folder
+that players are about to get, and that call is all Keystone knows of add-ons. `Start` has to return at once: put what
+takes time into `task.spawn`. One that waits is reported, and players get Keystone without what it adds later. Keep settings, client code and texts in the
+add-on, and put nothing into that folder when it is turned off. `addons/SmartCape` is one. `Tests/Standard.spec.luau`
+makes sure that nothing of it gets into Keystone's own model.
 
 **Another kind of request.** Don't. A second way in would need every check above again. The one other kind there is, `code`,
 only takes reports from a device about code that the server sent there, and starts nothing.

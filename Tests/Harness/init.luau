@@ -45,6 +45,7 @@ require("@self/Services/Gui")
 require("@self/Services/Input")
 require("@self/Services/InputActions")
 require("@self/Services/Reflection")
+require("@self/Services/Meshes")
 require("@self/Client")
 
 local Harness = {}
@@ -56,12 +57,14 @@ Harness.typeof = Datatypes.typeof
 
 --- Creates a world and mounts the source folder into ServerScriptService. Options, all optional:
 ---   src            folder to mount instead of "src"; relative paths start at the repository root
+---   addons         { [name] = folder } to mount in an Addons folder of it, relative to the repository root
 ---   configure      function(config) called with what Config.luau returned, before scripts see it
 ---   viewport       Vector2, default 1280 x 720
 ---   platform       "desktop", "touch" or "gamepad": the default for clients
 ---   isStudio, creatorId, creatorType, gameId, placeId, privateServerId, privateServerOwnerId, maxPlayers
 ---   authorityMode  "Server" for a place with server authority. By default clients simulate their character
 ---   startTime      Unix time of the first moment, default 2026-01-01
+---   resetsPoses    whether devices put every joint and bone of characters back in each frame, as animations may
 ---   latency        seconds that web calls take, default 0.05
 ---   datastores, bus, memory, bans      state shared with another world of the same experience
 ---   users          list of { Name, UserId, ... } that exist without being in the game

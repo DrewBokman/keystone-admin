@@ -187,13 +187,15 @@ function Travel.Send(players: { Player }, getAnchor: () -> CFrame?, occupied: bo
 end
 
 --- Lets two players trade places. When one of them has no living character, nobody moves and those
---- without one are returned. Yields.
-function Travel.Swap(first: Player, second: Player): { Player }
+--- without one are returned. Yields while the places load, and calls check right before anyone moves,
+--- which can raise an error to stop it.
+function Travel.Swap(first: Player, second: Player, check: () -> ()): { Player }
 	local one, other = Characters.Get(first), Characters.Get(second)
 	if one and other then
 		stream({ [first] = other.Root.Position, [second] = one.Root.Position })
 		one, other = Characters.Get(first), Characters.Get(second)
 	end
+	check()
 	if one and other then
 		local place, otherPlace = level(one.Root.CFrame), level(other.Root.CFrame)
 		move(first, otherPlace)

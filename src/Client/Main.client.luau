@@ -6,6 +6,7 @@ if not game:IsLoaded() then
 end
 
 local Client = script.Parent
+local Capes = require(Client.Capes)
 local Code = require(Client.Stores.Code)
 local CommandBar = require(Client.Apps.CommandBar)
 local EffectRunner = require(Client.EffectRunner)
@@ -29,6 +30,8 @@ local function connect()
 		task.wait(RETRY_SECONDS)
 	end
 end
+
+Capes.Start()
 
 local hello = connect()
 Session.SetCatalog(hello.Catalog)

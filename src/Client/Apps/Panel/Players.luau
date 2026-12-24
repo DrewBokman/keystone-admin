@@ -27,6 +27,7 @@ local Status = require(script.Parent.Status)
 local Theme = require(Client.Theme)
 local Toasts = require(Client.Stores.Toasts)
 local VirtualList = require(Client.Components.VirtualList)
+local Windows = require(Client.Stores.Windows)
 
 type Person = Autocomplete.Person
 
@@ -330,12 +331,23 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 	rows.Cascade()
 
 	-- With one column, picking ends in a button that goes on to the actions.
+	local pickHeight = State.computed(scope, { Theme.Control }, function(height): number
+		return height + 16
+	end)
+	scope:Add(State.computed(scope, { isPickingWithRoom, pickHeight }, function(isPicking, height): number
+		return if isPicking then height else 0
+	end):observe(function(taken)
+		Windows.PanelButtons:set(taken)
+	end))
+	scope:Add(function()
+		Windows.PanelButtons:set(0)
+	end)
 	New(scope, "Frame", {
 		Name = "PickBar",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
-		Size = State.computed(scope, { Theme.Control }, function(height)
-			return UDim2.new(1, 0, 0, height + 16)
+		Size = State.computed(scope, { pickHeight }, function(height)
+			return UDim2.new(1, 0, 0, height)
 		end),
 		Visible = isPickingWithRoom,
 		Parent = list,

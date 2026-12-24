@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 
 local Keystone = script.Parent.Parent
 local Arguments = require(script.Parent.Arguments)
+local Commands = require(Keystone.Shared.Completion.Commands)
 local Log = require(script.Parent.Log)
 local Network = require(script.Parent.Network)
 local Parser = require(Keystone.Shared.Parser)
@@ -130,9 +131,12 @@ local function runSegment(
 	local function isAllowed(): boolean
 		return command ~= nil and Permissions.Has(executor, command.Permission)
 	end
-	local denied: Result = { Ok = false, Message = `There is no command "{nameToken.Value}" you can use.` }
+	local function deny(): Result
+		local available = Registry.GetAvailable(Permissions.GetRole(executor))
+		return { Ok = false, Message = Commands.Unknown(available, nameToken.Value) }
+	end
 	if not command or not isAllowed() then
-		return denied
+		return deny()
 	end
 
 	local parsed, values, extra, typed = pcall(parseArguments, executor, command, text, segment)
@@ -146,7 +150,7 @@ local function runSegment(
 
 	-- Looking up users yields, and roles can change in the meantime.
 	if executor.Parent ~= Players or not isAllowed() then
-		return denied
+		return deny()
 	end
 
 	-- Checked and started without yielding in between, so requests sent together can't share a turn.
@@ -260,6 +264,8 @@ function Dispatcher.Execute(executor: Player, input: unknown, fromChat: boolean?
 		return { { Ok = false, Message = `You can join at most {Settings.Limits.MaxChain} commands.` } }
 	end
 
+	-- A command can take away the role that allowed it, or the player can leave meanwhile.
+	local isStaff = Permissions.GetRole(executor) ~= Permissions.GetDefaultRole()
 	local results: { Result } = {}
 	for _, segment in segments do
 		local first, last = segment.Tokens[1], segment.Tokens[#segment.Tokens]
@@ -272,8 +278,7 @@ function Dispatcher.Execute(executor: Player, input: unknown, fromChat: boolean?
 		else
 			Log.Add("commands", executor, text, result.Ok, {
 				Command = result.Command,
-				IsMinor = result.Command == nil
-					or Permissions.GetRole(executor) == Permissions.GetDefaultRole(),
+				IsMinor = result.Command == nil or not isStaff,
 			})
 		end
 		if not result.Ok then

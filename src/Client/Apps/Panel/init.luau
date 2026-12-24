@@ -138,6 +138,22 @@ local function fill(
 		end
 		return Vector2.new(0, if keyboard > 0 then 0 else Nav.Size.bottom)
 	end)
+	scope:Add(taken:observe(function(space)
+		Windows.PanelTabs:set(space.Y)
+	end))
+	scope:Add(
+		State.computed(
+			scope,
+			{ window.Bottom, Device.KeyboardHeight, Device.Viewport },
+			function(bottom, keyboard): number
+				local layer = context.Layer
+				return layer.AbsoluteSize.Y - Device.coveredBy(keyboard, layer) - bottom
+			end
+		)
+			:observe(function(below)
+				Windows.PanelBelow:set(below)
+			end)
+	)
 	scope:Add(State.computed(scope, { width, taken }, function(wide, space)
 		return wide - space.X < TWO_COLUMNS_FROM
 	end):observe(function(isNarrow)

@@ -402,12 +402,17 @@ local function tagSignal(kind)
 		return group[tag].proxy
 	end
 end
-local function fireTag(world, record, tag, kind)
+--- Raises a tag signal for every side, or only for the one that changed the tag for itself.
+local function fireTag(world, record, tag, kind, only)
 	local service = world:serviceRecord("CollectionService")
 	local signal = service.tagSignals and service.tagSignals[kind][tag]
 	if signal then
 		Signal.fire(signal, function(side)
-			return kind == "removed" or Instances.visible(record, side)
+			if only then
+				return side == only
+			end
+			local own = record.sideTags and record.sideTags[side]
+			return (kind == "removed" or Instances.visible(record, side)) and (not own or own[tag] ~= false)
 		end, record.proxy)
 	end
 end
@@ -415,7 +420,7 @@ Instances.define("methods", "CollectionService", {
 	GetTagged = function(_, world, tag)
 		local result = {}
 		Instances.descend(world.gameRecord, function(record)
-			if record.tags and table.find(record.tags, tag) and Instances.visible(record, Context.side) then
+			if Instances.hasTag(record, tag, Context.side) and Instances.visible(record, Context.side) then
 				table.insert(result, record.proxy)
 			end
 		end)
@@ -533,9 +538,9 @@ World.extend({
 			workspace.StreamingEnabled = options.authorityMode == "Server"
 		end
 	end,
-	tagChanged = function(world, record, tag, added)
+	tagChanged = function(world, record, tag, added, only)
 		if inGame(record) then
-			fireTag(world, record, tag, if added then "added" else "removed")
+			fireTag(world, record, tag, if added then "added" else "removed", only)
 		end
 	end,
 	treeChanged = function(world, record, old)
@@ -570,6 +575,7 @@ World.extend({
 		simulate = function(world, dt)
 			local service = world:serviceRecord("RunService")
 			Instances.fire(service, "PreAnimation", nil, dt)
+			world:resetPoses()
 			Instances.fire(service, "Stepped", nil, world.scheduler.now, dt)
 			Instances.fire(service, "PreSimulation", nil, dt)
 			runSimulation(world, dt)

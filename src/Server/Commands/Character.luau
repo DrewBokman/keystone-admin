@@ -20,6 +20,8 @@ type Parts = Characters.Parts
 local TRIP_SECONDS = 2.5
 --- Seconds between the end of a flight and sitting down.
 local SIT_DELAY = 0.3
+--- Effects that resetstats ends.
+local STATS = { "Speed", "JumpPower", "HipHeight", "Size" }
 
 --- What hides an instance: a property and the value it gets.
 local HIDDEN: { [string]: { Property: string, Value: any } } = {
@@ -469,17 +471,18 @@ local definitions: { Registry.Definition } = {
 	{
 		Name = "resetstats",
 		Category = "Character",
-		Description = "Puts walking speed, jump power and hip height back to normal.",
+		Description = "Puts walking speed, jump power, hip height and size back to normal.",
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
 		Run = function(context: Context, players: { Player })
 			local changed: { Player } = {}
 			for _, player in players do
-				local speed = Effects.Stop(player, "Speed")
-				local power = Effects.Stop(player, "JumpPower")
-				local height = Effects.Stop(player, "HipHeight")
-				if speed or power or height then
+				local isChanged = false
+				for _, stat in STATS do
+					isChanged = Effects.Stop(player, stat) or isChanged
+				end
+				if isChanged then
 					table.insert(changed, player)
 				end
 			end
@@ -590,7 +593,7 @@ local definitions: { Registry.Definition } = {
 		Name = "size",
 		Aliases = { "scale" },
 		Category = "Character",
-		Description = "Scales characters. 1 is the normal size.",
+		Description = "Scales characters until resetstats. 1 is the normal size.",
 		Args = {
 			{ Name = "players", Type = "players" },
 			numberArg("scale", 0.3, 5),

@@ -493,6 +493,218 @@ test("announcements and toasts never cover one another", function()
 	end
 end)
 
+--- Whether two objects share more than an edge.
+local function overlap(a, b)
+	local from, to = a.AbsolutePosition, a.AbsolutePosition + a.AbsoluteSize
+	local otherFrom, otherTo = b.AbsolutePosition, b.AbsolutePosition + b.AbsoluteSize
+	return from.X < otherTo.X - 0.5
+		and otherFrom.X < to.X - 0.5
+		and from.Y < otherTo.Y - 0.5
+		and otherFrom.Y < to.Y - 0.5
+end
+
+local TOUCH_SCREENS = {
+	Vector2.new(390, 844),
+	Vector2.new(360, 640),
+	Vector2.new(844, 390),
+	Vector2.new(667, 375),
+	Vector2.new(1024, 768),
+}
+
+test("with touch, what comes up by itself leaves the controls of windows free", function()
+	for _, viewport in TOUCH_SCREENS do
+		local world, client, get = start({ platform = "touch", viewport = viewport })
+		local Windows, Toasts = get("Stores/Windows"), get("Stores/Toasts")
+		local function comeUp()
+			client:run(function()
+				Toasts.Show({ Kind = "success", Text = "Muted Ada for 1 hour." })
+				Toasts.Show({ Kind = "info", Text = "Another one." })
+				get("Stores/Announcements").Show({ Title = "Restart", Text = "Soon.", Duration = 5 })
+			end)
+			world:run(1.2)
+			local found = cards(client)
+			assert(#found > 0, "there are no toasts")
+			table.insert(found, find(client, "Announcements", "Announcement"))
+			return found
+		end
+
+		client:run(function()
+			Windows.OpenPanel({ Page = "commands" })
+		end)
+		world:run(1)
+		for _, notice in comeUp() do
+			local bottom = notice.AbsolutePosition.Y + notice.AbsoluteSize.Y
+			local tabs = Windows.PanelTabs:get()
+			assert(bottom <= viewport.Y - tabs, `{notice} covers the tabs at {viewport}`)
+			for _, object in layer(client, "Panel"):GetDescendants() do
+				local isHeader = object.Name == "Close"
+					or object.Name == "Back"
+					or object:IsA("TextBox") and object.PlaceholderText == "Search commands"
+				if isHeader and client:isVisible(object) then
+					assert(not overlap(notice, object), `{notice} covers {object} at {viewport}`)
+				end
+			end
+		end
+		world:run(8)
+		client:run(Windows.ClosePanel)
+		client:run(function()
+			Windows.OpenBar("kick a")
+		end)
+		world:run(1)
+		local line = find(client, "CommandBar", "Field")
+		comeUp()
+		local announcement = find(client, "Announcements", "Announcement")
+		assert(not overlap(announcement, line), `the announcement covers the line at {viewport}`)
+		for _, toast in cards(client) do
+			assert(not overlap(toast, line), `a toast covers the line at {viewport}`)
+			assert(
+				not client:isVisible(announcement) or not overlap(toast, announcement),
+				`a toast covers the announcement at {viewport}`
+			)
+		end
+		world:run(9)
+		expect(#layer(client, "Announcements"):GetChildren(), 0, "announcements left")
+		world:assertNoErrors()
+	end
+end)
+
+test("an announcement moves toasts over, and doesn't take them away", function()
+	for _, viewport in { Vector2.new(390, 844), Vector2.new(1024, 768) } do
+		local world, client, get = start({ platform = "touch", viewport = viewport })
+		client:run(function()
+			get("Stores/Announcements").Show({
+				Title = "Server restart",
+				Text = "This server restarts in five minutes. Finish what you are doing.",
+				Duration = 6,
+			})
+			get("Stores/Toasts").Show({ Kind = "success", Text = "Muted Ada for 1 hour." })
+			get("Stores/Toasts").Show({ Kind = "info", Text = "Another one." })
+		end)
+		local lowest = 0
+		for _ = 1, 40 do
+			world:run(1 / 30)
+			for _, toast in cards(client) do
+				lowest = math.max(lowest, toast.AbsolutePosition.Y + toast.AbsoluteSize.Y)
+			end
+		end
+		expect(#cards(client), 2, "toasts")
+		assert(lowest < viewport.Y / 2, `a toast went down to {lowest} at {viewport}`)
+		world:assertNoErrors()
+	end
+end)
+
+test("with touch, what comes up leaves the title of a listing free, however long it is", function()
+	for _, viewport in { Vector2.new(390, 844), Vector2.new(360, 640), Vector2.new(844, 390) } do
+		local world, client, get = start({ platform = "touch", viewport = viewport })
+		local Windows, Toasts = get("Stores/Windows"), get("Stores/Toasts")
+		for _, count in { 0, 1, 4, 7, 30 } do
+			local rows = {}
+			for index = 1, count do
+				rows[index] = { Label = `Row {index}` }
+			end
+			client:run(Windows.ShowListing, { Title = "Rows", Rows = rows })
+			world:run(1)
+			client:run(function()
+				for index = 1, 3 do
+					Toasts.Show({
+						Kind = "info",
+						Text = `Message {index}, which needs a second line on most.`,
+					})
+				end
+				get("Stores/Announcements").Show({ Title = "Restart", Text = "Soon.", Duration = 9 })
+			end)
+			world:run(1)
+			local close = find(client, "Listing", "Close")
+			assert(#cards(client) > 0, "there are no toasts")
+			for _, toast in cards(client) do
+				assert(not overlap(toast, close), `a toast covers the button at {viewport} with {count} rows`)
+			end
+			world:run(7)
+			expect(#cards(client), 0, "toasts left")
+			local announcement = find(client, "Announcements", "Announcement")
+			assert(client:isVisible(announcement), "the announcement didn't come back")
+			assert(
+				not overlap(announcement, close),
+				`the announcement covers the button at {viewport} with {count} rows`
+			)
+			client:run(Windows.CloseListing)
+			world:run(9)
+		end
+		world:assertNoErrors()
+	end
+end)
+
+test("on a phone held sideways, replies use the top bar while the command bar is open", function()
+	for _, viewport in { Vector2.new(844, 390), Vector2.new(667, 375) } do
+		local world, client, get = start({ platform = "touch", viewport = viewport })
+		local Windows = get("Stores/Windows")
+		world:invokeRemote(
+			world.game.Players.Ada,
+			world.game.ReplicatedStorage.Keystone.Request,
+			"run",
+			"countdown 95"
+		)
+		world:run(1)
+		assert(client:isVisible(find(client, "Countdown", "Countdown")), "there is no countdown")
+		client:run(Windows.OpenBar, "kick a")
+		world:run(1)
+		local line, launcher = find(client, "CommandBar", "Field"), find(client, "Launcher", "Launcher")
+		client:run(function()
+			get("Stores/Toasts").Show({
+				Kind = "error",
+				Text = "Nobody here is called bobb. Did you mean Bob?",
+			})
+			get("Stores/Toasts").Show({ Kind = "info", Text = "Another one." })
+			get("Stores/Announcements").Show({ Title = "Restart", Text = "Soon.", Duration = 9 })
+		end)
+		world:run(1)
+		assert(not client:isVisible(find(client, "Countdown", "Countdown")), "the countdown is in the way")
+		assert(#cards(client) > 0, "there are no toasts")
+		for _, toast in cards(client) do
+			assert(not overlap(toast, line), `a toast covers the line at {viewport}`)
+			assert(not overlap(toast, launcher), `a toast covers the launcher at {viewport}`)
+		end
+		world:run(7)
+		local announcement = find(client, "Announcements", "Announcement")
+		assert(client:isVisible(announcement), "the announcement didn't come back")
+		assert(not overlap(announcement, line), `the announcement covers the line at {viewport}`)
+		assert(not overlap(announcement, launcher), `the announcement covers the launcher at {viewport}`)
+		client:run(Windows.CloseBar)
+		world:run(1)
+		assert(client:isVisible(find(client, "Countdown", "Countdown")), "the countdown didn't come back")
+		world:assertNoErrors()
+	end
+end)
+
+test("with touch, polls, the countdown, the launcher and announcements stay apart", function()
+	for _, viewport in TOUCH_SCREENS do
+		local world, client, get = start({ platform = "touch", viewport = viewport })
+		local request = world.game.ReplicatedStorage.Keystone.Request
+		local owner = world.game.Players.Ada
+		world:invokeRemote(owner, request, "run", "countdown 95")
+		world:invokeRemote(owner, request, "run", "poll Which map comes next? | Desert | Big forest | Sea")
+		client:run(function()
+			get("Stores/Announcements").Show({ Title = "Restart", Text = "In five minutes.", Duration = 20 })
+			get("Stores/Toasts").Show({ Kind = "info", Text = "Something happened." })
+		end)
+		world:run(1.5)
+		local shown = {
+			find(client, "Poll", "Poll"),
+			find(client, "Announcements", "Announcement"),
+			find(client, "Countdown", "Countdown"),
+			find(client, "Launcher", "Launcher"),
+			cards(client)[1],
+		}
+		expect(#shown, 5, "things on the screen")
+		for index, one in shown do
+			for other = index + 1, #shown do
+				assert(not overlap(one, shown[other]), `{one} covers {shown[other]} at {viewport}`)
+			end
+		end
+		world:assertNoErrors()
+	end
+end)
+
 test("announcements wait for one another", function()
 	local world, client, get = start()
 	local Announcements = get("Stores/Announcements")
@@ -508,6 +720,40 @@ test("announcements wait for one another", function()
 	world:run(5)
 	expect(#layer(client, "Announcements"):GetChildren(), 0, "announcements left")
 	world:assertNoErrors()
+end)
+
+---------------------------------------------------------------------------------------------- launcher
+
+test("the buttons in the top bar stay above windows, and close what they opened", function()
+	for _, viewport in TOUCH_SCREENS do
+		local world, client, get = start({ platform = "touch", viewport = viewport })
+		local Windows = get("Stores/Windows")
+		local isCompact = get("Core/Device").Compact:get()
+		for _, name in { "Panel", "Listing", "CommandBar" } do
+			assert(
+				layer(client, "Launcher").DisplayOrder > layer(client, name).DisplayOrder,
+				`{name} is above the launcher`
+			)
+		end
+		assert(layer(client, "Confirm").DisplayOrder > layer(client, "Launcher").DisplayOrder)
+
+		client:click(find(client, "Launcher", "Panel"))
+		world:run(1)
+		expect(Windows.PanelOpen:get(), true, "the panel being open")
+		client:click(find(client, "Launcher", "Panel"))
+		world:run(1)
+		expect(Windows.PanelOpen:get(), false, "the panel being open after another press")
+
+		client:click(find(client, "Launcher", "Commands"))
+		world:run(1)
+		client:click(find(client, "Launcher", "Panel"))
+		world:run(1)
+		expect(Windows.PanelOpen:get(), true, "the panel being open over the command bar")
+		if isCompact then
+			expect(Windows.BarOpen:get(), false, "the command bar being open over the panel")
+		end
+		world:assertNoErrors()
+	end
 end)
 
 ----------------------------------------------------------------------------------------------- confirm

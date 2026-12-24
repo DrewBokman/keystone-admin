@@ -3,10 +3,12 @@
 	Two small buttons in the top bar that open the command bar and the panel, for touch
 	screens, gamepads and anyone who doesn't know the keys.
 
-	Only staff see them. Everyone else can still use the key and chat.
+	Only staff see them. Everyone else can still use the key and chat. They lie above the shade of a
+	window, so that the button that opened one also closes it.
 ]]
 
 local Client = script.Parent.Parent
+local Device = require(Client.Core.Device)
 local Fade = require(Client.Components.Fade)
 local Icon = require(Client.Components.Icon)
 local IconButton = require(Client.Components.IconButton)
@@ -23,9 +25,22 @@ local Windows = require(Client.Stores.Windows)
 export type Options = {
 	--- Covers the free part of the top bar.
 	Layer: ScreenGui,
+	--- Set to the pixels that the buttons take at the right end of the layer.
+	Width: State.State<number>,
 }
 
 local SIDE = Theme.TOUCH_TARGET
+--- Space to the right edge of the screen.
+local MARGIN = 12
+
+--- Opens or closes the panel. On a phone the other windows would lie over it, so they close.
+local function togglePanel(from: Vector2)
+	if Device.Compact:get() then
+		Windows.CloseBar()
+		Windows.CloseListing()
+	end
+	Windows.TogglePanel(from)
+end
 
 --- A button that is marked while its window is open.
 local function createButton(
@@ -81,7 +96,7 @@ return Theme.component("Launcher", function(scope: Scope.Scope, options: Options
 		Name = "Launcher",
 		AnchorPoint = Vector2.new(1, 1),
 		-- The height at which Roblox draws its own buttons, which these sit next to.
-		Position = UDim2.new(1, -12, 1, -3),
+		Position = UDim2.new(1, -MARGIN, 1, -3),
 		Size = UDim2.fromOffset(SIDE * 2, SIDE),
 		BackgroundColor3 = Theme.color("Launcher"),
 		BackgroundTransparency = 0.08,
@@ -98,10 +113,11 @@ return Theme.component("Launcher", function(scope: Scope.Scope, options: Options
 		}),
 		Shape.row(scope, 0),
 		createButton(scope, "Prompt", "Commands", 1, Windows.BarOpen, Windows.ToggleBar) :: Instance,
-		createButton(scope, "Panel", "Panel", 2, Windows.PanelOpen, Windows.TogglePanel) :: Instance,
+		createButton(scope, "Panel", "Panel", 2, Windows.PanelOpen, togglePanel) :: Instance,
 	})
 	Fade(scope, root, opacity.Value)
 	scope:Add(isStaff:observe(function(staff)
+		options.Width:set(if staff then SIDE * 2 + MARGIN else 0)
 		shown:To(if staff then 1 else 0)
 		opacity:To(if staff then 1 else 0)
 	end))

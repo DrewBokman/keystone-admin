@@ -1,0 +1,30 @@
+{
+	"name": "Keystone Test Place with SmartCape",
+	"emitLegacyScripts": false,
+	"tree": {
+		"$className": "DataModel",
+		"ServerScriptService": {
+			"Keystone": {
+				"$path": "../../src",
+				"Addons": {
+					"$className": "Folder",
+					"SmartCape": { "$path": "src" }
+				}
+			}
+		},
+		"Workspace": {
+			"$properties": { "FilteringEnabled": true },
+			"Baseplate": {
+				"$className": "Part",
+				"$properties": { "Anchored": true, "Locked": true, "Size": [512, 16, 512], "Position": [0, -8, 0], "Color": [0.32, 0.36, 0.34] }
+			},
+			"SpawnLocation": {
+				"$className": "SpawnLocation",
+				"$properties": { "Anchored": true, "Size": [12, 1, 12], "Position": [0, 0.5, 0] }
+			}
+		},
+		"TextChatService": {
+			"$properties": { "ChatVersion": "TextChatService" }
+		}
+	}
+}

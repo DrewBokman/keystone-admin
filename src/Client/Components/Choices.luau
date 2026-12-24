@@ -38,18 +38,45 @@ export type Options = {
 	Several: State.State<{ string }>?,
 	--- From is the middle of what was pressed, on the screen.
 	OnSelected: (id: string, from: Vector2) -> (),
+	--- When they need more than one line, makes them equally wide with about as many on each, so that
+	--- none is left alone on the last.
+	Even: boolean?,
 	Props: New.Properties?,
 }
 
-local function pill(scope: Scope.Scope, entry: Each.Entry<Item>, options: Options): TextButton
+--- How wide to make buttons of these widths so that they fill their lines evenly, or 0 to leave them as
+--- they are because one line is enough.
+local function evenWidth(widths: { number }, available: number, gap: number): number
+	local widest, together = 0, -gap
+	for _, width in widths do
+		widest = math.max(widest, width)
+		together += width + gap
+	end
+	if together <= available or widest == 0 then
+		return 0
+	end
+	local fitting = math.max(1, (available + gap) // (widest + gap))
+	local lines = math.max(2, math.ceil(#widths / fitting))
+	local columns = math.ceil(#widths / lines)
+	return math.floor((available - gap * (columns - 1)) / columns)
+end
+
+--- Width is the least it takes. Measured hears how much it needs.
+local function pill(
+	scope: Scope.Scope,
+	entry: Each.Entry<Item>,
+	options: Options,
+	width: State.State<number>,
+	measured: (needed: number) -> ()
+): TextButton
 	local id = entry.Item:get().Id
 	local root: TextButton
 	root = New(scope, "TextButton", {
 		Name = id,
 		LayoutOrder = entry.Index,
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = State.computed(scope, { Theme.Control }, function(height)
-			return UDim2.fromOffset(0, height)
+		Size = State.computed(scope, { width, Theme.Control }, function(least, height)
+			return UDim2.fromOffset(least, height)
 		end),
 		SelectionImageObject = Shape.selection(scope, "Control"),
 		On = {
@@ -111,12 +138,19 @@ local function pill(scope: Scope.Scope, entry: Each.Entry<Item>, options: Option
 		}, properties)
 	end
 	-- Gives the button its width. The face over it squashes without moving the neighbours.
-	content({
+	local natural: Frame
+	natural = content({
 		Name = "Width",
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromScale(0, 1),
+		Changed = {
+			AbsoluteSize = function()
+				measured(Measure.size(natural).X)
+			end,
+		},
 		Parent = root,
 	}, 1)
+	measured(Measure.size(natural).X)
 	local face = content({
 		Name = "Face",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -139,18 +173,38 @@ end
 
 --- As high as its lines, and as wide as its parent unless Props has a Size.
 return Theme.component("Choices", function(scope: Scope.Scope, options: Options): Frame
-	local root: Frame = New(scope, "Frame", {
+	local layout = Shape.row(scope, 1.5, { Wraps = true, VerticalAlignment = Enum.VerticalAlignment.Top })
+	local width = State.value(0)
+	--- What each one needs, by its ID.
+	local needed: { [string]: number } = {}
+	local root: Frame
+	local function arrange()
+		if options.Even then
+			local widths = {}
+			for _, item in State.read(options.Items) :: { Item } do
+				table.insert(widths, needed[item.Id])
+			end
+			width:set(evenWidth(widths, Measure.size(root).X, layout.Padding.Offset))
+		end
+	end
+	root = New(scope, "Frame", {
 		Name = "Choices",
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Size = UDim2.fromScale(1, 0),
-	}, {
-		Shape.row(scope, 1.5, { Wraps = true, VerticalAlignment = Enum.VerticalAlignment.Top }),
-	}, options.Props)
+		Changed = { AbsoluteSize = arrange },
+	}, { layout }, options.Props)
 	Each(scope, State.from(options.Items) :: State.State<{ Item }>, function(item: Item)
 		return item.Id
 	end, function(entry)
-		pill(entry.Scope, entry, options).Parent = root
+		local id = entry.Item:get().Id
+		local button = pill(entry.Scope, entry, options, width, function(least)
+			needed[id] = least
+			arrange()
+		end)
+		button.Parent = root
 		return nil
 	end)
+	scope:Add((State.from(options.Items) :: State.State<{ Item }>):onChange(arrange))
+	arrange()
 	return root
 end)

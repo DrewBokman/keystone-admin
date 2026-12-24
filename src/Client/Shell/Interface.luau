@@ -4,9 +4,9 @@
 
 		Interface.Start({ CommandBar = CommandBar, Panel = Panel })
 
-	Layers, from back to front: Launcher, Countdown, Poll, Announcements, Panel, Listing,
-	CommandBar, Toasts, Confirm. Each is a ScreenGui whose contents are hidden while closed, so nothing here
-	gets in the way of the game's own interface.
+	Layers, from back to front: Countdown, Poll, Panel, Listing, CommandBar, Launcher, Announcements,
+	Toasts, Confirm. Each is a ScreenGui whose contents are hidden while closed, so nothing here gets in the
+	way of the game's own interface.
 
 	A theme that replaces components has everything built again. What is open and typed is kept
 	in the stores and survives that.
@@ -28,6 +28,7 @@ local New = require(Client.Core.New)
 local Poll = require(script.Parent.Poll)
 local PollStore = require(Client.Stores.Poll)
 local Questions = require(Client.Stores.Questions)
+local Room = require(script.Parent.Room)
 local Scope = require(Client.Core.Scope)
 local Session = require(Client.Stores.Session)
 local State = require(Client.Core.State)
@@ -128,28 +129,29 @@ end
 function Interface.Start(apps: Apps)
 	followSettings()
 
-	local launcher = createLayer("Launcher", Enum.ScreenInsets.TopbarSafeInsets)
 	local countdown = createLayer("Countdown", Enum.ScreenInsets.TopbarSafeInsets)
 	local poll = createLayer("Poll")
-	local announcements = createLayer("Announcements")
 	local panel = createLayer("Panel")
 	local listing = createLayer("Listing")
 	local commandBar = createLayer("CommandBar")
+	local launcher = createLayer("Launcher", Enum.ScreenInsets.TopbarSafeInsets)
+	local announcements = createLayer("Announcements")
 	local toasts = createLayer("Toasts")
 	local confirm = createLayer("Confirm")
 
 	local shell = always:Child()
 	always:Add(Theme.Overrides:observe(function()
 		shell:Clear()
-		local covered = State.value(0)
-		Launcher(shell, { Layer = launcher })
-		Countdown(shell, { Layer = countdown })
-		Poll(shell, { Layer = poll })
-		Announcements(shell, { Layer = announcements, Covered = covered })
+		local launcherWidth, covered = State.value(0), State.value(Vector2.zero)
+		local room = Room(shell, launcherWidth)
+		Countdown(shell, { Layer = countdown, Taken = launcherWidth, Room = room })
+		Poll(shell, { Layer = poll, Covered = covered })
 		apps.Panel(shell, { Layer = panel })
 		Listing(shell, { Layer = listing })
 		apps.CommandBar(shell, { Layer = commandBar })
-		Toasts(shell, { Layer = toasts, Covered = covered })
+		Launcher(shell, { Layer = launcher, Width = launcherWidth })
+		Announcements(shell, { Layer = announcements, Room = room, Covered = covered })
+		Toasts(shell, { Layer = toasts, Room = room, Covered = covered })
 		Confirm(shell, { Layer = confirm })
 	end))
 

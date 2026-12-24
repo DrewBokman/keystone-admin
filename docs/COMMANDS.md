@@ -87,10 +87,10 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;kill <players>` | Kills players, even in god mode. |  | `character.kill` | Moderator |
 | `;refresh [players]` | Respawns players where they are. They keep their tools. | `re` | `character.refresh` | Moderator |
 | `;removehats [players]` | Removes hats, hair and other accessories until the next respawn. | `nohats` | `character.removehats` | Moderator |
-| `;resetstats [players]` | Puts walking speed, jump power and hip height back to normal. |  | `character.resetstats` | Moderator |
+| `;resetstats [players]` | Puts walking speed, jump power, hip height and size back to normal. |  | `character.resetstats` | Moderator |
 | `;respawn [players]` | Respawns players at a spawn point. |  | `character.respawn` | Moderator |
 | `;sit [players]` | Makes players sit down. Ends flight. |  | `character.sit` | Moderator |
-| `;size <players> <scale>` | Scales characters. 1 is the normal size. | `scale` | `character.size` | Moderator |
+| `;size <players> <scale>` | Scales characters until resetstats. 1 is the normal size. | `scale` | `character.size` | Moderator |
 | `;speed <players> <speed>` | Sets walking speed until resetstats. The usual speed is 16. | `ws`, `walkspeed` | `character.speed` | Moderator |
 | `;stun <players>` | Knocks players down so they can't move. Ends flight. |  | `character.stun` | Moderator |
 | `;team <players> <team>` | Moves players to a team. |  | `character.team` | Moderator |

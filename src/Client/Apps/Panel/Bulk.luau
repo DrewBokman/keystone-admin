@@ -107,6 +107,7 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 		Commands = State.computed(scope, { offer }, function(offered: Actions.Offer)
 			return offered.Quick
 		end),
+		Even = true,
 		Target = target,
 		OnRan = nothing,
 		Parent = main,

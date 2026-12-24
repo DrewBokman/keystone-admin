@@ -119,6 +119,9 @@ Layout
 
 Painting
 
+- While the on-screen keyboard is up, a stand-in of the same height is drawn. Real ones differ per device, and some have
+  a row of suggestions above the keys.
+- The Roblox topbar and that keyboard are painted over the GUI, as Roblox does.
 - A `UIStroke` on a `CanvasGroup` is drawn outside the group's bounds and fades with it.
 - Children with a negative `ZIndex` are painted behind their parent's background (`ZIndexBehavior.Sibling`).
 - A `UIGradient` on an image applies its transparency only. Conical gradients are painted as linear ones.

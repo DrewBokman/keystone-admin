@@ -163,6 +163,13 @@ Keystone.AddCommand({
 It is completed, checked and logged like any other command. `HasPermission`, `GetRole`, `HasEffect`, `Teleport`,
 `Run`, `SubmitText` and `AddArgumentType` are described in `src/API.luau`.
 
+## Add-ons
+
+Extras that you only have if you want them. They aren't in `Keystone.rbxm`, and Keystone is complete without them.
+
+- [SmartCape](addons/SmartCape/README.md) makes the capes of `;cape` move like cloth. Drag `KeystoneSmartCape.rbxm` into the
+  `Keystone` folder, and delete the `Addons` folder to be rid of it.
+
 ## Limits
 
 - **It has not run in Roblox yet.** All tests run in a simulated Roblox outside of Studio. That covers the rules, the
@@ -176,6 +183,7 @@ It is completed, checked and logged like any other command. `HasPermission`, `Ge
   `Config.Interface.Blur` to `true` once you have seen it work in your experience. Without it windows are solid, and
   dialogs still blur the scene behind them.
 - **Logs are kept in memory**, for one server and up to `Config.Limits.LogLength` entries.
+  Commands of staff have a list of that length to themselves, so players without a role can't push them out.
 - `bans` lists bans made with Keystone. `baninfo` also shows Roblox's own record.
 
 ## Development

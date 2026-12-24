@@ -195,7 +195,7 @@ Config.Limits = {
 	--- Commands in one line joined by &&.
 	MaxChain = 8,
 	MaxInputLength = 600,
-	--- Entries kept for each log.
+	--- Entries kept for each log. The commands of staff and those of everyone else count separately.
 	LogLength = 500,
 }
 

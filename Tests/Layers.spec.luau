@@ -29,8 +29,15 @@ local LOOKS = {
 	{ "rbxassetid://", "an uploaded image" },
 }
 
--- Not part of the interface: these light the world and paint what explodes in it
-local EXEMPT = { ["Effects/Fullbright"] = true, ["Effects/Nuke/Look"] = true }
+-- Not part of the interface: these light the world, or draw something in it
+local EXEMPT = {
+	["Effects/Disco"] = true,
+	["Effects/Fireworks"] = true,
+	["Effects/Fullbright"] = true,
+	["Effects/Nuke/Look"] = true,
+	["Effects/Weather/init"] = true,
+	["Effects/Weather/Kinds"] = true,
+}
 
 local problems = {}
 local function problem(text)

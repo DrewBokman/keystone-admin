@@ -279,12 +279,15 @@ local definitions: { Registry.Definition } = {
 			if first == second then
 				context:Fail("Choose two different players.")
 			end
-			for _, player in { first, second } do
-				if Moderation.IsJailed(player) then
-					context:Fail(`{player.DisplayName} is in jail.`)
+			local function refuseJailed()
+				for _, player in { first, second } do
+					if Moderation.IsJailed(player) then
+						context:Fail(`{player.DisplayName} is in jail.`)
+					end
 				end
 			end
-			local missing = Travel.Swap(first, second)
+			refuseJailed()
+			local missing = Travel.Swap(first, second, refuseJailed)
 			if #missing > 0 then
 				local verb = if #missing == 1 then "doesn't" else "don't"
 				context:Fail(`{Format.Players(missing)} {verb} have a living character right now.`)

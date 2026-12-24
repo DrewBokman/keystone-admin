@@ -531,6 +531,31 @@ test("swap trades places, and return undoes it", function()
 	world:assertNoErrors()
 end)
 
+test("swap checks for jail again once the places have loaded", function()
+	local world, people = start()
+	world.game.Workspace.StreamingEnabled = true
+	put(people.bob, 900, 3, 0)
+	local place = root(people.ann).Position
+	local answers = {}
+	world.latency = 1
+	world:startRemote(
+		answers,
+		people.owner,
+		world.game.ReplicatedStorage.Keystone.Request,
+		"run",
+		"swap ann bob"
+	)
+	world:run(0.1)
+	expect(#answers, 0, "answers while the places load")
+	succeed(world, people.owner, "jail bob")
+	world:run(3)
+	local result = answers[1].Results[1]
+	expect(result.Ok, false, "whether it worked")
+	assert(string.find(result.Message, "Bob is in jail", 1, true), result.Message)
+	near(root(people.ann).Position, place, "where Ann stayed")
+	world:assertNoErrors()
+end)
+
 test("a conga line follows the leader's way, four studs apart", function()
 	local world, people = start()
 	succeed(world, people.owner, "conga adam bob,ann", "Bob and Ann now follow Adam.")
@@ -661,67 +686,179 @@ test("dance goes through its moves until they walk, for both rigs", function()
 	world:assertNoErrors()
 end)
 
-local function rigs(world)
-	local found = {}
-	for _, child in world.game.Workspace:GetChildren() do
-		if child.Name == "KeystoneDisco" then
-			table.insert(found, child)
+--- The balls of a disco on someone's device.
+local function balls(world, client)
+	return client:run(function()
+		local found = {}
+		local disco = world.game.Workspace:FindFirstChild("KeystoneDisco")
+		for _, child in if disco then disco:GetChildren() else {} do
+			if child.Name == "Ball" then
+				table.insert(found, child)
+			end
 		end
-	end
-	return found
+		return found
+	end)
 end
 
 test("a disco has few lights that move slowly and never change", function()
 	local world, people = start()
+	local client = world:bootClient(people.bob)
+	world:run(1)
 	put(people.ann, 300, 3, 0)
 	for index = 1, 12 do
 		local guest = world:addPlayer({ Name = `Guest{index}`, UserId = 100 + index })
 		put(guest, -400, 3, -400 + index * 60)
 	end
 	succeed(world, people.admin, "disco 30", "Started a disco of 30 seconds.")
-	expect(#rigs(world), 6, "the number of sets")
-	for _, rig in rigs(world) do
-		assert(not rig.CanCollide and not rig.CanTouch and not rig.CanQuery and not rig.Anchored)
-		near(rig.AlignPosition.Position, rig.Position, "where it is held")
-		local lights = 0
-		for _, instance in rig:GetDescendants() do
-			lights += if instance:IsA("Light") then 1 else 0
-			assert(not instance:IsA("ParticleEmitter"), "confetti is for parties")
-			instance.Changed:Connect(function(property)
-				if property ~= "Parent" then
-					error(`{instance.ClassName}.{property} changed`)
-				end
-			end)
+	world:run(0.2)
+	local found = balls(world, client)
+	expect(#found, 6, "the number of sets")
+	client:run(function()
+		for _, instance in world.game.Workspace.KeystoneDisco:GetDescendants() do
+			if instance:IsA("BasePart") then
+				assert(instance.Anchored and not instance.CanCollide and not instance.CanTouch)
+				assert(not instance.CanQuery, "it is in the way of clicks")
+			elseif instance:IsA("ParticleEmitter") then
+				assert(not string.find(instance.Texture, "Square"), "confetti is for parties")
+			elseif instance:IsA("Light") then
+				instance.Changed:Connect(function(property)
+					if property ~= "Parent" and property ~= "Enabled" then
+						error(`{instance.ClassName}.{property} changed`)
+					end
+				end)
+			end
 		end
-		-- A light that passes makes a spot brighter and darker again.
-		local changes = lights * 2 * rig.AngularVelocity.AngularVelocity.Magnitude / (2 * math.pi)
-		assert(lights > 0 and changes <= 3, `there are {changes} changes a second`)
+	end)
+	local function getAngle()
+		return client:run(function()
+			local look = found[1].CFrame.LookVector
+			return math.atan2(look.X, look.Z)
+		end)
 	end
-	local lighting = world.game.Lighting
-	expect(#lighting:GetChildren(), 0, "what it adds to Lighting")
-	world:run(29)
-	expect(#rigs(world), 6, "the number of sets near the end")
+	local before = getAngle()
+	world:run(1)
+	local turns = math.abs(getAngle() - before) / (2 * math.pi)
+	-- Five beams that are each met twice per turn, and make a place brighter and darker again.
+	local changes = turns * 5 * 2 * 2
+	assert(changes > 0.5 and changes <= 3.05, `there are {changes} changes a second`)
+	expect(#world.game.Lighting:GetChildren(), 0, "what it adds to Lighting")
+
+	local late = world:bootClient(world:addPlayer({ Name = "Cal", UserId = 32 }))
+	world:run(1)
+	expect(#balls(world, late), 6, "the number of sets for someone who came later")
+	world:run(26.5)
+	expect(#balls(world, client), 6, "the number of sets near the end")
 	world:run(2)
-	expect(#rigs(world), 0, "the number of sets afterwards")
+	expect(#balls(world, client), 0, "the number of sets afterwards")
 
 	succeed(world, people.admin, "disco 5")
 	succeed(world, people.admin, "disco 60")
 	world:run(10)
-	assert(#rigs(world) > 0, "the first one ended the second")
+	assert(#balls(world, client) > 0, "the first one ended the second")
 	succeed(world, people.admin, "undisco", "The party is over.")
-	expect(#rigs(world), 0, "the number of sets after undisco")
+	world:run(0.2)
+	expect(#balls(world, client), 0, "the number of sets after undisco")
 	refuse(world, people.admin, "unparty", "no party or disco")
 	refuse(world, people.admin, "disco 121", "can't be higher")
 	world:assertNoErrors()
 end)
 
+test("no beam of a disco covers the picture, wherever the camera is", function()
+	local world, people = start()
+	local client = world:bootClient(people.bob)
+	world:run(1)
+	succeed(world, people.admin, "disco 60")
+	world:run(0.2)
+	local ball = balls(world, client)[1]
+	local random = Types.Random.new(5)
+	local shown = 0
+	for _ = 1, 150 do
+		client:run(function()
+			world.game.Workspace.CurrentCamera.CFrame = CFrame.new(ball.Position)
+				* CFrame.new(
+					random:NextNumber(-16, 16),
+					random:NextNumber(-13, 4),
+					random:NextNumber(-16, 16)
+				)
+		end)
+		world:step(1 / 30)
+		client:run(function()
+			local eye = world.game.Workspace.CurrentCamera.CFrame.Position
+			for _, beam in ball:GetDescendants() do
+				if not beam:IsA("Beam") or not beam.Enabled then
+					continue
+				end
+				local from, to = beam.Attachment0.WorldPosition, beam.Attachment1.WorldPosition
+				local least = 1
+				for _, point in beam.Transparency.Keypoints do
+					least = math.min(least, point.Value)
+				end
+				for step = 0, 1, 0.05 do
+					local distance = (from:Lerp(to, step) - eye).Magnitude
+					local width = beam.Width0 + (beam.Width1 - beam.Width0) * step
+					-- How much of the picture's height it is as wide as, times how much it hides.
+					local cover = width / (2 * distance * math.tan(math.rad(35))) * (1 - least)
+					assert(cover < 0.45, `a beam covers {cover} of the picture`)
+				end
+				shown += 1
+			end
+		end)
+	end
+	assert(shown > 500, `only {shown} beams were seen`)
+	world:assertNoErrors()
+end)
+
+test("phones draw less of a party, and nothing turns with reduced motion", function()
+	local world, people = start()
+	local desktop = world:bootClient(people.bob)
+	local phone = world:bootClient(people.ann, { platform = "touch", viewport = Vector2.new(844, 390) })
+	phone:set(world.game:GetService("GuiService"), "ReducedMotionEnabled", true)
+	world:run(1)
+	succeed(world, people.admin, "party 60")
+	world:run(0.2)
+	--- Lights, and particles that can be alive.
+	local function count(client)
+		local lights, alive = 0, 0
+		client:run(function()
+			for _, instance in world.game.Workspace.KeystoneDisco:GetDescendants() do
+				lights += if instance:IsA("Light") then 1 else 0
+				if instance:IsA("ParticleEmitter") then
+					alive += instance.Rate * instance.Lifetime.Max
+				end
+			end
+		end)
+		return lights, alive
+	end
+	local lights, alive = count(desktop)
+	assert(alive > 100 and alive <= 350, `there can be {alive} particles`)
+	local fewerLights, fewer = count(phone)
+	assert(
+		fewerLights < lights and fewer < alive * 0.6,
+		`a phone has {fewerLights} lights and {fewer} particles`
+	)
+	local ball = balls(world, phone)[1]
+	local function getFrame()
+		return phone:run(function()
+			return ball.CFrame
+		end)
+	end
+	local before = getFrame()
+	world:run(1)
+	expect(getFrame(), before, "how the ball is turned")
+	world:assertNoErrors()
+end)
+
 test("a disco doesn't show where invisible people are", function()
 	local world, people = start()
+	local client = world:bootClient(people.bob)
+	world:run(1)
 	put(people.ann, 300, 3, 0)
 	succeed(world, people.owner, "invisible ann")
 	succeed(world, people.admin, "disco 10")
-	expect(#rigs(world), 1, "the number of sets")
-	assert(rigs(world)[1].Position.X < 100, "there are lights above someone invisible")
+	world:run(0.2)
+	local found = balls(world, client)
+	expect(#found, 1, "the number of sets")
+	assert(found[1].Position.X < 100, "there are lights above someone invisible")
 	world:assertNoErrors()
 end)
 
@@ -732,19 +869,16 @@ test("a party dances with everyone it may, and stops only its own dances", funct
 	assert(playing(people.bob) ~= "" and playing(people.admin) ~= "")
 	expect(playing(people.owner), "", "what someone above the admin does")
 	expect(playing(people.ann), "", "what someone frozen does")
-	local alive = 0
-	for _, instance in world.game.Workspace:GetDescendants() do
-		if instance:IsA("ParticleEmitter") then
-			alive += instance.Rate * instance.Lifetime.Max
-		end
-	end
-	assert(alive > 50 and alive <= 6 * 200, `there can be {alive} pieces of confetti`)
+	local client = world:bootClient(people.owner)
+	world:run(0.5)
+	assert(#balls(world, client) > 0, "there are no lights")
 	world:run(1)
 	succeed(world, people.admin, "emote bob wave")
 	succeed(world, people.owner, "dance adam 3")
 	world:run(0.2)
 	succeed(world, people.owner, "unparty")
-	expect(#rigs(world), 0, "the number of sets")
+	world:run(0.2)
+	expect(#balls(world, client), 0, "the number of sets")
 	expect(playing(people.bob), "507770239", "what Bob does instead")
 	assert(has(people.admin, "Emote"), "it ended a later dance")
 
@@ -765,38 +899,69 @@ test("weather is drawn on every device, also for those who come later, and ends"
 	world:run(1)
 	local function look()
 		return client:run(function()
-			local layer = game.Lighting:FindFirstChild("KeystoneWeather")
-			local cloud = game.Workspace:FindFirstChild("KeystoneWeather")
-			return layer, cloud and cloud:FindFirstChildOfClass("ParticleEmitter"), cloud
+			return game.Lighting:FindFirstChild("KeystoneWeather"),
+				game.Workspace:FindFirstChild("KeystoneWeather")
+		end)
+	end
+	--- How many cells of rain are on, and of all those with splashes.
+	local function countOpen()
+		return client:run(function()
+			local air, ground = 0, 0
+			for _, part in game.Workspace.KeystoneWeather:GetChildren() do
+				local emitter = part:FindFirstChildOfClass("ParticleEmitter")
+				local isOn = emitter and emitter.Enabled
+				air += if part.Name == "Air" and isOn then 1 else 0
+				ground += if part.Name == "Ground" and isOn then 1 else 0
+			end
+			return air, ground
 		end)
 	end
 	refuse(world, people.admin, "clearweather", "no rain, snow or storm")
 	succeed(world, people.admin, "rain", "It is raining.")
 	refuse(world, people.admin, "rain", "rain already")
+	client:run(function()
+		game.Workspace.CurrentCamera.CFrame = CFrame.new(0, 8, 0)
+	end)
 	world:run(3)
-	local layer, emitter, cloud = look()
+	local layer, sky = look()
 	client:run(function()
 		near(layer.Brightness, -0.04, "the brightness")
-		expect(emitter.Enabled, true, "whether it rains outside")
-		assert(emitter.Rate <= 400)
-		local camera = game.Workspace.CurrentCamera.CFrame.Position
-		assert(cloud.Position.Y > camera.Y + 20, "the rain starts too low")
+		for _, emitter in sky:GetDescendants() do
+			assert(not emitter:IsA("ParticleEmitter") or emitter.Rate <= 400, "Roblox caps rates at 400")
+		end
 	end)
+	local air, ground = countOpen()
+	expect(air, 9, "the cells in which it rains")
+	expect(ground, 9, "the cells with splashes")
 
-	-- Under a roof it stays dry.
-	local camera = client:run(function()
-		return game.Workspace.CurrentCamera.CFrame.Position
-	end)
+	-- Under a roof it stays dry, but not in front of the house. A lamp outside is no roof.
 	local roof = create(world, "Part", {
 		Anchored = true,
-		Size = Vector3.new(50, 1, 50),
-		Position = camera + Vector3.new(0, 30, 0),
+		Size = Vector3.new(20, 1, 20),
+		Position = Vector3.new(0, 20, 0),
 		Parent = game.Workspace,
 	})
-	world:run(0.5)
+	world:run(1)
+	air = countOpen()
+	assert(air > 0 and air < 9, `it rains in {air} cells around a house`)
 	client:run(function()
-		expect(emitter.Enabled, false, "whether it rains under a roof")
+		for _, part in game.Workspace.KeystoneWeather:GetChildren() do
+			local emitter = part:FindFirstChildOfClass("ParticleEmitter")
+			if emitter and emitter.Enabled then
+				local place = part.Position
+				local edge = math.max(math.abs(place.X), math.abs(place.Z)) - part.Size.Z / 2
+				-- The wind moves it by about a stud on the way down.
+				assert(edge >= 9, `it rains into the house at {place}`)
+			end
+		end
 	end)
+	roof.Size = Vector3.new(100, 1, 100)
+	world:run(1)
+	expect(countOpen(), 0, "the cells in which it rains inside a hall")
+	roof.Size = Vector3.new(1, 1, 1)
+	roof.Position = Vector3.new(14, 20, 0)
+	world:run(1)
+	expect(countOpen(), 9, "the cells in which it rains around a lamp")
 	roof:Destroy()
 
 	local cal = world:addPlayer({ Name = "Cal", UserId = 32 })
@@ -806,11 +971,53 @@ test("weather is drawn on every device, also for those who come later, and ends"
 	assert(hasWeather(world, people.bob), "it ended with the character")
 	succeed(world, people.admin, "clearweather", "The weather has cleared up.")
 	world:run(3)
-	assert(not look(), "the picture is still changed")
-	assert(select("#", look()) > 0 and not select(3, look()), "the cloud is still there")
+	world:run(1)
+	layer, sky = look()
+	assert(not layer, "the picture is still changed")
+	assert(not sky, "the rain is still there")
 	assert(not hasWeather(world, cal))
 	local dee = world:addPlayer({ Name = "Dee", UserId = 33 })
 	assert(not hasWeather(world, dee))
+	world:assertNoErrors()
+end)
+
+test("rain stops at the wall of a house, seen from outside", function()
+	local world, people = start()
+	local client = world:bootClient(people.bob)
+	world:run(1)
+	local WALL = -20
+	create(world, "Part", {
+		Anchored = true,
+		Size = Vector3.new(200, 1, 40),
+		Position = Vector3.new(0, 30, WALL - 20),
+		Parent = world.game.Workspace,
+	})
+	succeed(world, people.admin, "rain")
+	local halved, density = 0, nil
+	for step = 0, 18 do
+		client:run(function()
+			world.game.Workspace.CurrentCamera.CFrame = CFrame.new(step / 3, 8, -step)
+		end)
+		world:run(0.3)
+		client:run(function()
+			local open = 0
+			for _, part in world.game.Workspace.KeystoneWeather:GetChildren() do
+				local emitter = part:FindFirstChildOfClass("ParticleEmitter")
+				if part.Name ~= "Air" or not emitter.Enabled then
+					continue
+				end
+				open += 1
+				local edge = part.Position.Z - part.Size.Z / 2
+				assert(edge > WALL - 0.1, `it rains {WALL - edge} studs into the house from {step}`)
+				-- As dense in a half as in a whole cell.
+				near(emitter.Rate / part.Size.Z, density or emitter.Rate / part.Size.Z, "the density")
+				density = emitter.Rate / part.Size.Z
+				halved += if part.Size.Z < part.Size.X then 1 else 0
+			end
+			assert(open > 0, `it doesn't rain at all from {step}`)
+		end)
+	end
+	assert(halved > 0, "no cell was halved")
 	world:assertNoErrors()
 end)
 
@@ -843,6 +1050,41 @@ test("weather and the lighting commands leave each other alone", function()
 	expect(atmosphere.Parent, lighting, "where the atmosphere is")
 	assert(hasWeather(world, people.bob), "restorelighting ended the rain")
 	assert(client)
+	world:assertNoErrors()
+end)
+
+test("weather costs little, less on phones, and draws every kind", function()
+	local world, people = start()
+	local desktop = world:bootClient(people.bob)
+	local phone = world:bootClient(people.ann, { platform = "touch", viewport = Vector2.new(844, 390) })
+	world:run(1)
+	--- Particles that can be alive at once, with the engine's own limits.
+	local function count(client, limit)
+		return client:run(function()
+			local alive = 0
+			for _, instance in world.game.Workspace.KeystoneWeather:GetDescendants() do
+				if instance:IsA("ParticleEmitter") and instance.Enabled then
+					alive += math.min(instance.Rate, limit) * instance.Lifetime.Max
+				end
+			end
+			return alive
+		end)
+	end
+	for _, kind in { "rain", "snow", "storm" } do
+		succeed(world, people.admin, kind)
+		world:run(4)
+		local alive, fewer = count(desktop, 400), count(phone, 100)
+		assert(alive > 400 and alive <= 1300, `{kind} has {alive} particles`)
+		assert(fewer > 100 and fewer <= 420, `{kind} has {fewer} particles on a phone`)
+		local left = desktop:run(function()
+			local skies = 0
+			for _, child in world.game.Workspace:GetChildren() do
+				skies += if child.Name == "KeystoneWeather" then 1 else 0
+			end
+			return skies
+		end)
+		expect(left, 1, "how many kinds are drawn at once")
+	end
 	world:assertNoErrors()
 end)
 

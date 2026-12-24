@@ -14,6 +14,11 @@ local RESULT_SECONDS = 10
 
 local Poll = {}
 
+--- How wide it is on a phone held sideways, where an announcement has to fit next to it.
+Poll.NARROW_WIDTH = 240
+--- Space between it and the edges of the screen with touch.
+Poll.MARGIN_ON_TOUCH = 8
+
 --- What is on screen, or nil. Replaced as a whole with every update.
 Poll.Current = State.value(nil :: Types.PollUpdate?)
 

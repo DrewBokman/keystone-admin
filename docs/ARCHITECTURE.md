@@ -17,6 +17,7 @@ any request that isn't for them the answer "Not available."
 | --- | --- | --- |
 | Messages, lists, polls, the countdown, themes, and what runs effects | everyone | a folder in ReplicatedStorage, with the remotes |
 | The command bar, the panel and all behind them, which is what `Client/Staff.luau` leads to | a role above level 0 | a container in their own PlayerGui, when they join or get the role |
+| The button and the form for reporting players, which is what `Client/Report.luau` leads to | whoever may use `;report`, which is everyone | the same, when they join. Staff's part leaves out what is in it |
 | An effect and what it needs | whoever has it | the same, when it starts for the first time |
 | The four scripts of the anti-cheat | everyone | a container each in their own PlayerGui, with a channel of its own. On the device they leave it at once. See `Server/AntiCheat/Beat` |
 
@@ -56,14 +57,14 @@ Two remotes connect the sides, both made in `Server/Network.luau`:
 
 | Remote | Direction | Carries |
 | --- | --- | --- |
-| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings`, `strike`, `freeze`, `rocket`, `grab` |
+| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings`, `strike`, `freeze`, `rocket`, `grab`, `report` |
 | `Push` | server to client | messages, new catalogs, effects to start and stop |
 
 They have other names in the game, see above. There are two more RemoteEvents, `Channel` and `Relay`. Nothing uses them, so whoever calls one is trying everything.
 
 Requests are limited in rate and in how many can run at once. `dex` only answers players for whom the server has opened
 Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decides what stays out of its reach. `settings`
-only exists for the creator, see below, and `strike`, `freeze`, `rocket` and `grab` for whoever has the tool that sends them.
+only exists for the creator, see below, `strike`, `freeze`, `rocket` and `grab` for whoever has the tool that sends them, and `report` for whoever has the button for it.
 
 ## Dex
 
@@ -347,6 +348,24 @@ in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of 
   of a second ahead and says where it goes off before it gets there. `Services/Blast` pushes people, as for the nuke.
 - `Tests/PowerTools.spec.luau` tests all three. The harness has no physics, so how a carried thing swings and how far
   somebody flies has to be tried in Roblox.
+
+**Reports.** `Services/Reports` keeps them, limits who can send how many, and decides who sees which: staff with a higher role
+than whom it is about. The button sends the request `report` and the command calls the same function, so both have the
+same limits and answers. An answer is the same for every reported player, or it would tell who is staff, and doesn't count
+invisible staff. Nothing else may tell staff that they were reported: `IsDiscreet` in the definition of a command keeps
+it out of the command log, the chat log and the Remote Spy, news about a report only go to those who may see it, and
+numbers of reports and replays skip some, so that a missing one says nothing. A report belongs to whoever took it, but a
+higher role can take it over. `Reports.Added` fires with every report for others that want to pass it on, with text that is
+filtered already.
+
+**Replays.** `AntiCheat/Replay/Recorder` looks at everyone 12 times a second and writes 34 bytes each time into a ring of 27 seconds
+for each player. It takes samples of its own, because `Movement` looks only six times a second and leaves out who isn't checked.
+`AntiCheat/Replay` copies those seconds when `Score.Noted` says that somebody got points, when a report comes in and when
+staff ask, and keeps a few of each in memory. Who may see one is decided when it is sent and every 2 seconds while it plays,
+and people whom the viewer may not find are left out of it. On the device `Shared/ReplayTrack` works out what can be
+told from the samples, without drawing anything: a sample says whether anything new came since the one before, so a pause
+followed by a leap ("gap") is something else than a leap without one ("jump"). Standing still looks like a pause too, so
+a leap after it is only a "jump" when it is further than they could walk. `Client/Effects/Replay` draws it.
 
 **An option with other spellings.** `Also` in an argument of type `option` maps what people may type as well to one of the
 options, and `Words` says a few words about each, which completion and the panel show.

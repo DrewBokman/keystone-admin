@@ -12,7 +12,6 @@ local UserInputService = game:GetService("UserInputService")
 
 local Client = script.Parent
 local AntiCheat = require(Client.Stores.AntiCheat)
-local AntiCheatNotices = require(Client.Stores.AntiCheatNotices)
 local Code = require(Client.Stores.Code)
 local CommandBar = require(Client.Apps.CommandBar)
 local Confirm = require(Client.Shell.Confirm)
@@ -23,6 +22,8 @@ local Net = require(Client.Stores.Net)
 local Panel = require(Client.Apps.Panel)
 local People = require(Client.Stores.People)
 local Questions = require(Client.Stores.Questions)
+local ReportNotices = require(Client.Stores.ReportNotices)
+local Reports = require(Client.Stores.Reports)
 local Scope = require(Client.Core.Scope)
 local Session = require(Client.Stores.Session)
 local Shortcuts = require(Client.Stores.Shortcuts)
@@ -39,6 +40,7 @@ local MESSAGES: { [string]: (payload: any) -> () } = {
 	anticheat = AntiCheat.Receive,
 	open = Windows.OpenPanel,
 	settings = GameSettings.Receive,
+	reports = Reports.Receive,
 	shortcuts = Shortcuts.Receive,
 }
 
@@ -151,6 +153,7 @@ function Staff.Start()
 	local scope = Scope.new()
 	running = scope
 	People.Start()
+	scope:Add(Reports.Start())
 
 	local safe = Enum.ScreenInsets.CoreUISafeInsets
 	local names =
@@ -166,7 +169,7 @@ function Staff.Start()
 	for kind, handler in MESSAGES do
 		Net.On(kind, handler)
 	end
-	Interface.OnNotice = AntiCheatNotices.Show
+	Interface.OnNotice = ReportNotices.Show
 	bindKeys(scope)
 	bindShortcuts(scope)
 end

@@ -45,6 +45,12 @@ export type Name =
 	| "Stop"
 	| "Shield"
 	| "Lock"
+	| "Flag"
+	| "Pause"
+	| "Eye"
+	| "Replay"
+	| "SkipBack"
+	| "SkipForward"
 	| "Pin"
 	| "Pinned"
 	| "Bolt"
@@ -286,6 +292,44 @@ local DRAW: { [string]: (pen: Pen) -> () } = {
 	end,
 	Stop = function(pen)
 		pen.Outline(3.5, 3.5, 9, 9, 2)
+	end,
+	SkipBack = function(pen)
+		pen.Line(3.5, 3.5, 3.5, 12.5)
+		pen.Line(12, 3.5, 6.5, 8)
+		pen.Line(6.5, 8, 12, 12.5)
+	end,
+	SkipForward = function(pen)
+		pen.Line(12.5, 3.5, 12.5, 12.5)
+		pen.Line(4, 3.5, 9.5, 8)
+		pen.Line(9.5, 8, 4, 12.5)
+	end,
+	Pause = function(pen)
+		pen.Fill(4, 3, 2.5, 10, 1)
+		pen.Fill(9.5, 3, 2.5, 10, 1)
+	end,
+	Flag = function(pen)
+		pen.Line(3.75, 2, 3.75, 14)
+		pen.Line(3.75, 2.75, 13, 2.75)
+		pen.Line(13, 2.75, 10.75, 6)
+		pen.Line(10.75, 6, 13, 9.25)
+		pen.Line(13, 9.25, 3.75, 9.25)
+	end,
+	Eye = function(pen)
+		pen.Line(1.5, 8, 4.5, 4.75)
+		pen.Line(4.5, 4.75, 8, 3.75)
+		pen.Line(8, 3.75, 11.5, 4.75)
+		pen.Line(11.5, 4.75, 14.5, 8)
+		pen.Line(14.5, 8, 11.5, 11.25)
+		pen.Line(11.5, 11.25, 8, 12.25)
+		pen.Line(8, 12.25, 4.5, 11.25)
+		pen.Line(4.5, 11.25, 1.5, 8)
+		pen.Fill(6, 6, 4, 4)
+	end,
+	Replay = function(pen)
+		pen.Outline(2, 2.75, 12, 11.5, 5.75)
+		pen.Line(6.75, 6, 10.25, 8.5)
+		pen.Line(10.25, 8.5, 6.75, 11)
+		pen.Line(6.75, 11, 6.75, 6)
 	end,
 	Pin = function(pen)
 		pen.Outline(5, 1.5, 6, 6, 2)

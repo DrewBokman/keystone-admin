@@ -196,6 +196,7 @@ test("people can only save steps that they may use", function()
 		"setrole changes who may do what"
 	)
 	refuse(world, people.olga, "savecommand new 0 test - eraseuser 5", "can't be undone")
+	refuse(world, people.olga, "savecommand new 0 test - report bob flying", "is private")
 	refuse(world, people.olga, "savecommand new 0 test - dex", "for developers")
 	refuse(world, people.olga, "savecommand new 0 test - deletecommand x", "itself")
 	refuse(world, people.olga, "savecommand new 0 test - pin night", "only changes something for the person")

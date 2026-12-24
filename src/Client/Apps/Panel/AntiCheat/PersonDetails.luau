@@ -22,6 +22,7 @@ local Parts = require(script.Parent.Parent.Parts)
 local People = require(Client.Stores.People)
 local Pieces = require(script.Parent.Pieces)
 local Points = require(script.Parent.Points)
+local Replays = require(script.Parent.Parent.Replays)
 local Reveal = require(Client.Components.Reveal)
 local Scope = require(Client.Core.Scope)
 local Session = require(Client.Stores.Session)
@@ -40,7 +41,7 @@ type Script = { Name: string, Text: string }
 
 --- What can be done with somebody here, as far as the viewer may use them: first what helps to be sure, then what
 --- helps those who did nothing wrong.
-local COMMANDS = { "view", "trace", "inspect", "allow", "acclear" }
+local COMMANDS = { "view", "replay", "trace", "inspect", "allow", "acclear" }
 --- What removes them, apart from the others.
 local REMOVING = { "kick", "ban" }
 --- The one of COMMANDS that is there before "More" on a low screen.
@@ -569,7 +570,17 @@ return function(scope: Scope, context: Context.Context, userId: number, parent: 
 			return nil
 		end)
 
-		local found = Parts.Section(own, column, 3, "What was found")
+		local replays = State.computed(own, { current }, function(data: Details): { Views.Replay }
+			return data.Replays or {}
+		end)
+		local kept = Parts.Section(own, column, 3, "Replays", {
+			Visible = State.computed(own, { replays }, function(list: { any })
+				return #list > 0
+			end),
+		})
+		Replays(own, { List = replays, Now = context.Now, Parent = kept, Order = 1 })
+
+		local found = Parts.Section(own, column, 4, "What was found")
 		local isEmpty = State.computed(own, { current }, function(data: Details)
 			return #data.Timeline == 0
 		end)
@@ -582,7 +593,7 @@ return function(scope: Scope, context: Context.Context, userId: number, parent: 
 		local devices = State.computed(own, { current }, function(data: Details): { Views.Device }
 			return if data.Device then { data.Device } else {}
 		end)
-		local device = Parts.Section(own, column, 4, "Their device", {
+		local device = Parts.Section(own, column, 5, "Their device", {
 			Visible = State.computed(own, { devices }, function(list)
 				return #list > 0
 			end),
@@ -625,7 +636,7 @@ return function(scope: Scope, context: Context.Context, userId: number, parent: 
 			end
 		)
 
-		local about = Parts.Section(own, column, 5, "About")
+		local about = Parts.Section(own, column, 6, "About")
 		Parts.Fact(
 			own,
 			about,

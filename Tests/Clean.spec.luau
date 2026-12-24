@@ -434,6 +434,7 @@ for _, body in { "R15", "R6" } do
 				threads = countThreads(world)
 			end
 			local function attempt(line: string)
+				line = CommandLines.fill(world, people.owner, line)
 				local ok, message = run(world, people.owner, line)
 				if not ok then
 					table.insert(problems, `"{line}": {message}`)

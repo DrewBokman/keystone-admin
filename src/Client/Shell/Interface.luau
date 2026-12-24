@@ -45,6 +45,8 @@ local LAYERS = {
 	"Panel",
 	"Listing",
 	"CommandBar",
+	"Report",
+	"ReportButton",
 	"Launcher",
 	"Announcements",
 	"Toasts",
@@ -59,7 +61,9 @@ local Interface = {}
 
 --- Pixels that the launcher takes at the right end of the top bar.
 Interface.LauncherWidth = State.value(0)
---- Shows notices of the anti-cheat, which say who they are about. Only staff have something for that.
+--- Pixels that the button for reporting players takes beside it, up to the launcher or the edge of the screen.
+Interface.ReportWidth = State.value(0)
+--- Shows notices of the anti-cheat and about reports, which say who they are about. Only staff have something for that.
 Interface.OnNotice = nil :: ((notice: any) -> ())?
 
 --- Lives as long as the client.
@@ -189,9 +193,16 @@ function Interface.Start()
 		Toasts = safe,
 	}
 	Interface.Build(always, names, function(shell, own)
-		local launcherWidth, covered = Interface.LauncherWidth, State.value(Vector2.zero)
-		local room = Room(shell, launcherWidth)
-		Countdown(shell, { Layer = own.Countdown, Taken = launcherWidth, Room = room })
+		local covered = State.value(Vector2.zero)
+		local taken = State.computed(
+			shell,
+			{ Interface.LauncherWidth, Interface.ReportWidth },
+			function(launcher: number, report: number)
+				return launcher + report
+			end
+		)
+		local room = Room(shell, taken)
+		Countdown(shell, { Layer = own.Countdown, Taken = taken, Room = room })
 		Poll(shell, { Layer = own.Poll, Covered = covered })
 		Listing(shell, { Layer = own.Listing })
 		Announcements(shell, { Layer = own.Announcements, Room = room, Covered = covered })

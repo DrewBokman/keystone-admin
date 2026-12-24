@@ -207,7 +207,7 @@ test("while the page changes, titles are never readable over each other", functi
 		local world, client = start({ viewport = viewport, platform = case[2] })
 		client:set(world:service("GuiService"), "ReducedMotionEnabled", case[3])
 		open(world, client)
-		client:click(find(client, "Navigation"):FindFirstChild("bans", true))
+		client:click(find(client, "Navigation"):FindFirstChild("reports", true))
 		--- How visible a title is, with everything that it is in.
 		local function opacity(text)
 			local most = 0
@@ -230,7 +230,7 @@ test("while the page changes, titles are never readable over each other", functi
 		local seen = 0
 		for _ = 1, 30 do
 			world:run(1 / 60)
-			local old, new = opacity("Players"), opacity("Bans")
+			local old, new = opacity("Players"), opacity("Reports")
 			assert(math.min(old, new) < 0.2, `{old} and {new} at {viewport}`)
 			seen = math.max(seen, new)
 		end

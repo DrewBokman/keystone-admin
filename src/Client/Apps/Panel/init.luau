@@ -1,6 +1,6 @@
 --!strict
 --[[
-	The panel: players, the anti-cheat, commands, code, bans, logs, roles and settings, as far as the player may see
+	The panel: players, the anti-cheat, reports, commands, code, bans, logs, roles and settings, as far as the player may see
 	them. Everything it does is a command, and everything it shows comes from the catalog, the
 	server's read-only queries or the game itself.
 
@@ -35,6 +35,7 @@ local Pages = require(script.Pages)
 local Panel = require(Client.Stores.Panel)
 local Players = require(script.Players)
 local Questions = require(Client.Stores.Questions)
+local Reports = require(script.Reports)
 local Roles = require(script.Roles)
 local Scope = require(Client.Core.Scope)
 local Selection = require(Client.Shell.Selection)
@@ -52,6 +53,7 @@ type Builder = (scope: Scope.Scope, context: Context.Context, parent: Frame) -> 
 local BUILDERS: { [string]: Builder } = {
 	players = Players,
 	anticheat = AntiCheat,
+	reports = Reports,
 	automation = Automation,
 	commands = Commands,
 	code = Code,

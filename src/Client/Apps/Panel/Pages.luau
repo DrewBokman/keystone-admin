@@ -30,6 +30,12 @@ Pages.All = {
 		Icon = "Shield",
 		About = "Who stands out, and what is checked",
 	},
+	{
+		Id = "reports",
+		Label = "Reports",
+		Icon = "Flag",
+		About = "Who players told you about",
+	},
 	{ Id = "commands", Label = "Commands", Icon = "Prompt", About = "What each command does" },
 	{ Id = "code", Label = "Code", Icon = "Code", About = "Write code and run it" },
 	{
@@ -48,11 +54,28 @@ Pages.All = {
 Pages.More = { Id = "more", Label = "More", Icon = "More", About = "" } :: Page
 
 --- Which pages get one of those first. The most used ones, and what may be urgent.
-local TABS_FIRST =
-	{ "players", "anticheat", "commands", "bans", "logs", "code", "automation", "roles", "settings" }
+local TABS_FIRST = {
+	"players",
+	"anticheat",
+	"reports",
+	"commands",
+	"bans",
+	"logs",
+	"code",
+	"automation",
+	"roles",
+	"settings",
+}
 
 --- The query that a page can't be without, when its name isn't that of the page.
-local FROM_QUERY = { anticheat = "acoverview", code = "code", bans = "bans", logs = "logs", roles = "roles" }
+local FROM_QUERY = {
+	anticheat = "acoverview",
+	reports = "reports",
+	code = "code",
+	bans = "bans",
+	logs = "logs",
+	roles = "roles",
+}
 
 --- Whether a player with this catalog has any use for a page.
 function Pages.IsAllowed(id: string, catalog: Types.Catalog): boolean

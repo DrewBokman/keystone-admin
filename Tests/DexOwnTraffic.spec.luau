@@ -144,6 +144,20 @@ test("it is a filter like the others, and off for whoever doesn't ask", function
 	world:assertNoErrors()
 end)
 
+test("nobody sees that somebody else sent a report, since it could be about them", function()
+	local world, owner, guest = watched()
+	assert(request(world, guest, "report", { UserId = owner.UserId, Reason = "Spam" }).Ok)
+	for _, line in { "report @Olive secret words", ";help && report @Olive secret words" } do
+		request(world, guest, "run", line)
+	end
+	local text = textOf(rows(world, owner))
+	assert(not has(text, "report") and not has(text, "secret"), text)
+	-- What they do themselves is there, as anything else is.
+	request(world, owner, "report", { UserId = guest.UserId, Reason = "Spam" })
+	assert(has(textOf(rows(world, owner)), '"report"'))
+	world:assertNoErrors()
+end)
+
 test("the spy never shows what Dex sends, so it can't go round in circles", function()
 	local world, owner, guest = watched()
 	for _ = 1, 5 do

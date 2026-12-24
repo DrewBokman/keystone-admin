@@ -118,6 +118,7 @@ local UNDO = {
 	theme = "theme graphite",
 	capes = "capes smooth",
 	sounds = "sounds full",
+	report = "closereport {report} handled",
 	savecommand = "deletecommand testing",
 	testcommand = "restorelighting",
 	saveevent = "deleteevent tester",
@@ -168,9 +169,38 @@ CommandLines.AFTER = {
 --- Bodies of the older kind can't be stretched.
 CommandLines.ONLY_R15 = { width = true, unwidth = true, paper = true, unpaper = true }
 
---- These send people or the whole server away, or answer a question that first has to come up. Commands.spec.luau and
---- AntiCheatStaff.spec.luau run them.
-CommandLines.AWAY = { kick = true, place = true, rejoin = true, shutdown = true, acanswer = true }
+--- These send people or the whole server away, or are about a question, a report or a replay that first has to come up.
+--- Commands.spec.luau, AntiCheatStaff.spec.luau, Reports.spec.luau and Replay.spec.luau run them.
+CommandLines.AWAY = {
+	kick = true,
+	place = true,
+	rejoin = true,
+	shutdown = true,
+	acanswer = true,
+	takereport = true,
+	dropreport = true,
+	closereport = true,
+	reopenreport = true,
+	rewatch = true,
+}
+
+--- Puts the number of the latest report in the place of {report} and that of a replay of somebody in that of {replay},
+--- as a viewer may see them: those numbers aren't in a row.
+function CommandLines.fill(world, viewer, line: string, userId: number?): string
+	local server = world.game.ServerScriptService.Keystone.Server
+	if string.find(line, "{report}", 1, true) then
+		local latest = 0
+		for _, report in world:require(server.Services.Reports).List(viewer) do
+			latest = math.max(latest, report.Id)
+		end
+		line = string.gsub(line, "{report}", tostring(latest))
+	end
+	if userId and string.find(line, "{replay}", 1, true) then
+		local newest = world:require(server.AntiCheat.Replay).List(viewer, userId)[1]
+		line = string.gsub(line, "{replay}", tostring(if newest then newest.Id else 0))
+	end
+	return line
+end
 
 --- A line for a command, with an argument for everything it takes.
 function CommandLines.write(command): string

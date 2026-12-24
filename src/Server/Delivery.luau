@@ -5,6 +5,7 @@
 	Everyone gets the same tree in ReplicatedStorage. With Config.Hidden it only has what every player uses: messages,
 	windows that anyone may see, themes, and what runs effects. The rest goes to single players:
 
+	  report     the button that reports somebody, and its form, unless a setting turns it off
 	  staff      the command bar, the panel and all behind them, for as long as they have a role above level 0
 	  an effect  its module and all it requires, when it starts for the first time
 
@@ -32,14 +33,14 @@ local Network = require(script.Parent.Network)
 local Parts = require(script.Parent.Parts)
 local Types = require(script.Parent.AntiCheat.Types)
 
-export type Bundle = "staff"
+export type Bundle = "staff" | "report"
 
 local Delivery = {}
 
 --- The folders that players have in common.
 local TREES = { "Shared", "Themes", "Client" }
 --- What each bundle starts with.
-local ROOTS: { [Bundle]: { string } } = { staff = { "Client/Staff" } }
+local ROOTS: { [Bundle]: { string } } = { staff = { "Client/Staff" }, report = { "Client/Report" } }
 local EFFECTS = "Client/Effects/"
 --- Folder with the scripts that Replace sends, and what each one is called there.
 local SCRIPTS = "Fragments"

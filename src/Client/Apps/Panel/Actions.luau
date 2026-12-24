@@ -43,7 +43,8 @@ export type Offer = {
 local Actions = {}
 
 --- Shown first, in this order.
-local QUICK = { "goto", "bring", "view", "warn", "mute", "unmute", "jail", "unjail", "kick", "ban", "unban" }
+local QUICK =
+	{ "goto", "bring", "view", "replay", "warn", "mute", "unmute", "jail", "unjail", "kick", "ban", "unban" }
 --- What the buttons of commands say.
 local VERBS: { [string]: string } = {
 	["goto"] = "Go to",
@@ -62,6 +63,7 @@ local VERBS: { [string]: string } = {
 	removerole = "Take role away",
 	allow = "Allow for a while",
 	acclear = "Clear score",
+	replay = "Replay",
 }
 
 --- Commands that the server refuses to use on oneself.
@@ -84,6 +86,7 @@ local NOT_ON_ME: { [string]: boolean } = {
 	removerole = true,
 	allow = true,
 	acclear = true,
+	report = true,
 }
 
 --- Commands that only do something in one state of a player, which is a field of the target.

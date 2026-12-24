@@ -41,9 +41,11 @@ Parts.OnLost = nil :: ((name: string, isRemoved: boolean) -> { string }?)?
 
 --- What is still to be added or taken out, one after the other: a container can have modules that go into one of an
 --- earlier container.
-type Step = { Name: string?, Drop: { string }? }
+type Step = { Name: string?, Drop: { string }?, At: number? }
 local queue: { Step } = {}
 local isWorking = false
+--- When a piece of any container arrived last.
+local arrivedAt = -math.huge
 --- What each container that arrived added to the tree.
 local added: { [string]: { Instance } } = {}
 --- Containers that were expected before, so that being told twice does nothing.
@@ -62,8 +64,9 @@ playerGui.ChildAdded:Connect(function(child)
 end)
 
 --- Waits for a container to be complete. Otherwise returns nil and whether something on this device removed it.
-local function await(name: string): (Instance?, boolean)
-	local count, since = 0, os.clock()
+--- ExpectedAt is when the server sent it: several that never come are not waited for one after the other.
+local function await(name: string, expectedAt: number): (Instance?, boolean)
+	local count, since = 0, math.max(expectedAt, arrivedAt)
 	local isSeen = false
 	while not cancelled[name] do
 		local container = playerGui:FindFirstChild(name) or (Client.Parent :: Instance):FindFirstChild(name)
@@ -74,6 +77,7 @@ local function await(name: string): (Instance?, boolean)
 			elseif new ~= count or not isSeen then
 				isSeen = true
 				count, since = new, os.clock()
+				arrivedAt = since
 			end
 		elseif isSeen or came[name] then
 			return nil, true
@@ -114,9 +118,9 @@ local function merge(from: Instance, to: Instance, path: string, new: { Instance
 	end
 end
 
-local function receive(name: string)
+local function receive(name: string, expectedAt: number)
 	for try = 1, MAX_TRIES do
-		local container, isRemoved = await(name)
+		local container, isRemoved = await(name, if try == 1 then expectedAt else os.clock())
 		local ask = Parts.OnLost
 		if container then
 			local new: { Instance } = {}
@@ -176,7 +180,7 @@ local function work()
 			if step.Drop then
 				drop(step.Drop)
 			else
-				receive(step.Name :: string)
+				receive(step.Name :: string, step.At or os.clock())
 			end
 		end)
 		if not ok then
@@ -199,7 +203,7 @@ function Parts.Expect(names: { string })
 	for _, name in names do
 		if not seen[name] then
 			seen[name] = true
-			table.insert(queue, { Name = name })
+			table.insert(queue, { Name = name, At = os.clock() })
 		end
 	end
 	start()

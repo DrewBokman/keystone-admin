@@ -96,10 +96,13 @@ return function(scope: Scope.Scope, launcherWidth: State.State<number>): Room
 		),
 		Top = State.computed(
 			scope,
-			{ Windows.BarOpen, Device.Input, Device.Viewport },
-			function(bar, input, viewport: Vector2)
+			{ Windows.BarOpen, Device.Input, Device.Viewport, isOpen, Windows.Card },
+			function(bar, input, viewport: Vector2, open: boolean, card: Vector2)
 				local isSideways = input == "touch" and viewport.Y < LOW_SCREEN
-				return if bar and isSideways then -GuiService:GetGuiInset().Y else 0
+				if bar and isSideways then
+					return -GuiService:GetGuiInset().Y
+				end
+				return if input == "touch" and not open then card.Y else 0
 			end
 		),
 		Between = State.computed(scope, { topbar, launcherWidth }, function(free: Rect, launcher)

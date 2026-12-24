@@ -133,6 +133,22 @@ no script listens to yet goes to the spy instead of waiting for one, so turn it 
 `;run` and `;runclient` run code that you type, for example `;run 1 + 1`. They are off until you turn them on, since they
 give full control of the live game: see [docs/CODE.md](docs/CODE.md).
 
+## Reports
+
+Every player has a small flag at the top of the screen, or types `;report bob flying`. They choose a player and a reason,
+and hear that it arrived. Staff with `moderation.reports`, which helpers and up have, get a notice and the page
+**Reports**, with buttons to watch, trace, freeze and replay that player, and to close the report with a result.
+
+- **Nothing ever happens by itself.** However many players report somebody, it stays one report with a number on it.
+- Whoever is reported never hears of it, and it is in no log. Reports about staff are only shown to staff with a higher
+  role.
+- Three reports at once for each player, then one every two minutes, and one about the same player every ten minutes.
+- Reports are kept in that server until it closes, and not saved. They don't replace Roblox's own Report, which the answer
+  says as well.
+
+`Config.Interface.ReportButton = false` takes away the flag and leaves the command. `Config.Moderation.Reports = false`
+turns off both.
+
 ## Anti-cheat
 
 Keystone watches movement and requests on the server: speed, flying, teleporting, going through walls, throwing players
@@ -145,6 +161,9 @@ normal in your game. Then players are put back, and staff are told.
 - **It doesn't stop every cheat**, and can't see some at all, such as help with aiming.
 - **Your own remotes need a line of code each.** `Keystone.Guard` checks calls, hits and prompts before your scripts do.
 - **It watches first.** To let a check act right away in a small game, press "Let it act now" in the Checks tab.
+
+`;replay bob` plays back the last 20 seconds of a player as a ghost that only you see, with what was found marked on their
+way, so you can tell cheating from a bad connection.
 
 The panel's Anti-cheat page shows who stands out, why, and how far each check is. [docs/ANTICHEAT.md](docs/ANTICHEAT.md) has the
 rest: Guard, your own dashes and teleports, false alarms, and what to try before you rely on it.

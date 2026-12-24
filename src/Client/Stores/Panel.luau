@@ -25,8 +25,8 @@ export type Form = {
 
 local Panel = {}
 
---- "players", "anticheat", "commands", "code", "automation", "bans", "logs", "roles" or "settings", or "more" for the
---- list of those without a tab on a phone. Empty until the first visit.
+--- "players", "anticheat", "reports", "commands", "code", "automation", "bans", "logs", "roles" or "settings", or "more"
+--- for the list of those without a tab on a phone. Empty until the first visit.
 Panel.Page = State.value("")
 --- How far the player dragged the window from the middle.
 Panel.Moved = State.value(Vector2.zero)
@@ -37,6 +37,7 @@ Panel.Size = State.value(nil :: Vector2?)
 Panel.Search = {
 	players = State.value(""),
 	commands = State.value(""),
+	reports = State.value(""),
 	--- Among saved scripts and runs.
 	code = State.value(""),
 	bans = State.value(""),

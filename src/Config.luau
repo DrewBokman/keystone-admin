@@ -70,6 +70,7 @@ Config.Roles = {
 			"teleport.*",
 			"anticheat.view",
 			"anticheat.alerts",
+			"anticheat.replay",
 		},
 		Members = { Users = {}, Groups = {} },
 	},
@@ -89,6 +90,7 @@ Config.Roles = {
 			"moderation.mute",
 			"moderation.unmute",
 			"moderation.kick",
+			"moderation.reports",
 			"teleport.goto",
 			"teleport.return",
 			"shortcuts.*",
@@ -168,6 +170,9 @@ Config.Interface = {
 	-- Accent = "#5EC2B7",
 	--- Shows everyone who wrote an announcement or started a poll. Otherwise they are from "Staff".
 	SignAnnouncements = false,
+	--- Shows every player a small button in the top bar that reports somebody to your staff. Without it they can still
+	--- type ;report in chat.
+	ReportButton = true,
 	--- Blurs what is behind windows: true, false or "studio" for Studio only. Roblox has the
 	--- object for it, UIBlur, in beta, so check that it works in your experience before using true.
 	Blur = "studio",
@@ -211,6 +216,9 @@ Config.Moderation = {
 	--- Shown at the end of every kick and ban message, such as "Appeal in our group." Roblox allows no
 	--- links, usernames or personal details there.
 	AppealText = "",
+	--- Lets players report others to your staff, with ;report or a button. Reports are kept while the server runs. They
+	--- never do anything to anybody by themselves.
+	Reports = true,
 	--- Also ban accounts Roblox believes belong to the same person.
 	BanAltAccounts = true,
 	--- Keep staff who used ;invisible hidden from lower ranks as well: esp, track, inspect, trace,
@@ -244,6 +252,9 @@ Config.AntiCheat = {
 	KickForMovement = false,
 	--- Ban for 7 days when somebody is kicked by score twice in 30 days. Nothing else ever bans.
 	Ban = false,
+	--- Remembers where everyone was during the last 20 seconds, so that staff can play it back with ;replay and see
+	--- whether somebody cheated or had a bad connection. Nothing of it is saved.
+	Replays = true,
 	--- Sends every player four small scripts that show the server that Keystone still runs on their device. What they
 	--- look at and what they send is in docs/ANTICHEAT.md. ;acmode client off does the same without a new version.
 	Client = true,

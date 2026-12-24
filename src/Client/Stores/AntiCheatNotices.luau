@@ -43,6 +43,19 @@ function AntiCheatNotices.Show(notice: Views.Notice)
 			end,
 		})
 	end
+	if Session.CanUse("replay") and People.Find(userId) then
+		table.insert(actions, {
+			Label = "Replay",
+			OnActivated = function(from)
+				local player = People.Find(userId)
+				if player then
+					Runner.Run(`replay @{player.Name}`, from)
+				else
+					AntiCheat.Open(userId, from)
+				end
+			end,
+		})
+	end
 	if AntiCheat.IsAllowed() then
 		table.insert(actions, {
 			Label = "Details",

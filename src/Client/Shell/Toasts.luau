@@ -355,6 +355,12 @@ return Theme.component("Toasts", function(scope: Scope.Scope, options: Options)
 	--- Oldest first, without the ones that are leaving.
 	local stack: { Placed } = {}
 
+	--- Whether a card at the bottom reaches into the corner where toasts are with a mouse.
+	local function isCardNear(): boolean
+		local across = Windows.Card:get().X
+		return across > 0 and (layer.AbsoluteSize.X - across) / 2 < WIDTH + MARGIN * 2
+	end
+
 	--- Puts every toast in its place. The newest is nearest the edge of the screen.
 	local function arrange()
 		local atTop, onTouch = place:get() == "Top", place:get() ~= "Bottom right"
@@ -368,6 +374,7 @@ return Theme.component("Toasts", function(scope: Scope.Scope, options: Options)
 			start = if covered.Y > 0
 				then covered.Y
 				elseif onTouch then options.Room.Bottom:get() + keyboard
+				elseif isCardNear() then Windows.Card:get().Y
 				else 0
 		end
 		local distance = start + (if onTouch then MARGIN_ON_TOUCH else MARGIN)
@@ -423,7 +430,14 @@ return Theme.component("Toasts", function(scope: Scope.Scope, options: Options)
 	local own = scope:Child()
 	mount(own)
 	for _, state in
-		{ options.Covered, Windows.BarOpen, options.Room.Top, options.Room.Bottom, Device.KeyboardHeight } :: { State.State<any> }
+		{
+			options.Covered,
+			Windows.BarOpen,
+			Windows.Card,
+			options.Room.Top,
+			options.Room.Bottom,
+			Device.KeyboardHeight,
+		} :: { State.State<any> }
 	do
 		scope:Add(state:onChange(arrange))
 	end

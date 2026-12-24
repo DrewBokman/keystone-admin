@@ -316,7 +316,7 @@ function Dispatcher.Execute(executor: Player, input: unknown, fromChat: boolean?
 		table.insert(results, result)
 		if entry then
 			entry.Ok = result.Ok
-		else
+		elseif not Registry.IsDiscreet(first.Value) then
 			Log.Add("commands", executor, text, result.Ok, {
 				Command = result.Command,
 				IsMinor = result.Command == nil or not isStaff,

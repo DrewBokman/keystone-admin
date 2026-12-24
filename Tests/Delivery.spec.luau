@@ -39,6 +39,8 @@ local function start(names, options)
 		configure(config)
 		-- The scripts of the anti-cheat have containers of their own. They are in AntiCheatClient.spec.luau.
 		config.AntiCheat.Client = false
+		-- So has the button for reports, which is in Reports.spec.luau.
+		config.Interface.ReportButton = false
 		if change then
 			change(config)
 		end

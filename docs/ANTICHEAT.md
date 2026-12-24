@@ -362,6 +362,34 @@ there. Four things are said there that count against nobody:
 
 The same in the command bar: `;acstatus`, `;why` and `;doctor`.
 
+## Replays
+
+When somebody gets points, Keystone keeps their last 20 seconds and 4 more. The same happens when players report somebody.
+Press one under **Replays** on their page, or type `;replay bob` to see the last 20 seconds of anyone right now. It needs
+`anticheat.replay`, which moderators and up have, and only shows people with a lower role.
+
+You see a ghost of them in the real map, and nobody else sees anything. Gray ghosts are others who were close by. The
+line is their way, with a short stroke wherever something arrived from their device:
+
+| Colour | Meaning |
+| --- | --- |
+| Even strokes, close to each other | A good connection. What you see is what they did |
+| Yellow, "Nothing arrived for 0.9 s, then 14 studs on (16 studs/s)" | **Most likely lag.** Their device was silent and then further on. Look at the speed: if it is one they could walk, they just walked on |
+| Yellow, "Nothing new for 1.2 s, then 14 studs on. They stood still or lagged" | **Can be lag.** Whoever stands still sends nothing new either, so nobody can tell when they went on. They could have walked that far |
+| Violet, "40 studs at once" | **Hardly lag.** They were somewhere else from one moment to the next, or further away after standing still than they could walk |
+| Red dot, "Too fast: 41 studs/s where 18 is possible" | A check found something that counted |
+| Gray dot | Something that didn't count, or a command that moved them |
+| Green dot, "Put back here" | Where the server put them |
+
+A leap on yellow at a speed that nobody can walk is still suspicious: some cheats stop sending on purpose. One replay is
+seldom proof. Your own teleports and dashes look violet as well, unless they use `Teleport` or `Expect`.
+
+Play, pause, drag on the timeline, jump from one mark to the next, and slow it down to a quarter. K plays and pauses, J and L
+go a second back and on. **Free** lets you fly around while it plays. `;unreplay` closes it.
+
+Up to 15 for findings, 30 for reports and 6 that staff asked for are kept in a server, 3 of each for one player. They are gone when
+the server closes. `Config.AntiCheat.Replays = false` turns off the recording and all of this.
+
 ## Reading ;why
 
 `;why <player>` shows:

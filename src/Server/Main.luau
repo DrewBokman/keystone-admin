@@ -19,6 +19,8 @@ local Network = require(script.Parent.Network)
 local Permissions = require(script.Parent.Permissions)
 local Queries = require(script.Parent.Queries)
 local Registry = require(script.Parent.Registry)
+local Replay = require(script.Parent.AntiCheat.Replay)
+local Reports = require(script.Parent.Services.Reports)
 local Saved = require(script.Parent.Saved)
 local Settings = require(script.Parent.Settings)
 local CustomCommands = require(script.Parent.Automation.CustomCommands)
@@ -30,6 +32,9 @@ local FlightService = require(script.Parent.Services.Flight)
 local Sounds = require(script.Parent.Services.Sounds)
 local Themes = require(script.Parent.Services.Themes)
 local Types = require(Keystone.Shared.Types)
+
+--- Longest text of a report that is looked at at all, in bytes.
+local MAX_REASON_BYTES = 1000
 
 local Main = {}
 
@@ -106,6 +111,7 @@ local function buildCatalog(player: Player): Types.Catalog
 		Queries = if isStaff(role) then Queries.GetAvailable(role) else {},
 		-- Missing for everyone else, so nobody can tell from it that there is such a page.
 		CanConfigure = if Creators.Get(player) == "yes" then true else nil,
+		CanReport = if Reports.HasButton(player) then true else nil,
 		Lists = lists,
 		Interface = {
 			Prefix = Settings.Interface.Prefix,
@@ -126,15 +132,26 @@ local function buildCatalog(player: Player): Types.Catalog
 	}
 end
 
+--- Sends the button for reporting players to those who have it. It comes after staff's part, so that staff never wait for
+--- it, and leaves out what they share. It is never taken away: what is in it does nothing by itself.
+local function giveReport(player: Player)
+	if Reports.HasButton(player) then
+		Delivery.Give(player, "report")
+	end
+end
+
 --- Sends a player what they may know now, and what goes with it or no longer does.
 local function update(player: Player)
 	local hasBar = needsPanel(player, Permissions.GetRole(player))
 	if hasBar then
 		Delivery.Give(player, "staff")
 	end
+	giveReport(player)
 	Network.Push(player, "catalog", buildCatalog(player))
 	if not hasBar then
 		Delivery.Take(player, "staff")
+		-- What the two share went with it.
+		giveReport(player)
 	end
 end
 
@@ -216,6 +233,8 @@ function Main.Start(replicated: Folder)
 	CapeStyles.Choice.Start()
 	CapeMesh.Start(replicated)
 	Sounds.Start()
+	Reports.Start()
+	Replay.Start()
 	Dispatcher.Start()
 	CustomCommands.Start()
 	Events.Start()
@@ -239,6 +258,7 @@ function Main.Start(replicated: Folder)
 		if needsPanel(player, role) then
 			Delivery.Give(player, "staff")
 		end
+		giveReport(player)
 		return {
 			Ok = true,
 			Catalog = buildCatalog(player),
@@ -249,6 +269,20 @@ function Main.Start(replicated: Folder)
 	Network.Handle("run", function(player, input)
 		return { Ok = true, Results = Dispatcher.Execute(player, input) }
 	end)
+	Network.Handle("report", function(player, payload)
+		local userId = if type(payload) == "table" then payload.UserId else nil
+		local reason = if type(payload) == "table" then payload.Reason else nil
+		if type(userId) ~= "number" or type(reason) ~= "string" or #reason > MAX_REASON_BYTES then
+			return Network.REFUSAL
+		end
+		local target = Players:GetPlayerByUserId(userId)
+		if not target then
+			return { Ok = false, Message = "They have left. Tell staff about it when you see them." }
+		end
+		-- In no log, like the command: whoever reads those could be whom it is about.
+		local ok, message = Reports.Add(player, target, reason)
+		return { Ok = ok, Message = message }
+	end, Reports.HasButton)
 	Network.Handle("query", function(player, payload)
 		if type(payload) ~= "table" or type(payload.Name) ~= "string" then
 			return Network.REFUSAL

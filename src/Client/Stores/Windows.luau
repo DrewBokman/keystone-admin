@@ -33,6 +33,9 @@ Windows.PanelButtons = State.value(0)
 Windows.Capturing = State.value(false)
 --- Pixels between the panel and the bottom of the screen or an on-screen keyboard. The panel sets it.
 Windows.PanelBelow = State.value(0)
+--- Pixels that a card of an effect takes in the middle of the edge that toasts come to, as width and height, with the
+--- space between it and the edge. Zero without one. The effect sets it.
+Windows.Card = State.value(Vector2.zero)
 
 --- The open listing, or nil.
 Windows.Listing = State.value(nil :: Types.Listing?)

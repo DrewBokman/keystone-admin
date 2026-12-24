@@ -3,8 +3,9 @@
 	The only connection between clients and Keystone.
 
 	  Request (RemoteFunction)  client -> server: "hello", "run", "query" and "dex", "code" from devices
-	                            that run code, when that is turned on, "settings" from the creator, and "strike",
-	                            "grab", "freeze" and "rocket" from whoever has the tool for it
+	                            that run code, when that is turned on, "settings" from the creator, "strike",
+	                            "grab", "freeze" and "rocket" from whoever has the tool for it, and "report"
+	                            from players who report somebody
 	  Push    (RemoteEvent)     server -> client: messages, effects and updates
 
 	Players see them under other names, see Shared/Disguise. What isn't in their tree is told those by Network.Describe.
@@ -44,6 +45,7 @@ local COSTS: { [string]: number } = {
 	grab = 1,
 	freeze = 1,
 	rocket = 1,
+	report = 1,
 }
 
 --- Kinds that don't share the allowance for commands, so neither can hold up the other.
@@ -57,6 +59,8 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 	settings = { Burst = 20, Rate = 2, MaxActive = 3 },
 	-- A staff takes longer than that to charge. The rest is for clicks that come too early.
 	strike = { Burst = 8, Rate = 4, MaxActive = 2 },
+	-- A form that somebody fills in. How many reports are taken is up to Services/Reports.
+	report = { Burst = 6, Rate = 0.5, MaxActive = 1 },
 	freeze = { Burst = 8, Rate = 4, MaxActive = 2 },
 	rocket = { Burst = 8, Rate = 4, MaxActive = 2 },
 	-- Whoever carries something says up to 12 times a second where they aim, see Client/Effects/GravityGun.

@@ -15,6 +15,10 @@ The client code is in `src/Client`. A folder only uses the ones above it, and `T
 `Staff.luau` starts the command bar, the panel, the buttons in the top bar and questions. Only people with a role are sent
 those, see [ARCHITECTURE.md](ARCHITECTURE.md#what-a-player-is-sent). So nothing in `Interface` may require them.
 
+`Report.luau` starts the button that everybody has for reporting a player, with its form. Players get only that, so it may
+not require anything of staff either. Staff's part gives it a number and a way to the page with reports, by
+`Stores/Report.Shortcut`.
+
 Data goes one way. Stores hold states, components show them, and a press calls a store. The client never changes
 anything on the server itself: every action is a command, `Runner.Run("kick bob")`.
 

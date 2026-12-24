@@ -72,6 +72,9 @@ function Checks.WhyNotStep(command: Registry.Command, isEvent: boolean): string?
 	end
 	local reason = if command.HasCode
 		then "runs code, so it has to be run on its own"
+		elseif
+			command.Definition.IsDiscreet
+		then "is private, but steps are in the log, so it has to be run on its own"
 		else NOT_STEPS[command.Name] or NOT_CATEGORIES[command.Category]
 	return if reason then `{command.Name} {reason}.` else nil
 end

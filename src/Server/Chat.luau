@@ -79,6 +79,14 @@ local function run(player: Player, message: string, source: Source)
 	end
 end
 
+--- Whether a message has a command in it that others shouldn't read about. It may have been typed wrong.
+local function isDiscreet(message: string): boolean
+	local prefix = Settings.Interface.Prefix
+	return Settings.ChatCommands
+		and string.sub(message, 1, #prefix) == prefix
+		and Registry.HasDiscreet(message)
+end
+
 local function makeObject(name: string, second: string?)
 	-- The name of the object stays that of its class, so it doesn't say whose it is.
 	local object = Instance.new("TextChatCommand")
@@ -137,7 +145,9 @@ end
 --- Listens to someone who joined.
 function Chat.Watch(player: Player)
 	player.Chatted:Connect(function(message)
-		Log.AddChat(player, message)
+		if not isDiscreet(message) then
+			Log.AddChat(player, message)
+		end
 		run(player, message, "Chatted")
 	end)
 end

@@ -79,6 +79,12 @@ function Net.Strike(origin: Vector3, direction: Vector3): boolean
 	return send("strike", { Origin = origin, Direction = direction }).Ok == true
 end
 
+--- Tells staff about a player. Returns whether that worked, and what to say about it. Yields.
+function Net.Report(userId: number, reason: string): (boolean, string)
+	local response = send("report", { UserId = userId, Reason = reason })
+	return response.Ok == true, response.Message or "That didn't work. Try again."
+end
+
 --- Uses another tool that this player holds: "freeze" or "rocket" to shoot, or "grab" with what to Do. Returns whether it
 --- did, the reason if not or something to say about it, and everything that the server answered. Yields.
 function Net.UseTool(kind: string, payload: { [string]: any }): (boolean, string?, { [string]: any })

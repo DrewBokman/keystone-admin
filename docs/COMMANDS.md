@@ -28,6 +28,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;panel` | Opens the panel, or a list of what you can type. |  | `general.panel` | Player |
 | `;ping` | Shows how long messages take between you and the server. |  | `general.ping` | Player |
 | `;rejoin` | Leaves and joins this server again. | `rj` | `general.rejoin` | Player |
+| `;report <player> <reason>` | Tells the staff of this game about a player. To report them to Roblox, use Report in its menu. |  | `general.report` | Player |
 | `;roll [sides]` | Rolls a die. People near you see the result. |  | `general.roll` | Player |
 | `;rules` | Shows the rules of this game. |  | `general.rules` | Player |
 | `;serverinfo` | Shows details about this server. |  | `general.serverinfo` | Player |
@@ -43,11 +44,16 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;ban <user> [duration] [reason]` | Bans someone from the whole experience, even if they are offline. Asks first. |  | `moderation.ban` | Moderator |
 | `;baninfo <user>` | Shows whether someone is banned, and their ban history. |  | `moderation.baninfo` | Moderator |
 | `;bans` | Opens the ban list. | `banlist` | `moderation.ban` | Moderator |
+| `;closereport <number> <result>` | Closes a report. Nothing happens to the player because of it. |  | `moderation.reports` | Helper |
+| `;dropreport <number>` | Leaves a report that you took to other staff. |  | `moderation.reports` | Helper |
 | `;jail <players>` | Locks players in a cell until they are released. Ends flight and noclip. |  | `moderation.jail` | Moderator |
 | `;kick <players> [reason]` | Removes players from this server. They can join again. Asks first for a group. |  | `moderation.kick` | Helper |
 | `;lock [role]` | Lets only people with a role, or a higher one, join this server. | `serverlock` | `moderation.lock` | Moderator |
 | `;mute <players> [duration] [reason]` | Stops players from using text and voice chat, also after they rejoin. Asks first for a group. |  | `moderation.mute` | Helper |
 | `;mutes` | Lists muted players in this server. | `muted` | `moderation.mute` | Helper |
+| `;reopenreport <number>` | Opens a closed report again. |  | `moderation.reports` | Helper |
+| `;reports [search]` | Opens the list of players who were reported. |  | `moderation.reports` | Helper |
+| `;takereport <number>` | Shows other staff that you are looking at a report. Takes over from lower roles. |  | `moderation.reports` | Helper |
 | `;unban <user>` | Lifts a ban. | `pardon` | `moderation.unban` | Moderator |
 | `;unjail <players>` | Releases players from jail and puts them back where they were. | `release` | `moderation.unjail` | Moderator |
 | `;unlock` | Lets everyone join this server again. | `unserverlock` | `moderation.unlock` | Moderator |
@@ -67,6 +73,9 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;acstatus` | Shows what each check of the anti-cheat does here, and how far it is with learning. |  | `anticheat.view` | Moderator |
 | `;allow <player> [minutes]` | Turns the movement checks off for a player for a while. With 0 minutes they are on again. |  | `anticheat.manage` | Admin |
 | `;doctor` | Looks at how the game is set up, and says what the anti-cheat can't protect. |  | `anticheat.configure` | Admin |
+| `;replay <player>` | Plays back the last 20 seconds of a player as a ghost, or the newest replay of one who left. Only you see it. |  | `anticheat.replay` | Moderator |
+| `;rewatch <number>` | Plays a replay that was kept, by its number. They are on the anti-cheat page of each player. |  | `anticheat.replay` | Moderator |
+| `;unreplay` | Closes the replay that you are watching. |  | `anticheat.replay` | Moderator |
 | `;why <player>` | Shows what the anti-cheat found about a player, and what they are allowed right now. |  | `anticheat.view` | Moderator |
 
 ## Roles

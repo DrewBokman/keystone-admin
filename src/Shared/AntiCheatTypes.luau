@@ -190,6 +190,18 @@ export type Distance = {
 	IsPossible: boolean,
 }
 
+export type Replay = {
+	Id: number,
+	--- Unix time.
+	At: number,
+	--- "found", "report" or "asked".
+	Why: string,
+	--- What was found, or why there is one.
+	Text: string,
+	--- How often something was found.
+	Findings: number,
+}
+
 export type Details = {
 	IsOn: boolean,
 	--- Who it is about, also when nothing is known about them.
@@ -218,6 +230,8 @@ export type Details = {
 	LastRemoval: { Code: string, At: number }?,
 	--- What is known about their device, or nil while nothing is asked there.
 	Device: Device?,
+	--- What can be played back, newest first. Nil for those who may not.
+	Replays: { Replay }?,
 }
 
 --- The "anticheat" message, for those who follow one of these. Each is all of what its query returns, so it takes

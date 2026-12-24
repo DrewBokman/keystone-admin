@@ -299,6 +299,15 @@ add("interface", "Look", {
 		return if value == "studio" then RunService:IsStudio() else value
 	end,
 })
+add("interface", "Look", {
+	Path = "Interface.ReportButton",
+	Label = "Report button for players",
+	Explain = "A small button in the top bar that reports somebody to your staff. Without it, players can still type "
+		.. "the report command in chat.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Keywords = "report flag players topbar hide",
+})
 add("interface", "Keys and chat", {
 	Path = "Interface.CommandBarKey",
 	Label = "Key for the command bar",
@@ -397,6 +406,15 @@ add("moderation", "Kicks and bans", {
 	When = "Counts from the next ban on.",
 	Keywords = "alt alts evade evasion",
 })
+add("moderation", "Reports", {
+	Path = "Moderation.Reports",
+	Label = "Players can report others",
+	Explain = "Your staff see who was reported and why, and decide what to do. Nothing happens by itself.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Risk = whenTurned(false, "The reports in every server are deleted."),
+	Keywords = "report button staff flag complaint",
+})
 add("moderation", "Staff", {
 	Path = "Moderation.HideInvisibleStaff",
 	Label = "Invisible staff can't be found",
@@ -489,6 +507,16 @@ add("anticheat", "In general", {
 		return { Note = `Bans do nothing yet. {Schema.NO_KICK}` }
 	end,
 	Keywords = "exploiter hacker cheater automatic autoban",
+})
+add("anticheat", "In general", {
+	Path = "AntiCheat.Replays",
+	Label = "Replays",
+	Explain = "Remembers where everyone was during the last 20 seconds, so that staff can play back what somebody did "
+		.. "before they were noticed. Nothing is saved.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Risk = whenTurned(false, "The replays in every server are deleted."),
+	Keywords = "record recording ghost playback watch lag",
 })
 add("anticheat", "On players' devices", {
 	Path = "AntiCheat.Client",

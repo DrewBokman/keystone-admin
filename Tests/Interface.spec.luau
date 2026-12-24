@@ -1072,7 +1072,8 @@ test("nothing covers the game while everything is closed", function()
 	world:run(1)
 	for _, gui in client:gui():GetChildren() do
 		for _, child in gui:GetChildren() do
-			if child.Name ~= "Launcher" and child:IsA("GuiObject") and child.Visible then
+			local isButton = child.Name == "Launcher" or child.Name == "ReportButton"
+			if not isButton and child:IsA("GuiObject") and child.Visible then
 				error(`{child:GetFullName()} is still visible`)
 			end
 		end

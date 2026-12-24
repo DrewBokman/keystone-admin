@@ -40,6 +40,8 @@ local function connect()
 	end
 end
 
+--- The button that reports a player, while the game has one. It comes the same way.
+local report: any = nil
 --- The staff's part of the interface while the player has a role or may change the settings. The server sends it before the catalog that says so
 --- and takes it away after the one that doesn't.
 local staff: any = nil
@@ -48,6 +50,15 @@ local isTold = false
 
 local function follow(catalog: Types.Catalog)
 	Session.SetCatalog(catalog)
+	if catalog.CanReport then
+		local module = Client:FindFirstChild("Report")
+		if module then
+			report = (require :: any)(module)
+			report.Start()
+		end
+	elseif report then
+		report.Stop()
+	end
 	if catalog.Role.Level > 0 or catalog.CanConfigure then
 		local module = Client:FindFirstChild("Staff")
 		if module then

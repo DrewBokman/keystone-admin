@@ -4,8 +4,12 @@
 local Allowances = require(script.Parent.AntiCheat.Movement.Allowances)
 local Flight = require(script.Parent.Parent.Shared.Flight)
 local Hold = require(script.Parent.Hold)
+local Signal = require(script.Parent.Parent.Shared.Signal)
 
 local Characters = {}
+
+--- Fires with a player whose character was just put somewhere by Keystone.
+Characters.Moved = Signal.new() :: Signal.Signal<Player>
 
 export type Parts = { Character: Model, Humanoid: Humanoid, Root: BasePart }
 
@@ -53,6 +57,7 @@ function Characters.Teleport(player: Player, destination: CFrame): boolean
 	parts.Root.AssemblyAngularVelocity = Vector3.zero
 	Hold.NoteMoved(parts.Root)
 	Flight.NoteMoved(parts.Root)
+	Characters.Moved:Fire(player)
 	return true
 end
 

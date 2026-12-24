@@ -86,6 +86,8 @@ export type Record = {
 
 local Score = {}
 
+--- Fires with every incident that is written down, and whether it counts. Many don't while a check is learning.
+Score.Seen = Signal.new() :: Signal.Signal<Types.Incident, boolean>
 --- Fires after points were added, with the incident and how many it gave.
 Score.Noted = Signal.new() :: Signal.Signal<Types.Incident, number>
 --- Fires after something was done to a player because of what they did, and how often it was by now.
@@ -351,6 +353,7 @@ function Score.Add(incident: Types.Incident): boolean
 	end
 	addEntry(record, incident, verdict, points)
 	record.Revision += 1
+	Score.Seen:Fire(incident, verdict == "counted")
 	if verdict == "counted" then
 		Score.Noted:Fire(incident, points)
 	end

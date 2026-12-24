@@ -274,7 +274,7 @@ test("followers are told what changed, until they stop or may not any more", fun
 	-- Fading is told, but not every second.
 	place.world:run(30)
 	updates = pushes(place, place.mia, "anticheat")
-	assert(#updates >= 2 and #updates <= 8, #updates)
+	assert(#updates >= 2 and #updates <= 12, #updates)
 
 	query(place, place.mia, "acpeople", { Follow = false })
 	query(place, place.mia, "acperson", { UserId = 50, Follow = false })

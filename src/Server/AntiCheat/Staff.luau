@@ -22,6 +22,7 @@ local Movement = require(script.Parent.Movement)
 local Network = require(Server.Network)
 local Notices = require(script.Parent.Notices)
 local Permissions = require(Server.Permissions)
+local Replay = require(script.Parent.Replay)
 local Score = require(script.Parent.Score)
 local Settings = require(Server.Settings)
 local Types = require(script.Parent.Types)
@@ -701,6 +702,9 @@ function Staff.GetDetails(reader: Player, userId: number): Views.Details
 		Exempt = nil,
 		LastRemoval = nil,
 		Device = nil,
+		Replays = if Permissions.Has(reader, Replay.VIEW) and Replay.IsOn()
+			then Replay.List(reader, userId)
+			else nil,
 	}
 	if not details.IsOn then
 		details.Problem = "The anti-cheat is turned off in the settings of this game."
@@ -829,7 +833,9 @@ Players.PlayerAdded:Connect(applyAllowance)
 local function getChanges(follower: Follower, view: View): number
 	if view == "Details" then
 		local record = Score.Find(follower.UserId)
-		return (if record then record.Revision + 1 else 0) + (getAllowedUntil(follower.UserId) or 0)
+		return (if record then record.Revision + 1 else 0)
+			+ (getAllowedUntil(follower.UserId) or 0)
+			+ Replay.GetNewest(follower.UserId)
 	elseif view == "People" then
 		local total = 0
 		for userId, record in Score.GetRecords() do

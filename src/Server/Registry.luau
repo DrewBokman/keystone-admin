@@ -28,6 +28,7 @@
 local Keystone = script.Parent.Parent
 local Arguments = require(script.Parent.Arguments)
 local Log = require(script.Parent.Log)
+local Parser = require(Keystone.Shared.Parser)
 local Permissions = require(script.Parent.Permissions)
 local Settings = require(script.Parent.Settings)
 local Signal = require(Keystone.Shared.Signal)
@@ -80,6 +81,8 @@ export type Definition = {
 	Runs: { string }?,
 	--- Runs code that isn't typed after it, so it is logged like one that takes code.
 	RunsCode: boolean?,
+	--- Not even that it was used is in a log or in the Remote Spy, since that alone would tell somebody about it.
+	IsDiscreet: boolean?,
 	--- For commands that only exist while something else is on. Registry.Update makes it look again.
 	IsOn: (() -> boolean)?,
 	Run: (context: Context, ...any) -> string?,
@@ -337,6 +340,31 @@ end
 function Registry.HasFreeText(command: Command): boolean
 	for _, arg in command.Args do
 		if arg.Type == "text" or arg.Type == "string" or arg.Type == "code" or arg.Type == "steps" then
+			return true
+		end
+	end
+	return false
+end
+
+--- Whether a name or alias is that of a command which no log mentions, also while it is off.
+function Registry.IsDiscreet(name: string): boolean
+	local lowered = string.lower(name)
+	for _, command in registered do
+		if
+			command.Definition.IsDiscreet
+			and (command.Name == lowered or table.find(command.Aliases, lowered))
+		then
+			return true
+		end
+	end
+	return false
+end
+
+--- Whether any command in a line is one that no log mentions.
+function Registry.HasDiscreet(line: string): boolean
+	for _, segment in Parser.Parse(line, Settings.Interface.Prefix, Registry.FindArgs) do
+		local first = segment.Tokens[1]
+		if first and Registry.IsDiscreet(first.Value) then
 			return true
 		end
 	end

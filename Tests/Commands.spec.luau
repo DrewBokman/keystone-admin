@@ -4,6 +4,7 @@
 	The list below has to name each command, so a new one fails here until it is added.
 ]]
 
+local CommandLines = require("./CommandLines")
 local Harness = require("./Harness")
 local Enum = Harness.types.Enum
 local test = Harness.test
@@ -250,6 +251,12 @@ local LINES = {
 	"baninfo Offline",
 	"bans",
 	"unban Offline",
+	"report bob Flying",
+	"reports",
+	"takereport {report}",
+	"dropreport {report}",
+	"closereport {report} nothing",
+	"reopenreport {report}",
 	-- Roles
 	"role bob",
 	"roles",
@@ -271,6 +278,9 @@ local LINES = {
 	"acmode speed watch",
 	"acanswer walls feature",
 	"doctor",
+	"replay bob",
+	"rewatch {replay}",
+	"unreplay",
 	-- Shortcuts
 	"shortcuts",
 	"pin night",
@@ -374,6 +384,7 @@ test("every command works for the owner, with everyone's client running", functi
 		world:run(0.5)
 		-- Otherwise Olivia would have to wait a minute between texts for others.
 		Filter.TakeBack(players.Olivia)
+		line = CommandLines.fill(world, players.Olivia, line, players.Bob.UserId)
 		local response = request(world, players.Olivia, "run", line)
 		assert(response.Ok, `"{line}": {response.Message}`)
 		local result = response.Results[1]

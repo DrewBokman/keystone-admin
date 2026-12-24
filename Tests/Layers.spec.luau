@@ -48,6 +48,7 @@ local EXEMPT = {
 	["Effects/Fullbright"] = true,
 	["Effects/Lightning/Look"] = true,
 	["Effects/Nuke/Look"] = true,
+	["Effects/Replay/Look"] = true,
 	["Effects/Tornado/Look"] = true,
 	["Effects/Weather/init"] = true,
 	["Effects/Weather/Kinds"] = true,

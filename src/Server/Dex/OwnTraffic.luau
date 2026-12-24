@@ -13,6 +13,7 @@
 	    from somebody.
 	  * Requests and pushes of the Settings page are only for those who have it, and so is what would show that somebody
 	    else has it.
+	  * Nobody learns that somebody else sent a report: it could be about whoever watches.
 	  * Of others, only what is listed here is shown, and the rest is "hidden". What they type isn't filtered yet, and
 	    what they are told can be about things that whoever watches has no permission for, or about who watches. A new
 	    kind of push or query stays hidden until somebody adds it here.
@@ -45,6 +46,7 @@ local PUSHED: { [string]: { string } } = {
 	effect = { "Name", "Enabled", "Params" },
 	effectData = { "Name", "Data" },
 	open = { "Page", "Tab" },
+	reports = { "Open" },
 	poll = { "Id", "Question", "Options", "From", "Ends", "IsOver", "IsNew" },
 	settings = { "Stamp" },
 	sound = { "Name", "Places", "Ends", "At" },
@@ -239,6 +241,11 @@ end
 
 -- ---------------------------------------------------------------- Watching
 
+--- Whether a request sends a report about a player, with the form or as a command.
+local function isReport(kind: unknown, payload: unknown): boolean
+	return kind == "report" or (kind == "run" and type(payload) == "string" and Registry.HasDiscreet(payload))
+end
+
 --- Whether somebody may see that a player sent or was sent something of a kind. Whoever has the Settings page gets the
 --- part of the interface that is for staff even without a role, so "parts" of others would give them away.
 local function maySee(viewer: Player, player: Player, kind: unknown): boolean
@@ -272,6 +279,7 @@ local function onRequest(spy: RemoteSpy.RemoteSpy, player: Player, arguments: Ta
 	end
 	-- A device says with this that the part for staff runs there.
 	local isStart = kind == "hello" and type(payload) == "table" and payload.IsStarted ~= nil
+	local isDiscreet = isReport(kind, payload)
 	local finish = spy:BeginOwn({
 		Name = "Keystone: Request",
 		ClassName = "RemoteFunction",
@@ -280,6 +288,7 @@ local function onRequest(spy: RemoteSpy.RemoteSpy, player: Player, arguments: Ta
 		Player = player,
 		MaySee = function(viewer)
 			return maySee(viewer, player, if isStart then "parts" else kind)
+				and (viewer == player or not isDiscreet)
 		end,
 		Arguments = function(viewer)
 			return describeRequest(viewer, player, arguments)

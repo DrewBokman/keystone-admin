@@ -10,6 +10,7 @@ local Format = require(Server.Format)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
+local Replay = require(Server.AntiCheat.Replay)
 local Visibility = require(Server.Services.Visibility)
 
 type Context = Registry.Context
@@ -74,6 +75,12 @@ local function startView(viewer: Player, target: Player)
 	Effects.StartOnClient(viewer, "View", { UserId = target.UserId }, true)
 end
 
+-- One thing at a time has the camera.
+Replay.Starting:Connect(function(viewer)
+	stopView(viewer)
+	Effects.Stop(viewer, "Freecam")
+end)
+
 Visibility.Changed:Connect(function()
 	for viewer, watch in table.clone(watches) do
 		if not Visibility.CanFind(viewer, watch.Target) then
@@ -131,6 +138,7 @@ local definitions: { Registry.Definition } = {
 				context:Fail(`You can't view {target.DisplayName} right now.`)
 			end
 			Effects.Stop(context.Executor, "Freecam")
+			Replay.Stop(context.Executor)
 			startView(context.Executor, target)
 			return `Viewing {target.DisplayName}. Use unview to go back.`
 		end,
@@ -154,6 +162,7 @@ local definitions: { Registry.Definition } = {
 		Description = "Moves the camera on its own while your character stays put.",
 		Run = function(context: Context)
 			stopView(context.Executor)
+			Replay.Stop(context.Executor)
 			Effects.StartOnClient(context.Executor, "Freecam")
 			return "Hold the right mouse button to look around. WASD, Q and E move, Shift is faster and Control slower. Use unfreecam to stop."
 		end,

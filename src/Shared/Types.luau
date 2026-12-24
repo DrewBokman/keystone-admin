@@ -83,6 +83,8 @@ export type Catalog = {
 	Queries: { [string]: boolean },
 	--- Whether this player may change the settings of the experience. Missing when not.
 	CanConfigure: boolean?,
+	--- Whether there is a button for reporting players. Missing when not.
+	CanReport: boolean?,
 	--- Values that only the server knows, used by autocomplete. Keyed by argument type.
 	Lists: { [string]: { string } },
 	Interface: InterfaceSettings,

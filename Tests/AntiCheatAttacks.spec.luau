@@ -44,7 +44,7 @@ end
 -- Not answering, or not really
 
 test("good answers only now and then, and old ones or none at all in between, are noticed", function()
-	local game = start()
+	local game = start(3)
 	local eve = game:join("Eve", { boot = false })
 	local good, goodAt = nil, -math.huge
 	local device = Emulator.new(game, eve, function(self, beat)
@@ -54,7 +54,9 @@ test("good answers only now and then, and old ones or none at all in between, ar
 			self:answer(beat, Emulator.honest(self))
 		end
 	end)
-	Emulator.run(game, 1200, { device }, function(second)
+	local hasNote = false
+	Emulator.run(game, 1500, { device }, function(second)
+		hasNote = hasNote or game.Beat.GetState(eve).Note ~= nil
 		local copy = device:any()
 		if good and copy and second % 10 == 0 then
 			device:send(copy, Emulator.encode(good, {}))
@@ -66,13 +68,13 @@ test("good answers only now and then, and old ones or none at all in between, ar
 	end)
 	expectNoticed(game, eve)
 	assert(string.find(Emulator.describe(game, eve), "degraded", 1, true), describe(game, eve))
-	assert(game.Beat.GetState(eve).Note, "their page doesn't say how little is answered")
+	assert(hasNote, "their page didn't say how little is answered")
 	assert(#game.world.kicks == 0, "a bad connection looks the same")
 	expectNobodyElse(game, eve)
 end)
 
 test("answers that are always held back too long are noticed, and still judged", function()
-	local game = start()
+	local game = start(3)
 	local eve = game:join("Eve", { boot = false })
 	local waiting = {}
 	local device = Emulator.new(game, eve, function(_, beat)

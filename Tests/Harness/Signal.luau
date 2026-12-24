@@ -5,6 +5,7 @@
 ]]
 local Context = require("./Context")
 local Datatypes = require("./Datatypes")
+local Scheduler = require("./Scheduler")
 
 local Signal = {}
 
@@ -65,6 +66,7 @@ local function connect(signal, handler, once)
 		signal = signal,
 		handler = handler,
 		side = Context.side,
+		script = Context.script,
 		connected = true,
 		once = once,
 		pending = 0,
@@ -166,32 +168,35 @@ function Signal.fire(signal, audience, ...)
 		if side then
 			side.heard += 1
 		end
-		scheduler:enqueue(side, function(...)
+		local entry = scheduler:enqueue(side, function(...)
 			if state.once then
 				disconnect(state)
 			end
 			state.handler(...)
 		end, function()
 			-- An explicit Disconnect drops what is still queued; destroying the instance does not.
-			return not state.dropped
+			return not state.dropped and not Scheduler.hasEnded(state.script, side)
 		end, signal.name, ...)
+		if entry then
+			entry.script = state.script
+		end
 	end
 end
 
 --- Whether anyone who may hear the signal is connected.
 function Signal.hasConnections(signal, side): boolean
 	for _, state in signal.connections do
-		if side == nil or state.side == side then
+		if (side == nil or state.side == side) and not Scheduler.hasEnded(state.script, state.side) then
 			return true
 		end
 	end
 	return false
 end
 
---- Disconnects everyone, or only one side.
-function Signal.disconnectAll(signal, side)
+--- Disconnects everyone, or only one side. spared has sides that keep their connections.
+function Signal.disconnectAll(signal, side, spared)
 	for _, state in signal.connections do
-		if side == nil or state.side == side then
+		if (side == nil or state.side == side) and not (spared and state.side and spared[state.side]) then
 			disconnect(state)
 		end
 	end

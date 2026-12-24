@@ -451,7 +451,7 @@ local function newAnswers(count)
 			copies[index][slot] = {
 				Player = player,
 				Slot = slot,
-				Container = container,
+				Board = container,
 				Received = 1,
 				Sent = {},
 				AddedAt = 0,

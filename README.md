@@ -247,8 +247,8 @@ capes are only strips.
   way through ReplicatedStorage and says so. If that doesn't work either, it says that too: set `Config.Hidden = false`
   then. Commands in the chat, such as `;fly me`, need none of it and work all the time.
 - **A LocalScript that empties PlayerGui** closes Keystone's windows for a moment, and they are made again. If it does that
-  again and again they come back less and less often, and the anti-cheat's scripts on devices can't run. Let your script
-  leave alone what it didn't make.
+  again and again they come back less and less often, and the anti-cheat's scripts can't run on devices where they
+  have to stay in PlayerGui. Let your script leave alone what it didn't make.
 - **Logs are kept in memory**, for one server and up to `Config.Limits.LogLength` entries.
   Commands of staff have a list of that length to themselves, so players without a role can't push them out.
 - `bans` lists bans made with Keystone. `baninfo` also shows Roblox's own record.

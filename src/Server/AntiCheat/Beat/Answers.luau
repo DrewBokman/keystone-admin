@@ -32,8 +32,19 @@ type Question = Plan.Question
 export type Copy = {
 	Player: Player,
 	Slot: Slot,
-	Container: Instance,
 	Channel: RemoteEvent,
+	--- The same without a promise that anything arrives. Nil in a container without one.
+	Quick: UnreliableRemoteEvent?,
+	--- Where the script finds attributes that the server sets, and by whose name the others on the device find it: its
+	--- container, or its channel once it has left PlayerGui.
+	Board: Instance,
+	--- Whether it was allowed to leave PlayerGui, when it said that it does, and whether it started after that.
+	MayLeave: boolean,
+	LeavingAt: number?,
+	IsAway: boolean?,
+	--- Whether a value that the server set ever reached it out there, and how often it was asked and didn't have it.
+	HasValue: boolean?,
+	Valueless: number,
 	Key: Hash.Pair,
 	AddedAt: number,
 	--- When it said that it runs. Nil until then.
@@ -120,6 +131,8 @@ local MAX_EXCUSES = 3
 --- Seconds after which every message has arrived.
 local ARRIVE_SECONDS = 10
 local MAX_SILENT_PUSHES = 2
+--- How often a script outside of PlayerGui may say that it doesn't have a value, until it has to stay there instead.
+local MAX_VALUELESS = 3
 local MAX_DISTANCE = 25
 --- How far somebody else is at most when their size is asked for, so that the device has them.
 local NEAR = 150
@@ -204,7 +217,7 @@ local function prepare(device: Device, copy: Copy, check: number, known: Known, 
 			device.LastValue, device.Value, device.ValueAt =
 				device.Value, random:NextInteger(1, Plan.UNKNOWN - 1), now
 		end
-		copy.Container:SetAttribute("Value", device.Value)
+		copy.Board:SetAttribute("Value", device.Value)
 		return 0
 	elseif check == 11 then
 		local root = if parts then parts.Root else nil
@@ -536,7 +549,17 @@ function Answers.Judge(
 			device.Results += 1
 			device.Unknown += if value == Plan.UNKNOWN then 1 else 0
 		end
-		if value == Plan.UNKNOWN or (late and not TIMELESS[question.Check]) then
+		if question.Check == 10 and copy.IsAway and not copy.HasValue and not late then
+			-- Attributes may not get to what the device itself has moved, which is no sign of anything.
+			-- The one before it got there as well, only later than the question.
+			copy.HasValue = value == device.Value or value == device.LastValue
+			copy.Valueless += if copy.HasValue then 0 else 1
+		end
+		if
+			value == Plan.UNKNOWN
+			or (late and not TIMELESS[question.Check])
+			or (question.Check == 10 and copy.IsAway and not copy.HasValue)
+		then
 			continue
 		elseif question.Check == 15 then
 			readConsole(device, copy, value)
@@ -545,6 +568,11 @@ function Answers.Judge(
 			note(device, `{copy.Slot} C{question.Check}`, wrong, report)
 		end
 	end
+end
+
+--- Whether what the server sets doesn't get to a script since it has left PlayerGui.
+function Answers.IsCutOff(copy: Copy): boolean
+	return copy.IsAway == true and not copy.HasValue and copy.Valueless >= MAX_VALUELESS
 end
 
 --- Compares what two scripts in different Luau states said about the same thing.

@@ -160,7 +160,7 @@ test("parts of a script that arrive late, in any order", function()
 		local bob = game:join("Bob")
 		local Delivery = game.place:module("Delivery")
 		local replace = Delivery.Replace
-		-- Takes everything but the script out of each container, and gives it back bit by bit.
+		-- Keeps everything but the script of each container from the device, and lets it arrive bit by bit.
 		Delivery.Replace = function(player, slot)
 			local channel = replace(player, slot)
 			local container = channel.Parent
@@ -170,13 +170,14 @@ test("parts of a script that arrive late, in any order", function()
 					table.insert(held, if isReversed then 1 else #held + 1, child)
 				end
 			end
-			game.world:env().task.defer(function()
-				for _, child in held do
-					child.Parent = nil
-				end
+			local side = game.clients[bob].side
+			for _, child in held do
+				Instances.record(child).hidden = { [side] = true }
+			end
+			game.world:env().task.spawn(function()
 				for _, child in held do
 					game.world:env().task.wait(0.7)
-					child.Parent = container
+					Instances.record(child).hidden = nil
 				end
 			end)
 			return channel
@@ -277,11 +278,9 @@ test("staff read that a script was removed, and that the rest of Keystone was", 
 		return round
 	end
 	game:run(30)
-	local container = game:find(bob, "Link")
 	local folder = Harness.tree(game.world)
-	game:cut(game.clients[bob], container)
+	game:remove(bob, "Link")
 	game.clients[bob]:run(function()
-		container:Destroy()
 		folder.Parent = nil
 	end)
 	local wasSaid = false
@@ -397,9 +396,12 @@ test("nonsense through the channels does nothing", function()
 	local bob = game:join("Bob")
 	game:run(20)
 	local container = game:find(bob, "Body")
+	local remotes = {
+		container:FindFirstChildOfClass("RemoteEvent"),
+		container:FindFirstChildOfClass("UnreliableRemoteEvent"),
+	}
 	game.clients[bob]:run(function()
-		for _, class in { "RemoteEvent", "UnreliableRemoteEvent" } do
-			local channel = container:FindFirstChildOfClass(class)
+		for _, channel in remotes do
 			for _, value in
 				{ 1, "x", true, {}, buffer.create(0), buffer.create(900), buffer.fromstring("\2\1") }
 			do
@@ -578,11 +580,10 @@ test(
 		askOnly(game, { { 3 }, { 15, 10 }, { 5 }, { 4 } })
 		game:run(60)
 		assert(#game.place.incidents == 0)
-		local container = game:find(bob, "Body")
 		game.clients[bob]:hook("GetAttribute", function(original, self, name)
-			return if self == container and name == "Value" then 5 else original(self, name)
+			return if name == "Value" then 5 else original(self, name)
 		end)
-		game:run(60)
+		game:run(180)
 		assert(game:count("C10", bob) > 0, "an old value was taken")
 		assert(ann.Parent)
 		game.world:assertNoErrors()

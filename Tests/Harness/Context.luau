@@ -9,6 +9,8 @@
 ]]
 local Context = {
 	side = nil,
+	-- The script whose thread or handler is running, as a record. Nil for code of the test.
+	script = nil,
 	-- How many events deep the current handler is, to catch signals that feed themselves.
 	depth = 0,
 	-- Whether a function bound with RunService:BindToSimulation is running.

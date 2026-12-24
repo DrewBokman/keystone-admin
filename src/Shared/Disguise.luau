@@ -69,6 +69,9 @@ end
 local number = readNumber()
 local names: { [string]: string } = {}
 local given: { [string]: boolean } = {}
+local random = Random.new()
+--- How many names Draw has made.
+local drawn = 0
 
 --- Whether names are disguised at all.
 function Disguise.IsOn(): boolean
@@ -96,6 +99,19 @@ function Disguise.Get(readable: string): string
 	names[readable] = name
 	given[name] = true
 	return name
+end
+
+--- A new name each time, for what has to be told apart from others of its kind. It isn't worked out from the text, so
+--- only who made it knows it.
+function Disguise.Draw(readable: string): string
+	drawn += 1
+	if not number then
+		return `{readable}{drawn}`
+	end
+	local function word(): string
+		return WORDS[random:NextInteger(1, #WORDS)]
+	end
+	return `{word()}{word()}{random:NextInteger(100000, 999999)}`
 end
 
 --- Whether this side has given something that name.

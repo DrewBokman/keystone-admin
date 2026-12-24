@@ -30,6 +30,11 @@ function Keystone.isOwnRemote(remote: Instance): boolean
 	if remote:IsDescendantOf(getFolder()) then
 		return true
 	end
+	-- Those of the anti-cheat's scripts leave their containers on this device. The server says what they are called.
+	if remote.Parent == ReplicatedStorage then
+		local names = dex:GetAttribute("Remotes")
+		return type(names) == "string" and table.find(string.split(names, ","), remote.Name) ~= nil
+	end
 	-- What the server sent to this player alone also says where the folder is.
 	local container = remote:FindFirstAncestorOfClass("ScreenGui")
 	return container ~= nil and container:GetAttribute("Home") == getFolder().Name

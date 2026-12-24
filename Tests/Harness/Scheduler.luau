@@ -31,6 +31,8 @@ function Scheduler.new(world)
 		-- thread -> the timer or poll that will resume it
 		waiting = setmetatable({}, { __mode = "k" }),
 		sides = setmetatable({}, { __mode = "k" }),
+		-- thread -> the script that started it
+		owners = setmetatable({}, { __mode = "k" }),
 		sequence = 0,
 	}, Scheduler)
 end
@@ -51,19 +53,28 @@ function Scheduler.createThread(callback)
 	return thread
 end
 
+--- Whether a script has ended on a side, which ends its threads and handlers as well.
+function Scheduler.hasEnded(script, side)
+	return script ~= nil and script.ended ~= nil and script.ended[side] == true
+end
+
 --- Resumes a thread as the given side and reports its error, if any.
 function Scheduler:resume(thread, side, depth, ...)
 	if side and side.dead then
 		return
 	end
+	local owner = self.owners[thread]
+	if Scheduler.hasEnded(owner, side) then
+		return
+	end
 	self.waiting[thread] = nil
 	self.sides[thread] = side
-	local previousSide, previousDepth = Context.side, Context.depth
-	Context.side, Context.depth = side, depth or 0
+	local previousSide, previousDepth, previousScript = Context.side, Context.depth, Context.script
+	Context.side, Context.depth, Context.script = side, depth or 0, owner
 	active += 1
 	local ok, problem = coroutine.resume(thread, ...)
 	active -= 1
-	Context.side, Context.depth = previousSide, previousDepth
+	Context.side, Context.depth, Context.script = previousSide, previousDepth, previousScript
 	if not ok then
 		local failure = failures[thread]
 		self.world:report(
@@ -84,6 +95,11 @@ local function toThread(callback)
 	return Context.throw(`invalid argument #1 (function or thread expected, got {type(callback)})`)
 end
 
+--- Notes that a thread belongs to the script that is running, unless it has one already.
+local function own(self, thread)
+	self.owners[thread] = self.owners[thread] or Context.script
+end
+
 --- Resumes now, returns when the thread first yields.
 function Scheduler:spawn(side, callback, ...)
 	local thread = toThread(callback)
@@ -91,6 +107,7 @@ function Scheduler:spawn(side, callback, ...)
 		Context.throw("cannot spawn non-suspended coroutine with arguments")
 	end
 	self:cancelWait(thread)
+	own(self, thread)
 	self:resume(thread, side, Context.depth, ...)
 	return thread
 end
@@ -121,12 +138,14 @@ function Scheduler:defer(side, callback, depth, what, ...)
 		return nil
 	end
 	local entry = { thread = toThread(callback), side = side, depth = depth, args = table.pack(...) }
+	own(self, entry.thread)
 	table.insert(self.deferred, entry)
 	self.waiting[entry.thread] = entry
 	return entry.thread
 end
 
---- Queues an event handler. It is skipped when live() no longer holds by the time it would run.
+--- Queues an event handler. It is skipped when live() no longer holds by the time it would run. Returns the entry, whose
+--- script is the one that the handler belongs to.
 function Scheduler:enqueue(side, handler, live, what, ...)
 	local depth = Context.depth + 1
 	if depth > MAX_DEPTH then
@@ -136,10 +155,11 @@ function Scheduler:enqueue(side, handler, live, what, ...)
 			Context.traceback(),
 			side
 		)
-		return
+		return nil
 	end
 	local entry = { handler = handler, live = live, side = side, depth = depth, args = table.pack(...) }
 	table.insert(self.deferred, entry)
+	return entry
 end
 
 local function earlier(a, b)
@@ -172,6 +192,7 @@ function Scheduler:delay(side, seconds, callback, ...)
 		end
 	end
 	table.insert(timers, low, entry)
+	own(self, entry.thread)
 	self.waiting[entry.thread] = entry
 	return entry.thread
 end
@@ -247,6 +268,7 @@ function Scheduler:flush()
 				continue
 			end
 			local thread = entry.thread or Scheduler.createThread(entry.handler)
+			self.owners[thread] = self.owners[thread] or entry.script
 			if coroutine.status(thread) == "suspended" then
 				self:resume(thread, entry.side, entry.depth, table.unpack(entry.args, 1, entry.args.n))
 			end

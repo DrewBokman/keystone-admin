@@ -55,6 +55,8 @@ local function describeSent(message: buffer): (string, any)
 		return "Only counted", nil
 	elseif kind == Plan.AGAIN then
 		return "Asked again", { Round = buffer.readu32(message, 1) }
+	elseif kind == Plan.STOP then
+		return "Stop", nil
 	end
 	return "Something unknown", nil
 end
@@ -69,8 +71,11 @@ local function describeReceived(message: unknown): (string, any)
 	local kind = if length > 0 then buffer.readu8(bytes, 0) else nil
 	if kind == Plan.PANIC then
 		return "Gave up", nil
+	elseif kind == Plan.LEAVING and length == 1 then
+		return "Leaves PlayerGui", nil
 	elseif kind == Plan.READY and length == 4 and buffer.readu8(bytes, 1) == Plan.VERSION then
-		return "Started", { Odd = buffer.readu8(bytes, 3) }
+		local odd = buffer.readu8(bytes, 3)
+		return "Started", { Odd = odd % Plan.IS_AWAY, HasLeftPlayerGui = odd >= Plan.IS_AWAY }
 	elseif kind == Plan.ANSWER then
 		local beat, entries = Verify.Read(bytes)
 		if beat and entries then

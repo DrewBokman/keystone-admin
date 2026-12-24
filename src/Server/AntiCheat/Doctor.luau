@@ -6,6 +6,7 @@ local StarterPack = game:GetService("StarterPack")
 local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
+local Beat = require(script.Parent.Beat)
 local Calibration = require(script.Parent.Calibration)
 local Checks = require(script.Parent.Checks)
 local Guard = require(script.Parent.Guard)
@@ -22,6 +23,9 @@ local CHUNK = 2000
 --- Names in one line, and characters in one.
 local MAX_NAMES = 8
 local MAX_LENGTH = 60
+
+--- The scripts on players' devices, by slot.
+local SCRIPTS: { [Types.Slot]: string } = { "Link", "Body", "Engine", "Face" }
 
 --- Studs along both sides from which something loose can be stood on by several people.
 local LARGE = 8
@@ -175,6 +179,27 @@ function Doctor.Report(): { Finding }
 					.. "shown that this almost never happens here by itself."
 			)
 		end
+	end
+
+	local staying: { string } = {}
+	local isAnyAway = false
+	for slot, count in Beat.CountAway() do
+		isAnyAway = isAnyAway or count.Away > 0
+		if count.Staying > 0 then
+			table.insert(staying, `{SCRIPTS[slot]} on {count.Staying} of {count.Away + count.Staying}`)
+		end
+	end
+	if #staying > 0 then
+		add(
+			"note",
+			`Some of Keystone's scripts have to stay in PlayerGui on players' devices: {listNames(staying)}. They work `
+				.. "there, and it is no sign of cheating, but a script that empties PlayerGui stops them."
+		)
+	elseif isAnyAway then
+		add(
+			"ok",
+			"Keystone's scripts on players' devices have left PlayerGui, so a LocalScript that empties it doesn't stop them."
+		)
 	end
 
 	local learning: { string } = {}

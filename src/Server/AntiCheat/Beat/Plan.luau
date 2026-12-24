@@ -36,6 +36,12 @@ Plan.COUNTED = 4
 Plan.AGAIN = 5
 Plan.READY = 6
 Plan.PANIC = 7
+--- A script says that it leaves PlayerGui now, see Hiding.
+Plan.LEAVING = 8
+--- Ends a script. One that left PlayerGui may not go with its container.
+Plan.STOP = 9
+--- Added to the kinds of checks in READY when the script has left PlayerGui.
+Plan.IS_AWAY = 128
 
 --- What a script sends when it can't tell.
 Plan.UNKNOWN = 0xFFFFFFFF

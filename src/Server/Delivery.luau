@@ -56,6 +56,8 @@ local RESEND_SECONDS = 300
 local MAX_REMOVED = 2
 --- Seconds that staff's part has to start on a device, before somebody is told. In Studio nothing is far away.
 local START_SECONDS = if RunService:IsStudio() then 60 else 180
+--- The names of remotes that are kept for each player: two for each script, and those of the copies before.
+local MAX_REMOTE_NAMES = 24
 
 --- Losses is how often what is in it got lost before, and IsPublic whether it is in ReplicatedStorage.
 type Container = {
@@ -83,6 +85,9 @@ local isDetourReported: { [Player]: boolean } = {}
 local needsDetour: { [Player]: boolean } = {}
 --- Players who were sent staff's part, with a value of its own for each time, until their device says that it runs.
 local starting: { [Player]: {} } = {}
+--- The names of the latest remotes of each player's scripts, and what they are written on. See Delivery.NameRemotes.
+local remoteNames: { [Player]: { string } } = {}
+local named: { [Player]: Instance } = {}
 --- Every container that a player was sent.
 local own: { [Instance]: boolean } = {}
 local lastId = 0
@@ -471,6 +476,16 @@ function Delivery.GetNames(player: Player): { string }
 	return names
 end
 
+--- Writes the names of the remotes of a player's scripts on something that only this player gets, as its attribute
+--- Remotes, separated by commas. Follows them until it is called again, with nil for nothing. On the device those remotes
+--- aren't in their containers any more, so Dex couldn't tell that they are Keystone's.
+function Delivery.NameRemotes(player: Player, target: Instance?)
+	named[player] = target :: any
+	if target then
+		target:SetAttribute("Remotes", table.concat(remoteNames[player] or {}, ","))
+	end
+end
+
 --- Copies modules and all that they require into a container that something else sends, such as Dex.
 function Delivery.Copy(roots: { string }, container: Instance)
 	build(getNeeded(roots), container)
@@ -480,7 +495,10 @@ end
 --- nil when there is no such script. The script finds it as the only RemoteEvent next to it, and the container has the
 --- attribute Size like any other. The script is the child of the folder Fragments with the name of the slot, and is
 --- copied with everything in it. There also is an UnreliableRemoteEvent next to the channel.
-function Delivery.Replace(player: Player, slot: Types.Slot): RemoteEvent?
+---
+--- On the device the script and both remotes leave PlayerGui as soon as they are there, unless stays is true. Here they
+--- are where they were. So the remotes have names of their own that tell nobody which script or container they belong to.
+function Delivery.Replace(player: Player, slot: Types.Slot, stays: boolean?): RemoteEvent?
 	local folder = Keystone:FindFirstChild(SCRIPTS)
 	local source = folder and folder:FindFirstChild(SLOTS[slot])
 	if not source or player.Parent ~= Players then
@@ -499,16 +517,26 @@ function Delivery.Replace(player: Player, slot: Types.Slot): RemoteEvent?
 	end
 	copy.Parent = gui
 	local channel = Instance.new("RemoteEvent")
-	channel.Name = Disguise.Get("Channel")
+	channel.Name = Disguise.Draw("KeystoneChannel")
 	channel.Parent = gui
 	local quick = Instance.new("UnreliableRemoteEvent")
-	quick.Name = Disguise.Get("Quick")
+	quick.Name = Disguise.Draw("KeystoneQuick")
 	quick.Parent = gui
 	-- Only where the folder is that everyone has. The names of the remotes would tell which of them are really used.
 	local home = Network.GetFolder()
 	gui:SetAttribute("Home", if home then home.Name else nil)
+	gui:SetAttribute("Stay", if stays then true else nil)
 	gui:SetAttribute("Size", #gui:GetDescendants())
 	mine[slot] = gui
+	local names = remoteNames[player] or {}
+	remoteNames[player] = names
+	table.insert(names, channel.Name)
+	table.insert(names, quick.Name)
+	while #names > MAX_REMOTE_NAMES do
+		table.remove(names, 1)
+	end
+	-- Before the remotes are there.
+	Delivery.NameRemotes(player, named[player])
 	place(player, gui)
 	return channel
 end
@@ -569,6 +597,7 @@ Players.PlayerRemoving:Connect(function(player)
 		given[player], containers[player], scripts[player] = nil, nil, nil
 		resends[player], isReported[player], isDetourReported[player] = nil, nil, nil
 		needsDetour[player], starting[player] = nil, nil
+		remoteNames[player], named[player] = nil, nil
 	end)
 end)
 

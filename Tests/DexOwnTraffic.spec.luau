@@ -532,6 +532,11 @@ test("a message that can't be read is never passed on", function()
 	end
 	assert(Outline.Describe(true, nil)[2].Type == "nil")
 	assert(Outline.Describe(true, buffer.fromstring(string.char(Plan.PANIC)))[1] == "Gave up")
+	assert(Outline.Describe(true, buffer.fromstring(string.char(Plan.LEAVING)))[1] == "Leaves PlayerGui")
+	assert(Outline.Describe(false, Plan.EncodeWords(Plan.STOP, {}))[1] == "Stop")
+	local ready =
+		Outline.Describe(true, buffer.fromstring(string.char(Plan.READY, Plan.VERSION, 0, 3 + Plan.IS_AWAY)))
+	assert(ready[1] == "Started" and ready[2].Odd == 3 and ready[2].HasLeftPlayerGui == true)
 end)
 
 -- ---------------------------------------------------------------- The window
@@ -629,13 +634,29 @@ test(
 		local spy, own = game.place:module("Dex").Spy, {}
 		local remotes = Harness.remotes(world)
 		own[remotes.Push], own[remotes.Request] = true, true
-		for _, script in { "Link", "Body", "Engine", "Face" } do
-			for _, child in game:find(owner, script):GetChildren() do
-				if child:IsA("BaseRemoteEvent") then
-					own[child] = true
+		local function collect()
+			for _, script in { "Link", "Body", "Engine", "Face" } do
+				for _, child in game:find(owner, script):GetChildren() do
+					if child:IsA("BaseRemoteEvent") then
+						own[child] = true
+					end
 				end
 			end
 		end
+		collect()
+		-- Also those of a copy that comes while Dex is open.
+		local old = game:find(owner, "Body")
+		old:Destroy()
+		game:run(70)
+		assert(game:find(owner, "Body") ~= old, "there is no new copy")
+		collect()
+		local outside = 0
+		client:run(function()
+			for remote in own do
+				outside += if remote.Parent == world:service("ReplicatedStorage") then 1 else 0
+			end
+		end)
+		assert(outside == 8, `{outside} have left their containers`)
 		for _, connected in { store._connected, spy._connections } do
 			local count = 0
 			for remote in connected do

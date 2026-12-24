@@ -15,6 +15,8 @@
 	  Face         sent again three times, then left out: a game that clears PlayerGui takes it first
 	  all of them  silence, see Liveness.IsSilent
 
+	The first copy that stops outside of PlayerGui counts for none of this, see Hiding and NoteStay.
+
 	This only works things out. Beat asks and sends, and tells the score.
 ]]
 
@@ -48,6 +50,11 @@ export type Part = {
 	FirstOdd: number?,
 	--- How often a copy said that it starts although it had already.
 	Restarts: number,
+	--- Whether the newest copy left PlayerGui, and whether the next ones have to stay there.
+	IsAway: boolean?,
+	Stays: boolean?,
+	--- Whether a copy that never said that it leaves was sent again for free.
+	IsRetried: boolean?,
 }
 
 export type State = {
@@ -58,6 +65,8 @@ export type State = {
 	--- When it was first noticed that nothing answers any more, and Seconds at that time.
 	SilentSince: number?,
 	SilentFrom: number,
+	--- Whether the time of silence started again, see Liveness.NoteStay.
+	IsExcused: boolean?,
 	--- How often all copies failed since it was noticed, and when that was last.
 	SilentFails: number,
 	FailedAt: number,
@@ -79,6 +88,8 @@ export type Outcome = {
 	Replace: { Slot },
 	--- Scripts that aren't sent any more from now on.
 	Remove: { Slot },
+	--- Scripts to send again that stay in PlayerGui from now on.
+	Stay: { Slot },
 	--- How many scripts are being blocked, and the points for it.
 	Blocked: number,
 	Points: number,
@@ -212,6 +223,33 @@ function Liveness.NoteUnstarted(state: State, slot: Slot, now: number)
 	needsNew(state, slot, false, now)
 end
 
+--- Notes that a copy which left PlayerGui doesn't work, so that the next ones stay. It happens once for each script and
+--- counts for nothing: neither as a copy that failed nor towards silence, for which the time starts again. That happens
+--- once for all scripts together, or stopping one after another would put it off for as long as there are some left.
+function Liveness.NoteStay(state: State, slot: Slot, now: number)
+	local part = Liveness.GetPart(state, slot)
+	part.Stays, part.IsAway = true, nil
+	part.Misses, part.OwedFrom, part.HealthySince = 0, nil, nil
+	part.SendAt = now
+	state.Cuts = 0
+	if state.SilentSince and not state.PanicAt and not state.IsExcused then
+		state.IsExcused = true
+		state.SilentSince, state.SilentFrom = now, state.Seconds
+	end
+end
+
+--- Notes that a copy which may leave PlayerGui didn't start, and whether it said that it leaves. When it didn't, it was
+--- most likely removed before it could, which says nothing about leaving. So the next one may leave as well, once.
+function Liveness.NoteUnmoved(state: State, slot: Slot, isLeaving: boolean, now: number)
+	local part = Liveness.GetPart(state, slot)
+	if isLeaving or part.IsRetried then
+		Liveness.NoteStay(state, slot, now)
+	else
+		part.IsRetried = true
+		part.SendAt = now
+	end
+end
+
 --- Notes a round that came to its end. sentAt is when each copy was sent, and activeFrom is State.Seconds when an answer
 --- became late. A copy that was sent before the last respawn and stopped then was most likely cleared by the game.
 function Liveness.NoteRound(
@@ -222,7 +260,7 @@ function Liveness.NoteRound(
 	activeFrom: number,
 	now: number
 ): Outcome
-	local outcome: Outcome = { Replace = {}, Remove = {}, Blocked = 0, Points = 0 }
+	local outcome: Outcome = { Replace = {}, Remove = {}, Stay = {}, Blocked = 0, Points = 0 }
 	local asked, answered, missed, forgiven, cuts = 0, 0, 0, 0, 0
 	local stopped: { Slot } = {}
 	for slot, finding in findings do
@@ -246,7 +284,13 @@ function Liveness.NoteRound(
 		part.OwedFrom = state.Seconds
 		missed += 1
 		part.Misses += 1
-		if
+		if part.IsAway then
+			-- Whatever empties PlayerGui doesn't reach it, so a respawn is no reason either.
+			if part.Misses >= MISSES then
+				forgiven += 1
+				table.insert(outcome.Stay, slot)
+			end
+		elseif
 			spawnedAt > (part.AnsweredAt or -math.huge)
 			and sentAt[slot] < spawnedAt
 			and part.Forgiven < MAX_FORGIVEN
@@ -269,6 +313,18 @@ function Liveness.NoteRound(
 	end
 	if missed > 0 and answered == 0 then
 		Liveness.NoteSilent(state, now)
+	end
+	if state.Cuts >= CUT_ROUNDS then
+		-- Those outside of PlayerGui may not be able to see each other.
+		for slot in findings do
+			if Liveness.GetPart(state, slot).IsAway and not table.find(outcome.Stay, slot) then
+				state.Cuts = 0
+				table.insert(outcome.Stay, slot)
+			end
+		end
+	end
+	for _, slot in outcome.Stay do
+		Liveness.NoteStay(state, slot, now)
 	end
 
 	local blocked = 0

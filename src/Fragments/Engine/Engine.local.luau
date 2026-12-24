@@ -20,7 +20,9 @@ type Check = {
 
 --- Has to be the same as in Server/AntiCheat/Beat/Plan.
 local VERSION = 1
-local CHALLENGE, ANSWER, SECRET, COUNTED, AGAIN, READY, PANIC = 1, 2, 3, 4, 5, 6, 7
+local CHALLENGE, ANSWER, SECRET, COUNTED, AGAIN, READY, PANIC, LEAVING, STOP = 1, 2, 3, 4, 5, 6, 7, 8, 9
+--- Added to what READY says when the script has left PlayerGui.
+local IS_AWAY = 128
 --- Instead of the slot of the script before, when nothing of it was seen. And instead of a result.
 local HOLE, UNKNOWN = 255, 0xFFFFFFFF
 --- Bits of an entry's flags. Above FIRST_METHOD is one for each kind of check that failed twice in a row here.
@@ -32,6 +34,9 @@ local METHODS = { Shape = 1, Trap = 2, Route = 3, Error = 4 }
 local STEP_SECONDS, ALL_SECONDS = 0.7, 3
 local MIN_FRAMES = 5
 local TRIES = 3
+--- Seconds without any message after which a script that left PlayerGui ends, and how often it looks. A device that
+--- sleeps doesn't count them. The server asks at least twice a minute.
+local QUIET_SECONDS, LOOK_SECONDS = 300, 5
 
 local info: (callback: any, options: string) -> ...any = debug.info :: any
 
@@ -48,7 +53,20 @@ while #container:GetDescendants() < (container:GetAttribute("Size") :: number? o
 end
 local channel = container:FindFirstChildOfClass("RemoteEvent") :: RemoteEvent
 local quick = container:FindFirstChildOfClass("UnreliableRemoteEvent") :: UnreliableRemoteEvent
+local playerGui = container.Parent
+local storage = game:GetService("ReplicatedStorage")
+--- What is in the container: this script, or the Actor that it is in. Nothing else holds on to an Actor that left the
+--- DataModel.
+local top: Instance = script
+while top.Parent and top.Parent ~= container do
+	top = top.Parent
+end
 
+--- Whether this script leaves PlayerGui. The server says when it has to stay, because that didn't work here.
+local isAway = container:GetAttribute("Stay") ~= true
+--- Where the others on this device find what this script posts, and where the server sets attributes for it: the
+--- container, or the channel once the container is gone.
+local board: Instance = if isAway then channel else container
 --- What was sent and received through the channel.
 local sent, received = 0, 0
 --- Drawn by the server for this copy, and thrown away in a panic.
@@ -102,6 +120,18 @@ local function send(message: buffer)
 	channel:FireServer(message)
 end
 
+if isAway then
+	-- The server gives it a while from now on, and sends one that stays when it hears no more. This isn't counted, since
+	-- it could get lost when the channel moves right after it.
+	local message = buffer.create(1)
+	buffer.writeu8(message, 0, LEAVING)
+	channel:FireServer(message)
+	-- Remotes do nothing outside of the DataModel, so they stay in it. A script goes on without it.
+	channel.Parent, quick.Parent = storage, storage
+	container.Parent = nil
+	top.Parent = nil
+end
+
 --- Sends entries to the server.
 local function deliver(beat: number, entries: { { number } })
 	local size = 6
@@ -122,10 +152,9 @@ local function deliver(beat: number, entries: { { number } })
 	send(message)
 end
 
---- The container with that name, next to this one.
+--- The board of another script. The server says what each one is called.
 local function findSibling(name: string): Instance?
-	local parent = container.Parent
-	return if parent then parent:FindFirstChild(name) else nil
+	return storage:FindFirstChild(name) or (playerGui and playerGui:FindFirstChild(name))
 end
 
 --- What another script posted for a beat, or for any when there is none given. Nil while it hasn't.
@@ -155,16 +184,19 @@ local function hasStopped(names: { string }): boolean
 	return false
 end
 
---- Whether the script of another container is there and may run.
+--- Whether another script is there and may run. Nobody sees one that left PlayerGui, but it needs its channel.
 local function isThere(name: string): boolean
 	local sibling = findSibling(name)
+	if sibling and sibling:IsA("RemoteEvent") then
+		return true
+	end
 	local other = sibling and sibling:FindFirstChildWhichIsA("LocalScript", true)
 	return other ~= nil and other.Enabled
 end
 
 --- Whether what everybody has of Keystone is there. The container knows what it is called.
 local function hasKeystone(): boolean
-	local home = game:GetService("ReplicatedStorage"):FindFirstChild(tostring(container:GetAttribute("Home")))
+	local home = storage:FindFirstChild(tostring(container:GetAttribute("Home")))
 	return home ~= nil
 		and home:FindFirstChildOfClass("RemoteFunction") ~= nil
 		and home:FindFirstChildOfClass("RemoteEvent") ~= nil
@@ -208,6 +240,23 @@ local function panic(flags: number)
 	buffer.writeu8(message, 1, flags)
 	send(message)
 	quick:FireServer(message)
+end
+
+--- Ends this script, because there is another one for it or nothing to talk through any more.
+local function quit()
+	isStopped = true
+	secret, entry = nil, nil
+	for _, connection in connections do
+		connection:Disconnect()
+	end
+	if isAway then
+		-- Nothing else takes them away from there.
+		channel:Destroy()
+		quick:Destroy()
+		-- With everything that the rest of this script still listens to. The Actor may not have it any more.
+		script:Destroy()
+		top:Destroy()
+	end
 end
 
 --- Answers one question of the server: the results of some checks, tied to what the script before this one answered.
@@ -303,7 +352,7 @@ local function answer(message: buffer, names: { string }, subject: string?)
 	for _, word in words do
 		text ..= string.format("%08x", word)
 	end
-	container:SetAttribute("Entry", text)
+	board:SetAttribute("Entry", text)
 	entry = words
 	if isPanic then
 		panic(flags)
@@ -403,9 +452,11 @@ local function start(slot: number, onReady: ((extra: { string }) -> ())?)
 		end
 	end
 
+	local isQuiet = false
 	table.insert(
 		connections,
 		channel.OnClientEvent:Connect(function(message: buffer, extra: any, subject: string?)
+			isQuiet = false
 			received += 1
 			local kind = buffer.readu8(message, 0)
 			if kind == SECRET and not secret and not isStopped then
@@ -418,18 +469,43 @@ local function start(slot: number, onReady: ((extra: { string }) -> ())?)
 				if entry and latest == asked then
 					deliver(asked, { entry })
 				end
+			elseif kind == STOP then
+				quit()
 			elseif kind ~= COUNTED then
 				onMessage(message, extra, subject)
 			end
 		end)
 	)
 	table.insert(connections, quick.OnClientEvent:Connect(onMessage))
+	if isAway then
+		-- One that stays goes with its container.
+		table.insert(connections, channel.Destroying:Connect(quit))
+		table.insert(
+			connections,
+			channel.AncestryChanged:Connect(function()
+				if not channel:IsDescendantOf(game) then
+					quit()
+				end
+			end)
+		)
+	end
 	local message = buffer.create(4)
 	buffer.writeu8(message, 0, READY)
 	buffer.writeu8(message, 1, VERSION)
 	buffer.writeu8(message, 2, slot)
-	buffer.writeu8(message, 3, odd)
+	buffer.writeu8(message, 3, odd + (if isAway then IS_AWAY else 0))
 	send(message)
+
+	-- In case it isn't told that there is another one, and its channel stays although the server has destroyed it.
+	local quiet = 0
+	while isAway and not isStopped do
+		isQuiet = true
+		local passed = math.min(task.wait(LOOK_SECONDS), 2 * LOOK_SECONDS)
+		quiet = if isQuiet then quiet + passed else 0
+		if quiet >= QUIET_SECONDS then
+			quit()
+		end
+	end
 end
 -- </beat>
 

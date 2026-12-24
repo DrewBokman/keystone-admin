@@ -36,7 +36,8 @@ local function expectNothing(game)
 	assert(#game.world.kicks == 0, "somebody was removed")
 end
 
---- What a LocalScript of the game does that empties PlayerGui: the server doesn't hear of it.
+--- What a LocalScript of the game does that empties PlayerGui: the server doesn't hear of it. It only matters for scripts
+--- that stay there, see AntiCheatHiding.spec.luau for the others.
 local function clearOnDevice(game, player)
 	local client = game.clients[player]
 	for _, container in game:containers(player) do
@@ -48,7 +49,7 @@ local function clearOnDevice(game, player)
 end
 
 test("a script that stopped comes back in a new container, and the device is fine again", function()
-	local game = start()
+	local game = start({ stay = true })
 	local bob, ann = game:join("Bob"), game:join("Ann")
 	game:run(70)
 	local before = game:containers(bob)
@@ -68,7 +69,7 @@ test("a script that stopped comes back in a new container, and the device is fin
 end)
 
 test("the same when it happens as somebody respawns", function()
-	local game = start()
+	local game = start({ stay = true })
 	game:joinOthers(3)
 	local bob = game:join("Bob")
 	game:run(70)
@@ -86,7 +87,7 @@ end)
 
 for _, period in { 10, 20, 60, 90, 180 } do
 	test(`a game that empties PlayerGui on every device each {period} seconds removes nobody`, function()
-		local game = start()
+		local game = start({ stay = true })
 		game:joinOthers(4)
 		for second = 1, 600, 10 do
 			game:run(10)

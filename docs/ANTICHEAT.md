@@ -107,8 +107,26 @@ Every 12 to 28 seconds the server asks all of them. They answer one after the ot
 each time, and each builds on the answer of the one before. So blocking one that worked shows, and answers can't be
 changed, made up or used twice without the keys. All four have to be blocked or fooled at once, for as long as somebody plays.
 
-**When one stops**, it is sent again. That happens by itself, for example when your game clears PlayerGui, and counts
-against nobody. When a script has worked on a device, and then two new copies in a row start and stop without a single
+**They leave PlayerGui.** Each script arrives in a container there. As soon as all of it is on the device, the script takes
+itself out of the game's tree, and its two remotes go to ReplicatedStorage under names that say nothing, because Roblox's
+remotes do nothing outside of the tree. That happens on the player's device only: on the server the container stays where
+it is. So a LocalScript that empties PlayerGui doesn't stop them any more, and a look through PlayerGui doesn't show them.
+When a script of the **server** empties PlayerGui, the remotes are destroyed for everyone, and new copies are sent at once.
+
+This only hides them from a simple look. Tools that list what is outside of the tree still find them, and so do those that
+look at every remote. What counts is that the server notices when one is stopped.
+
+**If Roblox doesn't let one go on like that**, its next copy stays in PlayerGui, on that device and for that visit. It takes
+a minute or two, happens once for each script, and counts for nothing: no points, no message, and it isn't silence. The time
+until silence counts starts over once at most, so stopping one script after another doesn't put it off. A copy that is
+removed from PlayerGui before it could leave is replaced once, for free too, and the new one may leave. After all this
+the usual rules hold, so whoever stops a script on purpose gains no more than that. Once it has happened to three
+players, and to no fewer than those for whom it works, that script stays in PlayerGui for everyone who joins the server
+later. `;doctor` says where they are. To have them all stay, set `Hiding.IsOn = false` in
+`src/Server/AntiCheat/Beat/Hiding.luau`.
+
+**When one stops**, it is sent again. That happens by itself, for example when a script of your server clears PlayerGui, and
+counts against nobody. When a script has worked on a device, and then two new copies in a row start and stop without a single
 answer, that gives points. One that never worked there gives none: the device may not be able to run it. But when Link or
 Body never worked, and another script on the same device does, the player's page says so. Staff are told once if at least
 three others in the server have no such trouble. Engine alone isn't mentioned, since it needs more from a device.
@@ -157,8 +175,9 @@ That is on purpose.
 
 The scripts answer with numbers: which of the functions they look at seem replaced, the position of the character, a speed,
 a size, how many messages arrived, and which of the known error messages was in the console. **No text from the console, no
-list of what somebody runs, and nothing about the device or the person is sent or saved.** They change nothing on the device
-and look at nothing outside of the game. Their source is in `src/Fragments`, for everyone to read.
+list of what somebody runs, and nothing about the device or the person is sent or saved.** On the device they change
+nothing but where they are themselves, and look at nothing outside of the game. Their source is in `src/Fragments`, for
+everyone to read.
 
 What is saved for the place is one count of visits of 10 minutes and more, and how many of them were silent or answered only
 now and then, without names. It starts over with every version that you publish.
@@ -331,8 +350,9 @@ and the setup report.
 A player's page starts with the score, a sentence about what it means, and the latest finding. The buttons to watch them
 come first, those to remove them last. Everything found is below, with its numbers. **Clear score** sets the points to 0
 and lets go of them. What was found stays, marked as cleared, and says who did it. **Their device** says what each of the four
-scripts does: "Answers", "Last answered 4 minutes ago", "Stopped answering, so it was sent again", "Was removed or turned off
-on their device", or why it isn't there. Four things are said there that count against nobody:
+scripts does: "Answers", "Last answered 4 minutes ago", "Stopped answering, so it was sent again", "Didn't work
+outside of PlayerGui, so it was sent again to stay there", "Was removed or turned off on their device", or why it isn't
+there. Four things are said there that count against nobody:
 
 - **Nothing on their device has ever answered.** It may not be able to run the scripts, or it blocks them from the start.
 - **Some of the scripts never worked there, although others do.** Nobody knows why Roblox would do that to one device
@@ -429,7 +449,7 @@ of Roblox rather than cheating. Each of these is reported once in a visit.
 
 | Check | Finds | What honest players can do to set it off |
 | --- | --- | --- |
-| `Blocked` | One or more scripts that stop each time they are sent | A LocalScript of your game that removes what it doesn't know from PlayerGui |
+| `Blocked` | One or more scripts that stop each time they are sent | A LocalScript of your game that removes what it doesn't know from PlayerGui, on devices where they have to stay there |
 | `Forged` | An answer that was changed or made without the key | Nothing known |
 | `Twice` | Two answers to one question, or a script that started for the third time | A script of your game that keeps moving things around in PlayerGui |
 | `Panic` | Two different kinds of tampering at once | A new version of Roblox that changes both on the same day. What was odd from the start doesn't count |
@@ -489,10 +509,14 @@ the checks act without learning first.
 | 12 | Swim in terrain water, stand on the edge of a wall, climb over a ledge, and push off from one | Nothing in `;why` | `;allow <player>`, or `;acmode hover watch` |
 | 13 | Play for 20 minutes with a computer, a phone and, if you can, a console. Respawn, use `;fly` and `;speed` on them, and look at **Their device** and `;why` | All four scripts say "Answers", and `;why` shows nothing of the lower table | Nothing that devices say gives points |
 | 14 | Put the game on the phone in the background for 10 minutes, come back and walk around. Then the same with the screen locked, and both once for 30 seconds only | "Answers" again within a minute, and nothing in `;why`, above all no "Forged answer" | Silence is only told to staff |
-| 15 | Add a server script that calls `PlayerGui:ClearAllChildren()` for the second account on each respawn, and respawn ten times. Take it out again, and add a LocalScript that destroys everything in `PlayerGui` **once**, 2 minutes after joining | The scripts come back each time: **Their device** says "Answers" for all four again within 2 minutes. Nothing counts | `;acmode client off` in such a game |
+| 15 | Add a server script that calls `PlayerGui:ClearAllChildren()` for the second account on each respawn, and respawn ten times. Take it out again, and add a LocalScript that destroys everything in `PlayerGui` **once**, 2 minutes after joining | The scripts come back each time, or never stop: **Their device** says "Answers" for all four again within 2 minutes. Nothing counts | `;acmode client off` in such a game |
 | 16 | Join on a slow connection, such as a phone with poor reception, five times. Give the account a role for one of them | "Answers" within two minutes, and nothing counts. The command bar comes, however long it takes | `Silence` is only told to staff |
-| 17 | Add a LocalScript for the second account that destroys everything that comes into `PlayerGui` and has a RemoteEvent in it from 2 minutes after joining on, and walk around for 8 minutes. Then let a third player do the same at the same time | Staff are told once, after 5 to 8 minutes, and nobody else is named. With two of them, one message says that it is more likely the game | `Silence` is only told to staff |
+| 17 | Set `Hiding.IsOn = false` in `src/Server/AntiCheat/Beat/Hiding.luau` for this test. Add a LocalScript for the second account that destroys everything that comes into `PlayerGui` and has a RemoteEvent in it from 2 minutes after joining on, and walk around for 8 minutes. Then let a third player do the same at the same time | Staff are told once, after 5 to 8 minutes, and nobody else is named. With two of them, one message says that it is more likely the game | `Silence` is only told to staff |
 | 18 | In the private place, change `isNative` and `isBlind` in the script `Fragments.Link` so that they return `false` from 2 minutes after the start on, and join with the second account | `;why` shows "Tampering" once, and the game goes on for them without an error | Staff keep their commands after it |
+| 19 | Play for 20 minutes with a computer and a phone, and type `;doctor` after 3 minutes and at the end | Both times it says that Keystone's scripts on players' devices have left PlayerGui, and **Their device** says "Answers" for all four | A script that doesn't go on outside of the tree stays in PlayerGui, and `;doctor` names it |
+| 20 | The same as 19, but look only at Engine. It is in an Actor, which Roblox may stop when it leaves the tree | `;doctor` doesn't say that Engine has to stay | Engine stays in PlayerGui, the others don't |
+| 21 | Play in Studio, open the client's side, and look into ReplicatedStorage and your PlayerGui after 2 minutes. Then play in the real game for 20 minutes | Eight remotes with names that say nothing are in ReplicatedStorage, PlayerGui has no container with a LocalScript of Keystone, and `;why` shows no "Outdated value", "Messages held back" or "Messages dropped" | A script whose remotes or values don't work there is sent again, and stays in PlayerGui |
+| 22 | In Studio as in 21, type `;acmode client off`, wait 10 seconds, look, and turn it on again. Then run `game.Players:GetPlayers()[1].PlayerGui:ClearAllChildren()` on the server, and look again | The eight remotes are gone each time, and eight others come. All four scripts say "Answers" again within 2 minutes | An old copy ends by itself after 5 minutes without a message. It can't answer meanwhile, since the server only asks the newest |
 
 Test 1 decides what `Teleport` may do. Once it has passed, set it in `src/Server/AntiCheat/Checks.luau`, below
 `Checks.LiveTested`:
@@ -501,7 +525,7 @@ Test 1 decides what `Teleport` may do. Once it has passed, set it in `src/Server
 Checks.LiveTested.Teleport = true
 ```
 
-Test 11 does the same for `Fling`, with `Checks.LiveTested.Fling = true`. Tests 13 to 16 together do it for `Blocked`,
+Test 11 does the same for `Fling`, with `Checks.LiveTested.Fling = true`. Tests 13 to 16 and 19 to 22 together do it for `Blocked`,
 `Forged`, `Twice` and those from `C1` to `C14` and `Console`, test 17 after those for `Silence`, and test 18 for `Panic`.
 
 Repeat 1, 2, 3 and 5 after 11 January 2027. From then on games can't opt out of Roblox's new way of sending movement.

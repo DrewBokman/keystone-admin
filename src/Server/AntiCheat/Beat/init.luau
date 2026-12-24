@@ -11,6 +11,7 @@
 	  Verify    whether each script did its part
 	  Answers   whether what they said is right
 	  Liveness  what it means when some of them don't answer
+	  Hiding    whether they leave PlayerGui on the device
 	  Outline   what a message is, without its secrets, for who watches with Dex
 
 	A device can be made to say anything, so nothing from here counts for a kick by score. Only silence for minutes while
@@ -30,6 +31,7 @@ local Characters = require(Server.Characters)
 local Checks = require(script.Parent.Checks)
 local Delivery = require(Server.Delivery)
 local Hash = require(script.Hash)
+local Hiding = require(script.Hiding)
 local Liveness = require(script.Liveness)
 local Movement = require(script.Parent.Movement)
 local Network = require(Server.Network)
@@ -112,6 +114,8 @@ local TICK_SECONDS = 0.25
 local FACE_SECONDS = 60
 --- Seconds in which the player was active until a copy should have started.
 local START_SECONDS = 60
+--- The same since it said that it leaves PlayerGui, which takes it a moment. Then the next one stays there.
+local LEAVING_SECONDS = 15
 --- Seconds to wait for an answer, before each script is asked and until it is missing, without the time for the way.
 local ASK_SECONDS, END_SECONDS = 4, 8
 --- How long a late answer still helps.
@@ -257,14 +261,24 @@ local function isOn(): boolean
 	return isRunning and Settings.AntiCheat.Client and Calibration.IsClientOn()
 end
 
+--- Expects nothing of a copy any more and ends it on the device, where it may not go with its container.
+local function forget(watch: Watch, slot: Slot)
+	local copy = watch.Copies[slot]
+	watch.Copies[slot] = nil
+	if copy and copy.MayLeave then
+		send(copy, Plan.EncodeWords(Plan.STOP, {}))
+	end
+end
+
 --- Sends a new copy of a script. The last one is destroyed.
 local function give(watch: Watch, slot: Slot)
 	-- Before it is destroyed, which would otherwise look as if the game had done it.
-	watch.Copies[slot] = nil
+	forget(watch, slot)
 	watch.Waited[slot] = 0
 	local part = Liveness.GetPart(watch.State, slot)
-	part.SendAt, part.HealthySince = nil, nil
-	local channel = Delivery.Replace(watch.Player, slot)
+	part.SendAt, part.HealthySince, part.IsAway = nil, nil, nil
+	local stays = part.Stays or not Hiding.May(watch.Player.UserId, slot)
+	local channel = Delivery.Replace(watch.Player, slot, stays)
 	if channel then
 		Beat.Attach(watch.Player, slot, channel)
 	end
@@ -300,11 +314,13 @@ end
 
 --- Does what a round led to. A copy that is forgotten here is sent anew by deliver, once Part.SendAt has come.
 local function follow(watch: Watch, outcome: Liveness.Outcome)
-	for _, slot in outcome.Replace do
-		watch.Copies[slot] = nil
+	for _, list in { outcome.Replace, outcome.Stay } do
+		for _, slot in list do
+			forget(watch, slot)
+		end
 	end
 	for _, slot in outcome.Remove do
-		watch.Copies[slot] = nil
+		forget(watch, slot)
 		Delivery.Withdraw(watch.Player, slot)
 	end
 	local now = os.clock()
@@ -357,8 +373,15 @@ local function finish(watch: Watch, round: Round)
 			isPanic = isPanic or entry.Flags >= Verify.STOPPED
 			isIncomplete = isIncomplete or bit32.btest(entry.Flags, Verify.KEYSTONE_GONE)
 			results[slot] = entry.Results
+			if copy.IsAway then
+				Hiding.NoteFine(player.UserId, slot)
+			end
 			if #entry.Results == #questions then
 				Answers.Judge(watch.Device, copy, questions, entry.Results, report)
+				if Answers.IsCutOff(copy) then
+					Liveness.NoteStay(watch.State, slot, now)
+					forget(watch, slot)
+				end
 			else
 				-- A script answers every question, if only with that it can't tell.
 				reportForged(watch)
@@ -468,7 +491,14 @@ local function onReady(watch: Watch, copy: Copy, odd: number)
 		return
 	end
 	copy.ReadyAt = os.clock()
-	noteOdd(watch, copy.Slot, odd)
+	local part = Liveness.GetPart(watch.State, copy.Slot)
+	if copy.MayLeave and odd >= Plan.IS_AWAY then
+		copy.IsAway, part.IsAway = true, true
+		copy.Board = copy.Channel
+	elseif part.Stays then
+		Hiding.NoteFailed(watch.Player.UserId, copy.Slot)
+	end
+	noteOdd(watch, copy.Slot, odd % Plan.IS_AWAY)
 	send(
 		copy,
 		Plan.EncodeWords(Plan.SECRET, copy.Key),
@@ -487,8 +517,11 @@ function Beat.Attach(player: Player, slot: Slot, channel: RemoteEvent)
 	local copy: Copy = {
 		Player = player,
 		Slot = slot,
-		Container = container,
 		Channel = channel,
+		Quick = container:FindFirstChildOfClass("UnreliableRemoteEvent"),
+		Board = container,
+		MayLeave = container:GetAttribute("Stay") ~= true,
+		Valueless = 0,
 		Key = drawKey(),
 		AddedAt = os.clock(),
 		Received = 0,
@@ -524,6 +557,10 @@ function Beat.Attach(player: Player, slot: Slot, channel: RemoteEvent)
 			onPanic(watch)
 		elseif not isReliable then
 			return
+		elseif kind == Plan.LEAVING and copy.MayLeave then
+			copy.LeavingAt = copy.LeavingAt or now
+			-- The script doesn't count it either.
+			copy.Received -= 1
 		elseif kind == Plan.READY and length == 4 and buffer.readu8(bytes, 1) == Plan.VERSION then
 			onReady(watch, copy, buffer.readu8(bytes, 3))
 		elseif kind == Plan.ANSWER and copy.ReadyAt then
@@ -536,9 +573,8 @@ function Beat.Attach(player: Player, slot: Slot, channel: RemoteEvent)
 	channel.OnServerEvent:Connect(function(sender: Player, message: unknown)
 		onMessage(sender, message, true)
 	end)
-	local quick = container:FindFirstChildOfClass("UnreliableRemoteEvent")
-	if quick then
-		quick.OnServerEvent:Connect(function(sender: Player, message: unknown)
+	if copy.Quick then
+		copy.Quick.OnServerEvent:Connect(function(sender: Player, message: unknown)
 			onMessage(sender, message, false)
 		end)
 	end
@@ -599,7 +635,7 @@ local function ask(watch: Watch)
 	table.insert(watch.Rounds, round)
 	local names: { string } = {}
 	for index, slot in plan.Order do
-		names[index] = copies[slot].Container.Name
+		names[index] = copies[slot].Board.Name
 	end
 	for _, slot in slots do
 		local copy = copies[slot]
@@ -610,9 +646,8 @@ local function ask(watch: Watch)
 		local about = if slot == 1 then subject else nil
 		send(copy, message, names, about)
 		-- Again on a way of its own, which a full queue doesn't hold up.
-		local quick = copy.Container:FindFirstChildOfClass("UnreliableRemoteEvent")
-		if quick then
-			quick:FireClient(copy.Player, message, names, about)
+		if copy.Quick then
+			copy.Quick:FireClient(copy.Player, message, names, about)
 			local tap = Tap.Beat
 			if tap then
 				tap(copy.Player, slot, false, false, message)
@@ -705,9 +740,17 @@ local function deliver(watch: Watch, now: number, isActive: boolean, delta: numb
 		local copy = watch.Copies[slot]
 		if copy and not copy.ReadyAt then
 			watch.Waited[slot] += if isActive then delta else 0
-			if now - copy.AddedAt >= START_SECONDS and watch.Waited[slot] >= ACTIVE_SECONDS then
+			local isLate = if copy.LeavingAt
+				then now - copy.LeavingAt >= LEAVING_SECONDS
+				else now - copy.AddedAt >= START_SECONDS
+			if not isLate or watch.Waited[slot] < ACTIVE_SECONDS then
+				continue
+			elseif copy.MayLeave then
+				Liveness.NoteUnmoved(watch.State, slot, copy.LeavingAt ~= nil, now)
+				forget(watch, slot)
+			else
 				Liveness.NoteUnstarted(watch.State, slot, now)
-				watch.Copies[slot] = nil
+				forget(watch, slot)
 				if part.LeftOut then
 					Delivery.Withdraw(watch.Player, slot)
 				end
@@ -886,7 +929,9 @@ end
 
 local function stop(watch: Watch)
 	watches[watch.Player] = nil
-	for slot in watch.Copies do
+	-- Also those that nothing is expected of any more, since they stay until the next one comes.
+	for _, slot in SLOTS do
+		forget(watch, slot)
 		Delivery.Withdraw(watch.Player, slot)
 	end
 end
@@ -1013,6 +1058,8 @@ local function describe(watch: Watch, slot: Slot, now: number): string
 			else `{part.Stopped} times`}`
 	elseif part.Failed > 0 and part.HealthySince == nil then
 		return "Stopped answering, so it was sent again"
+	elseif part.Stays and part.HealthySince == nil then
+		return "Didn't work outside of PlayerGui, so it was sent again to stay there"
 	elseif at and now - at > ANSWERS_SECONDS then
 		local minutes = math.round((now - at) / 60)
 		return `Last answered {if minutes == 1 then "a minute" else `{minutes} minutes`} ago`
@@ -1089,6 +1136,24 @@ function Beat.GetState(player: Player): Types.BeatState
 		elseif now - state.AnsweredAt > ANSWERS_SECONDS then "quiet"
 		else "healthy"
 	return { Status = status, Slots = slots, Note = describeRest(watch, now) }
+end
+
+--- For each script, on how many devices it answers from outside of PlayerGui, and on how many it had to stay there because
+--- it didn't work out there.
+function Beat.CountAway(): { [Slot]: { Away: number, Staying: number } }
+	local counts: { [Slot]: { Away: number, Staying: number } } = {}
+	for _, slot in SLOTS do
+		local count = { Away = 0, Staying = 0 }
+		for _, watch in watches do
+			local part = Liveness.GetPart(watch.State, slot)
+			if part.HealthySince then
+				count.Away += if part.IsAway then 1 else 0
+				count.Staying += if part.IsAway or not Hiding.IsOn then 0 else 1
+			end
+		end
+		counts[slot] = count
+	end
+	return counts
 end
 
 --- False once the scripts of a player's session said that they are being tampered with, unless that wasn't tried in

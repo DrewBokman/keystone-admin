@@ -10,6 +10,8 @@
 	There is one tree for the whole world. What makes clients different:
 	  * a record made by a client belongs to that side, and nobody else sees it;
 	  * a client that writes to a shared instance only changes its own view (record.overlays);
+	  * a client that moves a shared instance only does so for itself (record.moved, and guests of the new parent),
+	    until the server moves or destroys it;
 	  * containers such as ServerStorage look empty to clients, and private ones (PlayerGui) are only
 	    visible to the server and their player.
 
@@ -20,6 +22,15 @@
 	  changed.Class.Name = function(record, value, old, world, audience) runs after a property changed
 	  created.Class = function(record, world)
 	  parented.Class = function(record, world, parent, old)
+
+	A script ends on a client when it is destroyed there. Nobody knows everything about what a client moves itself, so
+	these options of Harness.new turn around what is taken for likely:
+	  nilScriptsEnd = seconds        a script that left the DataModel ends that much later, instead of going on
+	  nilActorsEnd = seconds         the same for a script in an Actor
+	  movedRemotesFail = true        a remote that the client moved does nothing. "toServer" or "toClient" for one way
+	  moveDropsSent = true           what was sent through a remote right before the client moved it gets lost
+	  movedAttributesFail = true     attributes that the server sets on what the client moved don't get there
+	  destroySparesMoved = true      what the client moved stays there when the server destroys it
 ]]
 local Api = require("./Api")
 local Context = require("./Context")
@@ -28,6 +39,7 @@ local Signal = require("./Signal")
 
 local throw = Context.throw
 local typeof = Datatypes.typeof
+local descend
 
 local Instances = {
 	methods = {},
@@ -149,7 +161,7 @@ local function visibleHere(record, side)
 		return false
 	end
 	if side.kind == "client" then
-		if record.hidden and record.hidden[side] then
+		if record.hidden and record.hidden[side] or record.moved and record.moved[side] then
 			return false
 		elseif record.privateTo and record.privateTo ~= side.player then
 			return false
@@ -163,6 +175,30 @@ local function visibleHere(record, side)
 end
 Instances.visibleHere = visibleHere
 
+--- The parent that a record has for a side.
+local function parentOf(record, side)
+	if side and side.kind == "client" then
+		if record.hidden and record.hidden[side] then
+			return nil
+		elseif record.moved and record.moved[side] then
+			return record.moved[side]
+		end
+	end
+	return record.parent
+end
+
+--- The children that a side sees.
+local function childrenOf(record, side)
+	local guests = side and record.guests and record.guests[side]
+	local children = {}
+	for _, child in record.children do
+		if visibleHere(child, side) then
+			table.insert(children, child)
+		end
+	end
+	return if guests then table.move(guests, 1, #guests, #children + 1, children) else children
+end
+
 --- Whether a side can reach this instance in the tree.
 function Instances.visible(record, side): boolean
 	if side == nil or side.kind == "test" then
@@ -170,12 +206,12 @@ function Instances.visible(record, side): boolean
 	end
 	local current = record
 	while current do
-		if not visibleHere(current, side) then
+		if not (current.moved and current.moved[side]) and not visibleHere(current, side) then
 			return false
 		elseif current.class.name == "DataModel" then
 			return true
 		end
-		current = current.parent
+		current = parentOf(current, side)
 	end
 	return false
 end
@@ -589,6 +625,11 @@ local function findChild(record, name)
 			return child
 		end
 	end
+	for _, child in side and record.guests and record.guests[side] or {} do
+		if child.props.Name == name then
+			return child
+		end
+	end
 	return nil
 end
 
@@ -770,13 +811,14 @@ end
 
 ------------------------------------------------------------------------------------------------ tree
 
-function Instances.isDescendantOf(record, ancestor): boolean
-	local current = record.parent
+--- Whether a record is somewhere below another one, for a side if it is given.
+function Instances.isDescendantOf(record, ancestor, side): boolean
+	local current = parentOf(record, side)
 	while current do
 		if current == ancestor then
 			return true
 		end
-		current = current.parent
+		current = parentOf(current, side)
 	end
 	return false
 end
@@ -791,12 +833,10 @@ function Instances.actorOf(record)
 end
 
 --- Calls back for the record's descendants, depth first, parents before children.
-local function descend(record, callback, side)
-	for _, child in table.clone(record.children) do
-		if side == nil or visibleHere(child, side) then
-			callback(child)
-			descend(child, callback, side)
-		end
+function descend(record, callback, side)
+	for _, child in if side then childrenOf(record, side) else table.clone(record.children) do
+		callback(child)
+		descend(child, callback, side)
 	end
 end
 Instances.descend = descend
@@ -808,15 +848,104 @@ local function treeAudience(child)
 	end
 end
 
+--- Undoes that a client moved a record.
+local function forgetMove(record, side)
+	local parent = record.moved and record.moved[side]
+	if parent then
+		record.moved[side] = nil
+		table.remove(parent.guests[side], table.find(parent.guests[side], record))
+	end
+end
+
+--- Tells a client that a record has another parent for it.
+local function noteMove(record, side, old, parent)
+	local proxy = if parent then parent.proxy else nil
+	if old then
+		fire(old, "ChildRemoved", side, record.proxy)
+	end
+	if parent then
+		fire(parent, "ChildAdded", side, record.proxy)
+		local current = parent
+		while current do
+			fire(current, "DescendantAdded", side, record.proxy)
+			current = parentOf(current, side)
+		end
+	end
+	fire(record, "AncestryChanged", side, record.proxy, proxy)
+	descend(record, function(descendant)
+		fire(descendant, "AncestryChanged", side, record.proxy, proxy)
+	end, side)
+	record.world:treeChanged(record)
+end
+
+--- Ends a script on a client. Nothing that it started or listens with goes on.
+local function endScript(record, side)
+	if side.running and side.running[record] then
+		record.ended = record.ended or {}
+		record.ended[side] = true
+	end
+end
+
 local function hideFromClient(record, side)
+	local old = parentOf(record, side)
+	forgetMove(record, side)
 	record.hidden = record.hidden or {}
 	record.hidden[side] = true
-	local parent = record.parent
-	if parent then
-		fire(parent, "ChildRemoved", side, record.proxy)
-		fire(record, "AncestryChanged", side, record.proxy, nil)
+	if old then
+		noteMove(record, side, old, nil)
 	end
-	record.world:treeChanged(record)
+	-- What becomes of scripts that aren't in the DataModel any more.
+	local options = record.world.options
+	local function consider(script)
+		local seconds = if Instances.actorOf(script) then options.nilActorsEnd else options.nilScriptsEnd
+		if seconds and side.running and side.running[script] then
+			record.world.scheduler:delay(record.world.test, seconds, function()
+				endScript(script, side)
+			end)
+		end
+	end
+	consider(record)
+	descend(record, consider, side)
+end
+
+--- Moves an instance of the server for one client only.
+local function moveOnClient(record, parent, side)
+	local old = parentOf(record, side)
+	if old == parent then
+		return
+	end
+	forgetMove(record, side)
+	if record.hidden then
+		record.hidden[side] = nil
+	end
+	if parent ~= record.parent then
+		record.moved = record.moved or {}
+		record.moved[side] = parent
+		parent.guests = parent.guests or {}
+		parent.guests[side] = parent.guests[side] or {}
+		table.insert(parent.guests[side], record)
+	end
+	noteMove(record, side, old, parent)
+end
+
+--- Destroys an instance of the server for one client only.
+local function destroyOnClient(record, side)
+	local below = { record }
+	descend(record, function(descendant)
+		table.insert(below, descendant)
+	end, side)
+	for _, each in below do
+		fire(each, "Destroying", side)
+	end
+	hideFromClient(record, side)
+	for _, each in below do
+		for _, group in { each.signals, each.propertySignals or {}, each.attributeSignals or {} } do
+			for _, signal in group do
+				Signal.disconnectAll(signal, side)
+			end
+		end
+		endScript(each, side)
+	end
 end
 
 --- Moves a record. `checked` applies the rules for scripts (locks, cycles, client permissions).
@@ -855,10 +984,14 @@ function Instances.setParent(record, parent, checked)
 				hideFromClient(record, side)
 				return
 			elseif not isTool then
-				unsupported(
-					record.world,
-					`moving {fullName(record)} (created by the server) to another parent from a client`
-				)
+				if Api.isA(record.class, "GuiBase") or Api.isA(record.class, "PVInstance") then
+					unsupported(
+						record.world,
+						`moving {fullName(record)} (created by the server) to another parent from a client`
+					)
+				end
+				moveOnClient(record, parent, side)
+				return
 			end
 		end
 	end
@@ -886,6 +1019,9 @@ function Instances.setParent(record, parent, checked)
 	record.parent = parent
 	if parent then
 		record.hidden = nil
+		for moved in table.clone(record.moved or {}) do
+			forgetMove(record, moved)
+		end
 		table.insert(parent.children, record)
 		local audience = treeAudience(record)
 		fire(parent, "ChildAdded", audience, record.proxy)
@@ -914,24 +1050,38 @@ function Instances.setParent(record, parent, checked)
 	world:treeChanged(record, old)
 end
 
---- Destroys the record and everything below it.
-function Instances.destroy(record)
+--- Destroys the record and everything below it. spared has the clients for which it stays, see destroySparesMoved.
+function Instances.destroy(record, spared)
 	if record.destroyed then
 		return
+	end
+	if record.world.options.destroySparesMoved and (record.hidden or record.moved) then
+		spared = table.clone(spared or {})
+		for _, sides in { record.hidden or {}, record.moved or {} } do
+			for side in sides do
+				spared[side] = true
+			end
+		end
+	end
+	for _, side in record.world.clients do
+		if not (spared and spared[side]) then
+			forgetMove(record, side)
+			endScript(record, side)
+		end
 	end
 	fire(record, "Destroying", audienceOf(record))
 	Instances.setParent(record, nil)
 	record.parentLocked = true
 	record.destroyed = true
 	for _, child in table.clone(record.children) do
-		Instances.destroy(child)
+		Instances.destroy(child, spared)
 	end
 	for _, signal in record.signals do
-		Signal.disconnectAll(signal)
+		Signal.disconnectAll(signal, nil, spared)
 	end
 	for _, group in { record.propertySignals or {}, record.attributeSignals or {} } do
 		for _, signal in group do
-			Signal.disconnectAll(signal)
+			Signal.disconnectAll(signal, nil, spared)
 		end
 	end
 	record.world:destroyed(record)
@@ -995,8 +1145,8 @@ function Instances.build(world, className, props, parent, side)
 end
 
 function Instances.childOfClass(record, className)
-	for _, child in record.children do
-		if child.class.name == className and visibleHere(child, Context.side) then
+	for _, child in childrenOf(record, Context.side) do
+		if child.class.name == className then
 			return child
 		end
 	end
@@ -1021,10 +1171,8 @@ local function list(record, deep)
 			table.insert(result, child.proxy)
 		end, side)
 	else
-		for _, child in record.children do
-			if visibleHere(child, side) then
-				table.insert(result, child.proxy)
-			end
+		for _, child in childrenOf(record, side) do
+			table.insert(result, child.proxy)
 		end
 	end
 	return result
@@ -1032,20 +1180,17 @@ end
 
 local function search(record, recursive, predicate)
 	local side = Context.side
-	for _, child in record.children do
-		if visibleHere(child, side) then
-			if predicate(child) then
-				return child
-			end
+	local children = childrenOf(record, side)
+	for _, child in children do
+		if predicate(child) then
+			return child
 		end
 	end
 	if recursive then
-		for _, child in record.children do
-			if visibleHere(child, side) then
-				local found = search(child, true, predicate)
-				if found then
-					return found
-				end
+		for _, child in children do
+			local found = search(child, true, predicate)
+			if found then
+				return found
 			end
 		end
 	end
@@ -1053,12 +1198,12 @@ local function search(record, recursive, predicate)
 end
 
 local function ancestor(record, predicate)
-	local current = record.parent
+	local current = parentOf(record, Context.side)
 	while current do
 		if predicate(current) then
 			return current.proxy
 		end
-		current = current.parent
+		current = parentOf(current, Context.side)
 	end
 	return nil
 end
@@ -1159,8 +1304,18 @@ function Instances.setAttribute(record, name, value)
 		record.attributeOverlays[side][name] = if value == nil then NIL else value
 	else
 		side = audienceOf(record)
-		for _, overlay in record.attributeOverlays or {} do
-			overlay[name] = nil
+		for other, overlay in record.attributeOverlays or {} do
+			-- What didn't get there stays as it was, however often it is set again.
+			local isCutOff = record.world.options.movedAttributesFail and record.moved and record.moved[other]
+			overlay[name] = if isCutOff then overlay[name] else nil
+		end
+		for other in if record.world.options.movedAttributesFail then record.moved or {} else {} do
+			record.attributeOverlays = record.attributeOverlays or {}
+			local overlay = record.attributeOverlays[other] or {}
+			record.attributeOverlays[other] = overlay
+			if overlay[name] == nil then
+				overlay[name] = if old == nil then NIL else old
+			end
 		end
 		record.attributes = record.attributes or {}
 		record.attributes[name] = value
@@ -1264,12 +1419,12 @@ local instanceMethods = {
 	IsDescendantOf = function(record, _, other)
 		-- nil is the ancestor of everything outside the DataModel, as in the engine.
 		if other == nil then
-			return record.parent == nil
+			return parentOf(record, Context.side) == nil
 		end
-		return Instances.isDescendantOf(record, records[other])
+		return Instances.isDescendantOf(record, records[other], Context.side)
 	end,
 	IsAncestorOf = function(record, _, other)
-		return other ~= nil and Instances.isDescendantOf(records[other], record)
+		return other ~= nil and Instances.isDescendantOf(records[other], record, Context.side)
 	end,
 	GetFullName = function(record)
 		return fullName(record)
@@ -1286,7 +1441,7 @@ local instanceMethods = {
 		if record.class.service or record.class.name == "Terrain" then
 			throw(`The Parent property of {record.class.name} is locked`)
 		elseif side and side.kind == "client" and record.side ~= side then
-			hideFromClient(record, side)
+			destroyOnClient(record, side)
 			return
 		end
 		Instances.destroy(record)
@@ -1377,11 +1532,7 @@ Instances.define("methods", "Instance", instanceMethods)
 
 Instances.define("getters", "Instance", {
 	Parent = function(record)
-		local side = Context.side
-		if record.hidden and side and record.hidden[side] then
-			return nil
-		end
-		return proxyOf(record.parent)
+		return proxyOf(parentOf(record, Context.side))
 	end,
 	archivable = function(record)
 		return read(record, "Archivable")

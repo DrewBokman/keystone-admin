@@ -12,6 +12,13 @@ local throw = Context.throw
 local QUEUE_LIMIT = 256
 local UNRELIABLE_LIMIT = 1000
 
+--- Whether a remote can bring something from or to a client now. Roblox's do nothing outside of the DataModel.
+local function works(record, side, way)
+	local fails = record.world.options.movedRemotesFail
+	local isMoved = record.moved ~= nil and record.moved[side] ~= nil
+	return Instances.visible(record, side) and not (isMoved and (fails == true or fails == way))
+end
+
 local function log(world, direction, player, record, arguments)
 	table.insert(world.traffic, {
 		direction = direction,
@@ -58,7 +65,8 @@ local function deliver(record, side, eventName, arguments, reliable)
 	end
 end
 
-local function send(record, side, eventName, arguments, reliable)
+--- Brings an event to a side. client is the one at either end.
+local function send(record, side, client, eventName, arguments, reliable)
 	if not reliable and Serializer.size(arguments) > UNRELIABLE_LIMIT then
 		record.world:report(
 			"error",
@@ -68,9 +76,18 @@ local function send(record, side, eventName, arguments, reliable)
 		)
 		return
 	end
+	local wasMoved = record.moved ~= nil and record.moved[client] ~= nil
 	-- For a device that is asleep it waits, see Client:sleep.
 	table.insert(side.held or record.world.network, function()
-		deliver(record, side, eventName, arguments, reliable)
+		local way = if side == client then "toClient" else "toServer"
+		-- What a client moves right after it sent something doesn't matter, unless nothing at all works then.
+		local isAway = way == "toServer" and record.world.options.movedRemotesFail ~= true
+		if record.world.options.moveDropsSent and not wasMoved and record.moved and record.moved[client] then
+			return
+		end
+		if isAway or works(record, client, way) then
+			deliver(record, side, eventName, arguments, reliable)
+		end
 	end)
 end
 
@@ -107,10 +124,10 @@ end
 local function defineEvents(className, reliable)
 	local function toClient(record, side, player, ...)
 		-- Someone who already left is ignored, as in the engine.
-		if side then
+		if side and Instances.visible(record, record.world.server) then
 			local arguments = Serializer.remote(side, ...)
 			log(record.world, "client", player, record, arguments)
-			send(record, side, "OnClientEvent", arguments, reliable)
+			send(record, side, side, "OnClientEvent", arguments, reliable)
 		end
 	end
 	Instances.define("methods", className, {
@@ -147,10 +164,13 @@ defineEvents("UnreliableRemoteEvent", false)
 
 --- Queues a FireServer from a client side, whoever really called it.
 function World:fireServer(side, record, reliable, ...)
+	if not works(record, side, "toServer") then
+		return
+	end
 	local sent = Serializer.remote(self.server, ...)
 	log(self, "server", side.player, record, sent)
 	local arguments = table.pack(side.player.proxy, table.unpack(sent, 1, sent.n))
-	send(record, self.server, "OnServerEvent", arguments, reliable)
+	send(record, self.server, side, "OnServerEvent", arguments, reliable)
 end
 
 --- Runs a callback member (OnServerInvoke, OnInvoke, ...) and returns its results to the caller.

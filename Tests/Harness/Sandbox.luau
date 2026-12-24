@@ -492,9 +492,12 @@ end
 
 --- Starts a Script or LocalScript in its own thread.
 function Sandbox.run(side, record)
+	local previous = Context.script
+	Context.script = record
 	record.world.scheduler:spawn(side, function()
 		load(side, record, Instances.actorOf(record) or "main")()
 	end)
+	Context.script = previous
 end
 
 return Sandbox

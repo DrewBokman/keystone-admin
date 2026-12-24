@@ -29,7 +29,8 @@ local PLACES = 5
 
 Clients.Slots = { Link = 1, Body = 2, Engine = 3, Face = 4 }
 
---- Takes what Harness.new takes. live has everything on that waits for a test in Roblox, so that it can act.
+--- Takes what Harness.new takes. live has everything on that waits for a test in Roblox, so that it can act. With stay
+--- the scripts don't leave PlayerGui.
 function Clients.new(options)
 	options = table.clone(options or {})
 	options.hidden = if options.hidden == nil then true else options.hidden
@@ -50,6 +51,7 @@ function Clients.new(options)
 	for id in Checks.LiveTested do
 		Checks.LiveTested[id] = options.live == true
 	end
+	place:module("AntiCheat.Beat.Hiding").IsOn = not options.stay
 	local Notices = place:module("AntiCheat.Notices")
 	local tellNow = Notices.TellNow
 	Notices.TellNow = function(player, text)
@@ -76,7 +78,8 @@ function Clients:join(name, options)
 	return player
 end
 
---- The container of a script on somebody's device, or nil.
+--- The container of a script that somebody was sent, or nil. On their device the script and the remotes aren't in it any
+--- more, unless they had to stay.
 function Clients:find(player, script)
 	local Disguise = self.world:require(self.world.root.proxy.Shared.Disguise)
 	local gui = player:FindFirstChildOfClass("PlayerGui")
@@ -108,6 +111,14 @@ function Clients:enforce()
 			end
 		end
 	end
+end
+
+--- Has a tool on the device destroy the channel of a script, wherever it is.
+function Clients:remove(player, name)
+	local channel = self:find(player, name):FindFirstChildOfClass("RemoteEvent")
+	self.clients[player]:run(function()
+		channel:Destroy()
+	end)
 end
 
 --- Disconnects everything that a script listens to on a device.

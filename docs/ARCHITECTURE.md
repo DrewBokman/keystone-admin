@@ -18,7 +18,7 @@ any request that isn't for them the answer "Not available."
 | Messages, lists, polls, the countdown, themes, and what runs effects | everyone | a folder in ReplicatedStorage, with the remotes |
 | The command bar, the panel and all behind them, which is what `Client/Staff.luau` leads to | a role above level 0 | a container in their own PlayerGui, when they join or get the role |
 | An effect and what it needs | whoever has it | the same, when it starts for the first time |
-| The four scripts of the anti-cheat | everyone | a container each, with a channel of its own. See `Server/AntiCheat/Beat` |
+| The four scripts of the anti-cheat | everyone | a container each in their own PlayerGui, with a channel of its own. On the device they leave it at once. See `Server/AntiCheat/Beat` |
 
 - `Server/Parts.luau` lists what every module requires. **Run `lune run scripts/parts.luau` after adding a module or a
   require.** The server warns about modules that aren't in it, and `check.sh` fails when it is out of date.
@@ -173,6 +173,15 @@ Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
   comments at the top of its modules describe the messages. The scripts can't require anything, so what they share is in
   `scripts/blocks` and copied into them: **change it there and run `lune run scripts/fragments.luau`.** The checks they do
   and what the server makes of the answers are in `Beat/Answers.luau`, with the same numbers on both sides.
+- On the device a script takes itself out of the DataModel and its two remotes into ReplicatedStorage, unless its container
+  has the attribute `Stay`. On the server nothing moves, so it finds, protects and destroys the container as before. What
+  the server sets for a script, and what the scripts post for each other, are attributes of `Copy.Board`: the channel then,
+  and the container otherwise. The server tells them each other's names with every question, and they need nothing else in
+  common, so it works between an Actor and the others.
+- `Beat/Hiding.luau` decides whether a copy may leave. Nobody has seen in Roblox yet that a script goes on out there, that an
+  Actor does, that remotes and attributes work after a device has moved them, or that destroying the container on the
+  server reaches them. **None of it may be taken for granted:** each has an option in `Tests/Harness/Instances.luau`, and
+  `Tests/AntiCheatHiding.spec.luau` tries every combination.
 - `Beat/Liveness.luau` decides what a missing answer means. A question stays open until the player has been active for 2
   seconds, a late answer still shows that the script lives, and a script that never answered in this visit is never
   "blocked" or "silent". Whether silence may cost somebody their place is decided in one function, `mayRemove` in

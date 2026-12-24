@@ -17,6 +17,7 @@ local point = NumberSequenceKeypoint.new
 Look.SPOT = "rbxasset://textures/particles/explosion01_implosion_main.dds"
 Look.SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 Look.SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+Look.BLOT = "rbxasset://textures/particles/explosion01_core_main.dds"
 
 --- One kind of beam: its colour from near and from afar, how bright it is at the most, and its texture. Of Spot a
 --- ribbon only shows the middle, which makes its edges soft, unless it is a patch.
@@ -127,6 +128,28 @@ local steam: { [string]: any } = {
 }
 
 Look.SPARKS, Look.STEAM = sparks, steam
+
+--- A cloud that gathers where a bolt begins that somebody called, since there may be none in the sky, and the space
+--- that it fills.
+Look.CLOUD_SIZE = Vector3.new(72, 8, 72)
+Look.CLOUD = {
+	Texture = Look.SMOKE,
+	Color = ColorSequence.new(rgb(58, 60, 74)),
+	Transparency = NumberSequence.new({ point(0, 1), point(0.22, 0.4), point(0.6, 0.5), point(1, 1) }),
+	Size = NumberSequence.new({ point(0, 14), point(0.3, 26), point(1, 34) }),
+	Lifetime = NumberRange.new(2, 2.8),
+	Speed = NumberRange.new(1, 5),
+	SpreadAngle = Vector2.new(80, 80),
+	Rotation = NumberRange.new(0, 360),
+	RotSpeed = NumberRange.new(-12, 12),
+	LightInfluence = 0.6,
+} :: { [string]: any }
+
+--- The ground where such a bolt struck, and how much of that can be seen at first.
+Look.SCORCH, Look.SCORCH_CLEAR = rgb(18, 15, 14), 0.15
+
+--- The orb of a staff that has just called one.
+Look.SPENT = rgb(46, 50, 84)
 
 --- A colour as it looks from so many studs away.
 function Look.at(ribbon: Ribbon, away: number): ColorSequence

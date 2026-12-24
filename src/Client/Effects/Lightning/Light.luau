@@ -16,6 +16,7 @@
 local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
+local Impact = require(script.Parent.Impact)
 local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Picture = require(Client.Effects.Weather.Picture)
@@ -40,6 +41,8 @@ export type Options = {
 export type Light = {
 	--- With the light of the clouds, and of the channel, at the moment.
 	Update: (area: number, channel: number) -> (),
+	--- Where sparks and steam come from, if there are any.
+	Struck: Part?,
 }
 
 --- Brightness that is added to the picture, right below a bolt. At so many studs half of it is left. Under a roof
@@ -55,8 +58,6 @@ local HIT_LAMP, HIT_RANGE, HIT_SEEN = 9, 60, 520
 local ROOM, ROOF_RANGE, BARE_RANGE = 25, 25, 12
 --- Rain that is lit around the foot of a bolt from HIT_SEEN on: studs across and high, and how bright.
 local VEIL, VEIL_HIGH, VEIL_LIGHT = 120, 40, 0.35
---- Seconds that steam and sparks can be there after they were made.
-local LASTING = 5
 --- Studs of the glint on the ground, and how steep that may be at most.
 local GLINT, LEVEL = 26, 0.85
 
@@ -107,36 +108,12 @@ return function(scope: Scope.Scope, remains: Scope.Scope, base: BasePart, option
 	end
 
 	local hitLamp: PointLight? = nil
-	local emitters: { [ParticleEmitter]: number } = {}
+	local impact: Impact.Impact? = nil
 	if hit and hit.Normal and options.Away < HIT_SEEN then
 		local normal = hit.Normal
 		local range = if not hasRoom(hit) then HIT_RANGE elseif tier.HitShadows then ROOF_RANGE else BARE_RANGE
 		hitLamp = newLamp(hit.Position + normal * 5, range, tier.HitShadows)
-		-- On something of its own, since the rest goes on to the next flash while steam is still in the air.
-		local lasting = remains:Child()
-		lasting:Delay(LASTING, function()
-			lasting:Destroy()
-		end)
-		local place: Part = New(lasting, "Part", {
-			Name = "Struck",
-			Anchored = true,
-			CanCollide = false,
-			CanTouch = false,
-			CanQuery = false,
-			CastShadow = false,
-			Transparency = 1,
-			Size = Vector3.one,
-			Position = hit.Position,
-			Parent = base,
-		})
-		local up = if math.abs(normal.X) > 0.9 then Vector3.zAxis else Vector3.xAxis
-		local at: Attachment = New(lasting, "Attachment", {
-			-- Emitters send particles along its Y axis.
-			CFrame = CFrame.fromMatrix(normal * 0.3, up:Cross(normal).Unit, normal),
-			Parent = place,
-		})
-		emitters[New(lasting, "ParticleEmitter", { Rate = 0, Parent = at }, nil, Look.SPARKS)] = tier.Sparks
-		emitters[New(lasting, "ParticleEmitter", { Rate = 0, Parent = at }, nil, Look.STEAM)] = tier.Steam
+		impact = Impact(remains, base, hit.Position, normal, tier)
 		if normal.Y > LEVEL and options.Pool:Left(tier.Beams) > 0 then
 			local side = normal:Cross(Vector3.xAxis).Unit
 			local middle = hit.Position + normal * 0.15
@@ -172,6 +149,7 @@ return function(scope: Scope.Scope, remains: Scope.Scope, base: BasePart, option
 
 	local hasStruck = false
 	return {
+		Struck = if impact then impact.Place else nil,
 		Update = function(area, channel)
 			if layer then
 				layer.Brightness = lift * area
@@ -187,8 +165,8 @@ return function(scope: Scope.Scope, remains: Scope.Scope, base: BasePart, option
 			end
 			if not hasStruck and channel > 0.5 then
 				hasStruck = true
-				for emitter, count in emitters do
-					emitter:Emit(count)
+				if impact then
+					impact.Emit()
 				end
 			end
 		end,

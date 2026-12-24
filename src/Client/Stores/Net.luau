@@ -73,6 +73,12 @@ function Net.Settings(action: string, params: { [string]: any }?): (boolean, any
 	return response.Ok, if response.Ok then response.Data else response.Message
 end
 
+--- Asks for a bolt from the staff that this player holds, where a ray from the camera ends. Returns whether one comes.
+--- Yields.
+function Net.Strike(origin: Vector3, direction: Vector3): boolean
+	return send("strike", { Origin = origin, Direction = direction }).Ok == true
+end
+
 --- Handles one kind of message from the server.
 function Net.On(kind: string, handler: (payload: any) -> ())
 	assert(not handlers[kind], `"{kind}" already has a handler`)

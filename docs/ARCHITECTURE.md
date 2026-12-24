@@ -56,14 +56,14 @@ Two remotes connect the sides, both made in `Server/Network.luau`:
 
 | Remote | Direction | Carries |
 | --- | --- | --- |
-| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings` |
+| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings`, `strike` |
 | `Push` | server to client | messages, new catalogs, effects to start and stop |
 
 They have other names in the game, see above. There are two more RemoteEvents, `Channel` and `Relay`. Nothing uses them, so whoever calls one is trying everything.
 
 Requests are limited in rate and in how many can run at once. `dex` only answers players for whom the server has opened
 Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decides what stays out of its reach. `settings`
-only exists for the creator, see below.
+only exists for the creator, see below, and `strike` for whoever has a lightning staff.
 
 ## Dex
 
@@ -269,8 +269,27 @@ middle of where people are, and it repeats every `REPEAT` studs, so someone far 
 It is also what keeps it from becoming a strobe: flashes never overlap, and strokes have a gap that allows three in a
 second at most. A change there has to keep that, and `Tests/Lightning.spec.luau` measures it. Other shows have flashes
 of their own, each within the same limit but not all together. So lightning doesn't flash while one of those in
-`FLASHING` in `Effects/Lightning/init.luau` runs, and a new show with flashes belongs there. Devices find out by
+`FLASHING` in `Effects/Lightning/Flashes.luau` runs, and a new show with flashes belongs there. Devices find out by
 themselves what a bolt strikes, away from every character, so a place can differ where the map is still streaming in.
+
+**Bolts that somebody calls**, with `;smite` or the staff of `;lightningtool`. Both go through `Services/Strikes`, and
+`Client/Effects/Strike` draws them with the modules of the storm. There the server says where each one strikes, because
+people can be hurt.
+
+- Bolts fall in volleys of up to 8 that share every stroke, so a volley is one flash. All volleys of the server are
+  in one line with a gap between them, see `Shared/StrikeTimeline.luau`. That allows three rises of light in a second,
+  however many people have a staff. On each device `Flashes` counts what is seen of the storm and of these bolts
+  together: the storm stays dark around them, and a stroke that would be one too many is left out. **Anything new that
+  flashes at any moment asks `Flashes.Claim` first**, and `Tests/LightningTool.spec.luau` measures it.
+- Every device hears of a bolt 0.45 seconds before it strikes. One that is meant for somebody follows them on the way
+  down as each device sees them, and the server hurts whoever it was meant for. A bolt joins a volley until 0.6 seconds
+  before that strikes. A device that hears of one while its volley is on the way down already draws it too, more simply.
+- The staff has no remote and no script. The holder's device sends the ray that it aims along as the request `strike`,
+  which doesn't exist for anyone without a staff. `Services/LightningTool` checks that they hold the very tool that they
+  were given, how far away it is and how long ago the last one was, and casts the ray itself.
+- A staff acts for whoever gave it: it hurts only people below them, and goes away when they may not use the command any
+  more. After they have left it is only a show, until they are back and their role is known. `;refresh` puts tools
+  nowhere for a moment, so a staff only ends after half a minute there, or when it is destroyed. It pushes nobody, so the anti-cheat has nothing to know.
 
 **An option with other spellings.** `Also` in an argument of type `option` maps what people may type as well to one of the
 options, and `Words` says a few words about each, which completion and the panel show.

@@ -1,7 +1,7 @@
 # Sounds
 
 Keystone plays sounds for announcements, polls, countdowns, `;explode`, `;rocket`, `;launch`, `;confetti`, `;jail`,
-`;nuke` and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
+`;nuke`, `;smite`, the lightning staff and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
 there is nothing to upload or credit. The volumes are a first choice from measurements: listen to them in your own
 experience and change what doesn't fit.
 

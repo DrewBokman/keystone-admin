@@ -140,6 +140,9 @@ local LINES = {
 	-- Fun
 	"explode bob",
 	"respawn bob",
+	"smite bob 10",
+	"lightningtool bob",
+	"unlightningtool bob",
 	"fire bob",
 	"unfire bob",
 	"smoke bob",

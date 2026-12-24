@@ -240,6 +240,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;hearts [players]` | Lets hearts circle around players. |  | `fun.hearts` | Admin |
 | `;launch <players> [height]` | Shoots players into the air. They come down gently. |  | `fun.launch` | Admin |
 | `;light [players] [color]` | Makes players give off light. |  | `fun.light` | Admin |
+| `;lightningtool [players] [damage]` | Gives players a staff that calls lightning to where they click. | `zeus` | `fun.lightningtool` | Admin |
 | `;material <players> <material>` | Makes players look like gold, ice, glass, a ghost and more. |  | `fun.material` | Admin |
 | `;moongravity [players]` | Gives players the gravity of the moon. It stays normal for everyone else. |  | `fun.moongravity` | Admin |
 | `;noface [players]` | Takes away players' faces. |  | `fun.noface` | Admin |
@@ -249,6 +250,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;rainbow [players]` | Lets players shine in slowly changing colors. |  | `fun.rainbow` | Admin |
 | `;rocket [players]` | Takes players for a short ride on a rocket. They come down gently. |  | `fun.rocket` | Admin |
 | `;slippery [players]` | Makes players slide as if they walked on ice. |  | `fun.slippery` | Admin |
+| `;smite <players> [damage]` | Strikes players down with lightning. Nobody next to them is harmed. |  | `fun.smite` | Admin |
 | `;smoke [players]` | Surrounds players with smoke. |  | `fun.smoke` | Admin |
 | `;sparkles [players]` | Makes players sparkle. |  | `fun.sparkles` | Admin |
 | `;spin <players> [speed]` | Makes players spin. |  | `fun.spin` | Admin |
@@ -277,6 +279,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;unheadsize [players]` | Undoes headsize and bighead. | `unbighead` | `fun.unheadsize` | Admin |
 | `;unhearts [players]` | Removes hearts. |  | `fun.unhearts` | Admin |
 | `;unlight [players]` | Removes light. |  | `fun.unlight` | Admin |
+| `;unlightningtool [players]` | Takes lightning staffs away. | `unzeus` | `fun.unlightningtool` | Admin |
 | `;unmaterial [players]` | Undoes material. |  | `fun.unmaterial` | Admin |
 | `;unmoongravity [players]` | Gives players normal gravity again. |  | `fun.unmoongravity` | Admin |
 | `;unpaper [players]` | Makes flat players normal again. |  | `fun.unpaper` | Admin |

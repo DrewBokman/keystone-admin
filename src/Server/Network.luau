@@ -3,7 +3,8 @@
 	The only connection between clients and Keystone.
 
 	  Request (RemoteFunction)  client -> server: "hello", "run", "query" and "dex", "code" from devices
-	                            that run code, when that is turned on, and "settings" from the creator
+	                            that run code, when that is turned on, "settings" from the creator, and "strike"
+	                            from whoever has a lightning staff
 	  Push    (RemoteEvent)     server -> client: messages, effects and updates
 
 	Players see them under other names, see Shared/Disguise. What isn't in their tree is told those by Network.Describe.
@@ -32,7 +33,8 @@ type Handler = (player: Player, ...any) -> any
 type Observer = (player: Player, kind: string) -> ()
 
 --- What each kind of request costs from the player's allowance.
-local COSTS: { [string]: number } = { hello = 1, run = 1, query = 0.5, dex = 1, code = 1, settings = 1 }
+local COSTS: { [string]: number } =
+	{ hello = 1, run = 1, query = 0.5, dex = 1, code = 1, settings = 1, strike = 1 }
 
 --- Kinds that don't share the allowance for commands, so neither can hold up the other.
 local OWN_ALLOWANCES: { [string]: Allowance } = {
@@ -43,6 +45,8 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 	code = { Burst = 60, Rate = 30, MaxActive = 30 },
 	-- So that a limit that somebody saved too low can always be put right.
 	settings = { Burst = 20, Rate = 2, MaxActive = 3 },
+	-- A staff takes longer than that to charge. The rest is for clicks that come too early.
+	strike = { Burst = 8, Rate = 4, MaxActive = 2 },
 }
 
 local handlers: { [string]: Handler } = {}

@@ -73,6 +73,7 @@ local UNDO = {
 	copytools = "removetools me && removetools bob",
 	invisible = "visible bob",
 	explode = "respawn bob",
+	smite = "respawn bob",
 	flyspeed = "unfly bob",
 	setwarp = "removewarp hello",
 	time = "restorelighting",

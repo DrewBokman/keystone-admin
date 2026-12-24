@@ -109,6 +109,8 @@ local function describeRequest(viewer: Player, player: Player, arguments: Table)
 		return table.pack(kind, pick(payload, {}))
 	elseif kind == "settings" then
 		return table.pack(kind, pick(payload, { "Action" }))
+	elseif kind == "strike" then
+		return table.pack(kind, pick(payload, { "Origin", "Direction" }))
 	elseif kind == "query" and type(payload) == "table" then
 		local params: Table = {}
 		for name, value in if type(payload.Params) == "table" then payload.Params else {} do

@@ -3,6 +3,7 @@
 
 local Allowances = require(script.Parent.AntiCheat.Movement.Allowances)
 local Flight = require(script.Parent.Parent.Shared.Flight)
+local Hold = require(script.Parent.Hold)
 
 local Characters = {}
 
@@ -37,8 +38,8 @@ function Characters.LeaveSeat(parts: Parts)
 end
 
 --- Moves a character, leaving its seat first and cancelling its momentum. Everything that puts
---- characters elsewhere has to go through here, or flight would pull them back and the anti-cheat
---- would take it for cheating.
+--- characters elsewhere has to go through here, or flight and Hold would pull them back and the
+--- anti-cheat would take it for cheating.
 function Characters.Teleport(player: Player, destination: CFrame): boolean
 	local parts = Characters.Get(player)
 	if not parts then
@@ -50,6 +51,7 @@ function Characters.Teleport(player: Player, destination: CFrame): boolean
 	parts.Character:PivotTo(destination)
 	parts.Root.AssemblyLinearVelocity = Vector3.zero
 	parts.Root.AssemblyAngularVelocity = Vector3.zero
+	Hold.NoteMoved(parts.Root)
 	Flight.NoteMoved(parts.Root)
 	return true
 end

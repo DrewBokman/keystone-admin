@@ -10,6 +10,7 @@ local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
 local Effects = require(Server.Effects)
 local Format = require(Server.Format)
+local Hold = require(Server.Hold)
 local Registry = require(Server.Registry)
 local Flight = require(Server.Parent.Shared.Flight)
 local Types = require(Server.Parent.Shared.Types)
@@ -126,15 +127,6 @@ local function applyGod(parts: Parts): () -> ()
 	end
 end
 
-local function applyFreeze(parts: Parts): () -> ()
-	-- Anchoring someone in a vehicle would stop the vehicle for everyone in it.
-	Characters.LeaveSeat(parts)
-	parts.Root.Anchored = true
-	return function()
-		parts.Root.Anchored = false
-	end
-end
-
 --- The latest fall of each player who is on the ground.
 local falls: { [Player]: {} } = {}
 
@@ -169,6 +161,7 @@ local function scaleTo(player: Player, parts: Parts, scale: number)
 	if rise > 0 then
 		parts.Character:PivotTo(parts.Character:GetPivot() + Vector3.new(0, rise, 0))
 	end
+	Hold.NoteMoved(parts.Root)
 	Flight.NoteMoved(parts.Root)
 end
 
@@ -519,7 +512,9 @@ local definitions: { Registry.Definition } = {
 		},
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
-				Effects.Start(player, "Freeze", applyFreeze)
+				Effects.Start(player, "Freeze", function(parts)
+					return Hold.Start(player, parts)
+				end)
 			end)
 			return `Froze {names}.`
 		end,

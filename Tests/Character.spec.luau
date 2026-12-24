@@ -238,6 +238,76 @@ test("freezing takes people out of vehicles and survives respawning", function()
 	world:assertNoErrors()
 end)
 
+test("a frozen player can't get away, and only Keystone moves them", function()
+	local world, owner, bob = start()
+	succeed(world, owner, "freeze bob", "Froze Bob.")
+	local root = rootOf(bob)
+	local at = root.Position
+	-- Everything a changed client could get through: the anchor, the place, a turn, a position that isn't one.
+	for _, change in
+		{
+			function()
+				root.Anchored = false
+			end,
+			function()
+				root.Anchored = false
+				root.CFrame += Vector3.new(0, 200, 0)
+			end,
+			function()
+				root.CFrame *= world:env().CFrame.Angles(0, math.pi, 0)
+			end,
+			function()
+				root.CFrame = world:env().CFrame.new(0 / 0, 0, 0)
+			end,
+		}
+	do
+		local look = root.CFrame.LookVector
+		change()
+		world:run(0.05)
+		expect(root.Anchored, true, "anchored")
+		assert((root.Position - at).Magnitude < 0.01, `{(root.Position - at).Magnitude} studs away`)
+		assert(root.CFrame.LookVector:Dot(look) > 0.99, "turned")
+	end
+	-- The place is sent again and again, or a device that changed it would keep its own.
+	local sent = 0
+	root:GetPropertyChangedSignal("CFrame"):Connect(function()
+		sent += 1
+	end)
+	world:run(1)
+	assert(sent >= 8 and sent <= 14, `sent {sent} times in a second`)
+
+	-- An arm that was taken off is held as well.
+	local arm
+	for _, part in bob.Character:GetChildren() do
+		if part:IsA("BasePart") and part ~= root then
+			arm = part
+			break
+		end
+	end
+	if arm then
+		for _, joint in bob.Character:GetDescendants() do
+			if joint:IsA("JointInstance") and (joint.Part0 == arm or joint.Part1 == arm) then
+				joint:Destroy()
+			end
+		end
+		world:run(0.3)
+		assert(arm.Anchored or arm.AssemblyRootPart == root.AssemblyRootPart, "the arm is loose")
+	end
+
+	-- Staff can still bring them, and they are held there.
+	succeed(world, owner, "bring bob")
+	local there = root.Position
+	assert((there - at).Magnitude > 1, "not brought")
+	world:run(0.5)
+	assert((root.Position - there).Magnitude < 0.01, "pulled back from where they were brought")
+	succeed(world, owner, "unfreeze bob", "Removed freeze from Bob.")
+	expect(root.Anchored, false, "after thawing")
+	root.CFrame += Vector3.new(20, 0, 0)
+	world:run(0.5)
+	assert((root.Position - there).Magnitude > 10, "still held after thawing")
+	world:assertNoErrors()
+end)
+
 test("posture commands", function()
 	local world, owner, bob = start()
 	local humanoid = humanoidOf(bob)

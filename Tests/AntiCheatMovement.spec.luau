@@ -221,10 +221,7 @@ test("a hold ends with death, with ;acclear, for a freeze and for a teleport", f
 	world, Effects = place.world, place:module("Effects")
 	getHeld(place, bob)
 	Effects.Start(bob, "Freeze", function(parts)
-		parts.Root.Anchored = true
-		return function()
-			parts.Root.Anchored = false
-		end
+		return place:module("Hold").Start(bob, parts)
 	end)
 	world:run(20)
 	same(rootOf(bob).Anchored, true, "still frozen")
@@ -244,6 +241,27 @@ test("a hold ends with death, with ;acclear, for a freeze and for a teleport", f
 	place.world:removePlayer(bob)
 	place.world:run(20)
 	place.world:assertNoErrors()
+end)
+
+test("whoever takes off the anchor stays held, and is let go in time", function()
+	local place, bob = start(nil, "Hover", "Rise")
+	local world = place.world
+	getHeld(place, bob)
+	local root = rootOf(bob)
+	local at = root.Position
+	for _ = 1, 2 / FRAME do
+		root.Anchored = false
+		root.CFrame += Vector3.new(30, 5, 0)
+		world:step()
+		assert(root.Anchored, "the anchor stays off")
+		assert((root.Position - at).Magnitude < 0.1, `got {(root.Position - at).Magnitude} studs away`)
+	end
+	world:run(4)
+	same(root.Anchored, false, "after the time is over")
+	root.CFrame += Vector3.new(3, 0, 0)
+	world:run(0.5)
+	assert((root.Position - at).Magnitude > 2, "still pulled back")
+	world:assertNoErrors()
 end)
 
 test("nobody who is jailed, frozen or dead is put back", function()

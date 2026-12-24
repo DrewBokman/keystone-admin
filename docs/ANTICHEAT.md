@@ -67,6 +67,9 @@ for an hour doesn't add up for ever.
 1. **Put back.** After two findings within 30 seconds a player is moved to where they last stood on the ground. If it goes
    on, and it is a clear case, they are held in place for 3 seconds, then 5, then 10. Each of the two happens five times in
    5 minutes at most. When somebody goes on after that, staff are told, because then only a kick stops them.
+   While they are held, or frozen with `;freeze`, the server checks the anchor and the place every frame and sends both
+   again ten times a second, so taking off the anchor on their own device gets them nowhere. This also undoes your own
+   scripts that move them meanwhile, unless they use `Keystone.AntiCheat.Teleport`.
 2. **Staff are told** at 30 points from at least three findings: everyone with `anticheat.alerts` who hasn't turned it off
    with `;acalerts off`. The message stays until they press **Watch** or **Details** or send it away. It is also in the log
    named `anticheat`.

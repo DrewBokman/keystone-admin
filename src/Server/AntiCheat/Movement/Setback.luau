@@ -12,6 +12,7 @@ local Server = script.Parent.Parent.Parent
 local Allowances = require(script.Parent.Allowances)
 local Characters = require(Server.Characters)
 local Effects = require(Server.Effects)
+local Hold = require(Server.Hold)
 
 --- How many good places are kept, the seconds between them, and for how long they are good. A clear case may use
 --- an older one, since those who fly don't get any new ones.
@@ -32,14 +33,20 @@ local HOLDING = { "Jail", "Freeze", "Stun" }
 
 --- A good place, relative to what they stood on when that can move.
 type Spot = { At: number, Floor: BasePart?, Pivot: CFrame, Root: Vector3 }
-type Hold = { Root: BasePart, At: Vector3, Connections: { RBXScriptConnection }, Until: number }
+type Held = {
+	Root: BasePart,
+	At: Vector3,
+	Connections: { RBXScriptConnection },
+	Until: number,
+	LetGo: () -> (),
+}
 
 export type Record = {
 	Player: Player,
 	Spots: { Spot },
 	Backs: { number },
 	Holds: { number },
-	Hold: Hold?,
+	Hold: Held?,
 }
 
 local Setback = {}
@@ -148,24 +155,19 @@ function Setback.Release(record: Record): boolean
 	for _, connection in hold.Connections do
 		connection:Disconnect()
 	end
-	-- An admin who froze them meanwhile still wants them frozen.
-	if not Effects.Has(record.Player, "Freeze") then
-		hold.Root.Anchored = false
-	end
+	hold.LetGo()
 	return true
 end
 
---- Whether someone is held. Lets go of them when something else has taken over.
+--- Whether someone is held. Lets go of them when Keystone or an announced move has taken them elsewhere. That they
+--- got away themselves is no reason, since Hold brings them back.
 function Setback.IsHeld(record: Record): boolean
 	local hold = record.Hold
 	if not hold then
 		return false
 	end
-	if
-		isHeldElsewhere(record.Player)
-		or not hold.Root.Anchored
-		or not ((hold.Root.Position - hold.At).Magnitude <= MOVED)
-	then
+	local place = Hold.GetPlace(hold.Root)
+	if isHeldElsewhere(record.Player) or not place or (place - hold.At).Magnitude > MOVED then
 		Setback.Release(record)
 		return false
 	end
@@ -173,9 +175,14 @@ function Setback.IsHeld(record: Record): boolean
 end
 
 local function keep(record: Record, parts: Characters.Parts, place: Vector3, seconds: number)
-	local hold: Hold = { Root = parts.Root, At = place, Connections = {}, Until = os.clock() + seconds }
+	local hold: Held = {
+		Root = parts.Root,
+		At = place,
+		Connections = {},
+		Until = os.clock() + seconds,
+		LetGo = Hold.Start(record.Player, parts),
+	}
 	record.Hold = hold
-	parts.Root.Anchored = true
 	local function release()
 		if record.Hold == hold then
 			Setback.Release(record)

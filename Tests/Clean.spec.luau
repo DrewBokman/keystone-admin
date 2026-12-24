@@ -428,7 +428,8 @@ for _, body in { "R15", "R6" } do
 				create(world, "Tool", { Name = "Lost sword", Parent = world.game.Workspace })
 			end
 			if not baseline then
-				world:run(5)
+				-- The last script of the anti-cheat comes a minute after joining.
+				world:run(70)
 				baseline = lookAll(world, sides)
 				threads = countThreads(world)
 			end

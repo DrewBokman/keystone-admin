@@ -65,6 +65,7 @@ function Scheduler:resume(thread, side, depth, ...)
 	end
 	local owner = self.owners[thread]
 	if Scheduler.hasEnded(owner, side) then
+		self.waiting[thread] = nil
 		return
 	end
 	self.waiting[thread] = nil

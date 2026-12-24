@@ -4,7 +4,8 @@
 
 		Places      { Vector3 }, middles of the balls
 		Began       number, server time at which it started, so that everyone sees the same turn
-		Confetti    boolean
+		Confetti    boolean, for a party
+		Music       boolean
 
 	Every light keeps its colour and brightness and only moves, slowly enough that no spot gets brighter or
 	darker more than three times a second. Beams near the camera fade away: they always turn their broad side to
@@ -13,6 +14,7 @@
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent
@@ -20,6 +22,7 @@ local Device = require(Client.Core.Device)
 local Motion = require(Client.Theme.Motion)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
+local Sounds = require(Client.Sounds)
 
 local DOT = "rbxasset://textures/particles/explosion01_implosion_main.dds"
 local STAR = "rbxasset://textures/particles/sparkles_main.dds"
@@ -53,6 +56,9 @@ local FALL_SECONDS = 3.6
 --- Studs from the camera from which a ball has no particles, and no light on the ground.
 local PARTICLES_DISTANCE = 130
 local LIGHTS_DISTANCE = 220
+--- The same for its music, and seconds in which it fades.
+local MUSIC_NEAR, MUSIC_FAR = 60, 160
+local MUSIC_FADE = 1
 
 --- What a device draws at each ball. Confetti and glitter are per second and colour.
 type Detail = { Lights: number, SkyBeams: boolean, Confetti: number, Glitter: number }
@@ -288,7 +294,50 @@ return function(params: { [string]: any }): () -> ()
 		table.insert(balls, newBall(scope, folder, place, params.Confetti))
 	end
 
+	local function getNearest(): (Vector3?, number)
+		local camera = Workspace.CurrentCamera.CFrame.Position
+		local nearest: Vector3?, least = nil, math.huge
+		for _, place: Vector3 in params.Places do
+			local distance = (camera - place).Magnitude
+			if distance < least then
+				nearest, least = place, distance
+			end
+		end
+		return nearest, least
+	end
+	local place = getNearest()
+	if params.Confetti and place then
+		scope:Add(Sounds.Play("Confetti", {
+			Place = place,
+			Delay = params.Began - Workspace:GetServerTimeNow(),
+		}))
+	end
+	local music: Sounds.Loop? = nil
+	--- Only those who are there hear it, and not while staff play something else. It isn't loaded before.
+	local function updateMusic()
+		local _, distance = getNearest()
+		local share = math.clamp((MUSIC_FAR - distance) / (MUSIC_FAR - MUSIC_NEAR), 0, 1)
+		if SoundService:FindFirstChild("KeystoneMusic") then
+			share = 0
+		end
+		if music then
+			music.Set({ Volume = share }, MUSIC_FADE)
+		elseif share > 0 then
+			local made = Sounds.Loop(
+				if params.Confetti then "PartyMusic" else "DiscoMusic",
+				{ Volume = share, Fade = MUSIC_FADE }
+			)
+			music = made
+			scope:Add(function()
+				made.Stop(MUSIC_FADE)
+			end)
+		end
+	end
+
 	local function update()
+		if params.Music then
+			updateMusic()
+		end
 		local camera = Workspace.CurrentCamera.CFrame.Position
 		local turns = (Workspace:GetServerTimeNow() - params.Began) * TURNS_PER_SECOND % 1
 		local turn = CFrame.Angles(0, if Motion.Reduced:get() then 0 else turns * 2 * math.pi, 0)

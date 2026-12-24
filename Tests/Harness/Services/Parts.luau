@@ -813,19 +813,31 @@ Instances.define("methods", "WireframeHandleAdornment", {
 
 local SOUND_LENGTH = 2
 
+--- Whether a sound has content that loads. world.missingContent[id] = true simulates one that doesn't.
+local function hasLoaded(record)
+	local id = read(record, "SoundId")
+	return id ~= "" and not record.world.missingContent[id]
+end
+
+--- world.soundLengths[id] can make one longer or shorter.
+local function lengthOf(record)
+	return if hasLoaded(record) then record.world.soundLengths[read(record, "SoundId")] or SOUND_LENGTH else 0
+end
+
 Instances.define("methods", "Sound", {
 	Play = function(record, world)
-		store(record, "TimePosition", 0)
 		store(record, "Playing", true)
 		Instances.fire(record, "Played", nil, read(record, "SoundId"))
 		record.playId = (record.playId or 0) + 1
 		local id = record.playId
 		if not read(record, "Looped") then
 			local side = Context.side
-			local length = SOUND_LENGTH / math.max(0.01, read(record, "PlaybackSpeed"))
+			local length = math.max(0, lengthOf(record) - read(record, "TimePosition"))
+				/ math.max(0.01, read(record, "PlaybackSpeed"))
 			world.scheduler:delay(side, length, function()
 				if record.playId == id and read(record, "Playing") then
 					store(record, "Playing", false)
+					store(record, "TimePosition", 0)
 					Instances.fire(record, "Ended", nil, read(record, "SoundId"))
 				end
 			end)
@@ -851,15 +863,11 @@ Instances.define("getters", "Sound", {
 	IsPlaying = function(record)
 		return read(record, "Playing") and record.world:inGame(record)
 	end,
-	IsLoaded = function(record)
-		return read(record, "SoundId") ~= ""
-	end,
+	IsLoaded = hasLoaded,
 	IsPaused = function(record)
 		return not read(record, "Playing")
 	end,
-	TimeLength = function(record)
-		return if read(record, "SoundId") ~= "" then SOUND_LENGTH else 0
-	end,
+	TimeLength = lengthOf,
 	PlaybackLoudness = function()
 		return 0
 	end,
@@ -867,6 +875,15 @@ Instances.define("getters", "Sound", {
 Instances.fires("Sound.Played Sound.Ended Sound.Stopped Sound.Paused Sound.Resumed")
 Instances.define("methods", "SoundService", {
 	PlayLocalSound = function() end,
+	SetListener = function(record, _, kind, listener)
+		record.listener = { kind, listener }
+	end,
+	GetListener = function(record)
+		if record.listener then
+			return record.listener[1], record.listener[2]
+		end
+		return Enum.ListenerType.Camera, nil
+	end,
 })
 
 local function timeOfDay(hours)
@@ -914,6 +931,10 @@ Instances.define("methods", "Lighting", {
 	GetMoonDirection = function(record)
 		return -sunDirection(record)
 	end,
+})
+
+Instances.define("methods", "Trail", {
+	Clear = function() end,
 })
 
 -- Particle bursts leave nothing to observe.

@@ -29,6 +29,7 @@ local Names = require(Server.Names)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Settings = require(Server.Settings)
+local Sounds = require(script.Parent.Sounds)
 local Store = require(Server.Store)
 
 local BANS_KEY = "bans"
@@ -264,7 +265,10 @@ function Moderation.Warn(executor: Player, player: Player, reason: string): numb
 		return nil
 	end
 
-	Network.Announce({ player }, { Title = "You have been warned", Text = reason, Duration = 10 })
+	Network.Announce(
+		{ player },
+		{ Title = "You have been warned", Text = reason, Duration = 10, Sound = "Warning" }
+	)
 	return #readRecord(saved).Warnings
 end
 
@@ -707,6 +711,7 @@ function Moderation.Jail(player: Player): boolean
 	local jail: Jail = { Slot = slot, ReturnTo = if parts then parts.Root.CFrame else nil }
 	jails[player.UserId] = jail
 	startJail(player, jail)
+	Sounds.On("Jail", player)
 	return true
 end
 
@@ -729,6 +734,7 @@ function Moderation.Unjail(player: Player): boolean
 	if jail.Cell then
 		jail.Cell:Destroy()
 	end
+	Sounds.On("Unjail", player)
 	return true
 end
 

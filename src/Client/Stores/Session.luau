@@ -28,6 +28,7 @@ local EMPTY: Types.Catalog = {
 		Blur = false,
 		SceneBlur = false,
 		MaxInputLength = 500,
+		Sounds = { Volume = 0, Level = "off", Replace = {} },
 	},
 }
 

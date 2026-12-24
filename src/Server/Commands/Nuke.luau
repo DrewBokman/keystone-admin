@@ -12,7 +12,6 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
-local Config = require(Server.Parent.Config) :: any
 local Effects = require(Server.Effects)
 local Lift = require(Server.Services.Lift)
 local Permissions = require(Server.Permissions)
@@ -263,19 +262,6 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
---- The siren from Config, as a content ID, or nil without one.
-local function readSiren(): string?
-	local id = Config.NukeSiren
-	if id == nil or id == 0 then
-		return nil
-	elseif type(id) ~= "number" or id < 0 or id % 1 ~= 0 then
-		warn("[Keystone] Config.NukeSiren: needs the ID of a sound, or 0 for none.")
-		return nil
-	end
-	return `rbxassetid://{string.format("%d", id)}`
-end
-local siren = readSiren()
-
 local random = Random.new()
 
 return {
@@ -325,7 +311,6 @@ return {
 					Radius = R,
 					Seed = random:NextInteger(1, 1000000),
 					Heading = random:NextNumber(0, 2 * math.pi),
-					Siren = siren,
 				},
 				Deadly = deadly,
 				Owner = owner,

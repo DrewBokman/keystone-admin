@@ -20,6 +20,7 @@ local New = require(Client.Core.New)
 local Room = require(script.Parent.Room)
 local Scope = require(Client.Core.Scope)
 local Shape = require(Client.Components.Shape)
+local Sounds = require(Client.Sounds)
 local State = require(Client.Core.State)
 local Theme = require(Client.Theme)
 
@@ -37,7 +38,7 @@ local HEIGHT = 36
 local GAP = 8
 --- Without this much room the word is left out.
 local WORD_ROOM = 170
---- The time changes colour, and jumps every second, for this many last seconds.
+--- The time changes colour, and jumps and ticks every second, for this many last seconds.
 local URGENT_SECONDS = 10
 
 --- Minutes and seconds, such as "1:05".
@@ -135,6 +136,7 @@ return Theme.component("Countdown", function(scope: Scope.Scope, options: Option
 		local seconds = math.max(0, math.ceil(exact))
 		if seconds ~= left:get() and seconds <= URGENT_SECONDS and opacity:Target() == 1 then
 			jump:Push(1.6)
+			Sounds.Play(if seconds > 0 then "CountdownTick" else "CountdownEnd")
 		end
 		left:set(seconds)
 		return if seconds > 0 then exact - (seconds - 1) else nil

@@ -276,7 +276,28 @@ return function(scope: Scope, context: Context.Context, parent: Frame)
 		Props = { LayoutOrder = 3, Parent = size },
 	})
 
-	local keys = setting(scope, column, 5, "Keys", "What opens and closes things.")
+	if Session.CanUse("sounds") then
+		local sounds =
+			setting(scope, column, 5, "Sounds", "How loud the sounds of commands are. Saved for you.")
+		Tabs(scope, {
+			Items = {
+				{ Id = "off", Label = "Off" },
+				{ Id = "quiet", Label = "Quiet" },
+				{ Id = "full", Label = "Full" },
+			},
+			Selected = State.computed(scope, { Session.Catalog }, function(catalog)
+				return catalog.Interface.Sounds.Level
+			end),
+			OnSelected = function(id)
+				task.spawn(function()
+					Runner.Run(`sounds {id}`, Measure.center(sounds))
+				end)
+			end,
+			Props = { LayoutOrder = 3, Parent = sounds },
+		})
+	end
+
+	local keys = setting(scope, column, 6, "Keys", "What opens and closes things.")
 	keys.Visible = Device.Input:get() == "mouse"
 	scope:Add(Device.Input:onChange(function(input)
 		keys.Visible = input == "mouse"

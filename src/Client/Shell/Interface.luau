@@ -32,6 +32,7 @@ local Questions = require(Client.Stores.Questions)
 local Room = require(script.Parent.Room)
 local Scope = require(Client.Core.Scope)
 local Session = require(Client.Stores.Session)
+local Sounds = require(Client.Sounds)
 local State = require(Client.Core.State)
 local Theme = require(Client.Theme)
 local Toasts = require(script.Parent.Toasts)
@@ -166,7 +167,17 @@ function Interface.Start(apps: Apps)
 	end)
 	Net.On("announce", AnnouncementStore.Show)
 	Net.On("listing", Windows.ShowListing)
-	Net.On("poll", PollStore.Update)
+	always:Add(AnnouncementStore.Current:onChange(function(announcement: Types.Announcement?)
+		if announcement then
+			Sounds.Play(announcement.Sound or "Announcement")
+		end
+	end))
+	Net.On("poll", function(update: Types.PollUpdate)
+		PollStore.Update(update)
+		if update.IsNew then
+			Sounds.Play("Poll")
+		end
+	end)
 	Net.On("open", Windows.OpenPanel)
 
 	bindKeys(Session.Catalog:get().Interface)

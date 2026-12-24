@@ -127,6 +127,7 @@ return {
 				Text = filtered,
 				From = context.Executor.DisplayName,
 				Duration = readingTime(filtered),
+				Sound = "Message",
 			})
 			return `Message sent to {Format.Players(players)}.`
 		end,

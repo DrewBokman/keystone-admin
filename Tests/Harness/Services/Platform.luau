@@ -479,6 +479,7 @@ World.extend({
 		world.teleports = {}
 		world.failTeleports = false
 		world.missingContent = {}
+		world.soundLengths = {}
 		world.collisionGroups = { "Default" }
 		world.uncollidable = {}
 		-- Seconds until StarterGui:SetCore works on a new client.

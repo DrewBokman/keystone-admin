@@ -12,6 +12,7 @@ local Checks = require(script.Parent.AntiCheat.Checks)
 local CheckTypes = require(script.Parent.AntiCheat.Types)
 local CodeLimits = require(Keystone.Shared.CodeLimits)
 local Flight = require(Keystone.Shared.Flight)
+local SoundList = require(Keystone.Shared.SoundList)
 
 --- The theme that is used when the configured one doesn't exist.
 local DEFAULT_THEME = "Graphite"
@@ -262,6 +263,40 @@ local function readWarps(): { [string]: Vector3 }
 	return warps
 end
 
+--- The sounds that the experience has of its own, by their name in SoundList. 0 is for none.
+local function readSounds(container: any): { [string]: number }
+	local own: { [string]: number } = {}
+	local function read(path: string, name: string, id: any)
+		if type(id) == "number" and id >= 0 and id % 1 == 0 then
+			own[name] = id
+		else
+			problem(path, "needs the ID of a sound, or 0 for none. Using the usual one.")
+		end
+	end
+	for name, id in field(container, "Sounds.", "Replace", {} :: any) do
+		local path = `Sounds.Replace.{tostring(name)}`
+		if SoundList.ByName[name] then
+			read(path, name, id)
+		else
+			problem(path, "there is no such sound. docs/SOUNDS.md lists them.")
+		end
+	end
+	if Config.NukeSiren ~= nil and Config.NukeSiren ~= SoundList.ByName.NukeSiren.Files[1].Id then
+		read("NukeSiren", "NukeSiren", Config.NukeSiren)
+	end
+	return own
+end
+
+--- How loud sounds are, in percent.
+local function readVolume(container: any): number
+	local volume = field(container, "Sounds.", "Volume", 100)
+	if not (volume >= 0 and volume <= 100) then
+		problem("Sounds.Volume", "must be from 0 to 100. Using 100.")
+		return 100
+	end
+	return volume
+end
+
 --- The highest limits for code that people run. 0 is none, except where there always has to be one.
 local function readCodeMaximum(container: any): CodeLimits.Limits
 	local maximum: any = {}
@@ -380,6 +415,7 @@ local code = field(Config, "", "CodeExecution", {} :: any)
 local interface = field(Config, "", "Interface", {} :: any)
 local moderation = field(Config, "", "Moderation", {} :: any)
 local limits = field(Config, "", "Limits", {} :: any)
+local sounds = field(Config, "", "Sounds", {} :: any)
 
 local prefix = field(interface, "Interface.", "Prefix", ";")
 if prefix == "" or string.find(prefix, '[%s%w"]') then
@@ -427,6 +463,8 @@ if noticeAt > kickAt then
 	noticeAt = 30
 end
 
+local volume = readVolume(sounds)
+
 local Settings = {
 	Roles = roles,
 	CreatorIsOwner = field(Config, "", "CreatorIsOwner", true),
@@ -436,6 +474,13 @@ local Settings = {
 	ToolFolders = field(Config, "", "ToolFolders", {} :: { string }),
 	Rules = readRules(),
 	CapeMesh = readCapeMesh(),
+	Sounds = {
+		--- Without any volume there is nothing to choose or to send either.
+		Enabled = field(sounds, "Sounds.", "Enabled", true) and volume > 0,
+		Volume = volume,
+		PartyMusic = field(sounds, "Sounds.", "PartyMusic", false),
+		Replace = readSounds(sounds),
+	},
 	ChatCommands = field(Config, "", "ChatCommands", true),
 	DataStoreName = field(Config, "", "DataStoreName", "Keystone_v1"),
 	Interface = {

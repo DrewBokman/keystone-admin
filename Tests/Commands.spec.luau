@@ -35,6 +35,7 @@ local LINES = {
 	"rules",
 	"theme paper",
 	"capes simple",
+	"sounds quiet",
 	-- Characters
 	"god bob",
 	"ungod bob",
@@ -189,6 +190,7 @@ local LINES = {
 	"unhat bob",
 	"confetti bob",
 	"fireworks bob",
+	"stopfireworks",
 	"nuke bob small",
 	"stopnuke",
 	"clone bob",

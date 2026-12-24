@@ -8,6 +8,7 @@ local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Scripts = require(Server.Code.Scripts)
+local Sounds = require(Server.Services.Sounds)
 local Themes = require(Server.Services.Themes)
 local Warps = require(Server.Services.Warps)
 
@@ -52,6 +53,7 @@ return {
 				describe("Roles", Permissions.Erase(userId)),
 				describe("Theme", Themes.Erase(userId)),
 				describe("Capes", CapeStyles.Choice.Erase(userId)),
+				describe("Sounds", Sounds.Choice.Erase(userId)),
 				describe("Warps", Warps.Erase()),
 				describe("Saved scripts", Scripts.Forget(userId)),
 				-- What this can't do.

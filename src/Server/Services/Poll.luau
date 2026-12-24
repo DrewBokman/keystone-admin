@@ -54,7 +54,7 @@ local function mayStart(player: Player): boolean
 	return command ~= nil and Permissions.Has(player, command.Permission)
 end
 
-local function send(player: Player, poll: Running, isOver: boolean)
+local function send(player: Player, poll: Running, isOver: boolean, isNew: boolean?)
 	local update: Types.PollUpdate = {
 		Id = poll.Id,
 		Question = poll.Question,
@@ -62,6 +62,7 @@ local function send(player: Player, poll: Running, isOver: boolean)
 		From = poll.From,
 		Ends = poll.Ends,
 		IsOver = isOver,
+		IsNew = isNew,
 		Choice = poll.Votes[player.UserId],
 		Counts = if isOver or mayStart(player) then (count(poll)) else nil,
 	}
@@ -118,7 +119,7 @@ function Poll.Start(from: string, question: string, options: { string }, seconds
 	}
 	current = poll
 	for _, player in Players:GetPlayers() do
-		send(player, poll, false)
+		send(player, poll, false, true)
 	end
 	task.delay(seconds, function()
 		if current == poll then

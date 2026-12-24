@@ -513,7 +513,7 @@ local CHAOS = {
 	`hat WHO {HAT}`,
 	"clone WHO",
 	"confetti WHO",
-	"fireworks WHO",
+	"fireworks me short",
 	"launch WHO 40",
 	"rocket WHO",
 	"bounce WHO",
@@ -877,7 +877,7 @@ test("everything on 40 people at once stays within limits, and ends", function()
 		end)
 		assert(balls > 0 and balls <= 6, `{balls} sets of lights`)
 		assert(copies <= 10, `{copies} copies`)
-		-- Those of the light command, those of the disco, and those of fireworks.
+		-- Those of the light command, those of the disco, and those of the fireworks and the nuke.
 		assert(lights <= 40 + 6 * 5 + 6 * 2, `{lights} lights`)
 		local before = #world.traffic
 		world:run(5)

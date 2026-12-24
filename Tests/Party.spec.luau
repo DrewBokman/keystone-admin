@@ -1004,7 +1004,7 @@ end)
 
 -- Roblox's guide to particles: with VelocityParallel, streaks along the way take a negative Squash.
 test("rain, sparks and embers are stretched along their way, not across it", function()
-	for _, line in { "rain", "storm", "fireworks me", "nuke" } do
+	for _, line in { "rain", "storm", "nuke" } do
 		local world, people = start()
 		local client = world:bootClient(people.owner)
 		world:run(1)

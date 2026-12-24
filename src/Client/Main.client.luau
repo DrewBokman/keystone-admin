@@ -25,6 +25,7 @@ local Net = require(Client.Stores.Net)
 local Panel = require(Client.Apps.Panel)
 local People = require(Client.Stores.People)
 local Session = require(Client.Stores.Session)
+local Sounds = require(Client.Sounds)
 
 --- Seconds between attempts to connect.
 local RETRY_SECONDS = 5
@@ -44,6 +45,7 @@ end
 local hello = connect()
 Session.SetCatalog(hello.Catalog)
 Capes.Start()
+Sounds.Start()
 Interface.Start({ CommandBar = CommandBar, Panel = Panel })
 
 Net.On("catalog", Session.SetCatalog)
@@ -52,6 +54,7 @@ Net.On("code", Code.Receive)
 Net.On("anticheat", AntiCheat.Receive)
 Net.On("effect", EffectRunner.Apply)
 Net.On("effectData", EffectRunner.Receive)
+Net.On("sound", Sounds.Receive)
 for _, effect in hello.Effects do
 	EffectRunner.Apply(effect)
 end

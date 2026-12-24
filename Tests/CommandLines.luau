@@ -90,12 +90,14 @@ local UNDO = {
 	bighead = "unheadsize bob",
 	countdown = "stopcountdown",
 	nuke = "stopnuke",
+	fireworks = "stopfireworks",
 	poll = "endpoll",
 	vote = "endpoll",
 	setrole = "removerole bob",
 	temprole = "removerole bob",
 	theme = "theme graphite",
 	capes = "capes smooth",
+	sounds = "sounds full",
 }
 
 --- What has to be going on before a command does anything.
@@ -109,6 +111,7 @@ CommandLines.BEFORE = {
 	vote = "poll Shall we?",
 	stopcountdown = "countdown 30",
 	stopnuke = "nuke bob",
+	stopfireworks = "fireworks bob",
 	endpoll = "poll Shall we?",
 	restorelighting = "fog 100",
 	clearweather = "rain",

@@ -26,6 +26,8 @@ export type Launch = {
 	Dress: ((parts: Parts) -> Instance)?,
 	--- Called at the top.
 	OnTop: ((dress: Instance?) -> ())?,
+	--- Called when it is over, however it ends.
+	OnEnd: ((player: Player) -> ())?,
 }
 
 --- Effects that hold or move someone in a way that a push would break or be useless against.
@@ -213,6 +215,9 @@ function Lift.Launch(player: Player, launch: Launch): boolean
 			attachment:Destroy()
 			if dress then
 				dress:Destroy()
+			end
+			if launch.OnEnd then
+				launch.OnEnd(player)
 			end
 			task.delay(PROTECTION, shield.Destroy, shield)
 		end

@@ -11,10 +11,10 @@ local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
 local Effects = require(Server.Effects)
 local Filter = require(Server.Filter)
-local Fireworks = require(Server.Services.Fireworks)
 local Format = require(Server.Format)
 local Looks = require(Server.Services.Looks)
 local Registry = require(Server.Registry)
+local Sounds = require(Server.Services.Sounds)
 local Types = require(Server.Parent.Shared.Types)
 
 type Context = Registry.Context
@@ -33,7 +33,7 @@ local FULL_RAINBOWS = 10
 --- Seconds for which a burst gives off particles, and until the last one is gone.
 local BURST_SECONDS = 0.2
 local BURST_LIFETIME = 3
---- Shows of fireworks and confetti that can run at once.
+--- Showers of confetti that can fall at once.
 local MAX_BURSTS = 20
 
 --- Copies that can dance in the server at once, and for how many seconds.
@@ -832,7 +832,7 @@ end
 
 -------------------------------------------------------------------------------------------- bursts
 
---- Shows of fireworks and confetti that are running.
+--- Showers of confetti that are falling.
 local bursts = 0
 
 --- Gives off particles in several colours at one place, and cleans up after itself.
@@ -875,14 +875,8 @@ local function throwConfetti(parts: Parts)
 		emitter.Size = NumberSequence.new(0.35)
 		emitter.Transparency = NumberSequence.new(0, 1)
 	end)
+	Sounds.At("Confetti", parts.Root.Position)
 	task.delay(BURST_LIFETIME, function()
-		bursts -= 1
-	end)
-end
-
-local function launchFireworks(player: Player, parts: Parts)
-	bursts += 1
-	Fireworks.Launch(player, parts, function()
 		bursts -= 1
 	end)
 end
@@ -1331,12 +1325,6 @@ add("confetti", "Throws confetti over players.", { ANYONE }, function(context, p
 		throwConfetti(parts)
 	end)
 	return `Threw confetti over {names}.`
-end)
-add("fireworks", "Sets off fireworks in the sky above players.", { ANYONE }, function(context, players)
-	local visible = onlyVisible(context, players)
-	local chosen = onlyRoomFor(context, visible, MAX_BURSTS - bursts, "shows")
-	local names = CharacterActions.Each(context, chosen, launchFireworks)
-	return `Set off fireworks above {names}.`
 end)
 
 add("clone", "Puts a dancing copy next to players. It stays for a minute, or until they respawn.", {

@@ -1,0 +1,117 @@
+# Sounds
+
+Keystone plays sounds for announcements, polls, countdowns, `;explode`, `;rocket`, `;launch`, `;confetti`, `;jail`,
+`;nuke` and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
+there is nothing to upload or credit. The volumes are a first choice from measurements: listen to them in your own
+experience and change what doesn't fit.
+
+## For players
+
+`;sounds off`, `;sounds quiet` and `;sounds full`, or the same choice in the panel under Settings. It counts for
+one player and is saved. It doesn't change `;music`.
+
+## For owners
+
+In `Config.luau`:
+
+```lua
+Config.Sounds = {
+	Enabled = true,      -- false: nothing is played or loaded, and ;sounds doesn't exist
+	Volume = 100,        -- 0 to 100, for all of them. 0 is the same as Enabled = false
+	PartyMusic = false,  -- true: music during ;disco and ;party
+	Replace = { Explode = 1234567890, CountdownTick = 0 },
+}
+Config.NukeSiren = 9113073742  -- 0 leaves it out
+```
+
+`Replace` takes the names below. Use the ID of a sound that your experience may play, or 0 to leave one out. The
+volume, speed and distances stay those of the sound it replaces, which are in `Shared/SoundList.luau`. Some loops
+overlap themselves so that there is no gap, which works best with sounds of 20 seconds or more.
+
+A sound that can't be loaded is left out. Only the nuke then uses what is part of Roblox itself. Those that are
+loaded ahead are tried once more after half a minute, and the others whenever they are to play. Roblox may write a
+line of its own about each attempt in the console.
+
+At most 12 play at once, besides those that go on, such as rain and music. When there are more, the nuke's bang,
+announcements, notices and warnings stay and others give way. What would be very loud together is held back a little.
+
+Music in an experience can lead to claims against videos that people make of it, which is why it is off. With it on,
+only those near the lights hear it, and not while `;music` plays.
+
+Silent on purpose: buttons, typing, replies and mistakes, because they happen all the time; moderation of other people;
+teleports; and everything that lasts and that people would soon be tired of, such as sparkles and trails.
+
+## All of them
+
+### Interface
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| Announcement | An announcement or broadcast appears | 17208361335 Roblox GUI - Notification High |
+| Message | A notice from the staff appears, for whoever gets it | 17208204604 Roblox GUI - Bubble |
+| Warning | Somebody is warned, for them only | 17208372272 Roblox GUI - Notification Low |
+| Poll | A poll starts | 15675043410 Roblox_UI_Tonal_Stinger |
+| CountdownTick | Each of the last 10 seconds of a countdown | 15675059323 Roblox_UI_Bright_Click |
+| CountdownEnd | A countdown is over | 15675085146 Roblox_UI_Indicator |
+
+### Commands
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| Explode | explode | 9114086455 Dirt Explosion 3 (SFX) |
+| Rocket | rocket, until the engine stops | 9118591417 Rocket Amateur Model Ignite Quick Burn 2 (SFX) |
+| Launch | launch | 9125647857 Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) |
+| Confetti | confetti, and the start of a party | 9119669295 Suction Pop 2 (SFX) |
+| Jail | jail | 9114884923 Jail Cell Door 1 (SFX) |
+| Unjail | unjail | 9114885622 Jail Cell Door 13 (SFX) |
+
+### The nuke
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| NukeSiren | A siren before the nuke. Config.NukeSiren changes it | 9113073742 Air Raid Siren Old Fashioned 1 (SFX) |
+| NukeFalling | The bomb whistles down | 9114447104 Fireworks Fast 2 (SFX) |
+| NukeBlast | The bang, for those who are near | 9117876720 Power Explosions Big Heavy Searing Boom 1 (SFX) |
+| NukeBlastFar | The bang, from far away | 9125401684 Boom Impact Deep Distant Thumping Hits Boomi (SFX) |
+| NukeFire | The fire roars after the bang | 9114554564 Gas Fire Explosion 2 (SFX) |
+| NukeWind | The wind of the blast, for those who are near | 9120610106 Water Wake Constant 1 (SFX) |
+
+### Weather
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| Rain | rain | 1516791621 Rain Effect |
+| StormRain | The rain of a storm | 9112858837 Rain Very Hard Splattery Rain Fall 1 (SFX) |
+| StormWind | The wind of a storm | 9120014775 Thunder Airy Whomps Calm Sudden Bursts 9 (SFX) |
+| Thunder | Far away, some seconds after the glow of a storm | 9120017922 Thunder Distant Boom Thud Rapid Hits 16 (SFX)<br>9120016245 Thunder Distant Boom Thud Rapid Hits 2 (SFX)<br>9120018172 Thunder Distant Boom Thud Rapid Hits 20 (SFX) |
+| SnowWind | The wind of snow | 9113203785 Attic Wind Whistley Cold Hollow 1 (SFX) |
+
+### Fireworks
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| FireworkThump | A shell leaves its mortar | 9116973607 Mortar Explosion 5 (SFX)<br>9116973348 Mortar Explosion 2 (SFX) |
+| FireworkWhistle | Some shells whistle on the way up | 9114447096 Fireworks Fast 1 (SFX) |
+| FireworkBreak | A shell bursts nearby | 9114086424 Dirt Explosion 2 (SFX)<br>9114087096 Dirt Explosion 3 (SFX) |
+| FireworkBreakBig | A large shell bursts | 9114363398 Explosion Soft Crack 8 (SFX)<br>9114363540 Explosion Soft Crack 13 (SFX) |
+| FireworkBreakFar | A shell bursts far away | 9125401226 Boom Impact Deep Distant Thumping Hits Boomi (SFX) |
+| FireworkCrackle | Stars crackle | 9125611312 Ice Freeze Large Piece Crackles Liquid Nitro (SFX)<br>9125611419 Ice Freeze Large Piece Crackles Liquid Nitro (SFX) |
+| FireworkGlitter | Glitter sizzles as it falls | 9114447505 Fireworks Sparks 3 (SFX)<br>9114447275 Fireworks Sparks 2 (SFX) |
+
+### Tornado
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| TornadoRoar | The tornado roars | 9120610106 Water Wake Constant 1 (SFX) |
+| TornadoRumble | The ground shakes | 9112775181 Earthquake Rumble 2 (SFX) |
+| TornadoHowl | Gusts howl around it | 9120014775 Thunder Airy Whomps Calm Sudden Bursts 9 (SFX) |
+| TornadoGrit | Sand and gravel fly | 9114034724 Debris Rain 1 (SFX) |
+| TornadoBoards | Boards and roofs break | 9114493053 Floorboard Crash 2 (SFX)<br>9119189461 Slate Roof 1 (SFX) |
+| TornadoMetal | Sheet metal crashes | 9116546968 Metal Crash 8 (SFX)<br>9116547504 Metal Crash 4 (SFX) |
+
+### Music at a disco or party
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| DiscoMusic | disco | 1835908376 Disco Dancing Party |
+| PartyMusic | party | 1842905741 Party Like Its 2025 |

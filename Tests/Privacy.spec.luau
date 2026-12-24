@@ -199,6 +199,7 @@ test("eraseuser deletes everything about someone, whether or not they still exis
 				}),
 				theme_10 = entry("Paper"),
 				capes_10 = entry("simple"),
+				sounds_10 = entry("quiet"),
 				["user/11"] = entry({
 					Warnings = { { Number = 1, Reason = "x", By = BOB, At = 1767000000 } },
 				}),
@@ -222,8 +223,9 @@ test("eraseuser deletes everything about someone, whether or not they still exis
 	-- Only as the one who warned and banned others, which the answer says.
 	local where = table.concat(left, ", ")
 	assert(where == "user/11.Warnings.1.By, user/50.Ban.By", `he is still in {where}`)
-	assert(saved(world, "user/10") == nil and saved(world, "theme_10") == nil)
-	assert(saved(world, "capes_10") == nil, "how he had capes shown is still there")
+	for _, key in { "user/10", "theme_10", "sounds_10", "capes_10" } do
+		assert(saved(world, key) == nil, key)
+	end
 	assert(saved(world, "warps_77").tower.X == 1 and saved(world, "code_scripts").a.Source == "return 1")
 	assert(saved(world, "bans")["50"].By == 0 and saved(world, "bans")["777"], "bans of others are gone")
 

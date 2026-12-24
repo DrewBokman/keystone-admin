@@ -1,113 +1,116 @@
 --!strict
 --[[
 	What is heard: a siren far away, the bomb whistling down, silence, and then the bang, when the shock front
-	gets to where this player is. Farther away it is later, quieter and duller.
-
-	All but the siren ship with the engine. The siren needs an id in Config, and is left out without one.
+	gets to where this player is. After it the fire roars, and near it the wind of the blast. Farther away all of it
+	is later, quieter and duller.
 ]]
 
-local ContentProvider = game:GetService("ContentProvider")
-local SoundService = game:GetService("SoundService")
-
 local Client = script.Parent.Parent.Parent
-local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
+local Sounds = require(Client.Sounds)
 local Stage = require(script.Parent.Stage)
 local Timeline = require(Client.Parent.Shared.NukeTimeline)
 
 local smooth = Timeline.smooth
 
-local BOOM = "rbxasset://sounds/impact_explosion_03.mp3"
-local RUSH = "rbxasset://sounds/impact_water.mp3"
-local WHISTLE = "rbxasset://sounds/action_falling.ogg"
-
---- Everything goes quiet this many seconds before the detonation.
+--- Everything goes quiet this many seconds before the detonation. The siren begins to fade before that.
 local HUSH = -0.5
---- Someone who comes later than this many seconds after the bang doesn't hear it any more.
-local MISSED = 0.4
---- Seconds after the bang for its echo.
-local ECHO = 0.35
+local FADING = -2.5
+--- Seconds in which the siren comes up.
+local RISING = 3
+--- Seconds before the front arrives at which the bang is planned, so that it has loaded by then.
+local AHEAD = 0.5
+--- Seconds in which a loop fades out when the nuke is stopped.
+local STOP_SECONDS = 1
+--- Someone who comes later than this many seconds after it doesn't hear the bang any more.
+local MISSED = -0.4
+--- In radii of the fireball: up to where the bang is sharp, and the wind is felt.
+local SHARP, WINDY = 6, 12
+--- Seconds after the front in which the fire has died down, and in which the wind comes and goes.
+local FIRE_LASTS = 7
+local WIND_RISES, WIND_LASTS = 0.3, 7
 
-return function(scope: Scope.Scope, stage: Stage.Stage, siren: string?): (t: number, camera: Camera) -> ()
+return function(scope: Scope.Scope, stage: Stage.Stage, began: number): (t: number, camera: Camera) -> ()
 	local R = stage.Radius
-
-	local function sound(id: string, properties: { [string]: any }): Sound
-		properties.Name = "KeystoneNuke"
-		properties.SoundId = id
-		properties.Parent = SoundService
-		return New(scope, "Sound", properties)
+	local siren: Sounds.Loop?, falling: Sounds.Loop?, wind: Sounds.Loop? = nil, nil, nil
+	local function endWithNuke(loop: Sounds.Loop)
+		scope:Add(function()
+			loop.Stop(STOP_SECONDS)
+		end)
 	end
-	local whistle = sound(WHISTLE, { Looped = true, Volume = 0 })
-	local wail = if siren then sound(siren, { Looped = true, Volume = 0 }) else nil
-
-	--- What plays when the front arrives.
-	local booms: { { Sound: Sound, Volume: number, Delay: number, Near: number? } } = {
-		{ Sound = sound(BOOM, { PlaybackSpeed = 0.8 }), Volume = 1, Delay = 0 },
-		{ Sound = sound(BOOM, { PlaybackSpeed = 1.5 }), Volume = 0.5, Delay = 0, Near = 6 },
-		{ Sound = sound(BOOM, { PlaybackSpeed = 0.7 }), Volume = 0.5, Delay = ECHO },
-		{ Sound = sound(RUSH, { PlaybackSpeed = 0.35 }), Volume = 0.35, Delay = 0.1 },
-	}
-	-- Air takes away high notes first.
-	local filters: { EqualizerSoundEffect } = {}
-	local all: { Instance } = { whistle }
-	for index, boom in booms do
-		filters[index] = New(scope, "EqualizerSoundEffect", { LowGain = 0, Parent = boom.Sound })
-		all[index + 1] = boom.Sound
+	--- When it reaches this player, once the bang is planned.
+	local arrival: number? = nil
+	if began < 0 then
+		scope:Add(
+			Sounds.Preload({ "NukeSiren", "NukeFalling", "NukeBlast", "NukeBlastFar", "NukeFire", "NukeWind" })
+		)
+		if began < HUSH then
+			siren = Sounds.Loop("NukeSiren", {
+				Fade = RISING,
+				Since = math.max(began - Timeline.START, 0),
+			})
+			endWithNuke(siren :: Sounds.Loop)
+		end
 	end
-	scope:Add(task.spawn(function()
-		pcall(ContentProvider.PreloadAsync, ContentProvider, all)
-	end))
 
-	local heard = false
-	return function(t, camera)
-		local distance = (camera.CFrame.Position - stage.Origin).Magnitude
-		local falling = t > Timeline.BOMB and t < HUSH
-		if falling then
-			if not whistle.Playing then
-				whistle:Play()
-			end
-			local close = 1 - t / Timeline.BOMB
-			whistle.Volume = 8 * (0.15 + 0.85 * close * close) * math.min(1, 5 * R / distance)
-			-- It sinks as the bomb comes down.
-			whistle.PlaybackSpeed = 1.5 - 0.6 * close
-		elseif whistle.Playing then
-			whistle:Stop()
-		end
-		if wail then
-			if t < HUSH then
-				if not wail.Playing then
-					wail:Play()
-				end
-				wail.Volume = 0.35
-					* smooth(Timeline.START, Timeline.START + 3, t)
-					* (1 - smooth(-2.5, HUSH, t))
-			elseif wail.Playing then
-				wail:Stop()
-			end
-		end
-
-		if heard or t <= 0 then
-			return
-		end
-		local since = t - Timeline.arrival(distance, R)
-		if since < 0 then
-			return
-		end
-		heard = true
-		if since > MISSED then
+	local function bang(due: number, distance: number)
+		if due < MISSED then
 			return
 		end
 		local loud = math.min(1, (4 * R / distance) ^ 0.7)
-		local dull = smooth(3 * R, 20 * R, distance)
-		for index, boom in booms do
-			if not boom.Near or distance < boom.Near * R then
-				filters[index].HighGain = -30 * dull
-				filters[index].MidGain = -12 * dull
-				boom.Sound.Volume = boom.Volume * loud
-				scope:Delay(boom.Delay, function()
-					boom.Sound:Play()
-				end)
+		local options: Sounds.Options =
+			{ Delay = due, Volume = loud, Muffle = smooth(3 * R, 20 * R, distance) }
+		scope:Add(Sounds.Play(if distance < SHARP * R then "NukeBlast" else "NukeBlastFar", options))
+		local stopFire = scope:Add(Sounds.Play("NukeFire", options))
+		scope:Delay(math.max(due, 0) + 1, function()
+			stopFire(FIRE_LASTS - 1)
+		end)
+		if distance < WINDY * R then
+			scope:Delay(math.max(due, 0), function()
+				local blowing = Sounds.Loop("NukeWind", {
+					Volume = loud,
+					Muffle = options.Muffle,
+					Fade = WIND_RISES,
+				})
+				wind = blowing
+				endWithNuke(blowing)
+			end)
+		end
+	end
+
+	return function(t, camera)
+		local distance = math.max((camera.CFrame.Position - stage.Origin).Magnitude, 1)
+		if siren and t > FADING then
+			siren.Stop(HUSH - FADING)
+			siren = nil
+		end
+		if t > Timeline.BOMB and t < HUSH then
+			local whistle = falling
+			if not whistle then
+				whistle = Sounds.Loop("NukeFalling", { Volume = 0, Fade = 0 })
+				falling = whistle
+				endWithNuke(whistle :: Sounds.Loop)
 			end
+			local close = 1 - t / Timeline.BOMB;
+			(whistle :: Sounds.Loop).Set({
+				Volume = (0.12 + 0.88 * close * close) * math.min(1, 5 * R / distance),
+				-- It sinks as the bomb comes down.
+				Speed = 1 - 0.16 * close,
+			})
+		elseif falling then
+			falling.Stop(0.1)
+			falling = nil
+		end
+
+		if not arrival then
+			local due = Timeline.arrival(distance, R) - t
+			if due < AHEAD then
+				arrival = t + due
+				bang(due, distance)
+			end
+		elseif wind and t > arrival + WIND_RISES + 1 then
+			wind.Stop(WIND_LASTS)
+			wind = nil
 		end
 	end
 end

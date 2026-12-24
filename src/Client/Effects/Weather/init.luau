@@ -31,6 +31,7 @@ local Motion = require(Client.Theme.Motion)
 local New = require(Client.Core.New)
 local Roofs = require(script.Roofs)
 local Scope = require(Client.Core.Scope)
+local Sound = require(script.Sound)
 
 --- Tiles nearby: studs across and high, and from the camera to the middle of the furthest.
 local NEAR_SIZE = 2 * Roofs.STEP
@@ -127,6 +128,7 @@ return function(params: { [string]: any }): () -> ()
 	local scope = Scope.new()
 	--- Fades out after everything else has ended.
 	local remains = Scope.new()
+	local sound = Sound(scope, params.Kind)
 
 	local layer: ColorCorrectionEffect = New(remains, "ColorCorrectionEffect", {
 		Name = "KeystoneWeather",
@@ -522,6 +524,7 @@ return function(params: { [string]: any }): () -> ()
 			end
 			if hasMoved or isDifferent or isUnfinished then
 				isIndoors = roofs:IsBelowRoof(frame.Position)
+				sound.SetIndoors(isIndoors)
 				isUnfinished = false
 				for _, group in layers do
 					local isWaiting = group:Update(view, isDifferent)
@@ -566,6 +569,7 @@ return function(params: { [string]: any }): () -> ()
 		scope:Add(task.spawn(function()
 			while true do
 				task.wait(random:NextNumber(pause.Min, pause.Max))
+				sound.Thunder()
 				if not Motion.Reduced:get() then
 					fade(layer, GLOW_IN, { Brightness = kind.Brightness + glow })
 					task.wait(GLOW_IN)

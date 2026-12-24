@@ -120,9 +120,21 @@ Config.Warps = {}
 --- Folders searched by ;give, as paths from the DataModel. Only Tools inside are offered.
 Config.ToolFolders = { "ServerStorage", "ReplicatedStorage" }
 
---- ID of a siren that is heard before ;nuke, for example one you uploaded. Roblox has none that everyone may
---- play, so 0 leaves it out.
-Config.NukeSiren = 0
+--- ID of the siren that is heard before ;nuke. This one is of an old air raid siren. 0 leaves it out.
+Config.NukeSiren = 9113073742
+
+--- What players hear of commands. Each of them can turn it down or off with ;sounds or in the panel. This isn't about
+--- ;music, which has a volume of its own.
+Config.Sounds = {
+	Enabled = true,
+	--- From 0 to 100. 0 is the same as Enabled = false.
+	Volume = 100,
+	--- Plays music during ;disco and ;party.
+	PartyMusic = false,
+	--- IDs of your own sounds, by the names in docs/SOUNDS.md. 0 leaves one out.
+	-- Replace = { Explode = 1234567890, CountdownTick = 0 },
+	Replace = {},
+}
 
 --- The mesh of capes: the number in the MeshId of the MeshPart that Studio makes when you import assets/Cape.glb.
 --- The ID of the imported model is another one and doesn't work. With 0 the server makes the mesh itself, which

@@ -933,6 +933,27 @@ test("simple can be chosen for good when it is only what suits the device", func
 	world:assertNoErrors()
 end)
 
+test("sounds are turned down in the settings, if there are any", function()
+	local world, client, _, get = start()
+	open(world, client, "settings")
+	world:run(1)
+	client:set(find(client, "Scroller"), "CanvasPosition", Vector2.new(0, 400))
+	world:run(0.5)
+	press(world, client, "Quiet")
+	world:run(1)
+	expect(get("Stores/Session").Catalog:get().Interface.Sounds.Level, "quiet", "the level")
+	world:assertNoErrors()
+
+	world, client = start({
+		configure = function(config)
+			config.Sounds.Enabled = false
+		end,
+	})
+	open(world, client, "settings")
+	assert(not says(client, "How loud the sounds of commands are"), "there is a choice without sounds")
+	world:assertNoErrors()
+end)
+
 ------------------------------------------------------------------------------------------------ access
 
 test("only pages with something for this player are there", function()

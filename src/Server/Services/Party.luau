@@ -14,6 +14,8 @@ local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
 local Effects = require(Server.Effects)
 local Readings = require(script.Parent.Readings)
+local Settings = require(Server.Settings)
+local Sounds = require(script.Parent.Sounds)
 
 type Parts = Characters.Parts
 type Dance = { R15: { number }, R6: { number } }
@@ -181,7 +183,12 @@ end
 --- dancers dance until it ends. The first players get lights first.
 function Party.StartShow(players: { Player }, seconds: number, confetti: boolean, dancers: { Player })
 	Party.StopShow()
-	local params = { Places = findPlaces(players), Began = Workspace:GetServerTimeNow(), Confetti = confetti }
+	local params = {
+		Places = findPlaces(players),
+		Began = Workspace:GetServerTimeNow(),
+		Confetti = confetti,
+		Music = Settings.Sounds.PartyMusic,
+	}
 	local current: Show = { Params = params, Dancers = {} }
 	show = current
 	for _, player in Players:GetPlayers() do
@@ -240,11 +247,23 @@ function Party.DressRocket(parts: Parts): Instance
 	return rocket
 end
 
+--- Ends what is heard of a player's rocket. Also call this when it didn't get to the top.
+function Party.SilenceRocket(player: Player)
+	Sounds.End("Rocket", player)
+end
+
 --- Turns the rocket's engine off.
 function Party.StopRocket(rocket: Instance?)
 	local fire = rocket and rocket:FindFirstChildWhichIsA("Fire", true)
 	if fire then
 		fire.Enabled = false
+	end
+	local character = rocket and rocket.Parent
+	local player = if character and character:IsA("Model")
+		then Players:GetPlayerFromCharacter(character)
+		else nil
+	if player then
+		Party.SilenceRocket(player)
 	end
 end
 

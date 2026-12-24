@@ -9,7 +9,6 @@
 		Radius      number, largest radius of the fireball in studs
 		Seed        number
 		Heading     number, radians: where the bomb flies to, and the wind blows
-		Siren       string?, a sound to hear before it
 		Tier        string?, for tests: "low", "medium" or "high"
 
 	  Timeline (Shared)   what happens when, for the server as well
@@ -109,7 +108,7 @@ local function build(
 	local body = Body(scope, stage)
 	local shock = Shock(scope, stage, began)
 	local sky = Sky(scope, stage)
-	local sound = Sound(scope, stage, params.Siren)
+	local sound = Sound(scope, stage, began)
 	base.Parent = Workspace
 
 	local frame = 0

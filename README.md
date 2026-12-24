@@ -70,6 +70,8 @@ with the up arrow. Everything also works by touch and gamepad.
 
 `;theme` switches between Graphite, Paper and Terminal. [docs/THEMES.md](docs/THEMES.md) explains how to make your own.
 
+`;sounds` turns what you hear of commands down or off. [docs/SOUNDS.md](docs/SOUNDS.md) lists every sound and how to replace it.
+
 ## Dex
 
 `;dex` opens an explorer for looking at the running server and changing it. Give `developer.dex` only to people you would

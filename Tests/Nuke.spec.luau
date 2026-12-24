@@ -51,9 +51,6 @@ local function start(options)
 			if not options.cooldown then
 				config.Commands.nuke = { Cooldown = 0 }
 			end
-			if options.siren ~= nil then
-				config.NukeSiren = options.siren
-			end
 		end,
 	})
 	world.game.Workspace.Baseplate:Destroy()
@@ -259,7 +256,6 @@ test("nuke tells everyone the same in one message, and draws nothing itself", fu
 		expect(params.At, first.At, "the moment")
 	end
 	expect(first.Radius, MEDIUM, "the radius")
-	expect(first.Siren, nil, "the siren")
 	assert(math.abs(first.At - now - FALL) < 0.2, `it lands after {first.At - now} seconds`)
 	-- In front of the owner, who looks north, and on the floor.
 	assert((first.Position - Vector3.new(0, 0, -5 * MEDIUM)).Magnitude < 0.01, tostring(first.Position))
@@ -601,13 +597,6 @@ test("a stopped nuke does nothing to anyone", function()
 	succeed(world, people.owner, "stopnuke")
 	expect(next(watch(world, { people.mod, people.bob }, 6)), nil, "a push")
 	expect(health(people.bob), 100, "the health of Bob")
-	world:assertNoErrors()
-end)
-
-test("a siren comes from Config, and a wrong one is left out", function()
-	local world, people = start({ siren = 123456789012 })
-	succeed(world, people.owner, "nuke")
-	expect(told(world, people.bob)[1].Params.Siren, "rbxassetid://123456789012", "the siren")
 	world:assertNoErrors()
 end)
 

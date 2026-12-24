@@ -110,6 +110,14 @@ and pass what it allows, or the anti-cheat puts them back. `Tests/AntiCheat.spec
 `function(params)` that starts it and returns a function that stops it, and start it with `Effects.StartOnClient`. There
 is no request for a client to start one.
 
+**A sound.** Add it to `Shared/SoundList.luau`, which has the ID, volume and distances of each, and to the table in
+[SOUNDS.md](SOUNDS.md). Only use sounds by Roblox and its partners: those of others don't play in every experience.
+On a device, `Client/Sounds.luau` plays it by its name, once with `Play` or until it is stopped with `Loop`. From a
+command, `Sounds.At` and `Sounds.On` in `Server/Services/Sounds.luau` play it for everyone near. How many play at once
+is decided when they start, so many can be planned ahead. Everything has to work as well without a sound, because it can
+be turned off, replaced, or taken out of the Creator Store. `Tests/Sounds.spec.luau` checks when and where they play; how
+they sound has to be heard in Studio.
+
 **Something that is saved about people.** Save the user ID of staff and never the name. Give `Store.Update` the user ID
 when the key belongs to one person. Text that was saved goes through `Filter.Saved` before it is shown again. Then teach
 `eraseuser` in `Server/Commands/Data.luau` to delete it.

@@ -6,7 +6,8 @@
 		themes.Start()
 		themes.Set(player, "Paper")
 
-	Saved under <name>_<user ID>. Only the names in the list are ever read back.
+	Saved under <name>_<user ID>. Only the names in the list are ever read back. When DataStores can't be reached,
+	it is tried again from time to time.
 ]]
 
 local Players = game:GetService("Players")
@@ -18,12 +19,17 @@ local Store = require(Server.Store)
 --- Seconds between two saves for one player. Everyone may change their mind as often as they like, which must
 --- not use up the DataStore requests that roles and bans need.
 local SAVE_INTERVAL = 10
+--- Seconds until loading is tried again after it failed. Twice as long after each further failure.
+local LOAD_AGAIN = 60
 
 export type Choice = {
-	--- Fires with a player whose choice changed, also when a saved one has loaded.
+	--- Fires with a player whose choice changed, also when a saved one has loaded, and when IsLoading ends.
 	Changed: Signal.Signal<Player>,
 	--- What a player picked, or nil if they never did.
 	Get: (player: Player) -> string?,
+	--- Whether it isn't known yet what a player saved. Ends when that has loaded or could not be loaded, although
+	--- it may still load later. False for those who have chosen meanwhile.
+	IsLoading: (player: Player) -> boolean,
 	--- Changes what a player picked and remembers it. Returns false when it couldn't be saved. Shortly after
 	--- another change it is saved a little later, and counts as saved. Yields.
 	Set: (player: Player, value: string) -> boolean,
@@ -41,6 +47,8 @@ local Choice = {}
 function Choice.New(name: string, values: { string }): Choice
 	local changed = Signal.new() :: Signal.Signal<Player>
 	local chosen: { [Player]: string } = {}
+	--- Players whose saved choice is loading for the first time.
+	local loading: { [Player]: boolean } = {}
 	--- The last save of players who saved within the interval.
 	local recent: { [Player]: Save } = {}
 
@@ -56,10 +64,29 @@ function Choice.New(name: string, values: { string }): Choice
 	end
 
 	local function load(player: Player)
-		local ok, value = Store.Get(keyOf(player.UserId))
-		-- It may not exist any more, and they may have chosen something else meanwhile.
-		if ok and table.find(values, value) and player.Parent == Players and not chosen[player] then
-			change(player, value)
+		loading[player] = true
+		local pause = LOAD_AGAIN
+		while true do
+			local ok, value = Store.Get(keyOf(player.UserId))
+			local wasLoading = loading[player]
+			loading[player] = nil
+			if player.Parent ~= Players or chosen[player] then
+				return
+			elseif ok and table.find(values, value) then
+				-- Only if it still exists.
+				change(player, value)
+				return
+			elseif wasLoading then
+				changed:Fire(player)
+			end
+			if ok then
+				return
+			end
+			task.wait(pause)
+			pause *= 2
+			if player.Parent ~= Players or chosen[player] then
+				return
+			end
 		end
 	end
 
@@ -87,6 +114,9 @@ function Choice.New(name: string, values: { string }): Choice
 		Changed = changed,
 		Get = function(player)
 			return chosen[player]
+		end,
+		IsLoading = function(player)
+			return loading[player] == true and not chosen[player]
 		end,
 		Set = function(player, value)
 			change(player, value)

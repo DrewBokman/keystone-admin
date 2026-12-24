@@ -7,6 +7,7 @@ local Server = script.Parent.Parent
 local CharacterActions = require(Server.Services.CharacterActions)
 local Effects = require(Server.Effects)
 local Registry = require(Server.Registry)
+local Sounds = require(Server.Services.Sounds)
 
 type Context = Registry.Context
 
@@ -129,6 +130,7 @@ local definitions: { Registry.Definition } = {
 				explosion.ExplosionType = Enum.ExplosionType.NoCraters
 				explosion.Position = parts.Root.Position
 				explosion.Parent = Workspace
+				Sounds.At("Explode", parts.Root.Position)
 				parts.Humanoid.Health = 0
 			end)
 			return `Blew up {names}.`

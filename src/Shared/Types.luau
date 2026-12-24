@@ -92,6 +92,16 @@ export type InterfaceSettings = {
 	MaxInputLength: number,
 	--- For code, on top of the command it belongs to. Nil when nobody can run any.
 	MaxCodeLength: number?,
+	Sounds: SoundSettings,
+}
+
+export type SoundSettings = {
+	--- How loud everything is for this player, from 0 to 1. 0 turns sounds off.
+	Volume: number,
+	--- What the player chose, or "full".
+	Level: string,
+	--- IDs of the experience's own sounds, by their name in SoundList. 0 is for none.
+	Replace: { [string]: number },
 }
 
 export type MessageKind = "success" | "error" | "info" | "warning"
@@ -106,7 +116,22 @@ export type CommandResult = {
 
 --- Payloads the server sends through the Push remote, by kind.
 export type Toast = { Kind: MessageKind, Title: string?, Text: string, Duration: number? }
-export type Announcement = { Title: string, Text: string, From: string?, Duration: number }
+export type Announcement = {
+	Title: string,
+	Text: string,
+	From: string?,
+	Duration: number,
+	--- The name of what is heard with it, "Announcement" if left out.
+	Sound: string?,
+}
+--- What sounds from now on, from Server/Services/Sounds: where, and on whom it ends early, which comes first.
+export type SoundUpdate = {
+	Name: string,
+	Places: { Vector3 | Player },
+	Ends: { Player },
+	--- When it was sent, on the clock of Workspace:GetServerTimeNow().
+	At: number,
+}
 export type EffectUpdate = { Name: string, Enabled: boolean, Params: { [string]: any } }
 export type Listing = { Title: string, Rows: { { Label: string, Detail: string? } }, Empty: string? }
 --- A poll as one player may see it. Counts are per option, for staff and once it is over.
@@ -118,6 +143,8 @@ export type PollUpdate = {
 	--- When it ends, on the clock of Workspace:GetServerTimeNow().
 	Ends: number,
 	IsOver: boolean,
+	--- Whether it has only just started.
+	IsNew: boolean?,
 	--- What this player voted for.
 	Choice: number?,
 	Counts: { number }?,

@@ -14,6 +14,7 @@ local Parser = require(Server.Parent.Shared.Parser)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Settings = require(Server.Settings)
+local Sounds = require(Server.Services.Sounds)
 local Themes = require(Server.Services.Themes)
 local Travel = require(Server.Services.Travel)
 
@@ -197,6 +198,22 @@ if Settings.Interface.AllowThemeChoice then
 			return if saved
 				then `Switched to {name}.`
 				else `Switched to {name}. The choice couldn't be saved, so it lasts until you leave.`
+		end,
+	})
+end
+
+if Settings.Sounds.Enabled then
+	table.insert(commands, {
+		Name = "sounds",
+		Category = "General",
+		Description = "Turns the sounds of commands down or off for you. Music that staff play stays as it is.",
+		Args = { { Name = "level", Type = "option", Options = Sounds.Levels } },
+		Run = function(context: Context, level: string)
+			local saved = Sounds.Choice.Set(context.Executor, level)
+			local reply = if level == "off" then "Sounds are off for you." else `Sounds are {level} for you.`
+			return if saved
+				then reply
+				else `{reply} The choice couldn't be saved, so it lasts until you leave.`
 		end,
 	})
 end

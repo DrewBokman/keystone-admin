@@ -28,6 +28,7 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;roll [sides]` | Rolls a die. People near you see the result. |  | `general.roll` | Player |
 | `;rules` | Shows the rules of this game. |  | `general.rules` | Player |
 | `;serverinfo` | Shows details about this server. |  | `general.serverinfo` | Player |
+| `;sounds <level>` | Turns the sounds of commands down or off for you. Music that staff play stays as it is. |  | `general.sounds` | Player |
 | `;theme <name>` | Changes how Keystone looks for you, here and wherever else you play this experience. |  | `general.theme` | Player |
 | `;vote <option>` | Votes in the poll that is running. Voting again changes your vote. |  | `general.vote` | Player |
 | `;whois [player]` | Shows who a player is. |  | `general.whois` | Player |
@@ -228,7 +229,7 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;explode <players>` | Blows players up. Nothing and nobody else is harmed. |  | `fun.explode` | Admin |
 | `;face [players]` | Gives players their face back after noface. | `unnoface` | `fun.face` | Admin |
 | `;fire [players]` | Surrounds players with harmless fire. |  | `fun.fire` | Admin |
-| `;fireworks [players]` | Sets off fireworks in the sky above players. |  | `fun.fireworks` | Admin |
+| `;fireworks [target] [length] [style]` | Shows fireworks in the sky, for everyone to see. |  | `fun.fireworks` | Admin |
 | `;giant [players]` | Makes players three times as big. |  | `fun.giant` | Admin |
 | `;halo [players]` | Puts a halo above players. |  | `fun.halo` | Admin |
 | `;hat <players> <catalogId>` | Puts a hat or another accessory from the Roblox catalogue on players. |  | `fun.hat` | Admin |
@@ -248,6 +249,7 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;smoke [players]` | Surrounds players with smoke. |  | `fun.smoke` | Admin |
 | `;sparkles [players]` | Makes players sparkle. |  | `fun.sparkles` | Admin |
 | `;spin <players> [speed]` | Makes players spin. |  | `fun.spin` | Admin |
+| `;stopfireworks` | Ends the fireworks, which fade within a moment. | `unfireworks` | `fun.stopfireworks` | Admin |
 | `;stopnuke` | Ends a nuke at once and cleans up after it. | `unnuke` | `fun.stopnuke` | Admin |
 | `;swap <first> [second]` | Makes two players trade places. |  | `fun.swap` | Admin |
 | `;tiny [players]` | Makes players less than half as big. |  | `fun.tiny` | Admin |

@@ -22,6 +22,7 @@ local Network = require(Server.Network)
 local Party = require(Server.Services.Party)
 local Poll = require(Server.Services.Poll)
 local Registry = require(Server.Registry)
+local Sounds = require(Server.Services.Sounds)
 local Targets = require(Server.Targets)
 local Travel = require(Server.Services.Travel)
 
@@ -87,12 +88,23 @@ local function onlyFree(context: Context, players: { Player }): { Player }
 	return free
 end
 
---- Launches players and gives the reply. The verb goes before their names.
-local function launch(context: Context, players: { Player }, verb: string, options: Lift.Launch): string
+--- Launches players with a sound and gives the reply. The verb goes before their names.
+local function launch(
+	context: Context,
+	players: { Player },
+	verb: string,
+	sound: string,
+	options: Lift.Launch
+): string
 	local launched: { Player } = {}
 	local covered: { Player } = {}
 	CharacterActions.Each(context, onlyFree(context, players), function(player)
-		table.insert(if Lift.Launch(player, options) then launched else covered, player)
+		if Lift.Launch(player, options) then
+			table.insert(launched, player)
+			Sounds.On(sound, player)
+		else
+			table.insert(covered, player)
+		end
 	end)
 	if #covered > 0 then
 		local note = `There is a ceiling right above {Format.Players(covered)}.`
@@ -209,7 +221,7 @@ local definitions: { Registry.Definition } = {
 			},
 		},
 		Run = function(context: Context, players: { Player }, height: number)
-			return launch(context, players, "Launched", {
+			return launch(context, players, "Launched", "Launch", {
 				Height = height,
 				Speed = math.clamp(height, MIN_LAUNCH_SPEED, MAX_LAUNCH_SPEED),
 			})
@@ -223,11 +235,12 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
 		Run = function(context: Context, players: { Player })
-			return launch(context, players, "Started a rocket with", {
+			return launch(context, players, "Started a rocket with", "Rocket", {
 				Height = ROCKET_HEIGHT,
 				Speed = ROCKET_SPEED,
 				Dress = Party.DressRocket,
 				OnTop = Party.StopRocket,
+				OnEnd = Party.SilenceRocket,
 			})
 		end,
 	},

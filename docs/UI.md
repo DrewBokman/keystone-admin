@@ -8,6 +8,7 @@ The client code is in `src/Client`. A folder only uses the ones above it, and `T
 | `Theme` | The active theme as states (`Theme`), springs (`Motion`), and loading themes (`Library`). |
 | `Components` | Buttons, fields, lists and other parts. Each is a function `Component(scope, options)`. |
 | `Stores` | What is known and open: windows, toasts, people, history. They never make instances. |
+| `Sounds` | Plays what is in `Shared/SoundList.luau`. The shell and effects use it, components never do. |
 | `Shell` | The windows every app shares, `Floating` for making one, and `Interface`, which starts it all. |
 | `Apps` | The command bar and the panel. They don't know of each other. |
 

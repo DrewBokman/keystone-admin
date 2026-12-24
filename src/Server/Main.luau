@@ -20,6 +20,7 @@ local Settings = require(script.Parent.Settings)
 local CapeMesh = require(script.Parent.Services.CapeMesh)
 local CapeStyles = require(script.Parent.Services.CapeStyles)
 local FlightService = require(script.Parent.Services.Flight)
+local Sounds = require(script.Parent.Services.Sounds)
 local Themes = require(script.Parent.Services.Themes)
 local Types = require(Keystone.Shared.Types)
 
@@ -98,6 +99,7 @@ local function buildCatalog(player: Player): Types.Catalog
 			MaxCodeLength = if Code.IsOn() and Permissions.RoleHas(role, "developer.code")
 				then Settings.CodeExecution.MaxCodeLength
 				else nil,
+			Sounds = Sounds.Describe(player),
 		},
 	}
 end
@@ -169,6 +171,7 @@ function Main.Start(replicated: Folder)
 	Themes.Start()
 	CapeStyles.Choice.Start()
 	CapeMesh.Start(replicated)
+	Sounds.Start()
 	Dispatcher.Start()
 	Chat.Start()
 
@@ -200,6 +203,7 @@ function Main.Start(replicated: Folder)
 	end
 	Permissions.RoleChanged:Connect(refresh)
 	Themes.Changed:Connect(refresh)
+	Sounds.Choice.Changed:Connect(refresh)
 	CapeStyles.Choice.Changed:Connect(refresh)
 	Registry.Changed:Connect(function()
 		table.clear(shares)

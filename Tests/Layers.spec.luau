@@ -11,9 +11,9 @@ local ALLOWED = {
 	Components = { "Core", "Theme" },
 	Stores = { "Core" },
 	Capes = { "Core", "Stores" },
-	Shell = { "Core", "Theme", "Components", "Stores" },
+	Shell = { "Core", "Theme", "Components", "Stores", "Sounds" },
 	Apps = { "Core", "Theme", "Components", "Stores", "Shell" },
-	Effects = { "Core", "Theme", "Components", "Stores", "LocalCharacter", "MoveInput" },
+	Effects = { "Core", "Theme", "Components", "Stores", "Sounds", "LocalCharacter", "MoveInput" },
 }
 
 -- Literals that belong in a theme: { pattern, what it is }
@@ -33,7 +33,7 @@ local LOOKS = {
 -- Not part of the interface: these light the world, or draw something in it
 local EXEMPT = {
 	["Effects/Disco"] = true,
-	["Effects/Fireworks"] = true,
+	["Effects/Fireworks/Look"] = true,
 	["Effects/Fullbright"] = true,
 	["Effects/Nuke/Look"] = true,
 	["Effects/Weather/init"] = true,

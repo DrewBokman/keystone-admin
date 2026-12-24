@@ -95,6 +95,7 @@ local UNDO = {
 	storm = "clearweather",
 	bighead = "unheadsize bob",
 	countdown = "stopcountdown",
+	nuke = "stopnuke",
 	poll = "endpoll",
 	vote = "endpoll",
 	setrole = "removerole bob",
@@ -112,6 +113,7 @@ local BEFORE = {
 	clearfx = "hearts bob && dance bob && giant bob",
 	vote = "poll Shall we?",
 	stopcountdown = "countdown 30",
+	stopnuke = "nuke bob",
 	endpoll = "poll Shall we?",
 	restorelighting = "fog 100",
 	clearweather = "rain",
@@ -135,7 +137,7 @@ local AWAY = { kick = true, place = true, rejoin = true, shutdown = true }
 local function configure(config)
 	config.Limits.CommandBurst = 100000
 	config.Moderation.WarningsBeforeKick = 0
-	for _, name in { "roll", "coinflip", "choose", "eightball", "broadcast" } do
+	for _, name in { "roll", "coinflip", "choose", "eightball", "nuke" } do
 		config.Commands[name] = { Cooldown = 0 }
 	end
 end
@@ -453,6 +455,8 @@ local function place(people)
 end
 
 local function run(world, player, text: string)
+	-- Texts for others need a minute between them, which has nothing to do with what is left behind.
+	world:require(world.game.ServerScriptService.Keystone.Server.Filter).TakeBack(player)
 	local response = world:invokeRemote(player, world.game.ReplicatedStorage.Keystone.Request, "run", text)
 	assert(response.Ok, response.Message)
 	local last = response.Results[#response.Results]

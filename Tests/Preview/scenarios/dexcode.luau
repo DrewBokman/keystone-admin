@@ -38,8 +38,10 @@ return {
 			end,
 		})
 		local request = world:service("ReplicatedStorage"):WaitForChild("Keystone").Request
+		local Filter = world:require(world:service("ServerScriptService").Keystone.Server.Filter)
 		local function run(line)
 			world:run(1)
+			Filter.TakeBack(players.Builderman) -- Names need a minute between them
 			local answer = world:invokeRemote(players.Builderman, request, "run", line)
 			local result = answer.Results[#answer.Results]
 			assert(result.Ok, result.Message)

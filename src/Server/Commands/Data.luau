@@ -1,0 +1,68 @@
+--!strict
+--- Deleting what is saved about people.
+
+local Server = script.Parent.Parent
+local Moderation = require(Server.Services.Moderation)
+local Network = require(Server.Network)
+local Permissions = require(Server.Permissions)
+local Registry = require(Server.Registry)
+local Scripts = require(Server.Code.Scripts)
+local Themes = require(Server.Services.Themes)
+local Warps = require(Server.Services.Warps)
+
+type Context = Registry.Context
+
+--- Largest whole number that is exact. No user ID gets close.
+local MAX_USER_ID = 2 ^ 53
+
+return {
+	{
+		Name = "eraseuser",
+		Category = "Data",
+		Description = "Deletes everything Keystone saved about someone, for a request to be forgotten. This also ends their mute and takes away their saved role, and it can't be undone.",
+		Dangerous = true,
+		Args = {
+			-- Not a user, because the account may be gone by now.
+			{
+				Name = "userId",
+				Type = "integer",
+				Description = "The user ID, as in the message from Roblox",
+				Min = 1,
+				Max = MAX_USER_ID,
+			},
+		},
+		Run = function(context: Context, userId: number)
+			-- Whatever permission Config.luau gives it.
+			if Permissions.GetRole(context.Executor) ~= Permissions.GetRoles()[1] then
+				context:Fail(`Only {Permissions.GetRoles()[1].Name} can do this.`)
+			elseif context.FromChat then
+				context:Fail("Use the command bar for this, which asks first.")
+			end
+
+			local failed = false
+			local function describe(label: string, isDone: boolean): { Label: string, Detail: string? }
+				failed = failed or not isDone
+				return { Label = label, Detail = if isDone then "Deleted" else "Failed, run it again" }
+			end
+			local record, bans = Moderation.Erase(userId)
+			local rows: { { Label: string, Detail: string? } } = {
+				describe("Warnings, mute, ban", record),
+				describe("Ban list", bans),
+				describe("Roles", Permissions.Erase(userId)),
+				describe("Theme", Themes.Erase(userId)),
+				describe("Warps", Warps.Erase()),
+				describe("Saved scripts", Scripts.Forget(userId)),
+				-- What this can't do.
+				{ Label = "Punishments they gave", Detail = "Keep their ID, older ones their name" },
+				{ Label = "Bans at Roblox", Detail = "Stay until you use unban" },
+				{ Label = "Old versions", Detail = "Gone from Roblox in 30 days" },
+				{ Label = "Config.luau", Detail = "Only you can change it" },
+			}
+			Network.ShowList(context.Executor, { Title = `Erased user {userId}`, Rows = rows })
+			if failed then
+				context:Fail("Not everything could be deleted. Run it again in a moment.")
+			end
+			return `Erased what Keystone saved about user {userId}.`
+		end,
+	},
+} :: { Registry.Definition }

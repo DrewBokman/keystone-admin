@@ -22,10 +22,6 @@ local Words = require(script.Parent.Parent.Words)
 
 type Limits = CodeLimits.Limits
 
---- The same as on the server, see Server/Code/Scripts.
-local MAX_NAME = 40
-local MAX_DESCRIPTION = 120
-
 local function trim(text: string): string
 	return string.match(text, "^%s*(.-)%s*$") :: string
 end
@@ -99,8 +95,23 @@ local function buttonRow(scope: Scope.Scope, parent: Instance, order: number, ch
 	}, children)
 end
 
---- What only a saved script has. Built again whenever that changes.
-local function savedParts(scope: Scope.Scope, column: Instance, entry: Code.Script)
+--- Saving that doesn't outlast the server has to be known before someone relies on it.
+local function persistenceNote(scope: Scope.Scope, parent: Instance, order: number)
+	local overview = Code.Overview.Data:get()
+	if overview and not overview.IsPersistent then
+		Parts.Note(
+			scope,
+			parent,
+			order,
+			"Warning",
+			"This server has no DataStores, so saved scripts and limits are gone when it ends."
+		)
+	end
+end
+
+--- What only a saved script has. Built again whenever that changes. SaveAs asks for a name for the code
+--- in the editor.
+local function savedParts(scope: Scope.Scope, column: Instance, entry: Code.Script, saveAs: () -> ())
 	local quoted = Parser.Quote(entry.Name)
 	local overview = Code.Overview.Data:get()
 	local mayWrite = overview ~= nil and overview.Write
@@ -110,7 +121,7 @@ local function savedParts(scope: Scope.Scope, column: Instance, entry: Code.Scri
 		field(scope, main, 1, {
 			Saved = entry.Name,
 			Placeholder = "Name",
-			MaxLength = MAX_NAME,
+			MaxLength = CodeLimits.MAX_NAME,
 			Label = "Rename",
 			Send = function(text, from)
 				if text ~= "" and Code.Do(`renamescript {quoted} {Parser.Quote(text)}`, from) then
@@ -121,7 +132,7 @@ local function savedParts(scope: Scope.Scope, column: Instance, entry: Code.Scri
 		field(scope, main, 2, {
 			Saved = entry.Description,
 			Placeholder = "What it does",
-			MaxLength = MAX_DESCRIPTION,
+			MaxLength = CodeLimits.MAX_DESCRIPTION,
 			Label = "Describe",
 			Send = function(text, from)
 				Code.Change(
@@ -160,10 +171,11 @@ local function savedParts(scope: Scope.Scope, column: Instance, entry: Code.Scri
 	end
 
 	local facts = Parts.Section(scope, column, 4, "About")
+	persistenceNote(scope, facts, 0)
 	Parts.Fact(scope, facts, 1, "Saved by", entry.ByName)
 	Parts.Fact(scope, facts, 2, "Saved", Words.exact(entry.At))
 	Parts.Fact(scope, facts, 3, "Length", Words.count(entry.Length, "character"))
-	Parts.Fact(scope, facts, 4, "Revision", tostring(entry.Revision))
+	Parts.Fact(scope, facts, 4, "Revision, for runscript", string.format("%d", entry.Revision))
 	if mayWrite then
 		local copy: TextButton
 		copy = Button(scope, {
@@ -174,6 +186,11 @@ local function savedParts(scope: Scope.Scope, column: Instance, entry: Code.Scri
 			end,
 			Props = { LayoutOrder = 1 },
 		}) :: TextButton
+		local save = Button(scope, {
+			Label = "Save as",
+			OnActivated = saveAs,
+			Props = { LayoutOrder = 2 },
+		}) :: TextButton
 		local delete: TextButton
 		delete = Button(scope, {
 			Label = "Delete",
@@ -181,14 +198,19 @@ local function savedParts(scope: Scope.Scope, column: Instance, entry: Code.Scri
 			OnActivated = function()
 				local from = Measure.center(delete)
 				task.spawn(function()
-					if Code.Do(`delscript {quoted}`, from) then
+					local question = {
+						Title = `Delete {entry.Name}?`,
+						Text = "It is gone for everyone, on every server. This can't be undone.",
+						ConfirmLabel = "Delete",
+					}
+					if Code.Do(`delscript {quoted}`, from, question) then
 						Code.Deleted(entry.Name)
 					end
 				end)
 			end,
-			Props = { LayoutOrder = 2 },
+			Props = { LayoutOrder = 3 },
 		}) :: TextButton
-		buttonRow(scope, facts, 5, { copy, delete })
+		buttonRow(scope, facts, 5, { copy, save, delete })
 	end
 end
 
@@ -256,7 +278,7 @@ local function limitsPart(scope: Scope.Scope, column: Instance, entry: Code.Scri
 	})
 end
 
-return function(scope: Scope.Scope, parent: Frame)
+return function(scope: Scope.Scope, parent: Frame, saveAs: () -> ())
 	local column = Scroller(scope, { Gap = 5, Props = { Parent = parent } })
 	--- Only when something that is shown here has changed, so that nobody loses what they are typing.
 	local key = State.computed(
@@ -277,15 +299,17 @@ return function(scope: Scope.Scope, parent: Frame)
 		local name = Code.Name:get()
 		local entry = if name ~= "" then Code.Find(name) else nil
 		if entry then
-			savedParts(contents, column, entry)
+			savedParts(contents, column, entry, saveAs)
 		else
+			local section = Parts.Section(contents, column, 1)
 			Parts.Note(
 				contents,
-				Parts.Section(contents, column, 1),
+				section,
 				1,
 				"Info",
 				"Once this code is saved it can have a description, and others who may run code see it."
 			)
+			persistenceNote(contents, section, 2)
 		end
 		limitsPart(contents, column, entry)
 	end))

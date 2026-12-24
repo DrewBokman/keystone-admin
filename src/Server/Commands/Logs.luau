@@ -1,18 +1,21 @@
 --!strict
 --- Commands and data for reading what happened in this server.
 
+local Players = game:GetService("Players")
+
 local Commands = script.Parent
 local Filter = require(Commands.Parent.Filter)
-local Keystone = Commands.Parent.Parent
 local Log = require(Commands.Parent.Log)
 local Network = require(Commands.Parent.Network)
-local Parser = require(Keystone.Shared.Parser)
+local Parser = require(Commands.Parent.Parent.Shared.Parser)
 local Permissions = require(Commands.Parent.Permissions)
 local Queries = require(Commands.Parent.Queries)
 local Registry = require(Commands.Parent.Registry)
 
 local MAX_ENTRIES = 100
 local MAX_SEARCH = 100
+--- See Server/Code/Rights.
+local SEE_CODE = "developer.code"
 --- Text filter requests running at the same time, so that opening a log can't flood the service.
 local FILTER_WORKERS = 10
 
@@ -23,6 +26,8 @@ local KINDS: { Log.LogName } = { "commands", "chat", "joins" }
 
 --- Text that passed the filter, by log entry. Forgotten together with the entry.
 local filtered: { [Log.Entry]: string } = setmetatable({}, { __mode = "k" }) :: any
+--- Entries that are being filtered right now.
+local pending: { [Log.Entry]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function mayRead(player: Player, kind: string): boolean
 	local command = Registry.Find(COMMAND_FOR[kind])
@@ -37,7 +42,7 @@ local function hasFreeText(kind: string, entry: Log.Entry): boolean
 	elseif kind == "chat" or not entry.Ok then
 		return true
 	end
-	local command = Registry.Find(string.match(entry.Text, "^%S+") or "")
+	local command = Registry.Find(entry.Command or string.match(entry.Text, "^%S+") or "")
 	if not command then
 		return true
 	end
@@ -49,27 +54,90 @@ local function hasFreeText(kind: string, entry: Log.Entry): boolean
 	return false
 end
 
---- Whether an entry is code and its reader may see that as it was typed.
+--- Whether a reader may see the code of an entry: their own, and that of people below them, as on the page
+--- about code.
 local function mayReadCode(reader: Player, entry: Log.Entry): boolean
-	return Parser.TakesCode(Registry.FindArgs(string.match(entry.Text, "^%S+") or ""))
-		and Permissions.Has(reader, "developer.code")
+	local code = entry.Code
+	return entry.UserId == reader.UserId
+		or (
+			code ~= nil
+			and Permissions.Has(reader, SEE_CODE)
+			and Permissions.GetRole(reader).Level > code.Level
+		)
 end
+
+--- What everyone else is told about an entry with code.
+local function withoutCode(entry: Log.Entry, code: Log.Code): string
+	return `{entry.Command or "?"} (code with {code.Length} characters)`
+end
+
+--- The text of an entry that a reader may search. Otherwise what they find would tell them what is in it.
+local function searchableText(reader: Player, entry: Log.Entry): string
+	if entry.Code and not mayReadCode(reader, entry) then
+		return withoutCode(entry, entry.Code)
+	end
+	return entry.Full or entry.Text
+end
+
+--- Filters an entry in someone's name, once. Yields.
+local function filterEntry(author: Player, entry: Log.Entry)
+	while pending[entry] do
+		task.wait()
+	end
+	if not filtered[entry] then
+		pending[entry] = true
+		filtered[entry] = Filter.ForBroadcast(author, entry.Text) :: any
+		pending[entry] = nil
+	end
+end
+
+--- The line of a command that worked, put together from what the command itself had filtered. Nil when
+--- that isn't possible.
+local function reuse(author: Player, entry: Log.Entry): string?
+	local command = Registry.Find(entry.Command or "")
+	if not command or not entry.Ok or entry.Missing then
+		return nil
+	end
+	local last = #command.Args
+	for index, arg in command.Args do
+		if index < last and (arg.Type == "text" or arg.Type == "string") then
+			return nil
+		end
+	end
+	local segment = Parser.Parse(entry.Text, "", Registry.FindArgs)[1]
+	local token = segment.Tokens[last + 1]
+	if not token then
+		return nil
+	end
+	local typed = if command.Args[last].Type == "text"
+		then Parser.Rest(entry.Text, segment, last + 1)
+		else token.Value
+	local result = Filter.Recall(author, typed)
+	if not result or string.sub(entry.Text, -#typed) ~= typed then
+		return nil
+	end
+	return string.sub(entry.Text, 1, -#typed - 1) .. result
+end
+
+-- Text is filtered in the name of whoever wrote it, which only works while they are here. Few people read
+-- chat in the log, so that waits until someone does.
+Log.Added:Connect(function(kind, entry, author)
+	if kind == "commands" and not entry.Code and hasFreeText(kind, entry) then
+		filtered[entry] = reuse(author, entry) :: any
+		task.spawn(filterEntry, author, entry)
+	end
+end)
 
 --- What a reader may see of an entry. Yields.
 local function readableText(reader: Player, kind: string, entry: Log.Entry): string
-	if entry.UserId == reader.UserId or not hasFreeText(kind, entry) or mayReadCode(reader, entry) then
+	if entry.Code then
+		return if mayReadCode(reader, entry) then entry.Text else withoutCode(entry, entry.Code)
+	elseif entry.UserId == reader.UserId or not hasFreeText(kind, entry) then
 		return entry.Text
 	end
-	if filtered[entry] then
-		return filtered[entry]
-	end
-	-- Filtered on behalf of the reader, since the service rejects authors who have left.
-	local text = Filter.ForBroadcast(reader, entry.Text)
-	if not text then
-		return "(Hidden, because the text filter is not available right now)"
-	end
-	filtered[entry] = text
-	return text
+	-- The service rejects authors who have left, so then the reader has to stand in.
+	filterEntry(Players:GetPlayerByUserId(entry.UserId) or reader, entry)
+	return filtered[entry] or "(Hidden, because the text filter is not available right now)"
 end
 
 --[[
@@ -82,6 +150,7 @@ end
 	Returns:
 		Kind     the log that was read
 		Kinds    { string }, the logs this player may read. Hide the tabs of others.
+		NoText   true for the chat log when Roblox doesn't tell games what people say
 		Entries  newest first, at most 100:
 			Time    Unix time
 			UserId  who it is about
@@ -89,6 +158,9 @@ end
 			Text    what they typed or said, or "Joined" and "Left"
 			Ok      for commands only: whether it worked
 			CutId   when Text is only the beginning: for the query "logentry", which has the rest
+			Missing characters after Text that weren't kept
+			Ran     for code: where it ran, and as which number
+			Note    something that whoever reads it should know
 
 	Entries is empty when the player may not read the log they asked for.
 ]]
@@ -113,7 +185,9 @@ Queries.Define("logs", {
 			return { Kind = kind, Kinds = kinds, Entries = {} }
 		end
 
-		local found = Log.Read(kind, MAX_ENTRIES, search)
+		local found = Log.Read(kind, MAX_ENTRIES, search, function(entry)
+			return searchableText(player, entry)
+		end)
 		local entries = {}
 		local nextIndex, running = 1, 0
 		local function work()
@@ -127,10 +201,10 @@ Queries.Define("logs", {
 					Name = entry.Name,
 					Text = readableText(player, kind, entry),
 					Ok = entry.Ok,
-					CutId = if entry.Full
-							and (entry.UserId == player.UserId or mayReadCode(player, entry))
-						then entry.Id
-						else nil,
+					CutId = if entry.Full and mayReadCode(player, entry) then entry.Id else nil,
+					Missing = if not entry.Code or mayReadCode(player, entry) then entry.Missing else nil,
+					Ran = if entry.Code and mayReadCode(player, entry) then entry.Code.Ran else nil,
+					Note = entry.Note,
 				}
 			end
 			running -= 1
@@ -142,24 +216,25 @@ Queries.Define("logs", {
 		while running > 0 do
 			task.wait()
 		end
-		return { Kind = kind, Kinds = kinds, Entries = entries }
+		return {
+			Kind = kind,
+			Kinds = kinds,
+			Entries = entries,
+			NoText = if kind == "chat" and Log.IsChatHidden() then true else nil,
+		}
 	end,
 })
 
 --- Query "logentry": all of an entry of the command log whose text was cut. Params: Id, from CutId.
---- Returns Text, or nothing in it when the entry was forgotten.
+--- Returns Text and Missing, or nothing in it when the entry was forgotten.
 Queries.Define("logentry", {
 	Permission = "logs.logs",
 	Read = function(player, params)
 		local entry = if type(params.Id) == "number" then Log.Find("commands", params.Id) else nil
-		if
-			not entry
-			or not mayRead(player, "commands")
-			or not (entry.UserId == player.UserId or mayReadCode(player, entry))
-		then
+		if not entry or not mayRead(player, "commands") or not mayReadCode(player, entry) then
 			return {}
 		end
-		return { Text = entry.Full or entry.Text }
+		return { Text = entry.Full or entry.Text, Missing = entry.Missing }
 	end,
 })
 
@@ -192,7 +267,7 @@ return {
 		Name = "chatlogs",
 		Aliases = { "clogs" },
 		Category = "Logs",
-		Description = "Shows what was said in this server.",
+		Description = "Shows what was said in this server, as long as Roblox lets games know.",
 		Args = { SEARCH },
 		Run = opener("chat"),
 	},

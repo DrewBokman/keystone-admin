@@ -333,7 +333,7 @@ function Party.StopRocket(rocket: Instance?)
 end
 
 --- Shows words above a player's head for a few seconds, for people nearby. Replaces earlier ones.
---- What a player wrote has to be filtered before.
+--- Never pass what a player wrote: anyone could then talk to others past the chat.
 function Party.ShowWords(player: Player, text: string)
 	local parts = Characters.Get(player)
 	if not parts then

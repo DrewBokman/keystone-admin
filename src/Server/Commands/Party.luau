@@ -177,19 +177,6 @@ local function findDancers(context: Context, players: { Player }): { Player }
 	return dancers
 end
 
---- Filters text that others will read. Stops the command when that isn't possible, or when the
---- author is muted: this would be a way around it.
-local function filterText(context: Context, text: string): string
-	if Moderation.IsMuted(context.Executor) then
-		context:Fail("You are muted, so others can't see what you write.")
-	end
-	local filtered = Filter.ForBroadcast(context.Executor, text)
-	if not filtered then
-		context:Fail("The text could not be checked by the text filter. Try again in a moment.")
-	end
-	return filtered :: string
-end
-
 --- The pieces of a text between separators, without space around them and without empty ones.
 local function split(text: string, separator: string): { string }
 	local pieces: { string } = {}
@@ -473,7 +460,7 @@ local definitions: { Registry.Definition } = {
 	{
 		Name = "choose",
 		Category = "General",
-		Description = "Picks one of the things you list. People near you see it.",
+		Description = "Picks one of the things you list and tells you. People near you see which number it was.",
 		Cooldown = GAME_COOLDOWN,
 		Args = {
 			{
@@ -488,16 +475,17 @@ local definitions: { Registry.Definition } = {
 			if #options < 2 or #options > MAX_CHOICES then
 				context:Fail(`List 2 to {MAX_CHOICES} things with commas between them.`)
 			end
-			local result = `Picked: {filterText(context, options[random:NextInteger(1, #options)])}`
-			Party.ShowWords(context.Executor, result)
-			return result
+			local index = random:NextInteger(1, #options)
+			-- Others only see words of Keystone. Typed ones would make this a second chat.
+			Party.ShowWords(context.Executor, `Picked number {index} of {#options}.`)
+			return `Picked: {options[index]}`
 		end,
 	},
 	{
 		Name = "eightball",
 		Aliases = { "8ball" },
 		Category = "General",
-		Description = "Answers a question by chance. People near you see both.",
+		Description = "Answers a question by chance. People near you see the answer, but not the question.",
 		Cooldown = GAME_COOLDOWN,
 		Args = {
 			{ Name = "question", Type = "text", MaxLength = MAX_GAME_TEXT },
@@ -506,9 +494,8 @@ local definitions: { Registry.Definition } = {
 			if not string.find(text, "%S") then
 				context:Fail("Ask a question first.")
 			end
-			local question = filterText(context, text)
 			local answer = ANSWERS[random:NextInteger(1, #ANSWERS)]
-			Party.ShowWords(context.Executor, `{question}\nMagic ball: {answer}`)
+			Party.ShowWords(context.Executor, `Magic ball: {answer}`)
 			return answer
 		end,
 	},
@@ -530,29 +517,38 @@ local definitions: { Registry.Definition } = {
 				context:Fail("There is a poll already. Use endpoll to end it.")
 			end
 			local pieces = split(text, "|")
-			local filtered = split(filterText(context, table.concat(pieces, " | ")), "|")
-			-- The filter can take a separator away with the words around it.
-			if #filtered ~= #pieces then
-				context:Fail("The text filter doesn't allow that.")
-			end
-			local question = table.remove(filtered, 1)
-			if not question then
+			if #pieces == 0 then
 				context:Fail("Write a question first.")
-			end
-			local options = if #filtered == 0 then { "Yes", "No" } else filtered
-			if #options < MIN_OPTIONS or #options > MAX_OPTIONS then
+			elseif #pieces > 1 and (#pieces <= MIN_OPTIONS or #pieces > MAX_OPTIONS + 1) then
 				context:Fail(`A poll needs {MIN_OPTIONS} to {MAX_OPTIONS} options, with | between them.`)
 			end
-			if (utf8.len(question :: string) or math.huge) > MAX_QUESTION then
-				context:Fail(`The question can be at most {MAX_QUESTION} characters long.`)
-			end
-			for _, option in options do
-				if (utf8.len(option) or math.huge) > MAX_OPTION then
-					context:Fail(`An option can be at most {MAX_OPTION} characters long.`)
+			for index, piece in pieces do
+				local what, limit = "An option", MAX_OPTION
+				if index == 1 then
+					what, limit = "The question", MAX_QUESTION
+				end
+				if (utf8.len(piece) or math.huge) > limit then
+					context:Fail(`{what} can be at most {limit} characters long.`)
 				end
 			end
+
+			local filtered, problem = Filter.Submit(context.Executor, table.concat(pieces, " | "))
+			if not filtered then
+				context:Fail(problem :: string)
+			end
+			local options = split(filtered :: string, "|")
+			-- The filter can take a separator away with the words around it.
+			if #options ~= #pieces then
+				Filter.TakeBack(context.Executor)
+				context:Fail("The text filter doesn't allow that.")
+			end
+			local question = table.remove(options, 1) :: string
+			if #options == 0 then
+				options = { "Yes", "No" }
+			end
 			-- Someone else may have been faster while the text was being checked.
-			if not Poll.Start(context.Executor.DisplayName, question :: string, options, POLL_SECONDS) then
+			if not Poll.Start(context.Executor.DisplayName, question, options, POLL_SECONDS) then
+				Filter.TakeBack(context.Executor)
 				context:Fail("There is a poll already. Use endpoll to end it.")
 			end
 			return `Started a poll of {Duration.Format(POLL_SECONDS)}. You see the votes as they come in.`

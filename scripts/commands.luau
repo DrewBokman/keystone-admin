@@ -25,6 +25,7 @@ local CATEGORIES = {
 	"Tools",
 	"Fun",
 	"Server",
+	"Data",
 	"Developer",
 }
 

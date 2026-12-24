@@ -178,6 +178,9 @@ test("every lasting effect starts, can be repeated, and leaves no trace", functi
 	for _, entry in LASTING do
 		local name, on, off = entry[1], entry[2], entry[3]
 		succeed(world, owner, on)
+		if name == "Title" then
+			world:run(61) -- One text a minute
+		end
 		succeed(world, owner, on)
 		world:run(0.3)
 		expect(bob:GetAttribute(`Keystone_{name}`), true, `the attribute after "{on}"`)
@@ -201,6 +204,7 @@ test("effects come back after a respawn and end with the player", function()
 		succeed(world, owner, entry[3])
 		same(without, describe(bob), `"{entry[3]}" after a respawn`)
 	end
+	world:run(61)
 	for _, entry in LASTING do
 		succeed(world, owner, entry[2])
 	end
@@ -550,6 +554,8 @@ test("titles are filtered and limited", function()
 	assert(not string.find(label.Text, "rude"), `the title is "{label.Text}"`)
 	assert(string.find(label.Text, "King"), `the title is "{label.Text}"`)
 	expect(label.RichText, false, "rich text")
+	refuse(world, owner, "title bob Queen", "one text for others a minute")
+	world:run(61)
 	succeed(world, owner, "title bob Queen")
 	expect(bob.Character.KeystoneTitle.TextLabel.Text, "Queen", "the title")
 	refuse(world, owner, `title bob {string.rep("a", 41)}`, "at most 40 characters")
@@ -557,6 +563,7 @@ test("titles are filtered and limited", function()
 	succeed(world, owner, "setrole ann admin && mute ann")
 	refuse(world, ann, "title bob Hello", "You are muted")
 	expect(bob.Character.KeystoneTitle.TextLabel.Text, "Queen", "the title after a mute")
+	world:run(61)
 	world.failing["TextService"] = true
 	refuse(world, owner, "title bob Something", "could not be checked")
 	expect(bob.Character.KeystoneTitle.TextLabel.Text, "Queen", "the title after a failure")

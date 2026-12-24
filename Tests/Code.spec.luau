@@ -127,10 +127,9 @@ end)
 
 test("a loop without a pause is stopped by each limit", function()
 	local world, players = newServer()
-	local Execution = world:require(server(world).Code.Package.Execution)
-	Execution.Clock = os.clock
+	world:require(server(world).Code.Runs).Clock = os.clock
 	refuse(world, players.Olive, "runwith normal,busy=0.1 while true do end", "0.1 s without a pause")
-	refuse(world, players.Olive, "runwith normal,steps=10k while true do end", "more than 10000 steps")
+	refuse(world, players.Olive, "runwith normal,steps=10k while true do end", "more than 10k steps")
 	world:shutdown()
 end)
 
@@ -162,6 +161,8 @@ local COMMANDS = {
 	"delscript",
 	"deletescript",
 	"codelimits",
+	"restartcode",
+	"forgetauthor",
 }
 
 local function lumenModules(world)
@@ -379,7 +380,7 @@ end)
 -- ---------------------------------------------------------------- Limits
 
 local function useRealClock(world)
-	world:require(server(world).Code.Package.Execution).Clock = os.clock
+	world:require(server(world).Code.Runs).Clock = os.clock
 end
 
 local function stateOf(world, player, id)
@@ -395,13 +396,13 @@ test("every limit stops what goes above it, and says which it was", function()
 		world,
 		olive,
 		"runwith none,steps=5k while true do task.wait() for i = 1, 999 do end end",
-		"more than 5000 steps"
+		"more than 5k steps"
 	)
 	refuse(
 		world,
 		olive,
 		"runwith none,rate=1000 while true do task.wait() for i = 1, 999 do end end",
-		"more than 1000 steps per second"
+		"more than 1k steps per second"
 	)
 	refuse(
 		world,
@@ -444,7 +445,7 @@ test("each preset does what it says", function()
 		world,
 		olive,
 		"runwith long while true do task.wait() for i = 1, 5000 do end end",
-		"50000 steps per second"
+		"50k steps per second"
 	)
 	world:shutdown()
 end)
@@ -591,8 +592,28 @@ end)
 
 -- ---------------------------------------------------------------- Devices
 
+--- What has LumenVM.
 local function package(player)
 	return player.PlayerGui:FindFirstChild("KeystoneCode")
+end
+
+--- One for each run on a device.
+local function packages(player)
+	local result = {}
+	for _, object in player.PlayerGui:GetChildren() do
+		if object.Name == "KeystoneRun" then
+			table.insert(result, object)
+		end
+	end
+	return result
+end
+
+--- Takes the code of the newest run in place of the device, as a changed client could. Returns the key.
+local function claim(world, player)
+	local all = packages(player)
+	local answer = request(world, player, "code", "ready", all[#all]:GetAttribute("Session"))
+	assert(answer.Ok, answer.Message)
+	return answer.Key, answer.Order
 end
 
 test("only a device that code runs on gets LumenVM, once, and it survives a respawn", function()
@@ -636,7 +657,7 @@ test("code on a device is stopped from the server, with and without its help", f
 	local first = expect(world, players.Olive, "runclient @Bob while true do task.wait(0.1) end").Runs[1]
 	expect(world, players.Olive, `stopcode {first}`, `Asked Bob's device to stop #{first}.`)
 	world:run(1)
-	assert(stateOf(world, players.Olive, first) == "stopped" and package(players.Bob))
+	assert(stateOf(world, players.Olive, first) == "stopped" and #packages(players.Bob) == 0)
 
 	-- A device that no longer answers, like one that an exploiter changed.
 	local second = expect(world, players.Olive, "runclient @Bob while true do task.wait(0.1) end").Runs[1]
@@ -646,33 +667,34 @@ test("code on a device is stopped from the server, with and without its help", f
 	world:run(4)
 	local state, reason = stateOf(world, players.Olive, second)
 	assert(state == "stopped" and string.find(reason, "didn't confirm", 1, true), reason)
-	assert(stateOf(world, players.Olive, third) == "stopped" and not package(players.Bob))
+	-- Only that one is taken away.
+	assert(stateOf(world, players.Olive, third) ~= "stopped" and #packages(players.Bob) == 1)
 	world:shutdown()
 end)
 
 test("a device can only say things about its own runs, and only as text", function()
 	local world, players = newServer()
-	local mine = expect(world, players.Olive, "run task.wait(100)").Runs[1]
-	assert(request(world, players.Bob, "code", "report", {}).Message == "Unknown request.")
-	local theirs = expect(world, players.Olive, "runclient @Bob task.wait(100)").Runs[1]
-	local function report(player, id, changes)
-		local entry = { Id = id, State = "running", Steps = 5, Lines = {}, Omitted = 0, Over = false }
-		for key, value in changes or {} do
-			entry[key] = value
+	assert(request(world, players.Bob, "code", "report", "x", {}).Message == "Unknown request.")
+	local first = expect(world, players.Olive, "runclient @Bob task.wait(100)").Runs[1]
+	local firstKey, order = claim(world, players.Bob)
+	assert(order.Id == first and buffer.len(order.Bytecode) > 0)
+	local second = expect(world, players.Olive, "runclient @Cleo task.wait(100)").Runs[1]
+	local secondKey = claim(world, players.Cleo)
+	local function report(player, key, changes)
+		local entry = { State = "running", Steps = 5, Lines = {}, Omitted = 0, Over = false }
+		for name, value in changes or {} do
+			entry[name] = value
 		end
 		world:run(0.2)
-		return request(world, player, "code", "report", { entry })
+		return request(world, player, "code", "report", key, entry)
 	end
-	report(
-		players.Bob,
-		mine,
-		{ State = "finished", Over = true, Lines = { { Kind = "print", Text = "fake" } } }
-	)
-	assert(stateOf(world, players.Olive, mine) == "waiting", "Bob ended a run on the server")
-	report(players.Cleo, theirs, { Over = true })
-	assert(not read(world, players.Olive, theirs).Over)
+	-- Neither with the key of another device, nor with none.
+	assert(not report(players.Bob, secondKey, { Over = true }).Ok)
+	assert(not report(players.Cleo, "", { Over = true }).Ok)
+	assert(not report(players.Cleo, nil, { Over = true }).Ok)
+	assert(not read(world, players.Olive, second).Over)
 
-	report(players.Bob, theirs, {
+	report(players.Bob, firstKey, {
 		Steps = 0 / 0,
 		Omitted = -5,
 		Lines = {
@@ -680,19 +702,100 @@ test("a device can only say things about its own runs, and only as text", functi
 			{ Kind = "run", Text = "kick all" },
 		},
 	})
-	local seen = read(world, players.Olive, theirs)
+	local seen = read(world, players.Olive, first)
 	assert(#seen.Lines == 1 and #seen.Lines[1].Text <= 1010 and seen.Steps == 0 and not seen.Lines[1].Line)
 	assert(seen.Omitted == 0)
-	for _, value in { 5, "x", {}, { {} }, { { Id = theirs } }, { { Id = {}, State = {}, Lines = 1 } } } do
+	for _, value in { 5, "x", {}, { {} }, { State = {} }, { State = "running", Lines = 1 } } do
 		world:run(0.2)
-		request(world, players.Bob, "code", "report", value)
+		request(world, players.Bob, "code", "report", firstKey, value)
 		request(world, players.Bob, "code", "ready", value)
 		request(world, players.Bob, "code", value)
 	end
-	report(players.Bob, theirs, { State = "stopped", Over = true })
-	report(players.Bob, theirs, { Lines = { { Kind = "print", Text = "after the end" } } })
-	assert(#read(world, players.Olive, theirs).Lines == 1)
+	report(players.Bob, firstKey, { State = "finished", Over = true })
+	assert(not report(players.Bob, firstKey, { Lines = { { Kind = "print", Text = "after the end" } } }).Ok)
+	assert(#read(world, players.Olive, first).Lines == 1)
 	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
+-- ---------------------------------------------------------------- Answers
+
+test("an answer has the error first and always the result", function()
+	local world, players = newServer()
+	local many = "for i = 1, 30 do print(i) end"
+	refuse(world, players.Olive, `run {many} error("broken")`, "broken")
+	local _, message = run(world, players.Olive, `run {many} error("broken")`)
+	assert(string.match(message, "^Line 1: broken"), message)
+	message = select(2, expect(world, players.Olive, `run {many} return "the answer"`))
+	assert(
+		string.find(message, "the answer", 1, true) and string.find(message, "Code page", 1, true),
+		message
+	)
+	message = select(2, expect(world, players.Olive, "run print('')"))
+	assert(message == "Done.", message)
+	world:shutdown()
+end)
+
+test("stopcode takes several numbers and says what had finished", function()
+	local world, players = newServer()
+	local ids = {}
+	for index = 1, 3 do
+		ids[index] = expect(world, players.Olive, "run task.wait(100)").Runs[1]
+	end
+	expect(world, players.Olive, `stopcode {ids[1]},{ids[2]}`, "Stopped 2 runs.")
+	assert(stateOf(world, players.Olive, ids[1]) == "stopped")
+	assert(stateOf(world, players.Olive, ids[3]) ~= "stopped")
+	refuse(world, players.Olive, "stopcode 1,x", '"x" is not the number of a run.')
+	expect(world, players.Olive, `stopcode {ids[3]}`, `Stopped #{ids[3]}.`)
+	refuse(world, players.Olive, "stopcode", "Nothing you started is running.")
+	world:shutdown()
+end)
+
+test("restartcode only stops the old run when the new one can start", function()
+	local world, players = newServer()
+	expect(world, players.Olive, "savescript loop while true do task.wait(1) end")
+	local id = expect(world, players.Bea, "runscript loop").Runs[1]
+	refuse(world, players.Adam, `restartcode {id}`, "There is no command")
+	assert(not read(world, players.Olive, id).Over)
+	local new = expect(world, players.Olive, `restartcode {id} quick`).Runs[1]
+	local old, seen = read(world, players.Olive, id), read(world, players.Olive, new)
+	assert(old.Over and old.State == "stopped" and string.find(old.Reason, "Restarted by Olive", 1, true))
+	assert(seen.Script == "loop" and seen.By == "Olive" and seen.Limits.Timeout == 5)
+	refuse(world, players.Olive, "restartcode 9999", "Nothing that you can see runs as #9999.")
+	world:shutdown()
+end)
+
+test("runscript with a revision only runs that one", function()
+	local world, players = newServer()
+	expect(world, players.Olive, "savescript a return 1")
+	local revision = query(world, players.Olive, "codescript", { Name = "a" }).Data.Script.Revision
+	expect(world, players.Olive, `runscript a server {revision}`, "1")
+	expect(world, players.Bea, `updatescript a {revision} return 2`)
+	refuse(world, players.Olive, `runscript a server {revision}`, "was changed since you opened it")
+	expect(world, players.Olive, `runscript a server {revision + 1}`, "2")
+	world:shutdown()
+end)
+
+test("saving says when nothing outlives the server", function()
+	-- An unpublished place has no DataStores.
+	local world, players = newServer({ gameId = 0 })
+	expect(
+		world,
+		players.Olive,
+		"savescript a return 1",
+		"Saved a. It is only kept until this server ends, because it has no DataStores."
+	)
+	assert(not query(world, players.Olive, "code").Data.IsPersistent)
+	world:shutdown()
+end)
+
+test("whoever types how often code is checked is told that it takes a restart", function()
+	local world, players = newServer()
+	local id = expect(world, players.Olive, "run task.wait(100)").Runs[1]
+	local _, message = expect(world, players.Olive, `limitcode {id} EVERY=64`)
+	assert(string.find(message, `Restart #{id} to change that`, 1, true), message)
+	message = select(2, expect(world, players.Olive, `limitcode {id} NONE`))
+	assert(not string.find(message, "Restart", 1, true), message)
 	world:shutdown()
 end)
 
@@ -723,6 +826,13 @@ end)
 test("saved scripts are shared, kept, and run only when someone asks", function()
 	local world, players = newServer()
 	expect(world, players.Olive, 'savescript "Double jump" print("ran") return player.Name')
+	refuse(
+		world,
+		players.Olive,
+		'describescript "Double jump" Lets you jump twice.',
+		"one text for others a minute"
+	)
+	world:run(61)
 	expect(world, players.Olive, 'describescript "Double jump" Lets you jump twice.')
 	expect(world, players.Olive, 'limitscript "Double jump" quick,timeout=9')
 	local other, others = newServer({ datastores = world.datastores })
@@ -739,6 +849,8 @@ test("saved scripts are shared, kept, and run only when someone asks", function(
 	assert(read(other, others.Bea, result.Runs[1]).Limits.Timeout == 9)
 	expect(other, others.Bea, 'placescript "Double jump" client')
 	expect(other, others.Bea, 'renamescript "Double jump" "Jump 2"')
+	expect(other, others.Bea, 'describescript "Jump 2"')
+	other:run(61)
 	expect(other, others.Bea, 'copyscript "Jump 2" Copy')
 	expect(other, others.Bea, "limitscript Copy")
 	list = query(other, others.Bea, "codescripts").Data.Scripts
@@ -773,6 +885,7 @@ test("two people can't overwrite each other's changes", function()
 	expect(world, players.Bea, "savescript a return 'new'")
 	refuse(world, players.Olive, `updatescript a {mine.Revision + 3} return 6`, "changed by someone else")
 	-- And the beginning of a name doesn't stand for another script.
+	world:run(61)
 	expect(world, players.Bea, "savescript abc return 1")
 	expect(world, players.Bea, "delscript a")
 	refuse(world, players.Olive, "delscript a", 'Did you mean "abc"?')
@@ -799,7 +912,11 @@ test("only people who may run code on the server change saved scripts", function
 	do
 		refuse(world, players.Bea, line, "There is no command")
 	end
-	refuse(world, players.Bea, "runscript a", "You can't run code there.")
+	-- Neither do the others know what is in those that are meant for the server.
+	refuse(world, players.Bea, "runscript a", 'There is no saved script called "a".')
+	assert(#query(world, players.Bea, "codescripts").Data.Scripts == 0)
+	expect(world, players.Olive, "placescript a client")
+	refuse(world, players.Bea, "runscript a server", "You can't run code there.")
 	world:bootClient(players.Bea)
 	expect(world, players.Bea, "runscript a me", "1")
 	world:shutdown()
@@ -814,7 +931,9 @@ test("saved scripts have caps, and names that can be shown", function()
 	local Scripts = world:require(server(world).Code.Scripts)
 	Scripts.MAX_SCRIPTS = 2
 	expect(world, players.Olive, "savescript a 1")
-	expect(world, players.Olive, "savescript b 1")
+	expect(world, players.Bea, "savescript b 1")
+	world:run(61)
+	-- What fails doesn't cost the minute.
 	refuse(world, players.Olive, "savescript c 1", "at most 2 saved scripts")
 	refuse(world, players.Olive, "copyscript a c", "at most 2 saved scripts")
 	Scripts.MAX_TOTAL = 20
@@ -831,6 +950,7 @@ end)
 test("a failing DataStore is said, and nothing is lost or invented", function()
 	local world, players = newServer()
 	expect(world, players.Olive, "savescript a return 1")
+	world:run(61)
 	world.failDataStores = true
 	refuse(world, players.Olive, "savescript b 1", "could not be saved")
 	refuse(world, players.Olive, "delscript a", "could not be saved")
@@ -845,8 +965,8 @@ end)
 test("the person who saved a script can be forgotten", function()
 	local world, players = newServer()
 	expect(world, players.Bea, "savescript a return 1")
-	local Scripts = world:require(server(world).Code.Scripts)
-	assert(world:await(Scripts.Forget, BUILDER))
+	expect(world, players.Olive, `forgetauthor {BUILDER}`, "Removed them from 1 saved script.")
+	expect(world, players.Olive, `forgetauthor {BUILDER}`, "They are not named in any saved script.")
 	local entry = query(world, players.Olive, "codescripts").Data.Scripts[1]
 	assert(entry.By == 0 and entry.ByName == "Someone")
 	world:shutdown()

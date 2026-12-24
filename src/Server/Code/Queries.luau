@@ -2,7 +2,10 @@
 --- What the page about code shows.
 
 local Keystone = script.Parent.Parent.Parent
-local Players = game:GetService("Players")
+local CodeLimits = require(Keystone.Shared.CodeLimits)
+local Cut = require(Keystone.Shared.Cut)
+local Filter = require(Keystone.Server.Filter)
+local Names = require(Keystone.Server.Names)
 local Queries = require(Keystone.Server.Queries)
 local Rights = require(script.Parent.Rights)
 local Runs = require(script.Parent.Runs)
@@ -11,15 +14,27 @@ local Settings = require(Keystone.Server.Settings)
 local Store = require(Keystone.Server.Store)
 local Syntax = require(script.Parent.Syntax)
 
---- Names of people who saved a script, by user ID. False while one can't be looked up.
-local names: { [number]: string | false } = {}
+--- What a run is called in a list: its script, or its first line that isn't empty or a comment.
+local function titleOf(run: Runs.Run): string
+	if run.Script then
+		return run.Script
+	end
+	local first: string? = nil
+	for line in string.gmatch(run.Source, "[^\n]+") do
+		local text = string.match(line, "%S.*")
+		if text and string.sub(text, 1, 2) ~= "--" then
+			return Cut(text, 80)
+		end
+		first = first or text
+	end
+	return Cut(first or "", 80)
+end
 
 local function describeRun(run: Runs.Run): any
 	return {
 		Id = run.Id,
 		Script = run.Script,
-		-- The first line that has something on it.
-		Title = run.Script or string.sub(string.match(run.Source, "%S[^\n]*") or "", 1, 80),
+		Title = titleOf(run),
 		Where = run.Where,
 		Target = run.TargetName,
 		TargetId = if run.Target then run.Target.UserId else nil,
@@ -34,22 +49,6 @@ local function describeRun(run: Runs.Run): any
 		Limits = run.Limits,
 		Over = run.Over,
 	}
-end
-
---- Fills in names that aren't known yet. Yields.
-local function findNames(ids: { number })
-	for _, id in ids do
-		if names[id] == nil and id > 0 then
-			local player = Players:GetPlayerByUserId(id)
-			if player then
-				names[id] = player.Name
-			else
-				names[id] = false
-				local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, id)
-				names[id] = if ok then name else nil
-			end
-		end
-	end
 end
 
 --[[
@@ -107,29 +106,33 @@ Queries.Define("coderun", {
 	Query "codescripts": the saved scripts, sorted by name and without their code.
 
 	Returns IsLoaded, and Scripts with Name, Description, Where, Limits (nil for the defaults), By,
-	ByName, At, Revision and Length each. Empty for someone who may not run any code.
+	ByName, At, Revision and Length each. Only those that the player may read, see Rights.
 ]]
 Queries.Define("codescripts", {
 	Permission = Rights.SEE,
 	Read = function(player)
-		if not Rights.MayRead(player) then
-			return { IsLoaded = true, Scripts = {} }
-		end
-		local all = Scripts.GetAll()
-		local ids = {}
+		local all = Scripts.GetAll(player)
+		local ids: { number } = {}
+		local descriptions: { string } = {}
 		for _, entry in all do
 			table.insert(ids, entry.By)
+			if entry.Description ~= "" then
+				table.insert(descriptions, entry.Description)
+			end
 		end
-		findNames(ids)
+		local names = Names.Of(ids)
+		local shown = Filter.Saved(player, descriptions)
 		local list = {}
 		for index, entry in all do
 			list[index] = {
 				Name = entry.Name,
-				Description = entry.Description,
+				Description = if entry.Description == ""
+					then ""
+					else shown[entry.Description] or Filter.HIDDEN,
 				Where = entry.Where,
 				Limits = entry.Limits,
 				By = entry.By,
-				ByName = if entry.By > 0 then names[entry.By] or `User {entry.By}` else "Someone",
+				ByName = names[entry.By],
 				At = entry.At,
 				Revision = entry.Revision,
 				Length = #entry.Source,
@@ -144,10 +147,10 @@ Queries.Define("codescripts", {
 Queries.Define("codescript", {
 	Permission = Rights.SEE,
 	Read = function(player, params)
-		if type(params.Name) ~= "string" or #params.Name > Scripts.MAX_NAME or not Rights.MayRead(player) then
+		if type(params.Name) ~= "string" or #params.Name > CodeLimits.MAX_NAME then
 			return {}
 		end
-		for _, entry in Scripts.GetAll() do
+		for _, entry in Scripts.GetAll(player) do
 			if string.lower(entry.Name) == string.lower(params.Name) then
 				return { Script = { Name = entry.Name, Source = entry.Source, Revision = entry.Revision } }
 			end
@@ -161,7 +164,7 @@ Queries.Define("codescript", {
 Queries.Define("codecheck", {
 	Permission = Rights.SEE,
 	Read = function(player, params)
-		if type(params.Source) ~= "string" or not Rights.MayRead(player) then
+		if type(params.Source) ~= "string" or not Rights.MayRunAny(player) then
 			return {}
 		end
 		return { Mistake = Syntax.Check(player, params.Source) }

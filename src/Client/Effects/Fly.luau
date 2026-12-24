@@ -2,6 +2,10 @@
 --[[
 	Flying. Params: Id, which tells this flight from others on the same character.
 
+	Based on the flight of Adonis: MIT licence, Copyright (c) 2016-2026 Sceleratis
+	(https://github.com/Sceleratis), Epix Incorporated, and the Adonis Community. Keystone/Licences has the
+	full text.
+
 	The server makes the rig and the input for it, and decides about speed and noclip. Shared/Flight does
 	the flying. This is the player's half: it says where they want to go and look, adds the button that
 	touch screens need, tells them how to switch flight off and on, and remembers which it was when they get

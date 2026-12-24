@@ -302,7 +302,6 @@ test("someone else's newer version is pointed out and never overwritten", functi
 	run(world, players.Bea, `updatescript Shared {revisionOf(world, players.Bea, "Shared")} return 'theirs'`)
 	click(world, client, "Save")
 	see(client, "was changed by someone else")
-	world:run(16)
 	see(client, "Bea saved this since you opened it")
 	assert(editorBox(client).Text == "return 'mine'", "what was written is gone")
 
@@ -314,6 +313,27 @@ test("someone else's newer version is pointed out and never overwritten", functi
 	paste(world, client, "return 'both'")
 	click(world, client, "Save")
 	see(client, "Saved by Olive")
+
+	-- The other way out of it: under a name of its own.
+	run(world, players.Bea, `updatescript Shared {revisionOf(world, players.Bea, "Shared")} return 'again'`)
+	paste(world, client, "return 'apart'")
+	click(world, client, "Save")
+	click(world, client, "Save as")
+	client:type(
+		client:gui().KeystonePanel:FindFirstChild("Naming", true):FindFirstChild("Input", true),
+		"Apart"
+	)
+	client:tapKey(Enum.KeyCode.Return)
+	world:run(2)
+	see(client, "Apart")
+	assert(revisionOf(world, players.Olive, "Apart"))
+
+	-- One that someone deletes stays in the editor as what isn't saved.
+	run(world, players.Bea, "delscript Apart")
+	world:run(16)
+	see(client, "was renamed or deleted since you opened it")
+	see(client, "Not saved any more")
+	assert(editorBox(client).Text == "return 'apart'")
 	world:assertNoErrors({ allowWarnings = true })
 	world:shutdown()
 end)
@@ -321,6 +341,7 @@ end)
 test("a script is described, limited, copied and deleted in its details", function()
 	local world, client, players = open()
 	run(world, players.Olive, "savescript Lamp return 1")
+	world:run(61) -- Names and descriptions need a minute between them
 	openPage(world, client, players.Olive)
 	click(world, client, "Lamp")
 	click(world, client, "details")
@@ -341,6 +362,7 @@ test("a script is described, limited, copied and deleted in its details", functi
 	click(world, client, "Duplicate")
 	assert(#scripts() == 2 and scripts()[2].Name == "Lamp 2")
 	click(world, client, "Delete")
+	see(client, "Delete Lamp?")
 	see(client, "This can't be undone")
 	agree(world, client)
 	assert(#scripts() == 1 and editorBox(client).Text == "return 1", "the code stays in the editor")
@@ -358,7 +380,7 @@ test("runs of everyone are listed live, stopped and given other limits", functio
 	see(client, "2 running")
 	see(client, "Server, by Bea")
 	click(world, client, "Bob's device")
-	see(client, "could change the game there")
+	see(client, "can make it say anything")
 	click(world, client, "Stop", part(client, "DetailPane"))
 	world:run(2)
 	see(client, "Stopped by Olive")
@@ -392,12 +414,110 @@ test("limits are applied to what runs, and a restart takes all of them", functio
 	world:run(1)
 	click(world, client, "Change limits")
 	click(world, client, "none")
-	see(client, "Restart it for that")
+	see(client, "That takes a restart")
 	click(world, client, "Restart with these")
 	world:run(2)
 	assert(get(id).State == "stopped" and get(id + 1).Limits.CheckEvery == 1024)
 	see(client, `#{id + 1}`)
 	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
+test("code of someone else is opened as it ran, and asked about before it runs", function()
+	local world, client, players = open()
+	world:bootClient(players.Bob)
+	local id = run(
+		world,
+		players.Bea,
+		"runclientwith quick @Bob -- a comment\nworkspace:SetAttribute('By', player.Name) task.wait(9)"
+	).Runs[1]
+	openPage(world, client, players.Olive, "code")
+	click(world, client, "Bob's device, by Bea")
+	scrollDown(world, client)
+	click(world, client, "Open in the editor")
+	local Code = client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Code)
+	assert(Code.Where:get() == "players" and Code.Players:get() == "@Bob")
+	assert(Code.Limits:get().Timeout == 5, Code.Limits:get().Timeout)
+	click(world, client, "Run", part(client, "DetailPane"))
+	see(client, "Run code of Bea?")
+	agree(world, client)
+	assert(#request(world, players.Olive, "query", { Name = "code" }).Data.Runs == 2)
+	see(client, "Running")
+
+	-- Restarting that of someone else runs it as oneself too.
+	client:run(function()
+		Code.ShowRun(id)
+	end)
+	world:run(1)
+	client:execute([[
+		local Code = require(game.ReplicatedStorage.Keystone.Client.Stores.Code)
+		task.spawn(Code.Restart, Code.Details.Data:get().Run, Code.Limits:get())
+	]])
+	world:run(1)
+	see(client, "Restart code of Bea?")
+	agree(world, client)
+	local all = request(world, players.Olive, "query", { Name = "code" }).Data.Runs
+	local newest = all[1]
+	for _, one in all do
+		newest = if one.Id > newest.Id then one else newest
+	end
+	assert(#all == 3 and newest.By == "Olive" and newest.Target == "Bob" and newest.State ~= "stopped")
+	world:shutdown()
+end)
+
+test("a script that is unchanged runs by its name, in the version that is shown", function()
+	local world, client, players = open()
+	run(world, players.Bea, "savescript Night return 'old'")
+	openPage(world, client, players.Olive)
+	click(world, client, "Night")
+	click(world, client, "Run", part(client, "DetailPane"))
+	see(client, "old")
+	assert(request(world, players.Olive, "query", { Name = "code" }).Data.Runs[1].Script == "Night")
+	run(world, players.Bea, `updatescript Night {revisionOf(world, players.Bea, "Night")} return 'new'`)
+	click(world, client, "Run", part(client, "DetailPane"))
+	see(client, "was changed since you opened it")
+	assert(not find(client, "new", part(client, "Output")))
+	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
+test("the output says whose device each line is from, and how the runs ended", function()
+	local world, client, players = open()
+	world:bootClient(players.Bob)
+	world:bootClient(players.Cleo)
+	openPage(world, client, players.Olive)
+	local Code = client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Code)
+	client:run(function()
+		Code.Where:set("players")
+		Code.Players:set("nonstaff")
+	end)
+	paste(world, client, "if player.Name == 'Bob' then error('no') end print('hello') return 1")
+	click(world, client, "Run", part(client, "DetailPane"))
+	-- A group is asked about first.
+	agree(world, client)
+	world:run(2)
+	see(client, "Bob, line 1")
+	see(client, "Cleo")
+	see(client, "1 finished, 1 failed")
+	world:shutdown()
+end)
+
+test("lines that were left out are counted at the top, and too long code is pointed out", function()
+	local world, client, players = open()
+	openPage(world, client, players.Olive)
+	paste(world, client, "for i = 1, 900 do print('n' .. i) end")
+	click(world, client, "Run")
+	world:run(2)
+	local output = client:run(function()
+		return client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Code).Output:get()
+	end)
+	assert(#output == 301 and output[1].Text == "600 earlier lines were left out", output[1].Text)
+	assert(output[2].Text == "n601" and output[301].Text == "n900")
+
+	paste(world, client, string.rep("-- a = 1...\n", 2600))
+	see(client, "Too long to check and colour")
+	paste(world, client, string.rep("-- a = 1...\n", 4500))
+	see(client, "4000 characters too long")
 	world:shutdown()
 end)
 

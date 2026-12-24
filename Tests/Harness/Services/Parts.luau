@@ -541,6 +541,14 @@ local function sweepSphere(origin, radius, unit, length, part)
 end
 
 Instances.define("methods", "WorldRoot", {
+	BulkMoveTo = function(_, _, parts, frames, _mode)
+		if #parts ~= #frames then
+			throw("BulkMoveTo needs as many CFrames as parts")
+		end
+		for index, part in parts do
+			part.CFrame = frames[index]
+		end
+	end,
 	Spherecast = function(_, world, position, radius, direction, params)
 		local length = direction.Magnitude
 		if not (radius > 0 and radius <= 256) then
@@ -857,12 +865,25 @@ Instances.define("setters", "Lighting", {
 		store(record, "ClockTime", value % 24)
 	end,
 })
+local function sunDirection(record)
+	local angle = read(record, "ClockTime") / 24 * 2 * math.pi
+	local tilt = math.rad(read(record, "GeographicLatitude")) / 2
+	local height = -math.cos(angle)
+	return Vector3.new(math.sin(angle), height * math.cos(tilt), height * math.sin(tilt)).Unit
+end
 Instances.define("methods", "Lighting", {
 	GetMinutesAfterMidnight = function(record)
 		return read(record, "ClockTime") * 60
 	end,
 	SetMinutesAfterMidnight = function(record, _, minutes)
 		store(record, "ClockTime", minutes / 60 % 24)
+	end,
+	-- Roughly: rises in the east at 6, is highest at noon and leans with the latitude.
+	GetSunDirection = function(record)
+		return sunDirection(record)
+	end,
+	GetMoonDirection = function(record)
+		return -sunDirection(record)
 	end,
 })
 

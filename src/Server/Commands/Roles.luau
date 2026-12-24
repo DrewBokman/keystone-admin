@@ -10,6 +10,7 @@
 local Commands = script.Parent
 local Arguments = require(Commands.Parent.Arguments)
 local Duration = require(Commands.Parent.Parent.Shared.Duration)
+local Names = require(Commands.Parent.Names)
 local Network = require(Commands.Parent.Network)
 local Permissions = require(Commands.Parent.Permissions)
 local Players = game:GetService("Players")
@@ -51,7 +52,7 @@ end
 				UserId   who has it
 				Name     their username when it was given
 				By       user ID of who gave it
-				ByName   their username
+				ByName   their username now
 				At       Unix time it was given
 				Expires  Unix time it ends, missing when it is permanent
 				CanChange  whether this player may take it away
@@ -60,8 +61,15 @@ Queries.Define("roles", {
 	Permission = "roles.setrole",
 	Read = function(player)
 		local level = Permissions.GetRole(player).Level
+		local assignments = Permissions.GetAssignments()
+		local givers: { number } = {}
+		for _, assignment in assignments do
+			table.insert(givers, assignment.By)
+		end
+		local names = Names.Of(givers)
+
 		local byRole: { [string]: { any } } = {}
-		for userId, assignment in Permissions.GetAssignments() do
+		for userId, assignment in assignments do
 			local role = Permissions.FindRole(assignment.Role)
 			if not role then
 				continue
@@ -71,7 +79,7 @@ Queries.Define("roles", {
 				UserId = tonumber(userId),
 				Name = assignment.Name,
 				By = assignment.By,
-				ByName = assignment.ByName,
+				ByName = names[assignment.By],
 				At = assignment.At,
 				Expires = assignment.Expires,
 				CanChange = role.Level < level and tonumber(userId) ~= player.UserId,

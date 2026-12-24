@@ -6,6 +6,7 @@ local Button = require(Client.Components.Button)
 local Code = require(Client.Stores.Code)
 local CodeLimits = require(Client.Parent.Shared.CodeLimits)
 local Context = require(script.Parent.Parent.Context)
+local Cut = require(Client.Parent.Shared.Cut)
 local EmptyState = require(Client.Components.EmptyState)
 local Header = require(script.Parent.Parent.Header)
 local Label = require(Client.Components.Label)
@@ -102,7 +103,7 @@ local function limitsPart(scope: Scope.Scope, run: State.State<Run>, column: Ins
 		Shape.row(scope, 2),
 		Button(scope, {
 			Label = State.computed(scope, { isOpen }, function(open)
-				return if open then "Keep these limits" else "Change limits"
+				return if open then "Cancel" else "Change limits"
 			end),
 			OnActivated = function()
 				wanted:set(run:get().Limits)
@@ -133,7 +134,7 @@ local function limitsPart(scope: Scope.Scope, run: State.State<Run>, column: Ins
 			Label(own, {
 				Text = State.computed(own, { needsRestart }, function(needs)
 					return if needs
-						then "How often it checks can't change while it runs. Restart it for that."
+						then "How often it checks can't change while it runs. That takes a restart."
 						else "Everything it has used so far still counts."
 				end),
 				Size = "Small",
@@ -157,6 +158,9 @@ local function limitsPart(scope: Scope.Scope, run: State.State<Run>, column: Ins
 				end,
 				Props = { LayoutOrder = 1 },
 			}) :: TextButton
+			local mayRestart = State.computed(own, { run, Code.Overview.Data }, function(is: Run)
+				return Code.MayRestart(is)
+			end)
 			local restart: TextButton
 			restart = Button(own, {
 				Label = "Restart with these",
@@ -164,7 +168,7 @@ local function limitsPart(scope: Scope.Scope, run: State.State<Run>, column: Ins
 					local from = Measure.center(restart)
 					task.spawn(Code.Restart, run:get(), wanted:get(), from)
 				end,
-				Props = { LayoutOrder = 2 },
+				Props = { LayoutOrder = 2, Visible = mayRestart },
 			}) :: TextButton
 			New(own, "Frame", {
 				Name = "Buttons",
@@ -226,8 +230,8 @@ local function details(scope: Scope.Scope, context: Context.Context, run: State.
 			main,
 			0,
 			"Info",
-			"The output, steps and state come from the device. Its player could change the game there and "
-				.. "report anything. Stopping doesn't depend on that."
+			"What is shown here comes from the device. Someone who changed the game there can make it say "
+				.. "anything, and can keep the code when it is stopped."
 		)
 	end
 	Parts.Fact(scope, main, 1, "State", State.computed(scope, { run }, describeState))
@@ -240,7 +244,7 @@ local function details(scope: Scope.Scope, context: Context.Context, run: State.
 		"Steps used",
 		State.computed(scope, { run }, function(is: Run)
 			local most = is.Limits.Steps
-			return if most > 0 then `{grouped(is.Steps)} of {grouped(most)}` else grouped(is.Steps)
+			return if most > 0 then `{grouped(is.Steps)} of {CodeLimits.Number(most)}` else grouped(is.Steps)
 		end)
 	)
 	Parts.Fact(scope, main, 5, "Number", `#{first.Id}`)
@@ -250,10 +254,11 @@ local function details(scope: Scope.Scope, context: Context.Context, run: State.
 		Lines = State.computed(scope, { run }, function(is: Run): { Code.Line }
 			local lines: { Code.Line } = {}
 			if is.Omitted > 0 then
-				table.insert(
-					lines,
-					{ Id = 0, Kind = "note", Text = `{is.Omitted} earlier lines were left out` }
-				)
+				table.insert(lines, {
+					Id = -1 - is.Omitted,
+					Kind = "note",
+					Text = `{is.Omitted} earlier {if is.Omitted == 1 then "line was" else "lines were"} left out`,
+				})
 			end
 			for index, entry in is.Lines do
 				-- Numbered from the first one it ever wrote, so that lines keep their place.
@@ -276,16 +281,14 @@ local function details(scope: Scope.Scope, context: Context.Context, run: State.
 		scope,
 		code,
 		1,
-		if #first.Source > MAX_SHOWN
-			then `{string.sub(first.Source, 1, utf8.offset(first.Source, 0, MAX_SHOWN) or MAX_SHOWN)}...`
-			else first.Source,
+		if #first.Source > MAX_SHOWN then `{Cut(first.Source, MAX_SHOWN)}...` else first.Source,
 		"Mono"
 	)
 	local edit: TextButton
 	edit = Button(scope, {
 		Label = "Open in the editor",
 		OnActivated = function()
-			task.spawn(Code.New, first.Source, Measure.center(edit))
+			task.spawn(Code.FromRun, run:get(), Measure.center(edit))
 		end,
 		Props = { LayoutOrder = 1 },
 	}) :: TextButton

@@ -4,7 +4,8 @@
 
 	Config.CodeExecution decides whether any of it exists. It is read once, when the server starts, and
 	nothing else can turn it on. When it is off, or the Lumen folder is missing, the modules below this one
-	are never required: no command, query or request about code is known, and nobody is sent anything.
+	do nothing: no command, query or request about code is known, and nobody is sent anything. Only
+	Commands/Data uses Scripts even then, to delete people from what was saved earlier.
 ]]
 
 local Server = script.Parent

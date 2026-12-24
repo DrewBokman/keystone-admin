@@ -8,6 +8,8 @@
 	What is saved:
 		user/<id>  the warnings, mute and latest ban of one person
 		bans       a list of recent bans for the panel. Roblox enforces bans, this only shows them.
+	Staff are saved by user ID only. What has ended or is too old goes with the next change, and Erase
+	removes someone altogether.
 
 	Other servers are told to read a document again. They never act on what a message says.
 ]]
@@ -21,6 +23,8 @@ local Bus = require(Server.Bus)
 local Characters = require(Server.Characters)
 local Duration = require(Server.Parent.Shared.Duration)
 local Effects = require(Server.Effects)
+local Filter = require(Server.Filter)
+local Names = require(Server.Names)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Settings = require(Server.Settings)
@@ -40,6 +44,7 @@ local RETRY_SECONDS = 30
 local KICK_MESSAGE_BYTES = 500
 local BAN_DISPLAY_BYTES = 400
 local BAN_PRIVATE_BYTES = 1000
+local BAN_REASON = "You were banned by a moderator of this game."
 
 --- Cells are built high above the map, so nobody else can get stuck inside one.
 local CELL_HEIGHT = 3000
@@ -47,11 +52,11 @@ local CELL_SPACING = 40
 local CELL_SIZE = Vector3.new(12, 10, 12)
 local WALL_THICKNESS = 1
 
-export type Warning = { Number: number, Reason: string, By: number, ByName: string, At: number }
+--- By is the user ID of the moderator, or 0 when that was erased.
+export type Warning = { Number: number, Reason: string, By: number, At: number }
 export type Mute = {
 	Reason: string?,
 	By: number,
-	ByName: string,
 	At: number,
 	--- Unix time. Missing when it is permanent.
 	Expires: number?,
@@ -61,7 +66,6 @@ export type Ban = {
 	Name: string,
 	Reason: string?,
 	By: number,
-	ByName: string,
 	At: number,
 	Expires: number?,
 }
@@ -126,12 +130,71 @@ local function truncate(text: string, maxBytes: number): string
 	return string.sub(text, 1, last) .. "..."
 end
 
-local function readRecord(saved: any): Record
-	local record = if type(saved) == "table" then saved else {}
-	if type(record.Warnings) ~= "table" then
-		record.Warnings = {}
+--- Adds what the owner wants kicked and banned people to know, and shortens the rest to make room.
+local function withAppeal(text: string, maxBytes: number): string
+	local appeal = Settings.Moderation.AppealText
+	if appeal == "" then
+		return truncate(text, maxBytes)
 	end
+	return `{truncate(text, maxBytes - #appeal - 2)}\n\n{appeal}`
+end
+
+--- A saved warning, mute or ban. Older ones also have the name of the moderator, which isn't kept.
+local function readEntry(saved: any): any
+	if type(saved) ~= "table" then
+		return nil
+	end
+	local entry = table.clone(saved)
+	entry.By, entry.At = Names.ReadId(entry.By), tonumber(entry.At) or 0
+	entry.ByName = nil
+	return entry
+end
+
+local function isRecent(warning: Warning): boolean
+	local days = Settings.Moderation.WarningDays
+	return days == 0 or os.time() - warning.At < days * 86400
+end
+
+--- Reads a saved document without what has ended, which is also how it is saved again.
+local function readRecord(saved: any): Record
+	local source = if type(saved) == "table" then saved else {}
+	local record: Record = { Warnings = {} }
+	for _, warning in if type(source.Warnings) == "table" then source.Warnings else {} do
+		local entry = readEntry(warning)
+		if entry and isRecent(entry) then
+			table.insert(record.Warnings, entry)
+		end
+	end
+	local mute, ban = readEntry(source.Mute), readEntry(source.Ban)
+	record.Mute = if isActive(mute) then mute else nil
+	record.Ban = if isActive(ban) then ban else nil
 	return record
+end
+
+--- Changes the document of one person. The transform returns false to leave it alone. Yields.
+local function changeRecord(userId: number, transform: (record: Record) -> boolean?): (boolean, any)
+	return Store.Update(userKey(userId), function(current)
+		local record = readRecord(current)
+		return if transform(record) == false then nil else record
+	end, userId)
+end
+
+--- Reads the saved list of bans without those that have ended.
+local function readBans(saved: any): { [string]: Ban }
+	local list: { [string]: Ban } = {}
+	for key, ban in if type(saved) == "table" then saved else {} do
+		local entry = readEntry(ban)
+		if entry and isActive(entry) then
+			list[key] = entry
+		end
+	end
+	return list
+end
+
+local function bansChanged()
+	bansRevision += 1
+	cachedBans = nil
+	task.spawn(Bus.Send, "bans")
 end
 
 --- Tells other servers that a person's document changed.
@@ -156,7 +219,7 @@ function Moderation.Kick(player: Player, headline: string, reason: string?): boo
 		return false
 	end
 	local message = if reason then `{headline}\n\nReason: {reason}` else headline
-	player:Kick(truncate(message, KICK_MESSAGE_BYTES))
+	player:Kick(withAppeal(message, KICK_MESSAGE_BYTES))
 	return true
 end
 
@@ -165,21 +228,18 @@ end
 --- Saves a warning and shows it to the player. Returns how many they have now, or nil when it
 --- could not be saved, in which case they are not told either. Yields.
 function Moderation.Warn(executor: Player, player: Player, reason: string): number?
-	local by, byName = executor.UserId, executor.Name
-	local ok, saved = Store.Update(userKey(player.UserId), function(current)
-		local record = readRecord(current)
+	local ok, saved = changeRecord(player.UserId, function(record)
 		local last = record.Warnings[#record.Warnings]
 		table.insert(record.Warnings, {
 			Number = if last then last.Number + 1 else 1,
 			Reason = reason,
-			By = by,
-			ByName = byName,
+			By = executor.UserId,
 			At = os.time(),
 		})
 		while #record.Warnings > MAX_WARNINGS do
 			table.remove(record.Warnings, 1)
 		end
-		return record
+		return true
 	end)
 	if not ok then
 		return nil
@@ -193,16 +253,15 @@ end
 --- changed, and the warning that was removed if there was one. Yields.
 function Moderation.Unwarn(userId: number, number: number?): (boolean, Warning?)
 	local removed: Warning? = nil
-	local ok = Store.Update(userKey(userId), function(current)
+	local ok = changeRecord(userId, function(record)
 		removed = nil
-		local record = readRecord(current)
 		for index = #record.Warnings, 1, -1 do
 			if not number or record.Warnings[index].Number == number then
 				removed = table.remove(record.Warnings, index)
-				return record
+				return true
 			end
 		end
-		return nil
+		return false
 	end)
 	return ok, if ok then removed else nil
 end
@@ -258,9 +317,16 @@ local function unsilence(player: Player)
 	end
 end
 
-local function tellMuted(player: Player, mute: Mute)
-	local reason = if mute.Reason then ` Reason: {mute.Reason}` else ""
-	Network.Toast(player, `You are muted {remaining(mute.Expires)}.{reason}`, "warning")
+--- Tells someone that they are muted. The reason must have been filtered just now.
+local function tellMuted(player: Player, mute: Mute, reason: string?)
+	local why = if reason then ` Reason: {reason}` else ""
+	Network.Toast(player, `You are muted {remaining(mute.Expires)}.{why}`, "warning")
+end
+
+--- The same for a mute from earlier. Yields.
+local function remindMuted(player: Player, mute: Mute)
+	local reason = mute.Reason
+	tellMuted(player, mute, if reason then Filter.Saved(player, { reason })[reason] or Filter.HIDDEN else nil)
 end
 
 --- Forgets a mute in this server and lets the player talk again.
@@ -273,7 +339,7 @@ local function endMute(userId: number)
 	end
 end
 
---- Whether a player is muted. Commands that show typed text to others should check this too.
+--- Whether a player is muted.
 function Moderation.IsMuted(player: Player): boolean
 	local active = mutes[player.UserId]
 	return active ~= nil and isActive(active.Mute)
@@ -292,23 +358,21 @@ function Moderation.Mute(executor: Player, player: Player, reason: string?, seco
 	local mute: Mute = {
 		Reason = reason,
 		By = executor.UserId,
-		ByName = executor.Name,
 		At = os.time(),
 		Expires = expiryAfter(seconds),
 	}
 	local active: ActiveMute = { Mute = mute, Saved = false }
 	mutes[userId] = active
 	silence(player)
-	tellMuted(player, mute)
+	tellMuted(player, mute, reason)
 
-	local ok = Store.Update(userKey(userId), function(current)
+	local ok = changeRecord(userId, function(record)
 		-- Saving can take several attempts. By then someone may have muted or unmuted them again.
 		if mutes[userId] ~= active then
-			return nil
+			return false
 		end
-		local record = readRecord(current)
 		record.Mute = mute
-		return record
+		return true
 	end)
 	active.Saved = ok
 	if player.Parent ~= Players then
@@ -325,14 +389,13 @@ function Moderation.Unmute(userId: number): (boolean, boolean)
 	if mutes[userId] then
 		endMute(userId)
 	end
-	local ok = Store.Update(userKey(userId), function(current)
-		local record = readRecord(current)
+	local ok = changeRecord(userId, function(record)
 		if not record.Mute or mutes[userId] then
-			return nil
+			return false
 		end
-		wasMuted = wasMuted or isActive(record.Mute)
+		wasMuted = true
 		record.Mute = nil
-		return record
+		return true
 	end)
 	if ok then
 		announceUser(userId)
@@ -358,13 +421,13 @@ local function syncMute(player: Player)
 			return
 		end
 
-		local saved = if isActive(record.Mute) then record.Mute else nil
+		local saved = record.Mute
 		if saved then
 			local isNew = not before or before.Mute.At ~= saved.At or before.Mute.By ~= saved.By
 			mutes[userId] = { Mute = saved, Saved = true }
 			silence(player)
 			if isNew then
-				tellMuted(player, saved)
+				remindMuted(player, saved)
 			end
 		elseif before then
 			endMute(userId)
@@ -388,7 +451,6 @@ function Moderation.Ban(
 		Name = user.Name,
 		Reason = reason,
 		By = executor.UserId,
-		ByName = executor.Name,
 		At = os.time(),
 		Expires = expiryAfter(seconds),
 	}
@@ -397,9 +459,9 @@ function Moderation.Ban(
 			UserIds = { user.UserId },
 			ApplyToUniverse = true,
 			Duration = if seconds == Duration.PERMANENT then -1 else math.ceil(seconds),
-			DisplayReason = truncate(reason or "You were banned by a moderator.", BAN_DISPLAY_BYTES),
+			DisplayReason = withAppeal(reason or BAN_REASON, BAN_DISPLAY_BYTES),
 			PrivateReason = truncate(
-				`By {ban.ByName} ({ban.By}). {reason or "No reason given."}`,
+				`By {executor.Name} ({ban.By}). {reason or "No reason given."}`,
 				BAN_PRIVATE_BYTES
 			),
 			ExcludeAltAccounts = not Settings.Moderation.BanAltAccounts,
@@ -410,24 +472,19 @@ function Moderation.Ban(
 		return false, false
 	end
 
-	local savedUser = Store.Update(userKey(user.UserId), function(current)
-		local record = readRecord(current)
+	local savedUser = changeRecord(user.UserId, function(record)
 		record.Ban = ban
-		return record
+		return true
 	end)
 	local savedList = Store.Update(BANS_KEY, function(current)
-		local list: { [string]: Ban } = if type(current) == "table" then current else {}
+		local list = readBans(current)
 		local listed = table.clone(ban)
 		listed.Reason = if reason then truncate(reason, LISTED_REASON_BYTES) else nil
 		list[tostring(user.UserId)] = listed
 
 		local order = {}
-		for key, entry in list do
-			if isActive(entry) then
-				table.insert(order, key)
-			else
-				list[key] = nil
-			end
+		for key in list do
+			table.insert(order, key)
 		end
 		if #order > MAX_LISTED_BANS then
 			table.sort(order, function(a, b)
@@ -439,45 +496,35 @@ function Moderation.Ban(
 		end
 		return list
 	end)
-	bansRevision += 1
-	cachedBans = nil
-	task.spawn(Bus.Send, "bans")
+	bansChanged()
 	return true, savedUser and savedList
 end
 
 --- Lifts a ban. Returns whether Roblox accepted it, and whether it could also be saved for the
 --- ban list. Yields.
-function Moderation.Unban(executor: Player, userId: number): (boolean, boolean)
+function Moderation.Unban(userId: number): (boolean, boolean)
 	local accepted, problem = pcall(function()
-		Players:UnbanAsync({
-			UserIds = { userId },
-			ApplyToUniverse = true,
-			PrivateReason = `By {executor.Name} ({executor.UserId}).`,
-		})
+		Players:UnbanAsync({ UserIds = { userId }, ApplyToUniverse = true })
 	end)
 	if not accepted then
 		warn(`[Keystone] Roblox refused to unban {userId}: {problem}`)
 		return false, false
 	end
 
-	local savedUser = Store.Update(userKey(userId), function(current)
-		local record = readRecord(current)
-		if not record.Ban then
-			return nil
-		end
+	local savedUser = changeRecord(userId, function(record)
+		local hadBan = record.Ban ~= nil
 		record.Ban = nil
-		return record
+		return hadBan
 	end)
 	local savedList = Store.Update(BANS_KEY, function(current)
-		if type(current) ~= "table" or not current[tostring(userId)] then
+		local list = readBans(current)
+		if not list[tostring(userId)] then
 			return nil
 		end
-		current[tostring(userId)] = nil
-		return current
+		list[tostring(userId)] = nil
+		return list
 	end)
-	bansRevision += 1
-	cachedBans = nil
-	task.spawn(Bus.Send, "bans")
+	bansChanged()
 	return true, savedUser and savedList
 end
 
@@ -492,7 +539,7 @@ function Moderation.GetBans(): (boolean, { Ban })
 			return false, {}
 		end
 		local loaded: { Ban } = {}
-		for _, ban in if type(saved) == "table" then saved else {} do
+		for _, ban in readBans(saved) do
 			table.insert(loaded, ban)
 		end
 		table.sort(loaded, function(a: Ban, b: Ban)
@@ -511,6 +558,34 @@ function Moderation.GetBans(): (boolean, { Ban })
 		end
 	end
 	return true, active
+end
+
+--- Deletes what is saved about someone, ends their mute, and takes their user ID as a moderator out of the
+--- ban list. Their bans stay with Roblox. Returns whether their own document and the list could be changed.
+--- Yields.
+function Moderation.Erase(userId: number): (boolean, boolean)
+	local erasedUser = Store.Remove(userKey(userId))
+	if erasedUser then
+		if mutes[userId] then
+			endMute(userId)
+		end
+		announceUser(userId)
+	end
+	local erasedList = Store.Update(BANS_KEY, function(current)
+		if type(current) ~= "table" then
+			return nil
+		end
+		local list = readBans(current)
+		list[tostring(userId)] = nil
+		for _, ban in list do
+			if ban.By == userId then
+				ban.By = 0
+			end
+		end
+		return list
+	end)
+	bansChanged()
+	return erasedUser, erasedList
 end
 
 -- Jail
@@ -656,8 +731,7 @@ local function enforceLock(player: Player)
 	-- Read again, because the lock can change while the role loads.
 	local required = lockedTo
 	if required and role.Level < required.Level then
-		Moderation.Kick(
-			player,
+		player:Kick(
 			`This server is locked. Only {required.Name} and higher can join it right now. Try another server.`
 		)
 	end
@@ -671,7 +745,7 @@ local function onJoin(player: Player)
 	local remembered = Moderation.GetMute(player.UserId)
 	if remembered then
 		silence(player)
-		tellMuted(player, remembered)
+		task.spawn(remindMuted, player, remembered)
 	end
 	task.spawn(syncMute, player)
 
@@ -698,6 +772,7 @@ end
 
 --- Starts watching players and messages from other servers. Called once at startup.
 function Moderation.Start()
+	Filter.Start(Moderation.IsMuted)
 	Bus.On("user", function(payload)
 		local userId = if type(payload) == "table" then payload.UserId else nil
 		if type(userId) ~= "number" then

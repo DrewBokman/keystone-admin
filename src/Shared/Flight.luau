@@ -2,6 +2,10 @@
 --[[
 	Flight, as simulated on the player's device and, with server authority, on the server too.
 
+	Based on the flight of Adonis: MIT licence, Copyright (c) 2016-2026 Sceleratis
+	(https://github.com/Sceleratis), Epix Incorporated, and the Adonis Community. Keystone/Licences has the
+	full text.
+
 	The character is pulled towards a target that runs ahead of it. An AlignPosition with limited force does
 	the pulling, so loose things get pushed instead of thrown, and an AlignOrientation turns the character
 	where the camera looks. Without noclip the target is moved by casting spheres and slides along whatever

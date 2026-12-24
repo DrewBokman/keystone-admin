@@ -5,6 +5,8 @@
 local Harness = require("../../Harness")
 local session = require("../session")
 
+local Enum = Harness.types.Enum
+
 local SCRIPTS = {
 	{
 		"Count parts",
@@ -58,8 +60,10 @@ local function start(Harness, options)
 	end
 	local world, client, players = session(Harness, options)
 	local request = world:service("ReplicatedStorage"):WaitForChild("Keystone").Request
+	local Filter = world:require(world:service("ServerScriptService").Keystone.Server.Filter)
 	local function run(line)
 		world:run(1)
+		Filter.TakeBack(players.Builderman) -- Names need a minute between them
 		local answer = world:invokeRemote(players.Builderman, request, "run", line)
 		local result = answer.Results[#answer.Results]
 		return result
@@ -152,8 +156,51 @@ return {
 			client:click(find(client, "Change"):FindFirstChildWhichIsA("TextButton"))
 			world:run(1.5)
 			capture(client, "run")
+			local change = find(client, "Change")
+			local scroller = change:FindFirstAncestorWhichIsA("ScrollingFrame")
+			local top = change.AbsolutePosition.Y - scroller.AbsolutePosition.Y + scroller.CanvasPosition.Y
+			scroller.CanvasPosition = Harness.types.Vector2.new(0, top - 160)
+			world:run(1)
+			press("long")
+			capture(client, "relimit")
 			press("Limits")
 			capture(client, "limits")
+		end,
+	},
+	{
+		name = "code-players",
+		run = function(Harness, capture)
+			local world, client, players, run, press = start(Harness)
+			world:bootClient(players.Ada_Lovelace)
+			world:bootClient(players.GraceHopper)
+			open(world, client, run)
+			paste(
+				world,
+				client,
+				'if character == nil then\n\terror("no character")\nend\nprint("Hello", player.Name)'
+			)
+			press("players")
+			press("@Ada_Lovelace")
+			press("@GraceHopper")
+			toolbar(world, client, "Run")
+			world:run(2)
+			capture(client, "output")
+		end,
+	},
+	{
+		name = "code-command",
+		run = function(Harness, capture)
+			local world, client = start(Harness)
+			client:tapKey(Enum.KeyCode.Semicolon)
+			world:run(0.7)
+			client:type(
+				client:focused(),
+				'run print("Players:", #game.Players:GetPlayers()) return workspace.Gravity'
+			)
+			world:run(0.5)
+			client:tapKey(Enum.KeyCode.Return)
+			world:run(1.2)
+			capture(client, "answer")
 		end,
 	},
 	theme("Paper"),

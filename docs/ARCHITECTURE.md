@@ -35,13 +35,18 @@ Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decid
 `Permissions.luau` works out roles from `Config.luau`, ownership, groups, passes and saved assignments. When a lookup
 fails, the player has the role that could be proven, never a higher one.
 
+`Server/Chat.luau` hears of a command in chat in two ways, from a `TextChatCommand` and from `Player.Chatted`, and runs
+it once. It makes those objects on the server. Roblox doesn't document them for a single client, and
+[messages for ones made there reach everyone](https://devforum.roblox.com/t/3176993).
+
 ## Files
 
 | | |
 | --- | --- |
 | `src/Config.luau` | Settings of the experience. `Server/Settings.luau` checks them and fills in defaults. |
 | `src/API.luau` | For other server scripts. |
-| `src/Server` | The parts above, `Store` (saved data), `Bus` (messages between servers), `Effects`, `Filter`, `Log`. |
+| `src/Licences.luau` | The licences, which have to be in every copy. |
+| `src/Server` | The parts above, `Store` (saved data), `Bus` (messages between servers), `Effects`, `Filter` (typed text), `Names`, `Chat`, `Log`. |
 | `src/Server/Commands` | One file per category. Each returns a list of definitions. |
 | `src/Server/Services` | What several commands share, such as moderation, teleporting and warps. |
 | `src/Server/Dex` | The explorer, kept apart from everything else. |
@@ -54,10 +59,12 @@ fails, the player has the role that could be proven, never a higher one.
 ## Adding things
 
 **A command.** Add a definition to a file in `Server/Commands`; the header of `Server/Registry.luau` shows one. Leave
-`Scope` alone for anything that acts on someone. Text that others will see goes through `Filter`. Mark commands that are
-hard to undo as `Dangerous`, or as `AsksForGroups` if they are only risky for many players at once. Then add a line to
-`Tests/Commands.spec.luau` and run `lune run scripts/commands.luau`. `Tests/Clean.spec.luau` runs every command and what
-undoes it, which is `un<name>` unless you tell it otherwise there, and fails when anything stays behind.
+`Scope` alone for anything that acts on someone. Text that people type for others goes through `Filter.Submit`, which
+allows one a minute for each person. Do every other check first, so that a mistake doesn't cost the minute. Mark
+commands that are hard to undo as `Dangerous`, or as `AsksForGroups` if they are only risky for many players at once.
+Then add a line to `Tests/Commands.spec.luau` and run `lune run scripts/commands.luau`. `Tests/Clean.spec.luau` runs
+every command and what undoes it, which is `un<name>` unless you tell it otherwise there, and fails when anything stays
+behind.
 
 **Something that lasts.** Use `Effects.Start(player, name, apply)`. It is applied again after a respawn, cleaned up when
 the player leaves, and shown as the attribute `Keystone_<name>`.
@@ -65,6 +72,10 @@ the player leaves, and shown as the attribute `Keystone_<name>`.
 **Something on the player's own device**, such as movement or the camera. Add `Client/Effects/<Name>.luau`, which returns
 `function(params)` that starts it and returns a function that stops it, and start it with `Effects.StartOnClient`. There
 is no request for a client to start one.
+
+**Something that is saved about people.** Save the user ID of staff and never the name. Give `Store.Update` the user ID
+when the key belongs to one person. Text that was saved goes through `Filter.Saved` before it is shown again. Then teach
+`eraseuser` in `Server/Commands/Data.luau` to delete it.
 
 **Data for the panel.** `Queries.Define(name, { Permission = ..., Read = ... })`. A query never changes anything, and its
 parameters are untrusted. Every action in the interface is a command.

@@ -3,8 +3,9 @@
 	Dex, an explorer for looking at a running game and changing it.
 
 	Dex was made by Moon (LorekeeperZinnia) and rebuilt by DrewBokman and the contributors in its About
-	window. It comes from Adonis: MIT licence, Copyright (c) 2016-2026 Sceleratis, Epix Incorporated,
-	and the Adonis Community. NOTICE.md has the full text.
+	window. It comes from Adonis: MIT licence, Copyright (c) 2016-2026 Sceleratis
+	(https://github.com/Sceleratis), Epix Incorporated, and the Adonis Community. Keystone/Licences has
+	the full text.
 
 	The interface lives in Dex_Client, below this module and so never where clients can see it. Dex.Open
 	clones it into the PlayerGui of one player and opens a session for them. Every request needs that

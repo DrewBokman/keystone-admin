@@ -35,7 +35,7 @@ local COLORS = {
 local INDENT = "    "
 local PADDING = 6
 local GUTTER = 46
-local MAX_HIGHLIGHTED = 20000 -- Rich text gets too long for a label after this
+local MAX_HIGHLIGHTED = 20000 -- Rich text gets too long for a label after this. The same as in CodeLimits
 local RULER = 40
 local MAX_UNDERLINES = 200
 -- Indent after lines ending in these

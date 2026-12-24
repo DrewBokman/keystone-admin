@@ -34,11 +34,13 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 	-- Dex polls twice a second with up to 11 requests, and sends one per instance when it acts on a
 	-- selection. Its client keeps below these numbers, see Stores/Server.luau in Server/Dex.
 	dex = { Burst = 200, Rate = 60, MaxActive = 64 },
-	-- The runner in Server/Code/Package reports up to four times a second.
-	code = { Burst = 40, Rate = 10, MaxActive = 8 },
+	-- Every run on a device reports up to four times a second, see Server/Code/Package.
+	code = { Burst = 60, Rate = 30, MaxActive = 30 },
 }
 
 local handlers: { [string]: Handler } = {}
+--- For kinds that only exist for some players.
+local filters: { [string]: (player: Player) -> boolean } = {}
 --- By player, then by kind for those with their own allowance. "" is shared by all others.
 local buckets: { [Player]: { [string]: Bucket } } = {}
 local push: RemoteEvent? = nil
@@ -79,14 +81,16 @@ function Network.Allow(player: Player, kind: string): boolean
 	return true
 end
 
---- Handles one kind of request. The handler's result is sent back to the client.
-function Network.Handle(kind: string, handler: Handler)
+--- Handles one kind of request. The handler's result is sent back to the client. For players that
+--- isFor says no to, the kind is as unknown as one that was made up. It must not yield.
+function Network.Handle(kind: string, handler: Handler, isFor: ((player: Player) -> boolean)?)
 	assert(COSTS[kind], `Unknown request kind "{kind}"`)
 	handlers[kind] = handler
+	filters[kind] = isFor
 end
 
 local function onRequest(player: Player, kind: unknown, ...: unknown): any
-	if type(kind) ~= "string" or not handlers[kind] then
+	if type(kind) ~= "string" or not handlers[kind] or (filters[kind] and not filters[kind](player)) then
 		return { Ok = false, Message = "Unknown request." }
 	end
 	if not Network.Allow(player, kind) then

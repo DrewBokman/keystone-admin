@@ -12,7 +12,6 @@ local Effects = require(Server.Effects)
 local Filter = require(Server.Filter)
 local Format = require(Server.Format)
 local Looks = require(Server.Services.Looks)
-local Moderation = require(Server.Services.Moderation)
 local Registry = require(Server.Registry)
 local Types = require(Server.Parent.Shared.Types)
 
@@ -1237,12 +1236,11 @@ add("title", "Shows a text above players, filtered by Roblox.", {
 }, function(context, players, text)
 	if not string.find(text, "%S") then
 		context:Fail("A title needs some text.")
-	elseif Moderation.IsMuted(context.Executor) then
-		context:Fail("You are muted, so others can't see what you write.")
 	end
-	local filtered = Filter.ForBroadcast(context.Executor, text)
+	CharacterActions.Require(context, players)
+	local filtered, problem = Filter.Submit(context.Executor, text)
 	if not filtered then
-		context:Fail("The title could not be checked by the text filter. Try again in a moment.")
+		context:Fail(problem :: string)
 	end
 	local names = CharacterActions.Each(context, players, function(player)
 		Looks.Start(player, "Title", function(parts, layer)

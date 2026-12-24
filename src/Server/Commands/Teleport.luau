@@ -231,7 +231,7 @@ return {
 		},
 		Run = function(context: Context, warp: Warps.Warp, players: { Player })
 			return describe(context, sendToPoint(context, players, warp.CFrame), function(moved)
-				return `Took {moved} to {warp.Name}.`
+				return `Took {moved} to {Warps.Label(context.Executor, warp)}.`
 			end)
 		end,
 	},
@@ -242,7 +242,10 @@ return {
 		Run = function(context: Context)
 			local rows = {}
 			for _, warp in Warps.GetAll() do
-				table.insert(rows, { Label = warp.Name, Detail = describePosition(warp.CFrame.Position) })
+				table.insert(rows, {
+					Label = Warps.Label(context.Executor, warp),
+					Detail = describePosition(warp.CFrame.Position),
+				})
 			end
 			Network.ShowList(context.Executor, {
 				Title = "Warps",
@@ -265,15 +268,31 @@ return {
 			if trimmed == "" then
 				context:Fail("Give the warp a name.")
 			end
-			-- Anyone who may use warps sees the names.
-			local filtered = Filter.ForBroadcast(context.Executor, trimmed)
-			if not filtered then
-				context:Fail("The name could not be checked by the text filter. Try again in a moment.")
-			elseif filtered ~= trimmed then
-				context:Fail("The text filter does not allow that name. Choose another one.")
+			local existing = Warps.Find(trimmed)
+			if existing and existing.Configured and string.lower(existing.Name) == string.lower(trimmed) then
+				context:Fail(`{existing.Name} is set in Config.luau. Choose another name.`)
 			end
-			local ok, problem = Warps.Set(trimmed, cframe, context.Executor)
+			-- Moving a warp shows nobody a new text.
+			if existing and existing.Name == trimmed then
+				local moved, reason = Warps.Set(trimmed, cframe)
+				if not moved then
+					context:Fail(reason :: string)
+				end
+				return `Moved {Warps.Label(context.Executor, existing)} to this spot.`
+			end
+			-- Anyone who may use warps sees the names.
+			local filtered, problem = Filter.Submit(context.Executor, trimmed)
+			if not filtered then
+				context:Fail(problem :: string)
+			end
+			local ok = false
+			if filtered == trimmed then
+				ok, problem = Warps.Set(trimmed, cframe)
+			else
+				problem = "The text filter does not allow that name. Choose another one."
+			end
 			if not ok then
+				Filter.TakeBack(context.Executor)
 				context:Fail(problem :: string)
 			end
 			return `Saved this spot as {trimmed}.`
@@ -292,7 +311,7 @@ return {
 			if not ok then
 				context:Fail(problem :: string)
 			end
-			return `Deleted the warp {warp.Name}.`
+			return `Deleted the warp {Warps.Label(context.Executor, warp)}.`
 		end,
 	},
 	{

@@ -342,13 +342,13 @@ function Assist:CheckSyntax(source: string, owner: any)
 	local request = (self._checks[owner] or 0) + 1
 	self._checks[owner] = request
 	local result
-	for _ = 1, 3 do
+	for _ = 1, 4 do
 		result = self._compile(source)
 		-- Throttled, everything this player writes code in shares the limit
 		if not (type(result) == "table" and result.Throttled) then
 			break
 		end
-		task.wait(0.3)
+		task.wait(0.5)
 		if self._checks[owner] ~= request then
 			return nil
 		end

@@ -28,6 +28,7 @@ local Arguments = require(Server.Arguments)
 local Characters = require(Server.Characters)
 local Dispatcher = require(Server.Dispatcher)
 local Effects = require(Server.Effects)
+local Filter = require(Server.Filter)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Types = require(script.Parent.Shared.Types)
@@ -67,6 +68,14 @@ end
 --- like being pushed, and flight brings them back.
 function API.Teleport(player: Player, destination: CFrame): boolean
 	return Characters.Teleport(player, destination)
+end
+
+--- Filters text that a player typed before you show it to others. Everything goes through here that people
+--- write for others outside of chat, because Roblox wants a minute between two such texts by the same person
+--- and limits text in the whole game otherwise. The minute is shared with Keystone's own commands.
+--- Returns the text to show, or nil and a sentence for the author. Yields.
+function API.SubmitText(player: Player, text: string): (string?, string?)
+	return Filter.Submit(player, text)
 end
 
 --- Runs a line of commands as a player, with that player's permissions.

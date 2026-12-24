@@ -27,24 +27,31 @@ type Result = Types.CommandResult
 local Dispatcher = {}
 
 --- Marks errors raised by context:Fail, whose text is meant for the user.
-type Failure = { KeystoneFailure: string }
+type Failure = { KeystoneFailure: string, IsFree: boolean }
 
 local lastUsed: { [Player]: { [string]: number } } = {}
 
 local contextMethods = {}
 
-function contextMethods.Fail(_self: any, reason: string): never
-	error({ KeystoneFailure = reason } :: any)
+function contextMethods.Fail(_self: any, reason: string, isFree: boolean?): never
+	error({ KeystoneFailure = reason, IsFree = isFree == true } :: any)
 end
 
 function contextMethods.Reply(self: any, text: string, kind: Types.MessageKind?)
 	Network.Toast(self.Executor, text, kind)
 end
 
-local function createContext(executor: Player, typed: { [number]: string }): Registry.Context
+local function createContext(
+	executor: Player,
+	typed: { [number]: string },
+	entry: Log.Entry?,
+	fromChat: boolean
+): Registry.Context
 	return {
 		Executor = executor,
+		FromChat = fromChat,
 		Typed = typed,
+		Entry = entry,
 		Fail = contextMethods.Fail,
 		Reply = contextMethods.Reply,
 	} :: any
@@ -109,7 +116,14 @@ local function cooldownLeft(player: Player, command: Registry.Command): number
 	return if used then math.max(0, command.Cooldown - (os.clock() - used)) else 0
 end
 
-local function runSegment(executor: Player, text: string, segment: Segment): Result
+--- Entry is what the log already has about it, for commands with code.
+local function runSegment(
+	executor: Player,
+	text: string,
+	segment: Segment,
+	entry: Log.Entry?,
+	fromChat: boolean
+): Result
 	local nameToken = segment.Tokens[1]
 	local command = Registry.Find(nameToken.Value)
 	-- The same answer for both cases, so that hidden commands can't be discovered.
@@ -149,7 +163,7 @@ local function runSegment(executor: Player, text: string, segment: Segment): Res
 		lastUsed[executor][command.Name] = os.clock()
 	end
 
-	local context = createContext(executor, typed)
+	local context = createContext(executor, typed, entry, fromChat)
 	local ok, outcome = pcall(command.Run, context, table.unpack(values, 1, #command.Args))
 	if ok then
 		local message: string? = outcome
@@ -160,6 +174,9 @@ local function runSegment(executor: Player, text: string, segment: Segment): Res
 	end
 
 	if type(outcome) == "table" and (outcome :: any).KeystoneFailure then
+		if (outcome :: any).IsFree and lastUsed[executor] then
+			lastUsed[executor][command.Name] = nil
+		end
 		return {
 			Command = command.Name,
 			Ok = false,
@@ -184,18 +201,40 @@ local function lengthOfCode(segment: Segment): number
 	return #segment.Tokens[#segment.Tokens].Value
 end
 
+--- Characters of code that someone may send, or 0. Everyone else is answered as if there was no such thing.
+local function codeLengthFor(executor: Player): number
+	local isOn = Settings.CodeExecution.Enabled and Permissions.Has(executor, "developer.code")
+	return if isOn then Settings.CodeExecution.MaxCodeLength else 0
+end
+
+--- Notes a command before it runs, if it has code: that could keep the end from being reached. Nil for others.
+local function logFirst(executor: Player, text: string, segment: Segment): Log.Entry?
+	local command = Registry.Find(segment.Tokens[1].Value)
+	if not command or not command.HasCode or not Permissions.Has(executor, command.Permission) then
+		return nil
+	end
+	return Log.Add("commands", executor, text, true, {
+		Command = command.Name,
+		Code = { Length = lengthOfCode(segment), Level = Permissions.GetRole(executor).Level },
+	})
+end
+
 --- Checks and runs a line of input for a player. Yields. Stops at the first failed command.
-function Dispatcher.Execute(executor: Player, input: unknown): { Result }
+function Dispatcher.Execute(executor: Player, input: unknown, fromChat: boolean?): { Result }
 	if type(input) ~= "string" then
 		return { { Ok = false, Message = "That is not a command." } }
 	end
 	local maxLength = Settings.Limits.MaxInputLength
 	local isLong = #input > maxLength
-	if
-		isLong
-		and (not Settings.CodeExecution.Enabled or #input > maxLength + Settings.CodeExecution.MaxCodeLength)
-	then
-		return { { Ok = false, Message = "That command is too long." } }
+	if isLong then
+		Permissions.AwaitRole(executor)
+		local maxCode = codeLengthFor(executor)
+		if #input > maxLength + maxCode then
+			local message = if maxCode > 0
+				then `Code can't be longer than {maxCode} characters.`
+				else "That command is too long."
+			return { { Ok = false, Message = message } }
+		end
 	end
 	if not utf8.len(input) or string.find(input, "[\0-\8\11-\31\127]") then
 		return { { Ok = false, Message = "That command contains characters that can't be used." } }
@@ -225,14 +264,17 @@ function Dispatcher.Execute(executor: Player, input: unknown): { Result }
 	for _, segment in segments do
 		local first, last = segment.Tokens[1], segment.Tokens[#segment.Tokens]
 		local text = string.sub(input, first.Start, last.Finish)
-		-- Code is written down before it runs, since it could keep this from being reached.
-		local entry = if lengthOfCode(segment) > 0 then Log.Add("commands", executor, text, true) else nil
-		local result = runSegment(executor, input, segment)
+		local entry = logFirst(executor, text, segment)
+		local result = runSegment(executor, input, segment, entry, fromChat == true)
 		table.insert(results, result)
 		if entry then
 			entry.Ok = result.Ok
 		else
-			Log.Add("commands", executor, text, result.Ok)
+			Log.Add("commands", executor, text, result.Ok, {
+				Command = result.Command,
+				IsMinor = result.Command == nil
+					or Permissions.GetRole(executor) == Permissions.GetDefaultRole(),
+			})
 		end
 		if not result.Ok then
 			break

@@ -33,18 +33,15 @@ local function readingTime(text: string): number
 	return math.clamp(3 + #text / 14, 5, 20)
 end
 
---- Filters text that others will read. Stops the command when that isn't possible, or when the
---- author is muted: this would be a way around it.
-local function filterText(context: Context, text: string): string
-	if Moderation.IsMuted(context.Executor) then
-		context:Fail("You are muted, so you can't send messages.")
-	end
+--- Filters a message that others will read, at most one a minute. Stops the command when that isn't
+--- possible.
+local function submit(context: Context, text: string): string
 	if not string.find(text, "%S") then
 		context:Fail("Write a message first.")
 	end
-	local filtered = Filter.ForBroadcast(context.Executor, text)
+	local filtered, problem = Filter.Submit(context.Executor, text)
 	if not filtered then
-		context:Fail("The message could not be checked by the text filter. Try again in a moment.")
+		context:Fail(problem :: string)
 	end
 	return filtered :: string
 end
@@ -89,7 +86,7 @@ return {
 			{ Name = "text", Type = "text", MaxLength = MAX_MESSAGE },
 		},
 		Run = function(context: Context, text: string)
-			announce(filterText(context, text), context.Executor.DisplayName, "Announcement")
+			announce(submit(context, text), context.Executor.DisplayName, "Announcement")
 			return "Announcement sent."
 		end,
 	},
@@ -98,17 +95,17 @@ return {
 		Category = "Server",
 		Description = "Shows a large message to everyone in every server.",
 		Dangerous = true,
-		Cooldown = 10,
 		Args = {
 			{ Name = "text", Type = "text", MaxLength = MAX_MESSAGE },
 		},
 		Run = function(context: Context, text: string)
-			local filtered = filterText(context, text)
-			if #filtered > MAX_BROADCAST_BYTES then
+			if #text > MAX_BROADCAST_BYTES then
 				context:Fail("That message is too long to send to other servers. Shorten it.")
 			end
+			local filtered = submit(context, text)
 			local from = context.Executor.DisplayName
 			if not Bus.Send("broadcast", { Text = filtered, From = from }) then
+				Filter.TakeBack(context.Executor)
 				context:Fail("Other servers can't be reached right now. Use announce for this server only.")
 			end
 			announce(filtered, from, "Announcement to all servers")
@@ -117,17 +114,16 @@ return {
 	},
 	{
 		Name = "message",
-		Aliases = { "pm" },
 		Category = "Server",
-		Description = "Shows a message only to the players you choose.",
+		Description = "Shows a notice from the staff to the players you choose. They can't answer it.",
 		Args = {
 			{ Name = "players", Type = "players" },
 			{ Name = "text", Type = "text", MaxLength = MAX_MESSAGE },
 		},
 		Run = function(context: Context, players: { Player }, text: string)
-			local filtered = filterText(context, text)
+			local filtered = submit(context, text)
 			Network.Announce(players, {
-				Title = "Message for you",
+				Title = "Notice from the staff",
 				Text = filtered,
 				From = context.Executor.DisplayName,
 				Duration = readingTime(filtered),
@@ -176,8 +172,16 @@ return {
 		},
 		Run = function(context: Context, reason: string?)
 			local message = "This server was shut down."
-			if reason then
-				message ..= ` Reason: {filterText(context, reason)}`
+			if reason and string.find(reason, "%S") then
+				if Moderation.IsMuted(context.Executor) then
+					context:Fail("You are muted, so others can't see what you write.")
+				end
+				-- Like other reasons it doesn't need the minute, and nobody is left to answer it.
+				local filtered, problem = Filter.ForBroadcast(context.Executor, reason)
+				if not filtered then
+					context:Fail(`{problem} It works right away without a reason.`)
+				end
+				message ..= ` Reason: {filtered}`
 			end
 			-- Set first, so nobody can slip back in while the others are being removed.
 			closingMessage = message

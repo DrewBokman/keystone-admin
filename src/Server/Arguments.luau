@@ -24,8 +24,8 @@ export type ArgType = {
 	--- Returns true and the value, or false and a sentence for the user. May yield.
 	--- The third result is an optional note about a successful value.
 	Parse: (executor: Player, text: string, spec: ArgSpec) -> (boolean, any, string?),
-	--- Current values to suggest. Call Arguments.ListChanged when they change.
-	List: (() -> { string })?,
+	--- Current values to suggest to a player. Fire Arguments.ListChanged when they change.
+	List: ((player: Player) -> { string })?,
 }
 
 local Arguments = {}

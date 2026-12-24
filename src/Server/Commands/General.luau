@@ -109,15 +109,36 @@ local commands: { Registry.Definition } = {
 			{ Name = "player", Type = "player", Scope = "any", Default = "me" },
 		},
 		Run = function(context: Context, player: Player)
+			local rows: { { Label: string, Detail: string? } } = {
+				{ Label = "Username", Detail = `@{player.Name}` },
+				{ Label = "User ID", Detail = tostring(player.UserId) },
+				{ Label = "Role", Detail = Permissions.GetRole(player).Name },
+				{ Label = "Team", Detail = if player.Team then player.Team.Name else "None" },
+			}
+			-- Only staff have a use for it.
+			if Permissions.GetRole(context.Executor) ~= Permissions.GetDefaultRole() then
+				table.insert(rows, 3, {
+					Label = "Account age",
+					Detail = Format.Count(player.AccountAge, "day"),
+				})
+			end
+			Network.ShowList(context.Executor, { Title = player.DisplayName, Rows = rows })
+			return nil
+		end,
+	},
+	{
+		Name = "rules",
+		Category = "General",
+		Description = "Shows the rules of this game.",
+		Run = function(context: Context)
+			local rows = {}
+			for index, line in Settings.Rules do
+				rows[index] = { Label = `{index}. {line}` }
+			end
 			Network.ShowList(context.Executor, {
-				Title = player.DisplayName,
-				Rows = {
-					{ Label = "Username", Detail = `@{player.Name}` },
-					{ Label = "User ID", Detail = tostring(player.UserId) },
-					{ Label = "Account age", Detail = Format.Count(player.AccountAge, "day") },
-					{ Label = "Role", Detail = Permissions.GetRole(player).Name },
-					{ Label = "Team", Detail = if player.Team then player.Team.Name else "None" },
-				},
+				Title = "Rules",
+				Rows = rows,
+				Empty = "They aren't listed here. Look at the description of this game.",
 			})
 			return nil
 		end,

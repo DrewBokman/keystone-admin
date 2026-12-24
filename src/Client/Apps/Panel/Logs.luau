@@ -8,6 +8,7 @@ local Each = require(Client.Core.Each)
 local Header = require(script.Parent.Header)
 local Icon = require(Client.Components.Icon)
 local Interaction = require(Client.Components.Interaction)
+local Label = require(Client.Components.Label)
 local ListPage = require(script.Parent.ListPage)
 local ListSearch = require(script.Parent.ListSearch)
 local Measure = require(Client.Core.Measure)
@@ -37,6 +38,9 @@ type Entry = {
 	Text: string,
 	Ok: boolean?,
 	CutId: number?,
+	Missing: number?,
+	Ran: string?,
+	Note: string?,
 }
 
 type Kind = { Label: string, Icon: Icon.Name, Title: string, Text: string }
@@ -60,6 +64,13 @@ local KINDS: { [string]: Kind } = {
 		Title = "Nobody came or went yet",
 		Text = "Players who join and leave show up here.",
 	},
+}
+
+--- Instead of an empty chat log, when Roblox keeps the text of chat to itself.
+local NO_TEXT = {
+	Icon = "List",
+	Title = "Roblox no longer tells games what people say",
+	Text = "Give moderators read-only chat in Roblox's settings to follow along.",
 }
 
 local function keyOf(entry: Entry): string
@@ -98,12 +109,33 @@ local function details(scope: Scope.Scope, context: Context.Context, entry: Entr
 	local main = Parts.Section(scope, column, 1)
 	local text = State.value(entry.Text)
 	Parts.CopyBox(scope, main, 1, text, if isCommand then "Mono" else "Regular")
+	local missing = State.value(if entry.CutId then 0 else entry.Missing or 0)
+	Label(scope, {
+		Text = State.computed(scope, { missing }, function(count)
+			return `The log didn't keep {Words.count(count, "more character")}.`
+		end),
+		Size = "Small",
+		Color = "Secondary",
+		Wrapped = true,
+		Props = {
+			Name = "Missing",
+			LayoutOrder = 2,
+			Visible = State.computed(scope, { missing }, function(count)
+				return count > 0
+			end),
+			Parent = main,
+		},
+	})
+	if entry.Note then
+		Parts.Note(scope, main, 3, "Warning", entry.Note)
+	end
 	if entry.CutId then
 		-- The list only has the beginning of code.
 		task.spawn(function()
 			local ok, answer = Net.Query("logentry", { Id = entry.CutId })
 			if ok and answer.Text and not scope:IsDestroyed() then
 				text:set(answer.Text)
+				missing:set(answer.Missing or 0)
 			end
 		end)
 	end
@@ -139,7 +171,7 @@ local function details(scope: Scope.Scope, context: Context.Context, entry: Entr
 	if #tools > 1 then
 		New(scope, "Frame", {
 			Name = "Tools",
-			LayoutOrder = 2,
+			LayoutOrder = 4,
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Size = UDim2.fromScale(1, 0),
 			Parent = main,
@@ -151,7 +183,10 @@ local function details(scope: Scope.Scope, context: Context.Context, entry: Entr
 	if isCommand then
 		Parts.Fact(scope, facts, 2, "Result", if entry.Ok then "It worked" else "It didn't work")
 	end
-	Parts.Fact(scope, facts, 3, "User ID", tostring(entry.UserId), { Copy = true })
+	if entry.Ran then
+		Parts.Fact(scope, facts, 3, "Ran", entry.Ran)
+	end
+	Parts.Fact(scope, facts, 4, "User ID", tostring(entry.UserId), { Copy = true })
 end
 
 return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
@@ -295,7 +330,8 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 					return entry.Name
 				end),
 				Detail = State.computed(own, { item }, function(entry: Entry)
-					return entry.Text
+					-- Code has lines, and a row shows one.
+					return (string.gsub(entry.Text, "%s+", " "))
 				end),
 				DetailFont = State.computed(
 					own,
@@ -344,14 +380,14 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 						Title = "Your role can't read this log",
 						Text = "Ask someone who manages roles here.",
 					}
-				elseif text ~= "" then
+				elseif text ~= "" and not answer.NoText then
 					return {
 						Icon = "Search",
 						Title = `Nothing matches "{text}"`,
 						Text = "Try part of a name or of what was written.",
 					}
 				end
-				return KINDS[answer.Kind] :: any
+				return (if answer.NoText then NO_TEXT else KINDS[answer.Kind]) :: any
 			end
 		),
 		Parent = area,

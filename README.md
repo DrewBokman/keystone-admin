@@ -88,6 +88,54 @@ also let edit the experience in Studio.
 `;run` and `;runclient` run code that you type, for example `;run 1 + 1`. They are off until you turn them on, since they
 give full control of the live game: see [docs/CODE.md](docs/CODE.md).
 
+## Your part
+
+Keystone uses Roblox's own kicks, bans, mutes and text filter. Some things only you can do.
+
+**Publish your rules.** Roblox asks everyone who bans to state the rules of the game where all players can read them,
+and to apply them fairly. Put them in the game's description, and in `Config.Rules`, which `;rules` shows to everyone.
+
+**Answer appeals.** Roblox doesn't handle appeals against your bans. Say in `Config.Moderation.AppealText` where to reach
+you, such as "Appeal in our group." It ends every kick and ban message. Those must not contain links or anyone's username or
+personal details. A ban of more than 14 days cancels a player's subscription to your game without a refund, which
+Keystone also says before such a ban.
+
+**You moderate your game, not Roblox.** Don't speak in Roblox's name. When you see something that breaks Roblox's
+Community Standards, also report it to Roblox.
+
+**Fill in the maturity questionnaire again.** Answer for the most extreme thing a player can see. If your staff can use
+`explode`, `kill`, `damage` or `nuke` with `deadly`, your game contains violence against people, even if the rest of it
+doesn't. If you don't want that, turn these commands off in `Config.Commands`. Whenever an update changes an answer,
+submit the questionnaire again.
+
+**One text a minute.** Text that others can read, such as announcements, messages, titles, polls and names of warps, is
+limited to one a minute for each author, whatever it is for. Roblox requires this, so it isn't a setting. If your own
+game lets players write signs or names, they need the same limit, or Roblox may limit text in the whole game:
+`Keystone.SubmitText(player, text)` filters it and shares the minute with Keystone. Someone who leaves takes the rest of
+the minute along to the next server, for which a MemoryStore keeps their user ID until it is over.
+
+**Chat is changing.** From February 2027 Roblox turns on a new chat for games that don't opt out, and from May 2027 for all.
+Games then can't read chat, so the chat log stays empty and says so. Give moderators read-only chat instead. Commands
+typed in chat go on working. For them every device gets a list of all commands, without who may use them.
+`Config.ChatCommands = false` avoids that list, and with it commands in chat.
+
+**Delete data when Roblox asks.** Roblox sends you a message when someone wants to be forgotten. Let Roblox do most of
+it: in the Creator Dashboard open your game, then Configurations, Data stores manager, RTBF Deletion, and create two
+templates of the type Standard Key for the data store `Keystone_v1` with the scope `global`:
+
+- `user/{UserId}` for warnings, mutes and bans
+- `theme_{UserId}` for the chosen theme
+
+Check in the message about the next request that both were found. Then run `;eraseuser <user ID>` from the command bar,
+as the highest role. It deletes both as well, and takes the person out of the ban list, the roles, the warps and the saved
+scripts. It lists what is left: a ban stays with Roblox until you lift it, and so does the note about it, with the name of
+who banned. If you changed `Config.DataStoreName`, use that name.
+
+**What Keystone saves:** the user IDs, names and roles of staff; warnings, mutes and bans with their reason, their time and the
+user ID of who gave them; the theme you chose; warps; and saved scripts with the user ID of who changed them last. Warnings
+go after `Config.Moderation.WarningDays`, and what has ended goes too, with the next change to the same person. Chat,
+commands and joins are kept only while a server runs. Nothing is sent outside Roblox.
+
 ## Adding commands
 
 From a script on the server:
@@ -113,7 +161,7 @@ Keystone.AddCommand({
 ```
 
 It is completed, checked and logged like any other command. `HasPermission`, `GetRole`, `HasEffect`, `Teleport`,
-`Run` and `AddArgumentType` are described in `src/API.luau`.
+`Run`, `SubmitText` and `AddArgumentType` are described in `src/API.luau`.
 
 ## Limits
 
@@ -148,4 +196,4 @@ rokit install
 ## Licence
 
 MIT, see [LICENSE](LICENSE). Dex and flight come from Adonis. [NOTICE.md](NOTICE.md) has their licence and where the ideas
-for commands and completion came from.
+for commands and completion came from. The model has the licences too, in `Licences`. Please leave them there.

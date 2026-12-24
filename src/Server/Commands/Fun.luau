@@ -138,7 +138,7 @@ local definitions: { Registry.Definition } = {
 		return Instance.new("Fire")
 	end),
 	removal("unfire", "Fire", "fire"),
-	attach("smoke", "Smoke", "smoke", "Makes players smoke.", function()
+	attach("smoke", "Smoke", "smoke", "Surrounds players with smoke.", function()
 		local smoke = Instance.new("Smoke")
 		smoke.Opacity = 0.3
 		smoke.RiseVelocity = 3

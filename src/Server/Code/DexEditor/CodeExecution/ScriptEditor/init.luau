@@ -226,7 +226,7 @@ return function(scope, content: Frame, context)
 			if saved then
 				Confirm(scope, context, saved.Source, where, function()
 					context.ShowConsole()
-					task.spawn(executor.RunSaved, executor, saved.Name, where)
+					task.spawn(executor.RunSaved, executor, saved.Name, where, saved.Revision)
 				end)
 			end
 		end)

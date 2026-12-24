@@ -146,7 +146,7 @@ The flight is the one of Adonis, but Adonis counts its speed in studs per frame.
 | `logs` | `;logs` |
 | `chatlogs` | `;chatlogs` |
 | `joinlogs` | `;joinlogs` |
-| `whisper` | `;message <players> <text>`, filtered by Roblox |
+| `whisper` | Left out, as private messages belong in Roblox's chat. `;message <players> <text>` shows a notice from the staff that can't be answered |
 | `exit` | `;shutdown` closes the server for everyone. To leave, use the Roblox menu |
 | `lastcommand` | The command bar keeps a history |
 | `addplugin` | `Keystone.AddCommand` in `src/API.luau`, from your own server scripts |

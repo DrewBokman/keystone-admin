@@ -13,7 +13,8 @@
 
 	  * It can't interrupt a single call of a built-in function, such as string.rep with a huge number.
 	  * After a stop, functions that the code connected to an event with :Connect stay connected. They do
-	    nothing any more, but raise an error each time. Those made with connect() are disconnected.
+	    nothing any more, but raise an error each time. Those made with connect() are disconnected. On a
+	    device all of them go together with the runner, see Server/Code/Devices.
 	  * What the code has already changed stays changed.
 ]]
 
@@ -47,6 +48,8 @@ export type Options = {
 	Limits: Limits,
 	--- Added to the environment.
 	Globals: { [string]: any },
+	--- Read for Busy instead of os.clock. For tests, whose own clock stands still within a frame.
+	Clock: (() -> number)?,
 }
 
 export type Execution = {
@@ -54,28 +57,23 @@ export type Execution = {
 	--- Why it was stopped.
 	Reason: string?,
 	Started: number,
+	Start: (self: Execution) -> (),
 	Look: (self: Execution) -> State,
 	Steps: (self: Execution) -> number,
-	--- Lines of output since the last time, and how many were left out.
-	Start: (self: Execution) -> (),
+	--- Lines of output since the last time, and how many before them were left out.
 	Take: (self: Execution) -> ({ Line }, number),
 	--- Changes the limits from now on. CheckEvery stays what it was at the start.
 	SetLimits: (self: Execution, limits: Limits) -> (),
+	--- Ends it. Code that had finished stays "finished", without what it left connected.
 	Stop: (self: Execution, reason: string) -> (),
+	--- Whether nothing of it can run any more. "finished" may still turn into "connected" until then.
+	IsOver: (self: Execution) -> boolean,
 }
 
 local Execution = {}
 
---- Read for Busy. A test replaces it, since its own clock stands still within a frame.
-Execution.Clock = os.clock
-
---- Lines kept until they are taken. More are counted and left out.
-local MAX_WAITING_LINES = 100
 --- Seconds of steps that code may save up. See CodeLimits.RATE_WINDOW.
 local RATE_WINDOW = 5
---- Seconds after the end until code whose environment is still in use counts as connected. Without a
---- connection it is gone after the next garbage collection.
-local HELD_AFTER = 15
 
 --- Goes up with every frame, to tell whether code has paused.
 local frame = 0
@@ -97,13 +95,43 @@ end
 local methods = {}
 local metatable = { __index = methods }
 
+--- A number of steps the way it is typed, like CodeLimits.Number.
+local function amount(value: number): string
+	for _, unit in { { 1e9, "b" }, { 1e6, "m" }, { 1e3, "k" } } do
+		local size, suffix = unit[1] :: number, unit[2] :: string
+		if value >= size and value % (size / 10) == 0 then
+			return `{value / size}{suffix}`
+		end
+	end
+	return string.format("%d", value)
+end
+
+--- What check says, as patterns.
+local REASONS = {
+	"^It went on for more than [%d%.]+ s without a pause%.$",
+	"^It used more than [%d%.]+[kmb]? steps%.$",
+	"^It took longer than [%d%.]+ s%.$",
+	"^Memory grew by more than [%d%.]+ MB%.$",
+	"^It used more than [%d%.]+[kmb]? steps per second%.$",
+}
+
+--- Whether a text is a reason that a limit gives. The server only believes devices those.
+function Execution.IsLimitReason(text: string): boolean
+	for _, pattern in REASONS do
+		if string.match(text, pattern) then
+			return true
+		end
+	end
+	return false
+end
+
 --- What the limiter calls. Returns why the code has to stop, or nil.
 local function check(self: any, limiter: any): string?
-	if self.Reason then
-		return self.Reason
+	if self.Reason or self._ended then
+		return self.Reason or "It has ended."
 	end
 	local limits: Limits = self.Limits
-	local now, busyNow = os.clock(), Execution.Clock()
+	local now, busyNow = os.clock(), self._clock()
 	local steps = limiter:stepsUsed()
 
 	if frame ~= self._frame then
@@ -114,7 +142,7 @@ local function check(self: any, limiter: any): string?
 	if busyNow - self._busySince > limits.Busy then
 		reason = `It went on for more than {limits.Busy} s without a pause.`
 	elseif limits.Steps > 0 and steps > limits.Steps then
-		reason = `It used more than {string.format("%d", limits.Steps)} steps.`
+		reason = `It used more than {amount(limits.Steps)} steps.`
 	elseif limits.Timeout > 0 and now - self.Started > limits.Timeout then
 		reason = `It took longer than {limits.Timeout} s.`
 	elseif limits.Memory > 0 and gcinfo() - self._memory > limits.Memory * 1024 then
@@ -126,7 +154,7 @@ local function check(self: any, limiter: any): string?
 		)
 		self._savedAt, self._savedSteps = now, steps
 		if self._saved < 0 then
-			reason = `It used more than {string.format("%d", limits.Rate)} steps per second.`
+			reason = `It used more than {amount(limits.Rate)} steps per second.`
 		end
 	end
 	if reason then
@@ -135,18 +163,18 @@ local function check(self: any, limiter: any): string?
 	return reason
 end
 
---- Adds a line of output, unless there are too many already.
+--- Adds a line of output.
 function methods._write(self: any, kind: Text.Kind, text: string, line: number?)
-	if #self._lines >= MAX_WAITING_LINES then
-		self._omitted += 1
-		return
-	end
 	table.insert(self._lines, { Kind = kind, Text = Text.Clean(text), Line = line })
+	-- Many at a time, so that a loop with a print doesn't move all lines at each one.
+	if #self._lines >= Text.MAX_LINES * 2 then
+		self._omitted += Text.Trim(self._lines, Text.MAX_LINES)
+	end
 end
 
 --- Reports an error, unless it is only the stop itself.
 function methods._report(self: any, problem: any)
-	if not self.Reason then
+	if not self.Reason and not self._ended then
 		local text, line = Text.ReadError(problem, self._name)
 		self:_write("error", text, line)
 	end
@@ -223,19 +251,38 @@ local function makeGlobals(self: any, given: { [string]: any }): { [string]: any
 		self._threads[thread] = true
 		return thread
 	end
+	-- Mistakes in calls are raised at the line of the code, not in here.
+	local function needRunnable(name: string, callback: any)
+		if type(callback) ~= "function" and type(callback) ~= "thread" then
+			error(`{name} needs a function or a thread, not {typeof(callback)}`, 3)
+		end
+	end
 	function library.spawn(callback: any, ...)
+		needRunnable("task.spawn", callback)
 		return track(task.spawn(self:_guard(callback), ...))
 	end
 	function library.defer(callback: any, ...)
+		needRunnable("task.defer", callback)
 		return track(task.defer(self:_guard(callback), ...))
 	end
 	function library.delay(seconds: any, callback: any, ...)
+		if type(seconds) ~= "number" and seconds ~= nil then
+			error(`task.delay needs a number of seconds, not {typeof(seconds)}`, 2)
+		end
+		needRunnable("task.delay", callback)
 		return track(task.delay(seconds, self:_guard(callback), ...))
 	end
 	globals.task = table.freeze(library)
 
 	--- connect(signal, callback): like signal:Connect(callback), but undone when the code is stopped.
 	function globals.connect(signal: any, callback: any)
+		local isSignal = typeof(signal) == "RBXScriptSignal"
+			or (type(signal) == "table" and type(signal.Connect) == "function")
+		if not isSignal then
+			error(`connect needs an event, not {typeof(signal)}`, 2)
+		elseif type(callback) ~= "function" then
+			error(`connect needs a function to call, not {typeof(callback)}`, 2)
+		end
 		local connection = signal:Connect(self:_guard(callback))
 		table.insert(self._connections, connection)
 		return connection
@@ -243,7 +290,7 @@ local function makeGlobals(self: any, given: { [string]: any }): { [string]: any
 	--- own(instance): returns the instance, which is destroyed when the code is stopped.
 	function globals.own(instance: any)
 		if typeof(instance) ~= "Instance" then
-			error("own needs an instance", 0)
+			error(`own needs an instance, not {typeof(instance)}`, 2)
 		end
 		table.insert(self._owned, instance)
 		return instance
@@ -256,6 +303,7 @@ function methods.Steps(self: any): number
 end
 
 function methods.Take(self: any): ({ Line }, number)
+	self._omitted += Text.Trim(self._lines, Text.MAX_LINES)
 	local lines, omitted = self._lines, self._omitted
 	self._lines, self._omitted = {}, 0
 	return lines, omitted
@@ -274,24 +322,39 @@ function methods.Stop(self: any, reason: string)
 	if self.Reason or self._ended then
 		return
 	end
-	self.Reason = reason
+	if self:_look() ~= "finished" then
+		self.Reason = reason
+	end
 	self._limiter:cancel(reason)
 	self:_cleanUp()
 	self:_leave()
 end
 
 function methods.Look(self: any): State
-	if self.Reason then
-		return if self._failed then "failed" else "stopped"
-	elseif self._ended then
-		return if self._failed then "failed" else "finished"
-	end
-
 	-- A thread that waits uses no steps, so its limits have to be looked at from outside too.
 	local limits: Limits = self.Limits
-	if limits.Timeout > 0 and os.clock() - self.Started > limits.Timeout then
+	if not self._ended and limits.Timeout > 0 and os.clock() - self.Started > limits.Timeout then
 		self:Stop(`It took longer than {limits.Timeout} s.`)
+	end
+	return self:_look()
+end
+
+--- Whether something still uses the environment of code that is done. That can only be told after a
+--- garbage collection, so two objects that nothing uses are watched as well. When both of them are gone,
+--- one after the other, all of one collection has happened since, and what is left is in use.
+function methods._isHeld(self: any): boolean
+	if self._collected < 2 and self._canary[1] == nil then
+		self._collected += 1
+		self._canary = setmetatable({ {} }, { __mode = "v" })
+	end
+	return self._collected >= 2
+end
+
+function methods._look(self: any): State
+	if self.Reason then
 		return "stopped"
+	elseif self._ended then
+		return if self._failed then "failed" else "finished"
 	end
 
 	local steps = self:Steps()
@@ -321,13 +384,12 @@ function methods.Look(self: any): State
 	if self._held[1] == nil then
 		self:_leave()
 		return "finished"
-	elseif steps > self._doneSteps or os.clock() - self._doneAt > HELD_AFTER then
+	elseif steps > self._doneSteps or self:_isHeld() then
 		return "connected"
 	end
 	return "finished"
 end
 
---- Whether nothing of it can run any more. "finished" may still turn into "connected" until then.
 function methods.IsOver(self: any): boolean
 	return self._ended
 end
@@ -340,7 +402,7 @@ function methods.Start(self: any)
 		return
 	end
 	countFrames(1)
-	self._frame, self._busySince = frame, Execution.Clock()
+	self._frame, self._busySince = frame, self._clock()
 	self.Started, self._savedAt = os.clock(), os.clock()
 	local function run()
 		local results = table.pack(pcall(main))
@@ -348,13 +410,20 @@ function methods.Start(self: any)
 		if self.Reason or self._ended then
 			return
 		end
-		self._done, self._doneAt, self._doneSteps = true, os.clock(), self:Steps()
 		if results[1] then
 			for index = 2, results.n do
-				self:_write("result", Text.Describe(results[index]))
+				local result = results[index]
+				self:_write("result", Text.Describe(result))
+				if typeof(result) == "RBXScriptConnection" then
+					table.insert(self._connections, result)
+				end
 			end
+			-- After describing them, since a __tostring of the code uses steps too.
+			self._done, self._doneSteps = true, self:Steps()
+			self._canary = setmetatable({ {} }, { __mode = "v" })
 			return
 		end
+		self._done = true
 		self:_report(results[2])
 		-- What a failed start left behind would only be confusing.
 		self._failed = true
@@ -365,7 +434,8 @@ function methods.Start(self: any)
 end
 
 --- Prepares code, for Start. Returns nil and the reason when Lumen can't load it.
-function Execution.new(options: Options): (any?, string?)
+function Execution.new(options: Options): (Execution?, string?)
+	local clock = options.Clock or os.clock
 	local self: any = setmetatable({
 		Limits = table.clone(options.Limits),
 		Reason = nil,
@@ -377,15 +447,16 @@ function Execution.new(options: Options): (any?, string?)
 		_connections = {},
 		_owned = {},
 		_frame = frame,
-		_busySince = Execution.Clock(),
+		_busySince = clock(),
+		_clock = clock,
 		_memory = gcinfo(),
 		_saved = options.Limits.Rate * RATE_WINDOW,
 		_savedAt = os.clock(),
 		_savedSteps = 0,
 		_seen = 0,
 		_done = false,
-		_doneAt = 0,
 		_doneSteps = 0,
+		_collected = 0,
 		_failed = false,
 		_ended = false,
 	}, metatable)
@@ -411,4 +482,5 @@ function Execution.new(options: Options): (any?, string?)
 	return self, nil
 end
 
-return Execution
+-- Code on a device can get hold of this module.
+return table.freeze(Execution)

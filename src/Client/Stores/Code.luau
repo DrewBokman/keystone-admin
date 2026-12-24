@@ -9,9 +9,12 @@
 	Everything is a command that Runner sends, and what comes back is only shown, never run.
 ]]
 
+local Players = game:GetService("Players")
+
 local Client = script.Parent.Parent
 local Assist = require(Client.Parent.Shared.Luau.Assist)
 local CodeLimits = require(Client.Parent.Shared.CodeLimits)
+local Cut = require(Client.Parent.Shared.Cut)
 local Highlighter = require(Client.Parent.Shared.Luau.Highlighter)
 local Net = require(script.Parent.Net)
 local Parser = require(Client.Parent.Shared.Parser)
@@ -64,6 +67,8 @@ export type Line = { Id: number, Kind: string, Text: string, Line: number?, From
 
 type Update = {
 	Id: number,
+	--- Whose device it is on, if it isn't the server or one's own.
+	Target: string?,
 	State: string,
 	Reason: string?,
 	Over: boolean,
@@ -71,10 +76,10 @@ type Update = {
 	Omitted: number,
 }
 
---- The same as on the server, see Server/Code/Scripts.
-local MAX_NAME = 40
 --- Lines of output that are kept.
 local MAX_LINES = 300
+--- Runs that one command to stop them names. A line can only be so long.
+local MAX_STOPPED = 40
 --- Seconds that news is kept for a run which the server hasn't answered about yet.
 local KEEP = 10
 
@@ -103,6 +108,10 @@ Code.Name = State.value("")
 --- That script as it was when it was opened or saved from here.
 Code.Saved = State.value("")
 Code.Revision = State.value(0)
+--- Whether someone renamed or deleted that script since.
+Code.IsGone = State.value(false)
+--- Who else wrote what is in the editor, when it was taken from a run of theirs. Asked about once.
+Code.Author = State.value(nil :: string?)
 --- "server", "me" or "players", and which ones.
 Code.Where = State.value("server")
 Code.Players = State.value("")
@@ -118,25 +127,54 @@ Code.Active = State.value({} :: { number })
 --- Whether the server hasn't answered yet.
 Code.Starting = State.value(false)
 
-Code.IsDirty = State.computed(always, { Code.Text, Code.Saved }, function(text, saved)
-	return text ~= saved
+Code.IsDirty = State.computed(always, { Code.Text, Code.Saved, Code.IsGone }, function(text, saved, gone)
+	return gone or text ~= saved
 end)
 
---- Runs this player started from the editor: whose device each is on, or "".
+--- What the runs of the last press of Run are doing, by ID.
 local mine: { [number]: string } = {}
+--- Lines of output that aren't kept, here or on the server.
+local omitted = 0
 local early: { { At: number, Update: Update } } = {}
 local lastLine = 0
 
-local function write(lines: { Line })
+--- Adds lines of output. How many were left out is always the first, wherever that happened.
+local function write(lines: { Line }, missing: number?)
 	local output = table.clone(Code.Output:get())
+	if output[1] and output[1].Kind == "note" then
+		table.remove(output, 1)
+	end
 	table.move(lines, 1, #lines, #output + 1, output)
-	local excess = #output - MAX_LINES
-	Code.Output:set(if excess > 0 then table.move(output, excess + 1, #output, 1, {}) else output)
+	local excess = math.max(0, #output - MAX_LINES)
+	if excess > 0 then
+		output = table.move(output, excess + 1, #output, 1, {})
+	end
+	omitted += (missing or 0) + excess
+	if omitted > 0 then
+		-- The ID has the number, so that the row is made again when it changes.
+		table.insert(output, 1, {
+			Id = -omitted,
+			Kind = "note",
+			Text = `{omitted} earlier {if omitted == 1 then "line was" else "lines were"} left out`,
+		})
+	end
+	Code.Output:set(output)
+end
+
+local function clearOutput()
+	omitted = 0
+	Code.Output:set({})
+	Code.Status:set("")
 end
 
 local function line(kind: string, text: string, number: number?, from: string?): Line
 	lastLine += 1
 	return { Id = lastLine, Kind = kind, Text = text, Line = number, From = from }
+end
+
+--- Takes the output away.
+function Code.CloseOutput()
+	State.batch(clearOutput)
 end
 
 local STATUS: { [string]: string } = {
@@ -164,23 +202,40 @@ function Code.GoesOn(run: { State: string, Over: boolean }): boolean
 	return not run.Over and run.State ~= "finished"
 end
 
-local function show(update: Update)
-	local from = if mine[update.Id] ~= "" then mine[update.Id] else nil
-	local lines: { Line } = {}
-	if update.Omitted > 0 then
-		table.insert(lines, line("note", `{update.Omitted} more lines were left out`, nil, from))
+--- What all runs of the last press are doing, such as "2 running, 8 finished, 1 failed".
+local function summarize(): string
+	local counts: { [string]: number } = {}
+	local total, last = 0, ""
+	for _, state in mine do
+		local word = if state == "waiting" then "running" else state
+		counts[word] = (counts[word] or 0) + 1
+		total += 1
+		last = state
 	end
+	if total <= 1 then
+		return if total == 0 then "" else Code.Describe(last)
+	end
+	local parts = {}
+	for _, state in { "running", "connected", "finished", "failed", "stopped" } do
+		if counts[state] then
+			table.insert(parts, `{counts[state]} {if state == "connected" then "still connected" else state}`)
+		end
+	end
+	return table.concat(parts, ", ")
+end
+
+local function show(update: Update)
+	local from = update.Target
+	local lines: { Line } = {}
 	for _, entry in update.Lines do
 		table.insert(lines, line(entry.Kind, entry.Text, entry.Line, from))
 	end
-	if update.Over then
-		mine[update.Id] = nil
-		if update.State == "stopped" and update.Reason then
-			table.insert(lines, line("warn", Code.Explain(update.Reason), nil, from))
-		end
+	if update.Over and update.State == "stopped" and update.Reason then
+		table.insert(lines, line("warn", Code.Explain(update.Reason), nil, from))
 	end
+	mine[update.Id] = update.State
 	State.batch(function()
-		write(lines)
+		write(lines, update.Omitted)
 		local active = table.clone(Code.Active:get())
 		local index = table.find(active, update.Id)
 		local goesOn = Code.GoesOn(update)
@@ -190,7 +245,7 @@ local function show(update: Update)
 			table.insert(active, update.Id)
 		end
 		Code.Active:set(active)
-		Code.Status:set(if #active > 1 then `Running on {#active} devices` else Code.Describe(update.State))
+		Code.Status:set(summarize())
 	end)
 end
 
@@ -230,9 +285,9 @@ local function takeEarly(id: number)
 end
 
 --- Sends a command that starts code, and shows its output below the editor. Yields.
-local function start(input: string, players: string, from: Vector2?)
+local function start(input: string, from: Vector2?)
 	State.batch(function()
-		Code.Output:set({})
+		clearOutput()
 		Code.Active:set({})
 		Code.Status:set("Starting")
 		Code.Starting:set(true)
@@ -252,11 +307,11 @@ local function start(input: string, players: string, from: Vector2?)
 			end
 			return
 		end
-		Code.Status:set("Running")
-		Code.Active:set(table.clone(runs))
 		for _, id in runs do
-			mine[id] = players
+			mine[id] = "running"
 		end
+		Code.Active:set(table.clone(runs))
+		Code.Status:set(summarize())
 	end)
 	if result and result.Runs then
 		for _, id in result.Runs do
@@ -281,23 +336,51 @@ function Code.Start(from: Vector2?)
 		Toasts.Show({ Kind = "error", Text = "Say on whose devices it should run." }, from)
 		return
 	end
+	local author = Code.Author:get()
+	if author then
+		local agreed = Questions.Ask({
+			Title = `Run code of {author}?`,
+			Text = "It runs as you now, with everything that you may do. Read it first.",
+			ConfirmLabel = "Run",
+			Danger = true,
+			From = from,
+		})
+		if not agreed or Code.Text:get() ~= source then
+			return
+		end
+		Code.Author:set(nil)
+	end
 	local limits = Code.Limits:get()
 	local text = if limits then CodeLimits.Format(limits) else nil
-	if Code.Where:get() == "server" then
-		start(if text then `runwith {text} {source}` else `run {source}`, "", from)
-	else
-		local target = place()
+	local entry = Code.Find(Code.Name:get())
+	local saved = if entry and entry.Limits then CodeLimits.Format(entry.Limits) else nil
+	if entry and not Code.IsDirty:get() and text == saved then
+		-- By its name, so that lists and the log have that. The revision keeps it to what is shown here.
 		start(
-			if text then `runclientwith {text} {target} {source}` else `runclient {target} {source}`,
-			if Code.Where:get() == "players" then Code.Players:get() else "",
+			`runscript {Parser.Quote(entry.Name)} {place()} {string.format("%d", Code.Revision:get())}`,
 			from
 		)
+	elseif Code.Where:get() == "server" then
+		start(if text then `runwith {text} {source}` else `run {source}`, from)
+	else
+		local target = place()
+		start(if text then `runclientwith {text} {target} {source}` else `runclient {target} {source}`, from)
 	end
 end
 
---- Runs a saved script the way it was saved. Yields.
+--- Runs a saved script the way it was saved, if it still is as the list has it. Yields.
 function Code.StartSaved(name: string, from: Vector2?)
-	local results = Runner.Run(`runscript {Parser.Quote(name)}`, from)
+	local entry = Code.Find(name)
+	if not entry then
+		return
+	end
+	local target = if entry.Where == "server" then "server" else "me"
+	local results =
+		Runner.Run(`runscript {Parser.Quote(name)} {target} {string.format("%d", entry.Revision)}`, from)
+	local last = if results then results[#results] else nil
+	if last and not last.Ok then
+		Code.Scripts.Load()
+	end
 	if results then
 		Code.Overview.Load()
 	end
@@ -305,23 +388,21 @@ end
 
 --- Stops what was started from the editor. Yields.
 function Code.StopActive(from: Vector2?)
-	local commands = {}
-	for _, id in Code.Active:get() do
-		table.insert(commands, `stopcode {id}`)
-	end
-	-- One line has room for so many commands. The rest takes another press.
-	local results = Runner.Send(table.concat(commands, " && ", 1, math.min(#commands, 5)), from)
-	for _, result in results or {} do
-		if not result.Ok then
-			Runner.Report({ result }, from)
+	local active = table.clone(Code.Active:get())
+	for first = 1, #active, MAX_STOPPED do
+		local ids = table.concat(active, ",", first, math.min(#active, first + MAX_STOPPED - 1))
+		for _, result in Runner.Send(`stopcode {ids}`, from) or {} do
+			if not result.Ok then
+				Runner.Report({ result }, from)
+			end
 		end
 	end
 	Code.Overview.Load()
 end
 
 --- Sends one command and says what came of it. Returns whether it worked. Yields.
-function Code.Do(input: string, from: Vector2?): boolean
-	local results = Runner.Run(input, from)
+function Code.Do(input: string, from: Vector2?, question: Runner.Question?): boolean
+	local results = Runner.Run(input, from, question)
 	local last = if results then results[#results] else nil
 	return last ~= nil and last.Ok
 end
@@ -369,8 +450,9 @@ local function put(name: string, source: string, revision: number)
 		Code.Saved:set(source)
 		Code.Name:set(name)
 		Code.Revision:set(revision)
-		Code.Output:set({})
-		Code.Status:set("")
+		Code.IsGone:set(false)
+		Code.Author:set(nil)
+		clearOutput()
 		Code.Active:set({})
 		Code.View:set("code")
 		Code.Shown:set("editor")
@@ -378,7 +460,7 @@ local function put(name: string, source: string, revision: number)
 	table.clear(mine)
 end
 
---- Puts some code in the editor that isn't saved, such as that of a run. Yields.
+--- Puts some code in the editor that isn't saved. Yields.
 function Code.New(source: string?, from: Vector2?): boolean
 	if not mayReplace(from) then
 		return false
@@ -389,6 +471,28 @@ function Code.New(source: string?, from: Vector2?): boolean
 		Code.Limits:set(nil)
 	end)
 	return true
+end
+
+--- Puts the code of a run in the editor, aimed at where it ran and with its limits. Yields.
+function Code.FromRun(run: Run, from: Vector2?)
+	if not Code.New(run.Source, from) then
+		return
+	end
+	local me = Players.LocalPlayer :: Player
+	State.batch(function()
+		if run.Where == "server" then
+			Code.Where:set("server")
+		elseif run.Target == me.Name then
+			Code.Where:set("me")
+		else
+			Code.Where:set("players")
+			Code.Players:set(`@{run.Target}`)
+		end
+		local overview = Code.Overview.Data:get()
+		local isDefault = overview and CodeLimits.Format(overview.Defaults) == CodeLimits.Format(run.Limits)
+		Code.Limits:set(if isDefault then nil else run.Limits)
+		Code.Author:set(if run.ById ~= me.UserId then run.By else nil)
+	end)
 end
 
 --- Loads a saved script into the editor, over what is there. Yields.
@@ -442,6 +546,8 @@ function Code.Save(name: string?, from: Vector2?): boolean
 		then `savescript {Parser.Quote(name)} {source}`
 		else `updatescript {Parser.Quote(current)} {Code.Revision:get()} {source}`
 	if not Code.Change(input, from) then
+		-- Often because someone else changed it, which the page then shows.
+		Code.Scripts.Load()
 		return false
 	end
 	-- The revision is only needed for the next save, and only this server's answer has it.
@@ -450,6 +556,7 @@ function Code.Save(name: string?, from: Vector2?): boolean
 	if found and Highlighter.normalize(found.Source) == source then
 		State.batch(function()
 			Code.Name:set(found.Name)
+			Code.IsGone:set(false)
 			Code.Saved:set(source)
 			Code.Revision:set(found.Revision)
 		end)
@@ -498,8 +605,7 @@ function Code.FreeName(name: string): string
 	local number = 2
 	while true do
 		local suffix = ` {number}`
-		local cut = utf8.offset(name, 0, math.min(#name, MAX_NAME - #suffix) + 1) or #name + 1
-		local candidate = string.sub(name, 1, cut - 1) .. suffix
+		local candidate = Cut(name, CodeLimits.MAX_NAME - #suffix) .. suffix
 		if not Code.Find(candidate) then
 			return candidate
 		end
@@ -507,17 +613,25 @@ function Code.FreeName(name: string): string
 	end
 end
 
+--- Whether the server would let this player start the code of a run again.
+function Code.MayRestart(run: Run): boolean
+	local overview = Code.Overview.Data:get()
+	return overview ~= nil and (if run.Where == "server" then overview.Server else overview.Clients)
+end
+
 --- Stops a run and starts its code again with other limits. Yields.
 function Code.Restart(run: Run, limits: Limits, from: Vector2?)
-	local text = CodeLimits.Format(limits)
-	if not Code.Do(`stopcode {run.Id}`, from) then
-		return
-	end
+	local isMine = run.ById == (Players.LocalPlayer :: Player).UserId
 	local results = Runner.Run(
-		if run.Where == "server"
-			then `runwith {text} {run.Source}`
-			else `runclientwith {text} {Parser.Quote(`@{run.Target}`)} {run.Source}`,
-		from
+		`restartcode {run.Id} {CodeLimits.Format(limits)}`,
+		from,
+		if isMine
+			then nil
+			else {
+				Title = `Restart code of {run.By}?`,
+				Text = "It then runs as you, with everything that you may do. Read it first.",
+				ConfirmLabel = "Restart",
+			}
 	)
 	local result: any = if results then results[#results] else nil
 	Code.Overview.Load()
@@ -525,6 +639,22 @@ function Code.Restart(run: Run, limits: Limits, from: Vector2?)
 		Code.ShowRun(result.Runs[1])
 	end
 end
+
+--- The script that is open is only missed once it was on the list: a new one isn't there right away.
+local seen = ""
+always:Add(State.computed(always, { Code.Scripts.Data, Code.Name }, function(data, name)
+	return { Data = data, Name = name }
+end):onChange(function(now)
+	local data, name = now.Data, now.Name
+	if name == "" or not data or not data.IsLoaded then
+		return
+	elseif Code.Find(name) then
+		seen = name
+		Code.IsGone:set(false)
+	elseif seen == name then
+		Code.IsGone:set(true)
+	end
+end))
 
 --- Suggestions and problems for the editor. Its server part is the query "codecheck".
 local assistant: any = nil

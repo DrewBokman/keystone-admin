@@ -1200,6 +1200,9 @@ local function newServer(people)
 	function Permissions.GetRole(player)
 		return Permissions.FindRole(player.Role)
 	end
+	function Permissions.GetDefaultRole()
+		return nil
+	end
 	function Permissions.AwaitRole(player)
 		return Permissions.GetRole(player)
 	end

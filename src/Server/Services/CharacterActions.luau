@@ -17,6 +17,22 @@ function CharacterActions.EffectsIn(category: string): { string }
 	return removable[category] or {}
 end
 
+local function describeMissing(missing: { Player }): string
+	local verb = if #missing == 1 then "doesn't" else "don't"
+	return `{Format.Players(missing)} {verb} have a living character right now.`
+end
+
+--- Fails when none of the players has a living character. For checking that before something that
+--- can't be undone. Each does it too.
+function CharacterActions.Require(context: Registry.Context, players: { Player })
+	for _, player in players do
+		if Characters.Get(player) then
+			return
+		end
+	end
+	context:Fail(describeMissing(players))
+end
+
 --- Runs an action on everyone who has a living character. Fails when nobody does, and tells
 --- the executor who was left out when only some do. Returns the affected players for the
 --- reply, e.g. "Bob and Ann". The action must not yield.
@@ -38,8 +54,7 @@ function CharacterActions.Each(
 	end
 
 	if #missing > 0 then
-		local verb = if #missing == 1 then "doesn't" else "don't"
-		local note = `{Format.Players(missing)} {verb} have a living character right now.`
+		local note = describeMissing(missing)
 		if #reached == 0 then
 			context:Fail(note)
 		end

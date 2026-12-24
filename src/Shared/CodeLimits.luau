@@ -48,6 +48,16 @@ local CodeLimits = {}
 --- Seconds over which Rate is averaged, so that a short burst is fine.
 CodeLimits.RATE_WINDOW = 5
 
+--- Characters of a saved script's name and description.
+CodeLimits.MAX_NAME = 40
+CodeLimits.MAX_DESCRIPTION = 120
+--- Characters of the longest code that is checked while someone writes it. Compiling more would hold up
+--- the server every time they stop typing.
+CodeLimits.MAX_CHECKED = 30000
+--- Longer code has no colours in the editor. The same as MAX_HIGHLIGHTED in Shared/CodeEditor, which Dex gets
+--- without this module.
+CodeLimits.MAX_HIGHLIGHTED = 20000
+
 CodeLimits.Fields = {
 	{
 		Id = "Busy",
@@ -204,6 +214,11 @@ local function readNumber(text: string, field: Field): (number?, string?)
 		return nil, `{field.Key} needs a number, not "{text}".`
 	end
 	value = (value :: number) * (SUFFIXES[suffix :: string] or 1)
+	-- 16.1 * 1000 isn't quite 16100.
+	local whole = math.round(value :: number)
+	if math.abs(value :: number - whole) < 1e-9 * whole then
+		value = whole
+	end
 	if value < field.Min or value > field.Max then
 		return nil,
 			`{field.Key} has to be from {CodeLimits.Number(field.Min)} to {CodeLimits.Number(field.Max)}.`

@@ -83,7 +83,8 @@ end
 --- Changes a key atomically. The transform gets the current value and returns the new one,
 --- or nil to leave it alone. It may run more than once and must not yield.
 --- Returns whether it worked, and the value now stored.
-function Store.Update(key: string, transform: (current: any) -> any): (boolean, any)
+--- For a key about one person, give their user ID. Roblox keeps it with the key, for finding their data.
+function Store.Update(key: string, transform: (current: any) -> any, userId: number?): (boolean, any)
 	local store = dataStore
 	if not store then
 		local ok, result = pcall(transform, copy(memory[key]))
@@ -98,12 +99,55 @@ function Store.Update(key: string, transform: (current: any) -> any): (boolean, 
 	end
 	return retry("save", key, function()
 		local latest: any = nil
+		-- Test players in Studio have negative IDs, which Roblox doesn't accept here.
+		local userIds = if userId and userId > 0 then { userId } else nil
 		local saved = store:UpdateAsync(key, function(current)
 			latest = current
-			return transform(current)
+			return transform(current), userIds
 		end)
 		return if saved ~= nil then saved else latest
 	end)
+end
+
+--- Deletes a key. Roblox keeps what was in it for up to 30 days. Returns whether it worked.
+function Store.Remove(key: string): boolean
+	local store = dataStore
+	if not store then
+		memory[key] = nil
+		return true
+	end
+	return (retry("delete", key, function()
+		store:RemoveAsync(key)
+		return nil
+	end))
+end
+
+--- Every key that starts with some text. The first result is false when they could not be read.
+function Store.List(prefix: string): (boolean, { string })
+	local store = dataStore
+	if not store then
+		local keys = {}
+		for key in memory do
+			if string.sub(key, 1, #prefix) == prefix then
+				table.insert(keys, key)
+			end
+		end
+		return true, keys
+	end
+	local ok, keys = retry("list", prefix, function()
+		local found: { string } = {}
+		local pages = store:ListKeysAsync(prefix)
+		while true do
+			for _, key in pages:GetCurrentPage() :: { any } do
+				table.insert(found, key.KeyName)
+			end
+			if pages.IsFinished then
+				return found
+			end
+			pages:AdvanceToNextPageAsync()
+		end
+	end)
+	return ok, if ok then keys else {}
 end
 
 return Store

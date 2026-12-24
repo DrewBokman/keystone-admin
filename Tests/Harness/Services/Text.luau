@@ -175,6 +175,13 @@ local function matchCommand(world, text)
 	return nil
 end
 
+--- Tells the server's Player.Chatted what someone wrote, or only that they did with platform-integrated chat.
+local function fireChatted(world, player, text)
+	fire(player, "Chatted", function(listener)
+		return listener.kind == "server"
+	end, if world.options.platformChat then "" else text, nil)
+end
+
 --- What TextChannel:SendAsync does once it runs on the given client.
 local function sendAsync(world, side, channel, text, metadata)
 	local source = sourceOf(channel, side.player)
@@ -182,6 +189,7 @@ local function sendAsync(world, side, channel, text, metadata)
 		throw(`{side.name} is not in the channel {channel.props.Name}`)
 	end
 	local command = matchCommand(world, text)
+	local isSunk = command ~= nil and not read(command, "DeliverMessage")
 	if command then
 		fire(command, "Triggered", function(listener)
 			return listener == side or listener.kind == "server"
@@ -189,15 +197,18 @@ local function sendAsync(world, side, channel, text, metadata)
 	end
 	local message = newMessage(world, side, channel, source, text, metadata)
 	message.props.Status = Enum.TextChatMessageStatus.Sending
-	fire(chatService(world), "SendingMessage", side, message.proxy)
+	if not isSunk then
+		fire(chatService(world), "SendingMessage", side, message.proxy)
+	end
 	world:async("TextChannel.SendAsync")
 	if side.dead then
 		return nil
 	end
-	-- The classic event still fires on the server, for commands and muted players too.
-	fire(side.player, "Chatted", function(listener)
-		return listener.kind == "server"
-	end, text, nil)
+	-- The classic event still fires on the server, for muted players too. The documentation doesn't say
+	-- whether it does for commands that aren't delivered, so tests can choose.
+	if not isSunk or not world.options.silentCommands then
+		fireChatted(world, side.player, text)
+	end
 	if #text > 200 then
 		message.props.Status = Enum.TextChatMessageStatus.MessageTooLong
 		return message.proxy
@@ -206,7 +217,7 @@ local function sendAsync(world, side, channel, text, metadata)
 		return message.proxy
 	end
 	message.props.Status = Enum.TextChatMessageStatus.Success
-	if command and not read(command, "DeliverMessage") then
+	if isSunk then
 		return message.proxy
 	end
 	message.props.Text = world:filterText(text)
@@ -298,9 +309,14 @@ function World:addTextSource(channel, player)
 	}, channel)
 end
 
---- Has a player type a message into the chat.
+--- Has a player type a message into the chat. The chat before TextChatService knows no channels or commands.
 function World:chat(player, text, channelName)
 	local side = assert(self:clientOf(Instances.record(player)), "chat: the player is not in the game")
+	if read(chatService(self), "ChatVersion") == Enum.ChatVersion.LegacyChatService then
+		fireChatted(self, side.player, text)
+		self:flush()
+		return nil
+	end
 	local folder = Instances.childNamed(chatService(self), "TextChannels")
 	local channel =
 		assert(folder and Instances.childNamed(folder, channelName or "RBXGeneral"), "no such channel")

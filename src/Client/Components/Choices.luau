@@ -33,7 +33,9 @@ export type Item = {
 export type Options = {
 	Items: State.Can<{ Item }>,
 	--- Id of the chosen one. Anything else means that none is.
-	Selected: State.State<string>,
+	Selected: State.State<string>?,
+	--- The chosen ones, for a list of which several can be.
+	Several: State.State<{ string }>?,
 	--- From is the middle of what was pressed, on the screen.
 	OnSelected: (id: string, from: Vector2) -> (),
 	Props: New.Properties?,
@@ -57,8 +59,9 @@ local function pill(scope: Scope.Scope, entry: Each.Entry<Item>, options: Option
 		},
 	})
 	local interaction = Interaction.watch(scope, root)
-	local chosen = State.computed(scope, { options.Selected }, function(selected)
-		return selected == id
+	local source: State.State<any> = options.Several or options.Selected :: any
+	local chosen = State.computed(scope, { source }, function(selected): boolean
+		return if type(selected) == "table" then table.find(selected, id) ~= nil else selected == id
 	end)
 	local fill = State.computed(scope, {
 		chosen,

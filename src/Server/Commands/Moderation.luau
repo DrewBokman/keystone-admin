@@ -10,6 +10,7 @@ local Duration = require(Server.Parent.Shared.Duration)
 local Filter = require(Server.Filter)
 local Format = require(Server.Format)
 local Moderation = require(Server.Services.Moderation)
+local Names = require(Server.Names)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Queries = require(Server.Queries)
@@ -28,6 +29,38 @@ type User = Arguments.User
 type Row = { Label: string, Detail: string? }
 
 Moderation.Start()
+
+--- The reasons of saved entries as they may be shown now. The filter gets stricter over time. Yields.
+local function shownReasons(reader: Player, entries: { { Reason: string? } }): { [string]: string }
+	local reasons: { string } = {}
+	for _, entry in entries do
+		if entry.Reason then
+			table.insert(reasons, entry.Reason)
+		end
+	end
+	local shown = Filter.Saved(reader, reasons)
+	for _, reason in reasons do
+		shown[reason] = shown[reason] or Filter.HIDDEN
+	end
+	return shown
+end
+
+--- Copies of saved entries for a reader, with the names of moderators and reasons that may be shown. Yields.
+local function describeEntries(reader: Player, entries: { any }): { any }
+	local givers: { number } = {}
+	for _, entry in entries do
+		table.insert(givers, entry.By)
+	end
+	local names, shown = Names.Of(givers), shownReasons(reader, entries)
+	local described = {}
+	for index, entry in entries do
+		local copy = table.clone(entry)
+		copy.ByName = names[entry.By]
+		copy.Reason = if entry.Reason then shown[entry.Reason] else nil
+		described[index] = copy
+	end
+	return described
+end
 
 --- A whole number between min and max from untrusted input, or nil.
 local function readInteger(value: unknown, min: number, max: number): number?
@@ -50,7 +83,7 @@ end
 			UserId, Name
 			Reason   missing when none was given
 			By       user ID of the moderator
-			ByName   their username
+			ByName   their username now
 			At       Unix time of the ban
 			Expires  Unix time it ends, missing when it is permanent
 		Page     the page that was returned, which is the last one if a later one was asked for
@@ -62,7 +95,7 @@ end
 ]]
 Queries.Define("bans", {
 	Permission = "moderation.ban",
-	Read = function(_, params)
+	Read = function(reader, params)
 		local ok, bans = Moderation.GetBans()
 		if not ok then
 			return {
@@ -90,7 +123,10 @@ Queries.Define("bans", {
 		local page = math.min(pages, readInteger(params.Page, 1, math.huge) or 1)
 		local first = (page - 1) * BANS_PER_PAGE + 1
 		return {
-			Bans = table.move(bans, first, math.min(#bans, first + BANS_PER_PAGE - 1), 1, {}),
+			Bans = describeEntries(
+				reader,
+				table.move(bans, first, math.min(#bans, first + BANS_PER_PAGE - 1), 1, {})
+			),
 			Page = page,
 			Pages = pages,
 			Total = #bans,
@@ -177,9 +213,9 @@ Queries.Define("profile", {
 			CanManage = if player
 				then Permissions.CanManage(reader, player)
 				else certain and Permissions.GetRole(reader).Level > role.Level,
-			Warnings = record.Warnings,
-			Mute = mute,
-			Ban = ban,
+			Warnings = describeEntries(reader, record.Warnings),
+			Mute = describeEntries(reader, { mute })[1],
+			Ban = describeEntries(reader, { ban })[1],
 			Jailed = player ~= nil and Moderation.IsJailed(player),
 			Problem = if loaded
 				then nil
@@ -188,18 +224,19 @@ Queries.Define("profile", {
 	end,
 })
 
---- Checks the reason with the text filter, since the target will read it. Yields.
+--- Checks the reason with the text filter, since the target will read it. Says so when the command
+--- would work without one, because moderation shouldn't have to wait for the filter. Yields.
 --- Afterwards the caller must still have the rank they started with, because they may have been
 --- demoted in the meantime.
-local function filterReason(context: Context, reason: string?): string?
+local function filterReason(context: Context, reason: string?, isRequired: boolean?): string?
 	if not reason then
 		return nil
 	end
 	local level = Permissions.GetRole(context.Executor).Level
-	local filtered = Filter.ForBroadcast(context.Executor, reason)
+	local filtered, problem = Filter.ForBroadcast(context.Executor, reason)
 	if not filtered then
 		context:Fail(
-			"Roblox could not check the reason with its text filter, so nothing was done. Try again in a moment."
+			`Nothing was done. {problem}{if isRequired then "" else " It works right away without a reason."}`
 		)
 	end
 	if Permissions.GetRole(context.Executor).Level < level then
@@ -277,7 +314,7 @@ end
 
 --- Rows for Roblox's own record of bans and unbans, newest first, and whether one is in force.
 --- Returns nil when it could not be loaded. Yields.
-local function readBanHistory(userId: number): ({ Row }?, boolean)
+local function readBanHistory(reader: Player, userId: number): ({ Row }?, boolean)
 	local ok, entries = pcall(function()
 		return Players:GetBanHistoryAsync(userId):GetCurrentPage() :: { any }
 	end)
@@ -291,6 +328,12 @@ local function readBanHistory(userId: number): ({ Row }?, boolean)
 	table.sort(entries, function(a: any, b: any)
 		return a.StartTime > b.StartTime
 	end)
+
+	local reasons = {}
+	for index, entry in entries do
+		reasons[index] = { Reason = if entry.Ban then entry.DisplayReason else nil }
+	end
+	local shown = shownReasons(reader, reasons)
 
 	local rows = {}
 	local isBanned = false
@@ -313,7 +356,7 @@ local function readBanHistory(userId: number): ({ Row }?, boolean)
 			local length = if entry.Duration < 0
 				then "permanently"
 				else `for {Duration.Format(entry.Duration)}`
-			table.insert(rows, { Label = `Banned {length}: {entry.DisplayReason}`, Detail = detail })
+			table.insert(rows, { Label = `Banned {length}: {shown[entry.DisplayReason]}`, Detail = detail })
 		else
 			table.insert(rows, { Label = "Unbanned", Detail = detail })
 		end
@@ -342,7 +385,11 @@ return {
 			local filtered = filterReason(context, reason)
 			local targets = targetsOf(context, players)
 			for _, player in targets do
-				Moderation.Kick(player, "You were kicked from this server by a moderator.", filtered)
+				Moderation.Kick(
+					player,
+					"You were kicked from this server by a moderator of this game.",
+					filtered
+				)
 			end
 			return `Kicked {Format.Players(targets)}.`
 		end,
@@ -402,7 +449,7 @@ return {
 			if Players:GetPlayerByUserId(user.UserId) then
 				context:Fail(`{user.Name} is in this server, so they are not banned.`)
 			end
-			local unbanned, saved = Moderation.Unban(context.Executor, user.UserId)
+			local unbanned, saved = Moderation.Unban(user.UserId)
 			if not unbanned then
 				context:Fail(
 					`Roblox did not accept that, so nothing changed for {user.Name}. Try again in a moment.`
@@ -420,7 +467,7 @@ return {
 		Description = "Shows whether someone is banned, and their ban history.",
 		Args = { ANY_USER },
 		Run = function(context: Context, user: User)
-			local history, isBanned = readBanHistory(user.UserId)
+			local history, isBanned = readBanHistory(context.Executor, user.UserId)
 			local rows: { Row } = {}
 			if history then
 				table.insert(rows, {
@@ -433,10 +480,7 @@ return {
 				if not ok then
 					context:Fail("The ban history could not be loaded. Try again in a moment.")
 				end
-				local ban = record.Ban
-				if ban and ban.Expires and ban.Expires <= os.time() then
-					ban = nil
-				end
+				local ban = describeEntries(context.Executor, { record.Ban })[1]
 				table.insert(rows, {
 					Label = "Roblox's ban history is not available",
 					Detail = "This only shows what Keystone saved",
@@ -472,7 +516,7 @@ return {
 			{ Name = "reason", Type = "text", Description = "Shown to them", MaxLength = REASON_LENGTH },
 		},
 		Run = function(context: Context, players: { Player }, reason: string)
-			local filtered = filterReason(context, reason) :: string
+			local filtered = filterReason(context, reason, true) :: string
 			local targets = targetsOf(context, players)
 			local limit = Settings.Moderation.WarningsBeforeKick
 
@@ -525,11 +569,12 @@ return {
 				context:Fail("The warnings could not be loaded. Try again in a moment.")
 			end
 			local rows = {}
-			for index = #record.Warnings, 1, -1 do
-				local warning = record.Warnings[index]
+			local warnings = describeEntries(context.Executor, record.Warnings)
+			for index = #warnings, 1, -1 do
+				local warning = warnings[index]
 				table.insert(rows, {
 					Label = `{warning.Number}. {warning.Reason}`,
-					Detail = describeEntry(warning :: any),
+					Detail = describeEntry(warning),
 				})
 			end
 			Network.ShowList(context.Executor, {
@@ -631,15 +676,22 @@ return {
 		Permission = "moderation.mute",
 		Description = "Lists muted players in this server.",
 		Run = function(context: Context)
-			local rows = {}
+			local mutes: { Moderation.Mute } = {}
+			local muted: { Player } = {}
 			for _, player in Players:GetPlayers() do
 				local mute = Moderation.GetMute(player.UserId)
 				if mute then
-					table.insert(rows, {
-						Label = if mute.Reason then `{player.Name}: {mute.Reason}` else player.Name,
-						Detail = describeEntry(mute),
-					})
+					table.insert(mutes, mute)
+					table.insert(muted, player)
 				end
+			end
+			local rows = {}
+			for index, mute in describeEntries(context.Executor, mutes) do
+				local name = muted[index].Name
+				table.insert(rows, {
+					Label = if mute.Reason then `{name}: {mute.Reason}` else name,
+					Detail = describeEntry(mute),
+				})
 			end
 			Network.ShowList(context.Executor, {
 				Title = "Muted players",

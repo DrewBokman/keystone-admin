@@ -4,10 +4,14 @@
 
 	Saved warps belong to one place of the experience and are shared by its servers. Names
 	ignore case. Defines the "warp" argument type.
+
+	Saved names went through the text filter, which gets stricter over time. So they are checked again
+	when someone is about to see them. A warp whose name isn't allowed any more still works.
 ]]
 
 local Arguments = require(script.Parent.Parent.Arguments)
 local Bus = require(script.Parent.Parent.Bus)
+local Filter = require(script.Parent.Parent.Filter)
 local Settings = require(script.Parent.Parent.Settings)
 local Store = require(script.Parent.Parent.Store)
 
@@ -23,12 +27,15 @@ export type Warp = {
 }
 
 --- How a warp is saved. DataStores can't hold a CFrame.
-type Saved = { Name: string, X: number, Y: number, Z: number, Heading: number, By: number }
+type Saved = { Name: string, X: number, Y: number, Z: number, Heading: number }
 
 local Warps = {}
 
 local configured: { [string]: Warp } = {}
 local saved: { [string]: Warp } = {}
+--- Whether saved names may still be shown, for those that were checked in this server.
+local isAllowed: { [string]: boolean } = {}
+local isChecking = false
 
 for name, position in Settings.Warps do
 	configured[string.lower(name)] = { Name = name, CFrame = CFrame.new(position), Configured = true }
@@ -56,6 +63,38 @@ local function load(): boolean
 		apply(if type(list) == "table" then list else {})
 	end
 	return ok
+end
+
+--- Checks saved names that this server hasn't checked yet, for a player who is about to see them. Yields.
+function Warps.Check(reader: Player)
+	while isChecking do
+		task.wait()
+	end
+	local names: { string } = {}
+	for _, warp in saved do
+		if isAllowed[warp.Name] == nil then
+			table.insert(names, warp.Name)
+		end
+	end
+	if #names == 0 then
+		return
+	end
+	isChecking = true
+	local shown = Filter.Saved(reader, names)
+	for _, name in names do
+		-- Without an answer they stay: they passed when they were saved, and people need them.
+		isAllowed[name] = shown[name] == nil or shown[name] == name
+	end
+	isChecking = false
+	Arguments.ListChanged:Fire("warp")
+end
+
+--- What to call a warp in front of someone. Yields.
+function Warps.Label(reader: Player, warp: Warp): string
+	if not warp.Configured then
+		Warps.Check(reader)
+	end
+	return if warp.Configured or isAllowed[warp.Name] then warp.Name else Filter.HIDDEN
 end
 
 --- Every warp, sorted by name.
@@ -116,10 +155,14 @@ end
 
 --- Saves a warp, replacing a saved one with the same name. The name must already be safe to
 --- show to others. Returns false and a reason when that isn't possible. Yields.
-function Warps.Set(name: string, cframe: CFrame, author: Player): (boolean, string?)
+function Warps.Set(name: string, cframe: CFrame): (boolean, string?)
 	local key = string.lower(name)
 	if configured[key] then
 		return false, `{configured[key].Name} is set in Config.luau. Choose another name.`
+	end
+	-- One that only moves keeps what the filter said about its name.
+	if not saved[key] or saved[key].Name ~= name then
+		isAllowed[name] = true
 	end
 	local _, heading = cframe:ToOrientation()
 	local entry: Saved = {
@@ -128,7 +171,6 @@ function Warps.Set(name: string, cframe: CFrame, author: Player): (boolean, stri
 		Y = cframe.Y,
 		Z = cframe.Z,
 		Heading = heading,
-		By = author.UserId,
 	}
 	return change(function(list)
 		if not list[key] then
@@ -156,15 +198,38 @@ function Warps.Remove(warp: Warp): (boolean, string?)
 	end)
 end
 
+--- Older versions saved who made a warp. Removes that from every place of the experience, for everyone.
+--- Returns whether it worked. Yields.
+function Warps.Erase(): boolean
+	local ok, keys = Store.List("warps_")
+	for _, key in keys do
+		ok = Store.Update(key, function(list)
+			local isFound = false
+			for _, entry in if type(list) == "table" then list else {} do
+				if type(entry) == "table" and entry.By ~= nil then
+					entry.By = nil
+					isFound = true
+				end
+			end
+			return if isFound then list else nil
+		end) and ok
+	end
+	return ok
+end
+
 Arguments.Define("warp", {
 	Parse = function(_, text)
 		local warp, problem = Warps.Find(text)
 		return warp ~= nil, warp or problem
 	end,
-	List = function()
+	List = function(reader)
+		-- Fires ListChanged once it has checked something.
+		task.spawn(Warps.Check, reader)
 		local names = {}
 		for _, warp in Warps.GetAll() do
-			table.insert(names, warp.Name)
+			if warp.Configured or isAllowed[warp.Name] then
+				table.insert(names, warp.Name)
+			end
 		end
 		return names
 	end,

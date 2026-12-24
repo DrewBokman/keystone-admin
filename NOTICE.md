@@ -1,5 +1,7 @@
 # Third-party software
 
+The model has these licences too, in `src/Licences.luau`.
+
 ## Dex
 
 Keystone includes Dex, the explorer opened by `;dex`, in `src/Server/Dex`.

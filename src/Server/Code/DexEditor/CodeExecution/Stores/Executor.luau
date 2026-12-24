@@ -50,7 +50,7 @@ function Executor:_show(update)
 	local context = run.Context
 	run.State = update.State
 	if update.Omitted > 0 then
-		self._write(context, `... {update.Omitted} more lines were left out`, INFO)
+		self._write(context, `... {update.Omitted} earlier lines were left out`, INFO)
 	end
 	for _, line in update.Lines do
 		self._write(
@@ -62,7 +62,7 @@ function Executor:_show(update)
 	if update.Over then
 		self._runs[update.Id] = nil
 		if update.State == "stopped" then
-			self._write(context, `Stopped #{update.Id}: {update.Reason}`, WARNING)
+			self._write(context, `Stopped #{update.Id}: {update.Reason or "it doesn't say why"}`, WARNING)
 		end
 	end
 end
@@ -115,10 +115,10 @@ function Executor:Run(code: string, context: string, label: string?)
 	self:_start(context, if context == "Server" then "Loadstring" else "LoadstringClient", code)
 end
 
---- Yields. Runs a saved script as it was saved, with its own limits.
-function Executor:RunSaved(name: string, context: string)
+--- Yields. Runs a saved script as it was saved, with its own limits, if it still has this revision.
+function Executor:RunSaved(name: string, context: string, revision: number)
 	self._write(context, `> Running "{name}" on the {string.lower(context)}`, INFO)
-	self:_start(context, "RunSavedScript", name, context)
+	self:_start(context, "RunSavedScript", name, context, revision)
 end
 
 function Executor:StopBrowsing()

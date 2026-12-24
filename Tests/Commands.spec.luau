@@ -32,6 +32,7 @@ local LINES = {
 	"ping",
 	"serverinfo",
 	"whois bob",
+	"rules",
 	"theme paper",
 	-- Characters
 	"god bob",
@@ -187,6 +188,8 @@ local LINES = {
 	"unhat bob",
 	"confetti bob",
 	"fireworks bob",
+	"nuke bob small",
+	"stopnuke",
 	"clone bob",
 	"unclone bob",
 	"hearts bob",
@@ -243,6 +246,8 @@ local LINES = {
 	"logs",
 	"chatlogs",
 	"joinlogs",
+	-- Data
+	"eraseuser 50",
 	-- Developer
 	"dex",
 	"undex",
@@ -309,8 +314,11 @@ test("every command works for the owner, with everyone's client running", functi
 	-- For "cleartools", which removes tools that lie around.
 	world.game.ServerStorage.Sword:Clone().Parent = world.game.Workspace
 
+	local Filter = world:require(world.game.ServerScriptService.Keystone.Server.Filter)
 	for _, line in LINES do
 		world:run(0.5)
+		-- Otherwise Olivia would have to wait a minute between texts for others.
+		Filter.TakeBack(players.Olivia)
 		local response = request(world, players.Olivia, "run", line)
 		assert(response.Ok, `"{line}": {response.Message}`)
 		local result = response.Results[1]

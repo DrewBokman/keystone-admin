@@ -26,7 +26,7 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 			return not isDirty or string.match(text, "^%s*$") ~= nil
 		end),
 		OnActivated = function()
-			if Code.Name:get() == "" then
+			if Code.Name:get() == "" or Code.IsGone:get() then
 				State.batch(function()
 					Code.View:set("code")
 					naming:set(not naming:get())
@@ -48,10 +48,12 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 		end),
 		Subtitle = State.computed(
 			scope,
-			{ Code.Name, Code.IsDirty, Code.Scripts.Data, context.Now },
-			function(name, isDirty, _, now)
+			{ Code.Name, Code.IsDirty, Code.IsGone, Code.Scripts.Data, context.Now },
+			function(name, isDirty, gone, _, now)
 				local entry = if name ~= "" then Code.Find(name) else nil
-				if not entry then
+				if gone then
+					return "Not saved any more"
+				elseif not entry then
 					return "Not saved"
 				elseif isDirty then
 					return "Changed, not saved"
@@ -106,7 +108,12 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 		end,
 		Build = function(own, view, frame)
 			if view == "details" then
-				ScriptDetails(own, frame)
+				ScriptDetails(own, frame, function()
+					State.batch(function()
+						Code.View:set("code")
+						naming:set(true)
+					end)
+				end)
 			else
 				Writer(own, context, frame, naming)
 			end

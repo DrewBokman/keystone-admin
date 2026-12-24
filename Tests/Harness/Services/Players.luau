@@ -617,19 +617,14 @@ Instances.define("methods", "Players", {
 		end
 	end,
 	UnbanAsync = function(_, world, config)
-		checkConfig(
-			world,
-			"Players:UnbanAsync",
-			config,
-			{ UserIds = "table", ApplyToUniverse = "boolean", PrivateReason = "string" }
-		)
+		checkConfig(world, "Players:UnbanAsync", config, { UserIds = "table", ApplyToUniverse = "boolean" })
 		world:async("Players.UnbanAsync")
 		for _, userId in config.UserIds do
 			addHistory(
 				world,
 				userId,
 				config,
-				{ Ban = false, Duration = -1, DisplayReason = "", PrivateReason = config.PrivateReason or "" }
+				{ Ban = false, Duration = -1, DisplayReason = "", PrivateReason = "" }
 			)
 		end
 	end,

@@ -40,7 +40,7 @@ Config.Roles = {
 		Level = 500,
 		Color = "#E5736B",
 		Inherits = "moderator",
-		Permissions = { "roles.*", "server.*", "world.*", "tools.*", "fun.*", "moderation.*" },
+		Permissions = { "roles.*", "server.*", "world.*", "tools.*", "fun.*", "moderation.*", "logs.*" },
 		Members = { Users = {}, Groups = {} },
 	},
 	{
@@ -60,7 +60,8 @@ Config.Roles = {
 		Inherits = "player",
 		Permissions = {
 			"camera.*",
-			"logs.*",
+			"logs.logs",
+			"logs.joinlogs",
 			"moderation.warn",
 			"moderation.warnings",
 			"moderation.mute",
@@ -103,6 +104,10 @@ Config.Warps = {}
 --- Folders searched by ;give, as paths from the DataModel. Only Tools inside are offered.
 Config.ToolFolders = { "ServerStorage", "ReplicatedStorage" }
 
+--- ID of a siren that is heard before ;nuke, for example one you uploaded. Roblox has none that everyone may
+--- play, so 0 leaves it out.
+Config.NukeSiren = 0
+
 Config.Interface = {
 	--- Typed before commands in chat. Optional in the command bar.
 	Prefix = ";",
@@ -123,12 +128,31 @@ Config.Interface = {
 	Blur = "studio",
 }
 
---- Run commands typed in chat with the prefix.
+--[[
+	Run commands typed in chat with the prefix.
+
+	Roblox needs an object for them that every player's device gets. Someone who looks for it there can
+	read the names of all commands, but not who may use them. Set this to false to avoid that.
+]]
 Config.ChatCommands = true
+
+--[[
+	The rules of your game, one per line, for ;rules. Keep them short, as long ones are cut off until
+	someone presses them. Roblox asks everyone who bans to state the rules where all players can read
+	them, so also put them in the game's description.
+
+	Config.Rules = { "Be kind.", "Don't cheat." }
+]]
+Config.Rules = {}
 
 Config.Moderation = {
 	--- Warnings before the player is kicked automatically. 0 turns this off.
 	WarningsBeforeKick = 3,
+	--- Days until a warning is forgotten. 0 keeps them for good.
+	WarningDays = 365,
+	--- Shown at the end of every kick and ban message, such as "Appeal in our group." Roblox allows no
+	--- links, usernames or personal details there.
+	AppealText = "",
 	--- Also ban accounts Roblox believes belong to the same person.
 	BanAltAccounts = true,
 	--- Keep staff who used ;invisible hidden from lower ranks as well: esp, track, inspect, trace,
@@ -151,11 +175,12 @@ Config.CodeExecution = {
 	Clients = true,
 	--- Characters that one piece of code can have.
 	MaxCodeLength = 50000,
-	--- What nobody can go above when they set limits for code. 0 is no maximum.
+	--- What nobody can go above when they set limits for code. 0 is no maximum, except for Busy.
 	Maximum = {
-		--- Seconds without a pause, for which the whole server stands still.
+		--- Seconds without a pause, for which the whole server stands still. Never more than 10.
 		Busy = 5,
-		--- Seconds from start to end, steps in total and per second, and megabytes.
+		--- Seconds from start to end, steps in total and per second, and megabytes. A step is one turn of a
+		--- loop or one call of a function.
 		Timeout = 0,
 		Steps = 0,
 		Rate = 0,

@@ -931,7 +931,9 @@ test("roll, coinflip and choose show people nearby what came out", function()
 		message == "Picked: pizza" or message == "Picked: pasta and cheese" or message == "Picked: salad",
 		message
 	)
-	expect(words(bob), message, "what others see of a choice")
+	local number = string.match(words(bob), "^Picked number (%d) of 3%.$")
+	local options = { "pizza", "pasta and cheese", "salad" }
+	expect(`Picked: {options[tonumber(number)]}`, message, "which number others see")
 	refuse(world, bob, "choose pizza", "List 2 to 20")
 
 	bob.Character.Humanoid.Health = 0
@@ -939,23 +941,19 @@ test("roll, coinflip and choose show people nearby what came out", function()
 	world:assertNoErrors()
 end)
 
-test("what players write in games is filtered, and nothing is shown without the filter", function()
+test("games never show others what a player wrote", function()
 	local world, people = start()
 	local bob = people.bob
-	succeed(world, bob, "choose badword, badword", "Picked: #######")
-	expect(words(bob), "Picked: #######", "what others see")
-	succeed(world, bob, "eightball is this a badword?")
-	assert(string.find(words(bob), "^is this a #######%?\nMagic ball: "), words(bob))
-	bob.Character.KeystoneWords:Destroy()
-	world.failing["TextService"] = true
-	refuse(world, bob, "eightball hello?", "could not be checked")
-	refuse(world, bob, "choose a, b", "could not be checked")
-	expect(words(bob), nil, "what others see without the filter")
-	world.failing["TextService"] = nil
 	succeed(world, people.owner, "mute bob")
-	refuse(world, bob, "eightball hello?", "You are muted")
-	succeed(world, bob, "roll")
-	world:assertNoErrors({ allowWarnings = true })
+	-- Often, since nothing of it is a text for others.
+	for _ = 1, 3 do
+		succeed(world, bob, "choose hello, hello", "Picked: hello")
+		assert(string.find(words(bob), "^Picked number [12] of 2%.$"), words(bob))
+		local answer = succeed(world, bob, "eightball is anyone here?")
+		assert(string.find(words(bob), "^Magic ball: %u[%a%s']+%.$"), words(bob))
+		assert(not string.find(`{words(bob)} {answer}`, "anyone"), answer)
+	end
+	world:assertNoErrors()
 end)
 
 test("games can't be used all the time", function()
@@ -1021,7 +1019,7 @@ test("a poll ends after a minute, and an old one doesn't end the next", function
 	expect(table.concat(lastPoll(world, people.bob).Options, ","), "Yes,No", "the usual options")
 	world:run(30)
 	succeed(world, people.admin, "endpoll")
-	succeed(world, people.admin, "poll Dinner? | Now | Later")
+	succeed(world, people.owner, "poll Dinner? | Now | Later")
 	world:run(35)
 	assert(not lastPoll(world, people.bob).IsOver, "the first poll ended the second")
 	world:run(26)
@@ -1035,6 +1033,8 @@ test("polls are filtered and have limits", function()
 	local seen = lastPoll(world, people.bob)
 	expect(`{seen.Question} {seen.Options[1]}`, "A #######? #######", "what others see")
 	succeed(world, people.admin, "endpoll")
+	refuse(world, people.admin, "poll Again?", "one text for others a minute")
+	world:run(61)
 	refuse(world, people.admin, "poll What? | One", "2 to 6 options")
 	refuse(world, people.admin, "poll What? | 1 | 2 | 3 | 4 | 5 | 6 | 7", "2 to 6 options")
 	refuse(world, people.admin, `poll {string.rep("a", 121)}?`, "at most 120")
@@ -1083,6 +1083,7 @@ test("people vote with a button, see their mark, and the result at the end", fun
 	expect(button(bob, 1).Interactable, false, "whether it can still be pressed")
 	world:run(11)
 	assert(not pollWindow(bob), "the result stays forever")
+	world:run(50)
 	succeed(world, people.admin, "poll Again?")
 	world:run(1)
 	assert(pollWindow(owner), "the next poll doesn't show")

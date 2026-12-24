@@ -28,7 +28,7 @@ return function(scope, console, context, openEditor)
 				console.Write(where, problem, Enum.MessageType.MessageError)
 			elseif not scope:IsDestroyed() then
 				Confirm(scope, context, saved.Source, where, function()
-					task.spawn(executor.RunSaved, executor, saved.Name, where)
+					task.spawn(executor.RunSaved, executor, saved.Name, where, saved.Revision)
 				end)
 			end
 		end)

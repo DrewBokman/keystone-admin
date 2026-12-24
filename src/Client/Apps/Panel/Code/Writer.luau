@@ -19,10 +19,12 @@ local Output = require(script.Parent.Output)
 local PlayerPicker = require(script.Parent.Players)
 local Reveal = require(Client.Components.Reveal)
 local Scope = require(Client.Core.Scope)
+local Session = require(Client.Stores.Session)
 local Shape = require(Client.Components.Shape)
 local State = require(Client.Core.State)
 local TextField = require(Client.Components.TextField)
 local Theme = require(Client.Theme)
+local Words = require(script.Parent.Parent.Words)
 
 type Diagnostic = {
 	Severity: "Error" | "Warning" | "Info",
@@ -93,6 +95,15 @@ local function worst(problems: { Diagnostic }): Diagnostic?
 	return found
 end
 
+--- Characters that code can have. The server says that, and refuses more.
+local function maxLength(): number
+	return Session.Catalog:get().Interface.MaxCodeLength or math.huge
+end
+
+local function isTooLong(length: number): boolean
+	return length > maxLength()
+end
+
 --- What limits are called in one or two words.
 local function nameOf(limits: CodeLimits.Limits?): string
 	local current, maximum = Code.GetLimits(limits)
@@ -118,12 +129,6 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 	local hasCode = State.computed(scope, { hasOutput, room }, function(output, height)
 		return not output or height >= LOW_VIEW
 	end)
-	local function closeOutput()
-		State.batch(function()
-			Code.Output:set({})
-			Code.Status:set("")
-		end)
-	end
 	local hasTop = State.computed(scope, { context.Top }, function(top)
 		return top > 0
 	end)
@@ -247,7 +252,7 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 			local field = TextField(own, {
 				Text = name,
 				Placeholder = "Name for the script",
-				MaxLength = 40,
+				MaxLength = CodeLimits.MAX_NAME,
 				OnSubmit = submit,
 				OnCancel = function()
 					naming:set(false)
@@ -278,7 +283,10 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 		Props = { Name = "Name", LayoutOrder = 3, Parent = column },
 	})
 
-	-- Someone else saved the same script.
+	local mayWrite = State.computed(scope, { Code.Overview.Data }, function(overview)
+		return overview ~= nil and overview.Write
+	end)
+	-- Someone else saved the same script, or it is gone.
 	local newer = State.computed(
 		scope,
 		{ Code.Scripts.Data, Code.Name, Code.Revision },
@@ -288,8 +296,8 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 		end
 	)
 	Reveal(scope, {
-		Open = State.computed(scope, { newer }, function(entry)
-			return entry ~= nil
+		Open = State.computed(scope, { newer, Code.IsGone, naming }, function(entry, gone, isNaming)
+			return (entry ~= nil or gone) and not isNaming
 		end),
 		Build = function(own, content)
 			New(own, "Frame", {
@@ -303,10 +311,13 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 				New(own, "Frame", { LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.Y }, {
 					Shape.fill(own),
 					Label(own, {
-						Text = State.computed(own, { newer }, function(entry)
-							local by = if entry then entry.ByName else "Someone"
-							return `{by} saved this since you opened it. Saving yours is refused until you `
-								.. "load it again, or duplicate it under another name."
+						Text = State.computed(own, { newer, Code.IsGone }, function(entry, gone)
+							if gone then
+								return "This script was renamed or deleted since you opened it. "
+									.. "Yours is only here until you save it under a name."
+							end
+							return `{if entry then entry.ByName else "Someone"} saved this since you opened it. `
+								.. "Load it again, or save yours under another name."
 						end),
 						Size = "Small",
 						Color = "Warning",
@@ -318,7 +329,19 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 					OnActivated = function()
 						task.spawn(Code.Reload, nil)
 					end,
-					Props = { LayoutOrder = 2 },
+					Props = {
+						LayoutOrder = 2,
+						Visible = State.computed(own, { Code.IsGone }, function(gone)
+							return not gone
+						end),
+					},
+				}) :: Instance,
+				Button(own, {
+					Label = "Save as",
+					OnActivated = function()
+						naming:set(true)
+					end,
+					Props = { LayoutOrder = 3, Visible = mayWrite },
 				}) :: Instance,
 			})
 		end,
@@ -341,7 +364,9 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 			caret:set(`Line {line}, {position}`)
 		end,
 		OnSave = function()
-			if Code.Name:get() == "" then
+			if not mayWrite:get() then
+				return
+			elseif Code.Name:get() == "" or Code.IsGone:get() then
 				naming:set(true)
 			else
 				task.spawn(Code.Save, nil, nil)
@@ -359,7 +384,7 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 
 	local function goTo(line: number)
 		if not hasCode:get() then
-			closeOutput()
+			Code.CloseOutput()
 		end
 		editor.GoTo(line)
 	end
@@ -394,8 +419,14 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 		Shape.fill(scope),
 		Label(scope, {
 			Text = State.computed(scope, { shown, count, Code.Text }, function(problem, many, text)
-				if not problem then
-					return if text == "" then "" else "No problems found"
+				if isTooLong(#text) then
+					return `{Words.count(#text - maxLength(), "character")} too long`
+				elseif not problem then
+					return if text == ""
+						then ""
+						elseif #text > CodeLimits.MAX_CHECKED then "Too long to check and colour"
+						elseif #text > CodeLimits.MAX_HIGHLIGHTED then "No problems found, too long to colour"
+						else "No problems found"
 				end
 				local more = if many > 1 then ` ({many - 1} more)` else ""
 				return `Line {problem.Line}: {problem.Message}{more}`
@@ -403,8 +434,11 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 			Size = "Small",
 			Color = State.computed(
 				scope,
-				{ shown, Theme.color("Danger"), Theme.color("Warning"), Theme.color("Secondary") },
-				function(problem, danger, warning, rest)
+				{ shown, Code.Text, Theme.color("Danger"), Theme.color("Warning"), Theme.color("Secondary") },
+				function(problem, text, danger, warning, rest): Color3
+					if isTooLong(#text) then
+						return danger
+					end
 					return if not problem then rest elseif problem.Severity == "Error" then danger else warning
 				end
 			),
@@ -485,7 +519,7 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame, nam
 				IconButton(own, {
 					Icon = "Close",
 					Label = "Close the output",
-					OnActivated = closeOutput,
+					OnActivated = Code.CloseOutput,
 					Props = { LayoutOrder = 3 },
 				}) :: Instance,
 			})

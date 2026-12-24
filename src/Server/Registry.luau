@@ -24,6 +24,7 @@
 
 local Keystone = script.Parent.Parent
 local Arguments = require(script.Parent.Arguments)
+local Log = require(script.Parent.Log)
 local Permissions = require(script.Parent.Permissions)
 local Settings = require(script.Parent.Settings)
 local Signal = require(Keystone.Shared.Signal)
@@ -32,12 +33,17 @@ local Types = require(Keystone.Shared.Types)
 export type Context = {
 	--- Who is running the command.
 	Executor: Player,
+	--- Whether it was typed in chat, where nothing asks for confirmation.
+	FromChat: boolean,
 	--- What was typed for each argument, or its default. By position.
 	Typed: { [number]: string },
-	--- Stops the command and shows the reason. Never returns.
-	Fail: (self: Context, reason: string) -> never,
+	--- Stops the command and shows the reason. Never returns. With isFree the cooldown doesn't start, for
+	--- commands that have done nothing yet, not even something that costs time.
+	Fail: (self: Context, reason: string, isFree: boolean?) -> never,
 	--- Set by commands that run code: the IDs of what they started, for whoever shows the output.
 	Runs: { number }?,
+	--- What the command log has about this command, if it takes or runs code.
+	Entry: Log.Entry?,
 	--- Shows an extra message to the executor.
 	Reply: (self: Context, text: string, kind: Types.MessageKind?) -> (),
 }
@@ -57,6 +63,8 @@ export type Definition = {
 	--- Fine for the players someone names, but the interface asks first when a selector such as
 	--- "all" says who it is for.
 	AsksForGroups: boolean?,
+	--- Runs code that isn't typed after it, so it is logged like one that takes code.
+	RunsCode: boolean?,
 	Run: (context: Context, ...any) -> string?,
 }
 
@@ -70,6 +78,8 @@ export type Command = {
 	Cooldown: number,
 	Dangerous: boolean,
 	AsksForGroups: boolean,
+	--- Takes code or runs some, so it is logged before it starts.
+	HasCode: boolean,
 	Run: (context: Context, ...any) -> string?,
 }
 
@@ -122,6 +132,7 @@ function Registry.Register(definition: Definition)
 		Cooldown = if override and override.Cooldown then override.Cooldown else definition.Cooldown or 0,
 		Dangerous = definition.Dangerous == true,
 		AsksForGroups = definition.AsksForGroups == true,
+		HasCode = definition.RunsCode == true or (args[#args] ~= nil and args[#args].Type == "code"),
 		Run = definition.Run,
 	}
 

@@ -14,27 +14,66 @@ local Text = {}
 
 --- Characters of one line of output.
 Text.MAX_LENGTH = 1000
+--- Lines of output that are kept for each run.
+Text.MAX_LINES = 300
 --- Entries of a table that are shown, and tables within tables.
 local MAX_ENTRIES = 20
 local MAX_DEPTH = 3
 --- Values that one print may have.
 local MAX_VALUES = 50
 
+--- The same as Shared/Cut, which isn't there on a device.
+local function cut(text: string, length: number): string
+	while length > 0 and string.find(text, "^[\128-\191]", length + 1) do
+		length -= 1
+	end
+	return string.sub(text, 1, length)
+end
+
 --- Cuts text to its limit and replaces what a label can't show.
 function Text.Clean(text: string): string
 	local isCut = #text > Text.MAX_LENGTH
 	if isCut then
-		text = string.sub(text, 1, Text.MAX_LENGTH)
-		-- Not in the middle of a character.
-		text = string.gsub(text, "[\194-\244][\128-\191]*$", function(last)
-			return if utf8.len(last) then last else ""
-		end)
+		text = cut(text, Text.MAX_LENGTH)
 	end
+	text = string.gsub(text, "\r\n?", "\n")
 	if not utf8.len(text) then
 		text = string.gsub(text, "[\128-\255]", "?")
 	end
 	text = string.gsub(text, "[%z\1-\8\11-\31\127]", "?")
 	return if isCut then `{text}...` else text
+end
+
+--- Removes lines until no more than this many are left, and returns how many went. What was printed goes
+--- first, from the oldest, so that a loop with a print can't push out the error or the result after it.
+function Text.Trim(lines: { Line }, most: number): number
+	local excess = #lines - most
+	if excess <= 0 then
+		return 0
+	end
+	local printed = 0
+	for _, line in lines do
+		printed += if line.Kind == "print" or line.Kind == "warn" then 1 else 0
+	end
+	local fromPrinted = math.min(excess, printed)
+	local fromOthers = excess - fromPrinted
+	local kept = 0
+	for index = 1, #lines do
+		local line = lines[index]
+		local isPrinted = line.Kind == "print" or line.Kind == "warn"
+		if isPrinted and fromPrinted > 0 then
+			fromPrinted -= 1
+		elseif not isPrinted and fromOthers > 0 then
+			fromOthers -= 1
+		else
+			kept += 1
+			lines[kept] = line
+		end
+	end
+	for index = #lines, kept + 1, -1 do
+		lines[index] = nil
+	end
+	return excess
 end
 
 --- tostring for any value, also one whose __tostring raises.
@@ -58,7 +97,7 @@ end
 
 local function describe(value: any, depth: number, seen: { [any]: boolean }): string
 	if type(value) == "string" then
-		return string.format("%q", string.sub(value, 1, Text.MAX_LENGTH))
+		return string.format("%q", cut(value, Text.MAX_LENGTH))
 	elseif typeof(value) == "Instance" then
 		local ok, path = pcall(value.GetFullName, value)
 		return if ok and path ~= "" then path else toString(value)
@@ -100,7 +139,9 @@ end
 
 --- An error without the name of the code, and the line it was on.
 function Text.ReadError(problem: any, name: string): (string, number?)
-	if type(problem) ~= "string" then
+	if problem == nil then
+		return "It failed without a message.", nil
+	elseif type(problem) ~= "string" then
 		return Text.Describe(problem), nil
 	end
 	local prefix = `{name}:`
@@ -113,4 +154,5 @@ function Text.ReadError(problem: any, name: string): (string, number?)
 	return problem, nil
 end
 
-return Text
+-- Code on a device can get hold of this module.
+return table.freeze(Text)

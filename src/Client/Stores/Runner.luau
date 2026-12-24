@@ -9,6 +9,8 @@
 ]]
 
 local Client = script.Parent.Parent
+local Cautions = require(script.Parent.Cautions)
+local Cut = require(Client.Parent.Shared.Cut)
 local Net = require(script.Parent.Net)
 local Parser = require(Client.Parent.Shared.Parser)
 local Questions = require(script.Parent.Questions)
@@ -22,6 +24,9 @@ local Types = require(Client.Parent.Shared.Types)
 local MAX_HISTORY = 50
 --- Characters of a line that a question shows. Only code gets longer.
 local MAX_ASKED = 300
+
+--- A question about a line in the words of whoever sends it, in place of the general one.
+export type Question = { Title: string, Text: string, ConfirmLabel: string }
 
 local Runner = {}
 
@@ -78,9 +83,19 @@ local function hasCode(input: string): boolean
 	return name ~= nil and Parser.TakesCode(Session.FindArgs(name.Value))
 end
 
-local function agrees(input: string, from: Vector2?): boolean
+local function agrees(input: string, from: Vector2?, question: Question?): boolean
+	if question then
+		return Questions.Ask({
+			Title = question.Title,
+			Text = question.Text,
+			ConfirmLabel = question.ConfirmLabel,
+			Danger = true,
+			From = from,
+		})
+	end
 	local risks: { [string]: string } = {}
 	local names: { string } = {}
+	local cautions: { string } = {}
 	for _, segment in readSegments(input) do
 		local name = segment.Tokens[1]
 		local command = if name then Session.FindCommand(name.Value) else nil
@@ -89,18 +104,27 @@ local function agrees(input: string, from: Vector2?): boolean
 			risks[command.Name] = risk
 			table.insert(names, command.Name)
 		end
+		if command and risk then
+			-- The same command can be there again with something else to know about it.
+			for _, caution in Cautions.For(command.Name, segment) do
+				if not table.find(cautions, caution) then
+					table.insert(cautions, caution)
+				end
+			end
+		end
 	end
 
 	local first = names[1]
 	if not first then
 		return true
 	end
+	local text = if #names == 1
+		then risks[first]
+		else `This line has {#names} commands that are hard to undo or affect many players.`
 	return Questions.Ask({
 		Title = `Run {first}?`,
-		Text = if #names == 1
-			then risks[first]
-			else `This line has {#names} commands that are hard to undo or affect many players.`,
-		Command = if #input > MAX_ASKED then `{string.sub(input, 1, MAX_ASKED)}...` else input,
+		Text = table.concat({ text, table.unpack(cautions) }, " "),
+		Command = if #input > MAX_ASKED then `{Cut(input, MAX_ASKED)}...` else input,
 		ConfirmLabel = `Run {if #names == 1 then first else "all"}`,
 		Danger = true,
 		From = from,
@@ -136,13 +160,14 @@ end
 
 --- Runs a line of commands. From is the middle of what was pressed on the screen, for a question
 --- to grow out of. Yields. Showing the replies is up to the caller: see Runner.Report.
---- Returns nil when there was nothing to run or the player changed their mind.
-function Runner.Send(input: string, from: Vector2?): { Types.CommandResult }?
+--- Returns nil when there was nothing to run or the player changed their mind. With a question that is
+--- asked in any case, and nothing else.
+function Runner.Send(input: string, from: Vector2?, question: Question?): { Types.CommandResult }?
 	input = string.match(input, "^%s*(.*)$") :: string
 	if not hasCode(input) then
 		input = string.match(input, "^(.-)%s*$") :: string
 	end
-	if input == "" or not agrees(input, from) then
+	if input == "" or not agrees(input, from, question) then
 		return nil
 	end
 	remember(input)
@@ -164,8 +189,8 @@ function Runner.Report(results: { Types.CommandResult }, from: Vector2?)
 end
 
 --- Runs a line of commands and shows the replies. The same as Send and then Report.
-function Runner.Run(input: string, from: Vector2?): { Types.CommandResult }?
-	local results = Runner.Send(input, from)
+function Runner.Run(input: string, from: Vector2?, question: Question?): { Types.CommandResult }?
+	local results = Runner.Send(input, from, question)
 	if results then
 		Runner.Report(results, from)
 	end

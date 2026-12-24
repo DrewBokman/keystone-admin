@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local Keystone = script.Parent.Parent
 local Arguments = require(script.Parent.Arguments)
 local Bus = require(script.Parent.Bus)
+local Chat = require(script.Parent.Chat)
 local Code = require(script.Parent.Code)
 local Dispatcher = require(script.Parent.Dispatcher)
 local Effects = require(script.Parent.Effects)
@@ -39,7 +40,7 @@ local function buildCatalog(player: Player): Types.Catalog
 		for _, arg in command.Args do
 			local argType = Arguments.Get(arg.Type)
 			if argType and argType.List and not lists[arg.Type] then
-				lists[arg.Type] = argType.List()
+				lists[arg.Type] = argType.List(player)
 			end
 		end
 	end
@@ -64,7 +65,9 @@ local function buildCatalog(player: Player): Types.Catalog
 			Blur = Settings.Interface.Blur,
 			SceneBlur = Settings.Interface.SceneBlur,
 			MaxInputLength = Settings.Limits.MaxInputLength,
-			MaxCodeLength = if Code.IsOn() then Settings.CodeExecution.MaxCodeLength else nil,
+			MaxCodeLength = if Code.IsOn() and Permissions.RoleHas(role, "developer.code")
+				then Settings.CodeExecution.MaxCodeLength
+				else nil,
 		},
 	}
 end
@@ -109,29 +112,9 @@ local function loadCommands()
 	end
 end
 
---- Runs commands typed in chat and keeps the chat log.
-local function watchChat(player: Player)
-	player.Chatted:Connect(function(message)
-		Log.Add("chat", player, message)
-		local prefix = Settings.Interface.Prefix
-		if not Settings.ChatCommands or string.sub(message, 1, #prefix) ~= prefix then
-			return
-		end
-		-- Ignore things like ";)" instead of answering with an error.
-		if not string.match(message, "^%a", #prefix + 1) or not Network.Allow(player, "run") then
-			return
-		end
-		for _, result in Dispatcher.Execute(player, message) do
-			if result.Message then
-				Network.Toast(player, result.Message, if result.Ok then "success" else "error")
-			end
-		end
-	end)
-end
-
 local function onJoin(player: Player)
 	Log.Add("joins", player, "Joined")
-	watchChat(player)
+	Chat.Watch(player)
 end
 
 --- Starts everything. The folder is the replicated one that clients can see.
@@ -143,6 +126,7 @@ function Main.Start(replicated: Folder)
 	FlightService.Watch()
 	Themes.Start()
 	Dispatcher.Start()
+	Chat.Start()
 
 	Network.Handle("hello", function(player)
 		Permissions.AwaitRole(player)

@@ -17,14 +17,15 @@ also turn a command off, move it to another permission or give it a cooldown.
 
 | Command | What it does | Other names | Permission | Who |
 | --- | --- | --- | --- | --- |
-| `;choose <options>` | Picks one of the things you list. People near you see it. |  | `general.choose` | Player |
+| `;choose <options>` | Picks one of the things you list and tells you. People near you see which number it was. |  | `general.choose` | Player |
 | `;coinflip` | Flips a coin. People near you see the result. | `flipcoin` | `general.coinflip` | Player |
-| `;eightball <question>` | Answers a question by chance. People near you see both. | `8ball` | `general.eightball` | Player |
+| `;eightball <question>` | Answers a question by chance. People near you see the answer, but not the question. | `8ball` | `general.eightball` | Player |
 | `;help [command]` | Lists the commands you can use, or explains one. | `commands`, `cmds` | `general.help` | Player |
 | `;panel` | Opens the panel. |  | `general.panel` | Player |
 | `;ping` | Shows how long messages take between you and the server. |  | `general.ping` | Player |
 | `;rejoin` | Leaves and joins this server again. | `rj` | `general.rejoin` | Player |
 | `;roll [sides]` | Rolls a die. People near you see the result. |  | `general.roll` | Player |
+| `;rules` | Shows the rules of this game. |  | `general.rules` | Player |
 | `;serverinfo` | Shows details about this server. |  | `general.serverinfo` | Player |
 | `;theme <name>` | Changes how Keystone looks for you, here and wherever else you play this experience. |  | `general.theme` | Player |
 | `;vote <option>` | Votes in the poll that is running. Voting again changes your vote. |  | `general.vote` | Player |
@@ -64,7 +65,7 @@ also turn a command off, move it to another permission or give it a cooldown.
 
 | Command | What it does | Other names | Permission | Who |
 | --- | --- | --- | --- | --- |
-| `;chatlogs [search]` | Shows what was said in this server. | `clogs` | `logs.chatlogs` | Helper |
+| `;chatlogs [search]` | Shows what was said in this server, as long as Roblox lets games know. | `clogs` | `logs.chatlogs` | Admin |
 | `;joinlogs [search]` | Shows who joined and left this server. | `jlogs` | `logs.joinlogs` | Helper |
 | `;logs [search]` | Shows the commands used in this server. | `cmdlogs` | `logs.logs` | Helper |
 
@@ -224,14 +225,16 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;material <players> <material>` | Makes players look like gold, ice, glass, a ghost and more. |  | `fun.material` | Admin |
 | `;moongravity [players]` | Gives players the gravity of the moon. It stays normal for everyone else. |  | `fun.moongravity` | Admin |
 | `;noface [players]` | Takes away players' faces. |  | `fun.noface` | Admin |
+| `;nuke [target] [size] [deadly]` | Drops a huge bomb with a mushroom cloud. People are only pushed, unless deadly is on. Asks first. |  | `fun.nuke` | Admin |
 | `;paper [players]` | Makes players as flat as paper. |  | `fun.paper` | Admin |
 | `;party [seconds]` | Starts a short party with disco lights, confetti and dancing. |  | `fun.party` | Admin |
 | `;rainbow [players]` | Lets players shine in slowly changing colours. |  | `fun.rainbow` | Admin |
 | `;rocket [players]` | Takes players for a short ride on a rocket. They come down gently. |  | `fun.rocket` | Admin |
 | `;slippery [players]` | Makes players slide as if they walked on ice. |  | `fun.slippery` | Admin |
-| `;smoke [players]` | Makes players smoke. |  | `fun.smoke` | Admin |
+| `;smoke [players]` | Surrounds players with smoke. |  | `fun.smoke` | Admin |
 | `;sparkles [players]` | Makes players sparkle. |  | `fun.sparkles` | Admin |
 | `;spin <players> [speed]` | Makes players spin. |  | `fun.spin` | Admin |
+| `;stopnuke` | Ends a nuke at once and cleans up after it. | `unnuke` | `fun.stopnuke` | Admin |
 | `;swap <first> [second]` | Makes two players trade places. |  | `fun.swap` | Admin |
 | `;tiny [players]` | Makes players less than half as big. |  | `fun.tiny` | Admin |
 | `;title <players> <text>` | Shows a text above players, filtered by Roblox. |  | `fun.title` | Admin |
@@ -276,10 +279,16 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;broadcast <text>` | Shows a large message to everyone in every server. Asks first. |  | `server.broadcast` | Admin |
 | `;countdown <seconds>` | Counts down on everyone's screen. A new one replaces it. |  | `server.countdown` | Admin |
 | `;endpoll` | Ends the poll early and shows everyone the result. |  | `server.endpoll` | Admin |
-| `;message <players> <text>` | Shows a message only to the players you choose. | `pm` | `server.message` | Admin |
+| `;message <players> <text>` | Shows a notice from the staff to the players you choose. They can't answer it. |  | `server.message` | Admin |
 | `;poll <question>` | Lets everyone vote for a minute, by pressing a button. Shows everyone the result. |  | `server.poll` | Admin |
 | `;shutdown [reason]` | Removes everyone and closes this server. Asks first. |  | `server.shutdown` | Admin |
 | `;stopcountdown` | Stops the countdown. |  | `server.stopcountdown` | Admin |
+
+## Data
+
+| Command | What it does | Other names | Permission | Who |
+| --- | --- | --- | --- | --- |
+| `;eraseuser <userId>` | Deletes everything Keystone saved about someone, for a request to be forgotten. This also ends their mute and takes away their saved role, and it can't be undone. Asks first. |  | `data.eraseuser` | Owner |
 
 ## Developer
 

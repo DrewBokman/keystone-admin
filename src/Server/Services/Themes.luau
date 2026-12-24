@@ -28,8 +28,8 @@ local chosen: { [Player]: string } = {}
 --- What was last saved for players who saved within the interval.
 local recent: { [Player]: string } = {}
 
-local function keyOf(player: Player): string
-	return `theme_{player.UserId}`
+local function keyOf(userId: number): string
+	return `theme_{userId}`
 end
 
 local function change(player: Player, name: string)
@@ -41,7 +41,7 @@ local function change(player: Player, name: string)
 end
 
 local function load(player: Player)
-	local ok, name = Store.Get(keyOf(player))
+	local ok, name = Store.Get(keyOf(player.UserId))
 	-- The theme may have been removed since, and they may have chosen another one meanwhile.
 	if ok and table.find(names, name) and player.Parent == Players and not chosen[player] then
 		change(player, name)
@@ -62,9 +62,9 @@ local function save(player: Player, name: string): boolean
 			save(player, latest)
 		end
 	end)
-	return (Store.Update(keyOf(player), function()
+	return (Store.Update(keyOf(player.UserId), function()
 		return name
-	end))
+	end, player.UserId))
 end
 
 --- Changes a player's theme and remembers it. Returns false when it couldn't be saved. Shortly after
@@ -72,6 +72,17 @@ end
 function Themes.Set(player: Player, name: string): boolean
 	change(player, name)
 	return recent[player] ~= nil or save(player, name)
+end
+
+--- Deletes the saved choice of someone, who may not be here. Returns whether that worked. Yields.
+function Themes.Erase(userId: number): boolean
+	local player = Players:GetPlayerByUserId(userId)
+	if player and chosen[player] then
+		-- Before deleting it, so that a choice waiting to be saved isn't.
+		chosen[player], recent[player] = nil, nil
+		Themes.Changed:Fire(player)
+	end
+	return Store.Remove(keyOf(userId))
 end
 
 --- Loads the choice of everyone who joins. Without a choice there is nothing to load.

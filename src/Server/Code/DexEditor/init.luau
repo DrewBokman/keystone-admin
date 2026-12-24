@@ -25,8 +25,8 @@ local function needText(value: unknown): string
 	return value :: string
 end
 
-local function needReader(player: Player)
-	if not Rights.MayRead(player) then
+local function needRunner(player: Player)
+	if not Rights.MayRunAny(player) then
 		Guard.Refuse("You can't run code.")
 	end
 end
@@ -54,30 +54,32 @@ function Actions.loadstringclient(_, player, source)
 	return run(player, `runclient @{player.Name} {needText(source)}`)
 end
 
---- Runs a saved script on the "Server", or on the device of whoever asks.
-function Actions.runsavedscript(_, player, name, where)
+--- Runs a saved script on the "Server", or on the device of whoever asks. With the revision that they have
+--- open, so that nothing else runs when someone changed it since.
+function Actions.runsavedscript(_, player, name, where, revision)
 	local place = if where == "Server" then "server" else "me"
-	return run(player, `runscript {Parser.Quote(needText(name))} {place}`)
+	local version = if type(revision) == "number" then string.format(" %d", revision) else ""
+	return run(player, `runscript {Parser.Quote(needText(name))} {place}{version}`)
 end
 
 --- Returns the first mistake, or nil.
 function Actions.checksyntax(_, player, source)
-	needReader(player)
+	needRunner(player)
 	return Syntax.Check(player, needText(source))
 end
 
 function Actions.listscripts(_, player)
-	needReader(player)
+	needRunner(player)
 	local list = {}
-	for index, entry in Scripts.GetAll() do
+	for index, entry in Scripts.GetAll(player) do
 		list[index] = { Name = entry.Name, Revision = entry.Revision }
 	end
 	return list
 end
 
 function Actions.readscript(_, player, name)
-	needReader(player)
-	local entry, problem = Scripts.Find(needText(name))
+	needRunner(player)
+	local entry, problem = Scripts.Find(player, needText(name))
 	if not entry then
 		Guard.Refuse(problem :: string)
 	end
@@ -103,7 +105,7 @@ function Actions.deletescript(_, player, name)
 end
 
 table.insert(Dex.Extenders, function(player: Player, extensions: Instance)
-	if Rights.MayRead(player) then
+	if Rights.MayRunAny(player) then
 		local extension = (script :: any).CodeExecution:Clone()
 		extension.Parent = extensions
 	end

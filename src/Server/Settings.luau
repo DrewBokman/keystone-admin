@@ -13,6 +13,8 @@ local Flight = require(Keystone.Shared.Flight)
 
 --- The theme that is used when the configured one doesn't exist.
 local DEFAULT_THEME = "Graphite"
+--- Leaves room for a reason in the 400 characters that Roblox allows for a ban.
+local MAX_APPEAL_BYTES = 200
 
 export type GroupRule = { Id: number, Rank: number?, MinRank: number? }
 
@@ -259,6 +261,39 @@ local function readCodeMaximum(container: any): CodeLimits.Limits
 	return maximum
 end
 
+--- Lines of the rules, without empty ones.
+local function readRules(): { string }
+	local rules: { string } = {}
+	for index, line in field(Config, "", "Rules", {} :: any) do
+		if type(line) == "string" and string.find(line, "%S") then
+			table.insert(rules, line)
+		else
+			problem(`Rules[{index}]`, "must be a text. Line ignored.")
+		end
+	end
+	return rules
+end
+
+--- What kicked and banned people are told last. Roblox doesn't allow links or personal details there.
+local function readAppealText(container: any): string
+	local text = field(container, "Moderation.", "AppealText", "")
+	local lowered = string.lower(text)
+	if #text > MAX_APPEAL_BYTES or not utf8.len(text) then
+		problem("Moderation.AppealText", `can be at most {MAX_APPEAL_BYTES} characters long. Leaving it out.`)
+		return ""
+	end
+	for _, pattern in { "://", "www%.", "%w%.%a%a+/", "%w%.com", "%w%.gg", "@" } do
+		if string.find(lowered, pattern) then
+			problem(
+				"Moderation.AppealText",
+				"must not contain links or usernames, which Roblox doesn't allow there. Leaving it out."
+			)
+			return ""
+		end
+	end
+	return text
+end
+
 local code = field(Config, "", "CodeExecution", {} :: any)
 local interface = field(Config, "", "Interface", {} :: any)
 local moderation = field(Config, "", "Moderation", {} :: any)
@@ -308,6 +343,7 @@ local Settings = {
 	Commands = commandOverrides,
 	Warps = readWarps(),
 	ToolFolders = field(Config, "", "ToolFolders", {} :: { string }),
+	Rules = readRules(),
 	ChatCommands = field(Config, "", "ChatCommands", true),
 	DataStoreName = field(Config, "", "DataStoreName", "Keystone_v1"),
 	Interface = {
@@ -328,6 +364,8 @@ local Settings = {
 	},
 	Moderation = {
 		WarningsBeforeKick = numberField(moderation, "Moderation.", "WarningsBeforeKick", 3, 0),
+		WarningDays = numberField(moderation, "Moderation.", "WarningDays", 365, 0),
+		AppealText = readAppealText(moderation),
 		BanAltAccounts = field(moderation, "Moderation.", "BanAltAccounts", true),
 		HideInvisibleStaff = field(moderation, "Moderation.", "HideInvisibleStaff", true),
 	},

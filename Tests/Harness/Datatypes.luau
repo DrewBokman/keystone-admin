@@ -110,6 +110,32 @@ local UNKNOWN_ENUMS = {
 	UIBlurStrength = { Light = true, Medium = true, Heavy = true },
 }
 
+--- What scripts get as Enum: Lune's, with the enums above. An item of those is its name.
+Datatypes.ScriptEnum = setmetatable({}, {
+	__index = function(_, key)
+		local items = UNKNOWN_ENUMS[key]
+		if items then
+			return setmetatable({}, {
+				__index = function(_, name)
+					return if items[name]
+						then name
+						else error(`{name} is not a valid member of "Enum.{key}"`, 2)
+				end,
+				__metatable = "The metatable is locked",
+			})
+		end
+		local found = (Enum :: any)[key]
+		if rawType(found) == "function" then
+			return function(_, ...)
+				return found(Enum, ...)
+			end
+		end
+		return found
+	end,
+	__metatable = "Enums",
+})
+names.Enums = "userdata"
+
 --- Accepts an item of the enum, its name or its value.
 function Datatypes.toEnum(value, enumName)
 	if UNKNOWN_ENUMS[enumName] then

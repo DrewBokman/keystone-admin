@@ -1,6 +1,8 @@
 --!nonstrict
 local UserInputService = game:GetService("UserInputService")
 
+local Keystone = require(script.Parent.Keystone)
+
 local Input = {}
 
 function Input.isPrimary(input: InputObject): boolean
@@ -30,7 +32,7 @@ function Input.isTopmost(object: GuiObject, position: Vector2 | Vector3): boolea
 		local owner = found:FindFirstAncestorOfClass("ScreenGui")
 		if owner and string.find(owner.Name, "^Dex_") then
 			return found == object or found:IsDescendantOf(object)
-		elseif owner and string.find(owner.Name, "^Keystone") and found.Active then
+		elseif owner and found.Active and Keystone.isWindow(owner) then
 			return false
 		end
 	end
@@ -42,7 +44,16 @@ function Input.pointer(): Vector2
 	return UserInputService:GetMouseLocation() - game:GetService("GuiService"):GetGuiInset()
 end
 
--- Ctrl, and the command key of a Mac, which has more than one name.
+--[[
+	Turns a position in AbsolutePosition's space, such as Input.pointer(), InputObject.Position or
+	another object's AbsolutePosition, into an offset inside parent. Dex's ScreenGuis ignore the GUI
+	inset, so their offsets start above the space AbsolutePosition is measured in.
+]]
+function Input.toOffset(parent: GuiBase2d, position: Vector2): Vector2
+	return Vector2.new(position.X, position.Y) - parent.AbsolutePosition
+end
+
+-- Keys that work as Ctrl in Dex's shortcuts: Ctrl, and on a Mac ⌘, which Roblox calls Super
 local CTRL_KEYS = {
 	Enum.KeyCode.LeftControl,
 	Enum.KeyCode.RightControl,
@@ -52,6 +63,7 @@ local CTRL_KEYS = {
 	Enum.KeyCode.RightMeta,
 }
 
+--- Whether Ctrl, or ⌘ on a Mac, is held: Dex's shortcuts take either, so ⌘Z undoes and ⌘A selects all
 function Input.isCtrlDown(): boolean
 	for _, key in CTRL_KEYS do
 		if UserInputService:IsKeyDown(key) then

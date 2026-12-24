@@ -15,6 +15,7 @@
 local TextChatService = game:GetService("TextChatService")
 
 local Dispatcher = require(script.Parent.Dispatcher)
+local Guard = require(script.Parent.Dex.Guard)
 local Log = require(script.Parent.Log)
 local Network = require(script.Parent.Network)
 local Players = game:GetService("Players")
@@ -100,6 +101,7 @@ local function makeObjects()
 				run(player, message, "Triggered")
 			end
 		end)
+		Guard.ProtectPart(object)
 		object.Parent = TextChatService
 	end
 end

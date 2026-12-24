@@ -84,7 +84,14 @@ also let edit the experience in Studio.
 - That can reach people above them indirectly, for example through gravity, and it can make the server lag or crash.
 - Dex can't change other servers, but your own scripts may save what was changed here. It can't run new code either,
   unless you [turn that on](docs/CODE.md).
+- Its Remote Spy shows what everyone's devices send to your remotes and lets you repeat it. That can be private, so it
+  needs the permission `developer.remotes` as well, which `developer.*` doesn't include. Owners have it. The command log
+  says when somebody starts and stops watching.
 - Changes go into the command log, which only holds the newest entries.
+
+`Config.Dex` has its sounds and the remotes that the spy leaves out. The spy can't see RemoteFunctions, nor what the
+server sends to others, unless your scripts use `Keystone.WrapInvoke` and `Keystone.LogRemote`. A call to a remote that
+no script listens to yet goes to the spy instead of waiting for one, so turn it off while you don't need it.
 
 `;run` and `;runclient` run code that you type, for example `;run 1 + 1`. They are off until you turn them on, since they
 give full control of the live game: see [docs/CODE.md](docs/CODE.md).
@@ -219,5 +226,5 @@ rokit install
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Dex and flight come from Adonis. [NOTICE.md](NOTICE.md) has their licence and where the ideas
+MIT, see [LICENSE](LICENSE). Dex is [New Dex](https://github.com/DrewBokman/NewDex), and flight comes from Adonis. [NOTICE.md](NOTICE.md) has their licence and where the ideas
 for commands and completion came from. The model has the licences too, in `Licences`. Please leave them there.

@@ -14,12 +14,15 @@ local SEARCH_DELAY = 0.1 -- Searches that follow each other within this many sec
 local SEARCH_SIZE_LIMIT = 20000 -- Results with all their ancestors, for trees that are very deep
 local INSPECT_LIMIT = 50
 local PROPERTY_LIMIT = 400
-local NAME_LIMIT = 200 -- Children watched for renames, per instance
+local NAME_LIMIT = 200 -- Children watched for renames and Enabled changes, per instance
 local WATCH_LIMIT = 500
 local IDLE_TIME = 15 -- Stop watching after this many seconds without a request
 
 --- All that can be read from Keystone's own folder, so that nothing from Config leaks out.
 local PRIVATE_PROPERTIES = { Name = true, ClassName = true, Parent = true, Archivable = true }
+
+--- What the client was last sent of a watched instance's children: how each looks by its id, and how many.
+type Sent = { Children: { [number]: string }, Count: number }
 
 type Session = {
 	--- Ids by instance, and the other way round.
@@ -30,6 +33,8 @@ type Session = {
 	WatchCount: number,
 	--- Ids whose children changed since the client last asked.
 	Dirty: { [number]: boolean },
+	--- What the client knows, by the id of the parent. Only differences from it are sent.
+	Sent: { [number]: Sent },
 	--- When the client last asked for anything, from os.clock.
 	LastRequest: number,
 	--- Number of the latest search. Older ones stop.
@@ -39,6 +44,9 @@ type Session = {
 type Description = { any }
 
 local ServerContext = {}
+
+--- Finds an instance that code run from Dex has printed, from the number in its link. Set by what runs code.
+ServerContext.findPrinted = nil :: ((token: any) -> Instance?)?
 
 local sessions: { [Player]: Session } = {}
 local nextId = 1 -- Never reused, old ids could point to the wrong instance
@@ -52,6 +60,7 @@ local function getSession(player: Player): Session
 			Watched = {},
 			WatchCount = 0,
 			Dirty = {},
+			Sent = {},
 			LastRequest = os.clock(),
 			Search = 0,
 		}
@@ -88,13 +97,17 @@ end
 -- { id, name, class name, has children, parent id, is enabled, the instance itself if the client has it }
 local function describe(session: Session, instance: Instance): Description
 	local name, parent = instance.Name, instance.Parent -- Errors if we can't access it
+	-- Whether Keystone's own scripts are on is nobody's business, like everything else about them
+	local isDisabled = instance:IsA("BaseScript")
+		and not (instance :: BaseScript).Enabled
+		and not Guard.IsPrivate(instance)
 	return {
 		getId(session, instance),
 		name,
 		instance.ClassName,
 		instance:FindFirstChildWhichIsA("Instance") ~= nil,
 		if parent then getId(session, parent) else 0,
-		not instance:IsA("BaseScript") or (instance :: BaseScript).Enabled,
+		not isDisabled,
 		instance,
 	} :: Description
 end
@@ -114,11 +127,57 @@ local function describeChain(session: Session, instance: Instance): { Descriptio
 	return chain
 end
 
+--- What a row shows of an instance: name, class name, whether it has children, and whether it's enabled.
+local function getSignature(description: Description): string
+	return `{description[2]}\0{description[3]}\0{description[4]}\0{description[6]}`
+end
+
+--- Remembers which children of a watched instance the client is about to be sent.
+local function remember(session: Session, id: number, children: { Description }, count: number)
+	local signatures: { [number]: string } = {}
+	for _, description in children do
+		signatures[description[1]] = getSignature(description)
+	end
+	session.Sent[id] = { Children = signatures, Count = count }
+end
+
+--- What changed in the children of a watched instance since they were last sent. Added has new children and
+--- those whose row looks different, Removed the ids of those that are gone. Nil if nothing shows.
+local function getDifferences(
+	session: Session,
+	id: number,
+	children: { Description },
+	count: number
+): { [string]: any }?
+	local before = session.Sent[id]
+	remember(session, id, children, count)
+	if not before then
+		return { Id = id, Children = children, Count = count }
+	end
+	local now = session.Sent[id].Children
+	local added: { Description }, removed: { number } = {}, {}
+	for _, description in children do
+		if before.Children[description[1]] ~= now[description[1]] then
+			table.insert(added, description)
+		end
+	end
+	for childId in before.Children do
+		if now[childId] == nil then
+			table.insert(removed, childId)
+		end
+	end
+	if #added == 0 and #removed == 0 and count == before.Count then
+		return nil
+	end
+	return { Id = id, Added = added, Removed = removed, Count = count }
+end
+
 local function unwatch(session: Session, id: number)
 	local disconnect = session.Watched[id]
 	if disconnect then
 		session.Watched[id] = nil
 		session.Dirty[id] = nil
+		session.Sent[id] = nil
 		session.WatchCount -= 1
 		disconnect()
 	end
@@ -144,11 +203,16 @@ local function watch(session: Session, id: number, instance: Instance)
 					changed()
 				end
 			end
-			names[child] = {
+			local connections = {
 				child:GetPropertyChangedSignal("Name"):Connect(changed),
 				child.ChildAdded:Connect(checkChildren),
 				child.ChildRemoved:Connect(checkChildren),
 			}
+			-- Scripts that are off look different
+			if child:IsA("BaseScript") then
+				table.insert(connections, child:GetPropertyChangedSignal("Enabled"):Connect(changed))
+			end
+			names[child] = connections
 		end
 	end
 	local added = instance.ChildAdded:Connect(function(child)
@@ -215,6 +279,21 @@ function ServerContext.remove(player: Player)
 	end
 end
 
+--- Has every client that shows an instance's row get it again with its next request for changes. For changes
+--- made through Dex, since only the first NAME_LIMIT children are watched for how they look.
+function ServerContext.changed(instance: Instance)
+	local parent = instance.Parent
+	if not parent then
+		return
+	end
+	for _, session in sessions do
+		local id = session.Ids[parent]
+		if id and session.Watched[id] then
+			session.Dirty[id] = true
+		end
+	end
+end
+
 --- Turns { DexRef } args into instances. Returns true if there were any.
 function ServerContext.decode(player: Player, args: { [any]: any }): boolean
 	local found = false
@@ -254,6 +333,9 @@ function Requests.children(session: Session, id: any, shouldWatch: any)
 		session.Dirty[id] = nil
 	end
 	local children, count = describeChildren(session, instance)
+	if session.Watched[id] then
+		remember(session, id, children, count)
+	end
 	return { Children = children, Count = count }
 end
 
@@ -264,7 +346,8 @@ function Requests.unwatch(session: Session, id: any)
 	return true
 end
 
--- The game's id lets the client check that its session still exists
+-- The children of watched instances that changed, as differences from what was sent before.
+-- The game's id lets the client check that its session still exists.
 function Requests.changes(session: Session)
 	local changes = {}
 	local dirty = session.Dirty
@@ -273,7 +356,10 @@ function Requests.changes(session: Session)
 		local instance = findInstance(session, id)
 		if instance then
 			local children, count = describeChildren(session, instance)
-			table.insert(changes, { Id = id, Children = children, Count = count })
+			local change = getDifferences(session, id, children, count)
+			if change then
+				table.insert(changes, change)
+			end
 		end
 	end
 	return { Root = getId(session, game), Changes = changes }
@@ -292,10 +378,22 @@ function Requests.locate(session: Session, instance: any)
 	return describeChain(session, target :: Instance)
 end
 
+--- An instance that code run from Dex printed, by the number in its link.
+function Requests.locatePrinted(session: Session, token: any)
+	local find = ServerContext.findPrinted
+	local instance = if find then find(token) else nil
+	if not instance or not instance:IsDescendantOf(game) then
+		Guard.Refuse("This instance isn't in the game anymore.")
+	end
+	return describeChain(session, instance :: Instance)
+end
+
 function Requests.describe(session: Session, id: any)
 	return describeChain(session, getInstance(session, id))
 end
 
+-- Finds instances whose name contains the query, ignoring case. Returns { Results, Truncated }: the chains
+-- of the first ones, and whether there may be more. Nil if a newer search started.
 function Requests.search(session: Session, query: any)
 	if type(query) ~= "string" or #query == 0 or #query > 200 then
 		Guard.Refuse("Search for something between 1 and 200 characters long.")
@@ -308,7 +406,7 @@ function Requests.search(session: Session, query: any)
 	if session.Search ~= search then
 		return nil
 	end
-	local results, size = {}, 0
+	local results, size, isTruncated = {}, 0, false
 	for index, instance in game:GetDescendants() do
 		if index % SEARCH_CHUNK == 0 then
 			task.wait()
@@ -320,17 +418,18 @@ function Requests.search(session: Session, query: any)
 			return string.lower(instance.Name)
 		end)
 		if ok and string.find(name, query, 1, true) and instance:IsDescendantOf(game) then
+			if #results >= SEARCH_LIMIT or size >= SEARCH_SIZE_LIMIT then
+				isTruncated = true
+				break
+			end
 			local described, chain = pcall(describeChain, session, instance)
 			if described then
 				table.insert(results, chain)
 				size += #chain
 			end
-			if #results >= SEARCH_LIMIT or size >= SEARCH_SIZE_LIMIT then
-				break
-			end
 		end
 	end
-	return results
+	return { Results = results, Truncated = isTruncated }
 end
 
 -- names: properties to read, by class name

@@ -11,7 +11,7 @@ luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json --b
 lune run scripts/cape-mesh.luau check
 lune run scripts/commands.luau check
 # Several at a time, each printed when it is done. Fails if any of them did.
-printf '%s\n' Tests/*.spec.luau | xargs -P "$(getconf _NPROCESSORS_ONLN)" -I {} sh -c '
+printf '%s\n' Tests/*.spec.luau Tests/NewDex/*.spec.luau | xargs -P "$(getconf _NPROCESSORS_ONLN)" -I {} sh -c '
 	output=$(lune run "$1" 2>&1) && status=0 || status=1
 	printf "== %s\n%s\n" "$1" "$output"
 	exit $status

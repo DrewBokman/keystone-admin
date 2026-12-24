@@ -108,9 +108,14 @@ for _, role in Settings.Roles do
 end
 
 --- Permissions that a category such as "developer.*" doesn't give. A role has them when it names them or
---- has "*", so that nobody gets to run code because they were given something else.
-local EXPLICIT: { [string]: boolean } =
-	{ ["developer.run"] = true, ["developer.runclient"] = true, ["developer.code"] = true }
+--- has "*", so that nobody gets to run code, or to see what everyone's devices send, because they were given
+--- something else.
+local EXPLICIT: { [string]: boolean } = {
+	["developer.run"] = true,
+	["developer.runclient"] = true,
+	["developer.code"] = true,
+	["developer.remotes"] = true,
+}
 
 --- Permissions that come with others, unless they are taken away. Whoever may run code has to be able to
 --- see and stop it.
@@ -438,8 +443,8 @@ local function findMissing(own: Role, other: Role): string?
 end
 
 --- Saves a role for a user, or removes it when no role is given. Yields.
---- Enforces rank on its own: the executor must be above both the user and the new role. A role that may run
---- code can only be given by someone who may do that too, since it is worth more than its level.
+--- Enforces rank on its own: the executor must be above both the user and the new role. A role with one
+--- of the EXPLICIT permissions can only be given by someone who has it too, since it is worth more than its level.
 function Permissions.SetAssignment(
 	executor: Player,
 	user: { UserId: number, Name: string },

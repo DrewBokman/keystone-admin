@@ -410,8 +410,37 @@ local function readExempt(
 	return { Users = users, Roles = exempt }
 end
 
+--- Sounds that Dex plays instead of its own, by the name of the sound: an asset ID, or "" for none.
+local function readDexSounds(container: any): { [string]: string | number }
+	local sounds: { [string]: string | number } = {}
+	for name, sound in field(container, "Dex.", "CustomSounds", {} :: any) do
+		if type(name) ~= "string" or not string.find(name, "^%a+$") then
+			problem("Dex.CustomSounds", `{tostring(name)} is not the name of a sound. Entry ignored.`)
+		elseif type(sound) ~= "string" and type(sound) ~= "number" then
+			problem(`Dex.CustomSounds.{name}`, 'must be an asset ID, or "" for none. Entry ignored.')
+		else
+			sounds[name] = sound
+		end
+	end
+	return sounds
+end
+
+--- Names of remotes that Dex's Remote Spy leaves out.
+local function readIgnoredRemotes(container: any): { string }
+	local names: { string } = {}
+	for index, name in field(container, "Dex.", "IgnoredRemotes", {} :: any) do
+		if type(name) == "string" then
+			table.insert(names, name)
+		else
+			problem(`Dex.IgnoredRemotes[{tostring(index)}]`, "must be the name of a remote. Entry ignored.")
+		end
+	end
+	return names
+end
+
 local antiCheat = field(Config, "", "AntiCheat", {} :: any)
 local code = field(Config, "", "CodeExecution", {} :: any)
+local dex = field(Config, "", "Dex", {} :: any)
 local interface = field(Config, "", "Interface", {} :: any)
 local moderation = field(Config, "", "Moderation", {} :: any)
 local limits = field(Config, "", "Limits", {} :: any)
@@ -524,6 +553,12 @@ local Settings = {
 		Clients = field(code, "CodeExecution.", "Clients", true),
 		MaxCodeLength = numberField(code, "CodeExecution.", "MaxCodeLength", 50000, 100),
 		Maximum = readCodeMaximum(field(code, "CodeExecution.", "Maximum", {} :: any)),
+	},
+	Dex = {
+		Sounds = field(dex, "Dex.", "Sounds", true),
+		SoundVolume = numberField(dex, "Dex.", "SoundVolume", 1, 0),
+		CustomSounds = readDexSounds(dex),
+		IgnoredRemotes = readIgnoredRemotes(dex),
 	},
 	Limits = {
 		CommandBurst = numberField(limits, "Limits.", "CommandBurst", 12, 1),

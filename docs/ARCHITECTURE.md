@@ -24,6 +24,27 @@ There are two more RemoteEvents, `Channel` and `Relay`. Nothing uses them, so wh
 Requests are limited in rate and in how many can run at once. `dex` only answers players for whom the server has opened
 Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decides what stays out of its reach.
 
+## Dex
+
+`Server/Dex/Dex_Client` is New Dex with a few changes. [SOURCE.md](../src/Server/Dex/SOURCE.md) lists them and says how to
+get a newer version. `Dex.Open` clones it into one player's PlayerGui, with the id of their session as an attribute.
+
+- A request is `dex`, an action of `Server/Dex/init.luau` and its arguments. Instances that a client can't have go as
+  numbers, see `ServerContext.luau`. That also sends only what changed below the instances that somebody looks at.
+- What Dex does to each instance of a selection goes together: the action `batch` takes up to 50 others, and answers with
+  a list. Each is checked as if it had come alone. Only actions in `BATCHED` can be part of one.
+- An answer is `{ Ok, Result }` or `{ Ok = false, Message, Local, Missing }`. `Local` says that the client may still make
+  the change for itself, since the server only wasn't able to. `Missing` says why: only the client has the instance.
+- The server pushes `dexlog` (its console, with how many messages were left out), `dexspy` (calls for the Remote Spy)
+  and `dexclose` (the id of a session that ended).
+- **Extensions** are modules in `main_NewDex/Extensions`, which get what `Boot/Extensions.luau` lists. The Remote Spy is
+  one, and removed from copies for people without `developer.remotes`. The script editor is another, which
+  `Server/Code/DexEditor` adds through `Dex.Extenders` and `Dex.Actions` for people who may run code.
+- `Server/Dex/RemoteSpy.luau` listens to the experience's remotes while somebody watches, never to Keystone's. One player
+  who calls all the time can't hide the others: everyone's calls have a small share of the limit for themselves.
+- `Guard` protects Keystone's folders and copies by itself. Anything of Keystone's that is made elsewhere, such as the
+  commands in TextChatService, has to be given to `Guard.ProtectPart`.
+
 ## What happens to a command
 
 `kick bob being rude`, whether typed in the bar, in chat, or made by a button in the panel:

@@ -291,7 +291,6 @@ local function baseGlobals(world, side)
 			"ColorSequence",
 			"ColorSequenceKeypoint",
 			"Content",
-			"Enum",
 			"Faces",
 			"Font",
 			"NumberRange",
@@ -318,6 +317,7 @@ local function baseGlobals(world, side)
 	do
 		globals[name] = Datatypes[name]
 	end
+	globals.Enum = Datatypes.ScriptEnum
 	return globals
 end
 

@@ -2,8 +2,10 @@
 --[[
 	What Dex refuses to change, whoever asks:
 
-	  * Keystone itself: its folder on the server, its replicated folder and everyone's copy of Dex
+	  * Keystone itself: its folder on the server, its replicated folder, everyone's copy of Dex and its commands
+	    in TextChatService
 	  * players the caller can't manage, with everything inside them and their characters
+	  * what people talk through, for callers who are muted themselves
 	  * a few properties of players that tell who they are
 	  * callbacks of the experience, which nobody could put back
 
@@ -13,6 +15,7 @@
 local Players = game:GetService("Players")
 
 local Keystone = script.Parent.Parent.Parent
+local Moderation = require(Keystone.Server.Services.Moderation)
 local Network = require(Keystone.Server.Network)
 local Permissions = require(Keystone.Server.Permissions)
 
@@ -22,6 +25,9 @@ local Guard = {}
 
 --- Copies of Dex that players have open.
 local copies: { [Instance]: boolean } = {}
+
+--- Single instances that belong to Keystone, outside of its folders.
+local parts: { [Instance]: boolean } = {}
 
 --- Changing these could give someone another person's rank, make commands pick the wrong person, or
 --- remove a player without the rank check.
@@ -50,6 +56,11 @@ function Guard.ProtectCopy(copy: Instance)
 	end)
 end
 
+--- Protects an instance of Keystone that isn't in one of its folders. It has to stay for good.
+function Guard.ProtectPart(instance: Instance)
+	parts[instance] = true
+end
+
 local function isWithin(instance: Instance, container: Instance): boolean
 	return instance == container or instance:IsDescendantOf(container)
 end
@@ -65,6 +76,19 @@ local function getOwnRoots(): { Instance }
 		table.insert(roots, copy)
 	end
 	return roots
+end
+
+--- Whether an instance is part of Keystone, wherever it is: on the server, replicated or a copy of Dex.
+function Guard.IsOwn(instance: Instance): boolean
+	if parts[instance] then
+		return true
+	end
+	for _, root in getOwnRoots() do
+		if isWithin(instance, root) then
+			return true
+		end
+	end
+	return false
 end
 
 --- Whether an instance is part of Keystone's folder on the server, whose contents stay secret.
@@ -97,10 +121,13 @@ function Guard.Change(caller: Player, instance: Instance)
 	if instance == game then
 		Guard.Refuse("The game itself can't be changed.")
 	end
-	for _, root in getOwnRoots() do
-		if isWithin(instance, root) then
-			Guard.Refuse(`{instance.Name} is part of Keystone, so Dex can't change it.`)
-		end
+	if Guard.IsOwn(instance) then
+		Guard.Refuse(`{instance.Name} is part of Keystone, so Dex can't change it.`)
+	elseif
+		(instance:IsA("TextSource") or instance:IsA("AudioDeviceInput")) and Moderation.IsMuted(caller)
+	then
+		-- Otherwise they could turn their own voice on again, or make themselves another one.
+		Guard.Refuse(`{instance.Name} can't be changed while you are muted.`)
 	end
 	for _, player in getOutranked(caller) do
 		if belongsTo(instance, player) then
@@ -131,6 +158,8 @@ end
 function Guard.Copy(instance: Instance)
 	if instance == game or instance:IsA("Player") then
 		Guard.Refuse(`{instance.Name} can't be copied.`)
+	elseif parts[instance] then
+		Guard.Refuse(`{instance.Name} is part of Keystone, so Dex can't copy it.`)
 	end
 	for _, root in getOwnRoots() do
 		if isWithin(instance, root) or root:IsDescendantOf(instance) then

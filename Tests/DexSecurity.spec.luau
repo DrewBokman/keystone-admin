@@ -531,7 +531,7 @@ test("many searches at once go through the game once", function()
 		assert(answer.Reply and answer.Reply.Ok)
 		if answer.Reply.Result then
 			full += 1
-			assert(#answer.Reply.Result <= 500)
+			assert(#answer.Reply.Result.Results <= 500)
 		end
 	end
 	assert(full == 1, `{full} searches were completed`)
@@ -544,7 +544,9 @@ test("searching a very deep tree gives a limited answer", function()
 	for _ = 1, 1500 do
 		current = make(world, "Folder", current, { Name = "Deep" })
 	end
-	local results = done(world, admin, "servercontext", "search", "deep")
+	local found = done(world, admin, "servercontext", "search", "deep")
+	assert(found.Truncated, "it doesn't say that there is more")
+	local results = found.Results
 	local size = 0
 	for _, chain in results do
 		size += #chain

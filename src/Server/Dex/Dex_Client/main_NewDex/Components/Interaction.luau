@@ -1,18 +1,39 @@
 --!nonstrict
 local Input = require(script.Parent.Parent.Core.Input)
 local Motion = require(script.Parent.Parent.Theme.Motion)
+local Scope = require(script.Parent.Parent.Core.Scope)
 local State = require(script.Parent.Parent.Core.State)
 local Theme = require(script.Parent.Parent.Theme)
 
---- Hover and press colors. options: Base, Hover, Press (color names)
-return function(scope, button: GuiButton, options)
-	options = options or {}
-	local hovered, pressed = State.value(false), State.value(false)
-	local base = options.Base and Theme.color(options.Base)
-	local hover = Theme.color(options.Hover or "Hover")
-	local press = Theme.color(options.Press or "Press")
+-- A theme color name, or a State of a Color3
+export type Color = string | State.State<Color3>
 
-	local function goal()
+export type Options = { Base: Color?, Hover: Color?, Press: Color? }
+
+--- Returns the State of a color given by its theme name, or the State itself
+local function resolve(color: Color): State.State<Color3>
+	return if type(color) == "string" then Theme.color(color) else color
+end
+
+--[[
+	Hover and press colors. options: Base, Hover, Press, each a theme color name or a State of a Color3.
+	Colors given as States are opaque in Glass.
+]]
+return function(scope: Scope.Scope, button: GuiButton, given: Options?)
+	local options: Options = given or {}
+	local hovered, pressed = State.value(false), State.value(false)
+	local base = if options.Base then resolve(options.Base) else nil
+	local hover = resolve(options.Hover or "Hover")
+	local press = resolve(options.Press or "Press")
+
+	-- The color name goal() picks, for its Glass transparency
+	local function goalName(): string?
+		local color = (pressed:get() and (options.Press or "Press"))
+			or (hovered:get() and (options.Hover or "Hover"))
+			or options.Base
+		return if type(color) == "string" then color else nil
+	end
+	local function goal(): Color3?
 		local color = (pressed:get() and press) or (hovered:get() and hover) or base
 		return color and color:get()
 	end
@@ -28,7 +49,7 @@ return function(scope, button: GuiButton, options)
 		Motion.to(
 			button,
 			Motion.Fast,
-			{ BackgroundColor3 = color, BackgroundTransparency = 0 },
+			{ BackgroundColor3 = color, BackgroundTransparency = Theme.transparency(goalName()) },
 			nil,
 			"Background"
 		)
@@ -37,18 +58,18 @@ return function(scope, button: GuiButton, options)
 		local color = goal()
 		Motion.set(button, {
 			BackgroundColor3 = color or hover:get(),
-			BackgroundTransparency = if color then 0 else 1,
+			BackgroundTransparency = if color then Theme.transparency(goalName()) else 1,
 		}, "Background")
 	end
 
-	scope:Connect(button.InputBegan, function(input)
+	scope:Connect(button.InputBegan, function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
 			hovered:set(true)
 		elseif Input.isPrimary(input) then
 			pressed:set(true)
 		end
 	end)
-	scope:Connect(button.InputEnded, function(input)
+	scope:Connect(button.InputEnded, function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
 			hovered:set(false)
 			pressed:set(false)

@@ -4,15 +4,20 @@
 
 	Dex was made by Moon (LorekeeperZinnia) and rebuilt by DrewBokman and the contributors in its About
 	window. It comes from Adonis: MIT licence, Copyright (c) 2016-2026 Sceleratis
-	(https://github.com/Sceleratis), Epix Incorporated, and the Adonis Community. Keystone/Licences has
-	the full text.
+	(https://github.com/Sceleratis), Epix Incorporated, and the Adonis Community; later versions
+	Copyright (c) 2026 Drew Bokman and NewDex contributors. Keystone/Licences has the full text, and
+	SOURCE.md in the repository says which version this is and what was changed.
 
 	The interface lives in Dex_Client, below this module and so never where clients can see it. Dex.Open
 	clones it into the PlayerGui of one player and opens a session for them. Every request needs that
 	session as well as the permission, and Guard decides what even they can't change.
 
+	The Remote Spy shows what everyone's devices send, so it needs a permission of its own. Without it,
+	the copy has no such window.
+
 	Requests arrive as the kind "dex" of Keystone's Request remote, followed by an action and its
-	arguments. Instances that the player's client doesn't have are sent as ids, see ServerContext.
+	arguments. "batch" is several actions in one request. Instances that the player's client doesn't have
+	are sent as ids, see ServerContext.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -21,17 +26,26 @@ local LogService = game:GetService("LogService")
 local Players = game:GetService("Players")
 
 local Guard = require(script.Guard)
+local RemoteSpy = require(script.RemoteSpy)
 local ServerContext = require(script.ServerContext)
 
 local Server = script.Parent
 local Allowances = require(Server.AntiCheat.Movement.Allowances)
+local Characters = require(Server.Characters)
+local Effects = require(Server.Effects)
+local Hold = require(Server.Hold)
 local Log = require(Server.Log)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
+local Settings = require(Server.Settings)
 
 local PERMISSION = "developer.dex"
+--- For the Remote Spy. "developer.*" doesn't give it, see EXPLICIT in Server/Permissions.
+local SPY_PERMISSION = "developer.remotes"
 
 local MAX_ARGUMENTS = 8
+--- Actions that one request may carry, see runBatch. Stores/Server in the client has the same number.
+local MAX_BATCH = 50
 local MAX_NAME_LENGTH = 100
 local MAX_TEXT_LENGTH = 200000
 local MAX_CLIPBOARD_ITEMS = 500
@@ -43,10 +57,13 @@ local COPY_BURST = 60000
 local COPY_RATE = 5000
 
 local MAX_HISTORY = 500
-local MAX_MESSAGE_LENGTH = 2000
+--- Bytes that are kept of one message.
+local MAX_MESSAGE_LENGTH = 4000
 --- Messages collected before they are sent, so that a noisy script doesn't cause an event for each.
 local MESSAGE_INTERVAL = 0.2
 local MAX_MESSAGES_PER_BATCH = 100
+--- Bytes after which a batch takes no further message.
+local MAX_BATCH_LENGTH = 100000
 
 --- Seconds in which the same change to several instances ends up in one entry of the command log.
 local LOG_GROUP_TIME = 1
@@ -54,19 +71,24 @@ local MAX_LOGGED_NAMES = 4
 local MAX_LOGGED_LENGTH = 300
 local MAX_LOGGED_VALUE = 80
 
---- Seconds between notices about changes that failed.
-local NOTICE_INTERVAL = 1
+--- Studs from the top of what someone teleports to, to the middle of their character. The same as in the client.
+local TELEPORT_HEIGHT = 3
+local MAX_TELEPORT_OFFSET = 10000
+
 --- Seconds a copy of Dex has to clean up after itself before it is destroyed.
 local CLOSE_TIME = 1
+--- The same when it was the player who unloaded it. Then it says goodbye first.
+local GOODBYE_TIME = 5
 
 type LogGroup = { Key: string, Text: string, Ok: boolean, Others: { string }, Count: number }
 type ClipboardItem = { Instance: Instance, Size: number }
 type Session = {
 	Id: string,
 	Copy: ScreenGui,
+	--- Whether the copy has the Remote Spy.
+	HasSpy: boolean,
 	Clipboard: { ClipboardItem },
 	LogGroup: LogGroup?,
-	LastNotice: number,
 }
 type Message = { id: number, message: string, messageType: Enum.MessageType, timestamp: number }
 
@@ -78,6 +100,8 @@ type Reply = {
 	--- Set when it failed, but the client may still make the change for itself: the instance only
 	--- exists there, or the server isn't able to. Never set when the change was refused.
 	Local: boolean?,
+	--- Set when it failed because only the client has the instance.
+	Missing: boolean?,
 }
 
 --- Requests run by name. Each gets the player's session, the player and unchecked arguments.
@@ -314,6 +338,46 @@ function Actions.duplicate(session, player, source, destination)
 	end)
 end
 
+--- The middle of the top of a part or model.
+local function topOf(instance: PVInstance): Vector3
+	local cframe, size = instance:GetPivot(), Vector3.zero
+	if instance:IsA("BasePart") then
+		cframe, size = instance.CFrame, instance.Size
+	elseif instance:IsA("Model") then
+		cframe, size = instance:GetBoundingBox()
+	end
+	local height = math.abs(cframe.RightVector.Y) * size.X
+		+ math.abs(cframe.UpVector.Y) * size.Y
+		+ math.abs(cframe.LookVector.Y) * size.Z
+	return cframe.Position + Vector3.yAxis * (height / 2)
+end
+
+--- Puts the player themselves on top of a part or model, still facing the same way. Done here because flight
+--- and the anti-cheat have to know about it. The offset is from Dex's settings.
+function Actions.teleport(session, player, target, offset)
+	local instance = needInstance(target)
+	if not instance:IsA("PVInstance") or instance:IsA("WorldRoot") or instance:IsA("Terrain") then
+		Guard.Refuse("Select a part or model to teleport to.")
+	end
+	local away = if typeof(offset) == "Vector3" then offset else Vector3.zero
+	-- Also true for what isn't a number.
+	if not (away.Magnitude <= MAX_TELEPORT_OFFSET) then
+		Guard.Refuse(`The offset can't be longer than {MAX_TELEPORT_OFFSET} studs.`)
+	end
+	return change(player, session, "teleported to ", instance, "", function()
+		local root = (Characters.Get(player) or Guard.Refuse("Your character hasn't spawned.")).Root
+		if Hold.GetPlace(root) or Effects.Has(player, "Jail") then
+			Guard.Refuse("You can't teleport while you are held in place.")
+		end
+		local position = topOf(instance :: PVInstance) + Vector3.yAxis * TELEPORT_HEIGHT + away
+		if not (position.Magnitude < math.huge) then
+			Guard.Refuse(`{instance.Name} has no place that you could be teleported to.`)
+		end
+		Characters.Teleport(player, CFrame.new(position) * root.CFrame.Rotation)
+		return true
+	end)
+end
+
 function Actions.copy(session, player, source)
 	local instance = needInstance(source)
 	Guard.Copy(instance)
@@ -368,6 +432,10 @@ function Actions.setproperty(session, player, target, property, value)
 	return change(player, session, "set ", instance, after, function()
 		Guard.SetProperty(player, instance, name, value);
 		(instance :: any)[name] = value
+		-- Rows show these, and only some of the children of an instance are watched for them.
+		if name == "Name" or name == "Enabled" then
+			ServerContext.changed(instance)
+		end
 		return true
 	end)
 end
@@ -462,20 +530,58 @@ function Actions.removetag(session, player, target, tag)
 	end)
 end
 
+--- The actions that a batch may consist of: those that Dex sends for each instance of a selection.
+local BATCHED: { [string]: boolean } = {}
+for _, name in
+	{
+		"destroy",
+		"duplicate",
+		"copy",
+		"paste",
+		"setproperty",
+		"setpropertyattribute",
+		"clear",
+		"ungroup",
+		"instancenew",
+		"addtag",
+		"removetag",
+	}
+do
+	BATCHED[name] = true
+end
+
 -- ---------------------------------------------------------------- Server console
 
 local history: { Message } = {}
 local unsent: { Message } = {}
+--- Bytes of those.
+local unsentLength = 0
+--- Messages since the last batch that didn't fit into it.
+local dropped = 0
 local lastMessageId = 0
 
 local function sendMessages()
-	local batch = unsent
+	local batch = { Logs = unsent, Dropped = dropped }
 	unsent = {}
+	unsentLength = 0
+	dropped = 0
 	for player in sessions do
 		if Permissions.Has(player, PERMISSION) then
 			Network.Push(player, "dexlog", batch)
 		end
 	end
+end
+
+--- A message cut to MAX_MESSAGE_LENGTH bytes, saying how many characters are missing.
+local function cutMessage(message: string): string
+	if #message <= MAX_MESSAGE_LENGTH then
+		return message
+	end
+	-- Without the start of a character that was cut in two.
+	local kept = string.gsub(string.sub(message, 1, MAX_MESSAGE_LENGTH), "[\192-\255][\128-\191]*$", "")
+	-- Bytes, if the message isn't valid UTF-8.
+	local cut = utf8.len(message, #kept + 1) or #message - #kept
+	return `{kept}... ({cut} characters cut)`
 end
 
 --- The latest messages of the server. Later ones are pushed as the kind "dexlog".
@@ -487,9 +593,7 @@ LogService.MessageOut:Connect(function(message, messageType)
 	lastMessageId += 1
 	local entry: Message = {
 		id = lastMessageId,
-		message = if #message > MAX_MESSAGE_LENGTH
-			then `{string.sub(message, 1, MAX_MESSAGE_LENGTH)}...`
-			else message,
+		message = cutMessage(message),
 		messageType = messageType,
 		timestamp = os.time(),
 	}
@@ -503,11 +607,60 @@ LogService.MessageOut:Connect(function(message, messageType)
 	if #unsent == 0 then
 		task.delay(MESSAGE_INTERVAL, sendMessages)
 	end
-	-- Whoever prints more than this only sees the start of it.
-	if #unsent < MAX_MESSAGES_PER_BATCH then
+	-- Whoever prints more than this only sees the start of it, and how many are missing.
+	if #unsent < MAX_MESSAGES_PER_BATCH and unsentLength < MAX_BATCH_LENGTH then
 		table.insert(unsent, entry)
+		unsentLength += #entry.message
+	else
+		dropped += 1
 	end
 end)
+
+-- ---------------------------------------------------------------- Remote Spy
+
+--- Notes that a player doesn't watch any more, whatever ended it. What everyone sends can be private, so the log
+--- says for how long somebody saw it.
+local function logSpyEnd(player: Player, session: Session)
+	logChange(player, session, "stopped the ", "remote spy", "", true)
+end
+
+--- Records what is sent through the experience's remotes while someone watches. API offers its Log and
+--- WrapInvoke for what it can't see by itself.
+local spy = RemoteSpy.new({
+	Config = { IgnoredNames = Settings.Dex.IgnoredRemotes },
+	Format = require((template :: any).main_NewDex.Extensions.RemoteSpy.Format) :: any,
+	Excluded = Guard.IsOwn,
+	Send = function(player: Player, batch: { [string]: any })
+		local session = sessions[player]
+		-- Only set when it ended because the permission is gone.
+		if batch.Stopped and session then
+			logSpyEnd(player, session)
+		end
+		Network.Push(player, "dexspy", batch)
+	end,
+	CanWatch = function(player: Player): boolean
+		return sessions[player] ~= nil and Permissions.Has(player, SPY_PERMISSION)
+	end,
+})
+Dex.Spy = spy
+
+--- Starts or stops sending calls to a player, or changes which ones they want.
+function Actions.remotespy(session, player, isOn, filters)
+	if isOn ~= true then
+		if spy:IsWatching(player) then
+			spy:Unwatch(player)
+			logSpyEnd(player, session)
+		end
+		return true
+	elseif not Permissions.Has(player, SPY_PERMISSION) then
+		Guard.Refuse(`Your role needs the permission {SPY_PERMISSION} to see what is sent to the server.`)
+	end
+	if not spy:IsWatching(player) then
+		logChange(player, session, "started the ", "remote spy", "", true)
+	end
+	spy:Watch(player, filters)
+	return true
+end
 
 -- ---------------------------------------------------------------- Requests
 
@@ -516,37 +669,14 @@ local function cleanError(problem: unknown): string
 	return (string.gsub(tostring(problem), "^[^%s:]+:%d+: ", ""))
 end
 
---- Tells the player why a change didn't happen, unless they were just told about another one.
-local function notify(player: Player, session: Session, text: string)
-	local now = os.clock()
-	if now - session.LastNotice >= NOTICE_INTERVAL then
-		session.LastNotice = now
-		Network.Toast(player, shorten(text, MAX_LOGGED_LENGTH), "error", "Dex")
-	end
-end
-
-local function onRequest(player: Player, action: unknown, ...: any): Reply
-	local session = sessions[player]
-	if not session then
-		return { Ok = false, Message = "Dex isn't open." }
-	elseif not Permissions.Has(player, PERMISSION) then
-		Dex.Close(player)
-		return { Ok = false, Message = "You can't use Dex anymore." }
-	end
-
-	local name = if type(action) == "string" then string.lower(action) else ""
-	local count = select("#", ...)
-	if name == "close" then
-		-- Sent by the unload button. The id keeps an old copy from closing a newer one.
-		if (...) == session.Id then
-			Dex.Close(player)
-		end
-		return { Ok = true }
-	elseif count > MAX_ARGUMENTS then
-		return { Ok = false, Message = "Too many arguments." }
-	end
-
-	local arguments = table.pack(...)
+--- Runs what a request asks for, by its name in lower case. Never fails: what went wrong is in the reply.
+local function answer(
+	session: Session,
+	player: Player,
+	name: string,
+	arguments: { [any]: any },
+	count: number
+): Reply
 	local ok, result = pcall(function(): any
 		local usesReferences, value = false, nil :: any
 		if name == "servercontext" then
@@ -566,15 +696,83 @@ local function onRequest(player: Player, action: unknown, ...: any): Reply
 	if ok then
 		return { Ok = true, Result = result }
 	elseif result == MISSING then
-		return { Ok = false, Message = "This instance isn't on the server.", Local = true }
+		return { Ok = false, Message = "This instance isn't on the server.", Local = true, Missing = true }
 	end
 
 	local refusal = Guard.GetRefusal(result)
-	local message = refusal or cleanError(result)
-	if name ~= "servercontext" and sessions[player] == session then
-		notify(player, session, message)
+	return { Ok = false, Message = refusal or cleanError(result), Local = refusal == nil }
+end
+
+--- Answers one part of a batch: { Action, Count, Values }, with the arguments by their number as text. An argument
+--- that didn't arrive is just missing then, where a list would end early.
+local function answerPart(session: Session, player: Player, part: any): Reply
+	local isValid = type(part) == "table"
+		and type(part.Action) == "string"
+		and type(part.Values) == "table"
+		and type(part.Count) == "number"
+		and part.Count % 1 == 0
+		and part.Count >= 0
+		and part.Count <= MAX_ARGUMENTS
+	local name = if isValid then string.lower(part.Action) else ""
+	if not BATCHED[name] then
+		return { Ok = false, Message = "This can't be part of a batch." }
+	elseif sessions[player] ~= session or not Permissions.Has(player, PERMISSION) then
+		return { Ok = false, Message = "Dex isn't open." }
 	end
-	return { Ok = false, Message = message, Local = refusal == nil }
+	local arguments = {}
+	for index = 1, part.Count do
+		arguments[index] = part.Values[tostring(index)]
+	end
+	return answer(session, player, name, arguments, part.Count)
+end
+
+--- Runs several actions of one request, so that a change to a large selection doesn't need a request for each
+--- instance. Every one is checked and answered as if it had come alone, and they start in order.
+local function runBatch(session: Session, player: Player, batch: any): Reply
+	if type(batch) ~= "table" or #batch == 0 or #batch > MAX_BATCH then
+		return { Ok = false, Message = `A batch has 1 to {MAX_BATCH} actions.` }
+	end
+	-- Of that size from the start, since they can end in any order and it has to arrive as a list.
+	local replies: { Reply } = table.create(#batch) :: any
+	local running = #batch
+	for index = 1, #batch do
+		-- Some wait for what they made to replicate, which they can do at the same time.
+		task.spawn(function()
+			replies[index] = answerPart(session, player, batch[index])
+			running -= 1
+		end)
+	end
+	while running > 0 do
+		task.wait()
+	end
+	return { Ok = true, Result = replies }
+end
+
+local function onRequest(player: Player, action: unknown, ...: any): Reply
+	local session = sessions[player]
+	if not session then
+		return { Ok = false, Message = "Dex isn't open." }
+	elseif not Permissions.Has(player, PERMISSION) then
+		Dex.Close(player)
+		return { Ok = false, Message = "You can't use Dex anymore." }
+	end
+
+	local name = if type(action) == "string" then string.lower(action) else ""
+	local count = select("#", ...)
+	if name == "close" then
+		-- Sent by the unload button. The id keeps an old copy from closing a newer one.
+		if (...) == session.Id then
+			Dex.Close(player, GOODBYE_TIME)
+		end
+		return { Ok = true }
+	elseif count > MAX_ARGUMENTS then
+		return { Ok = false, Message = "Too many arguments." }
+	end
+
+	if name == "batch" then
+		return runBatch(session, player, (...))
+	end
+	return answer(session, player, name, { ... }, count)
 end
 
 -- ---------------------------------------------------------------- Sessions
@@ -597,6 +795,16 @@ function Dex.Open(player: Player): (boolean, string?)
 	local copy = template:Clone()
 	local id = HttpService:GenerateGUID(false)
 	copy:SetAttribute("Session", id)
+	-- Theme/Sounds reads these.
+	copy:SetAttribute("Sounds", Settings.Dex.Sounds)
+	copy:SetAttribute("SoundVolume", Settings.Dex.SoundVolume)
+	for name, sound in Settings.Dex.CustomSounds do
+		copy:SetAttribute(`Sound{name}`, sound)
+	end
+	local hasSpy = Permissions.Has(player, SPY_PERMISSION)
+	if not hasSpy then
+		(copy :: any).main_NewDex.Extensions.RemoteSpy:Destroy()
+	end
 	for _, extend in Dex.Extenders do
 		extend(player, (copy :: any).main_NewDex.Extensions)
 	end
@@ -611,27 +819,31 @@ function Dex.Open(player: Player): (boolean, string?)
 	Guard.ProtectCopy(copy)
 	-- Dex can change anything on their device, their own character included.
 	Allowances.Allow(player, "dex", { Any = true }, "Dex")
-	sessions[player] = { Id = id, Copy = copy, Clipboard = {}, LastNotice = -math.huge }
+	sessions[player] = { Id = id, Copy = copy, HasSpy = hasSpy, Clipboard = {} }
 	copy.Parent = playerGui
 	return true, nil
 end
 
 --- Ends a player's session, empties their clipboard and removes their copy of Dex.
---- Returns false when they didn't have it open.
-function Dex.Close(player: Player): boolean
+--- The copy gets some seconds to clean up. Returns false when they didn't have it open.
+function Dex.Close(player: Player, closeTime: number?): boolean
 	local session = sessions[player]
 	if not session then
 		return false
 	end
 	sessions[player] = nil
 	Allowances.Revoke(player, "dex")
+	if spy:IsWatching(player) then
+		spy:Unwatch(player)
+		logSpyEnd(player, session)
+	end
 	flushLog(player, session)
 	emptyClipboard(session)
 	ServerContext.remove(player)
 	-- With deferred events a script is gone before it hears that it was destroyed, and Dex would leave
 	-- its windows behind. So it is told to unload first.
 	Network.Push(player, "dexclose", session.Id)
-	task.delay(CLOSE_TIME, function()
+	task.delay(closeTime or CLOSE_TIME, function()
 		session.Copy:Destroy()
 	end)
 	return true
@@ -640,9 +852,14 @@ end
 Network.Handle("dex", onRequest)
 
 Permissions.RoleChanged:Connect(function(player: Player)
-	if sessions[player] and not Permissions.Has(player, PERMISSION) then
+	local session = sessions[player]
+	if not session then
+		return
+	elseif not Permissions.Has(player, PERMISSION) then
 		Dex.Close(player)
 		Network.Toast(player, "Dex was closed, because your role can't use it.", "info")
+	elseif not session.HasSpy and Permissions.Has(player, SPY_PERMISSION) then
+		Network.Toast(player, "Your role can use Dex's Remote Spy now. Open Dex again to get it.", "info")
 	end
 end)
 

@@ -12,6 +12,9 @@
 	requests stop accidents, but someone who means to can still make the server lag or crash. Changes are
 	kept in the command log, which only holds the newest entries, so they can push older ones out.
 	Dex can't run new code or change other servers, but your own scripts may save what was changed here.
+
+	Its Remote Spy needs "developer.remotes" as well, which "developer.*" doesn't give. It shows what the
+	devices of all players send to the experience's remotes, those of higher ranks too.
 ]]
 
 local Server = script.Parent.Parent

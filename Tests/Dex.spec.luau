@@ -1,118 +1,18 @@
 --[[
-	Dex: who can open it, what each request does, what it refuses, and how its client behaves next to
-	Keystone's interface. Requests are sent the way a client would, through the Request remote.
+	Dex on the server: who can open it, what each request does and what it refuses. Requests are sent the way a
+	client would, through the Request remote. DexClient has what its windows do.
 ]]
 
+local DexServer = require("./DexServer")
 local Harness = require("./Harness")
 local test = Harness.test
-local Enum, Vector2, Vector3 = Harness.types.Enum, Harness.types.Vector2, Harness.types.Vector3
+local Enum, Vector3 = Harness.types.Enum, Harness.types.Vector3
 
-local STAFF = { owner = 1, builder = 2, admin = 3, moderator = 4, helper = 5 }
-local NAMES = { owner = "Olive", builder = "Bea", admin = "Adam", moderator = "Mia", helper = "Hugo" }
-
---- A server whose config has one more role, "builder", which may use Dex and is below the owner.
-local function newServer(options)
-	options = options or {}
-	options.guessDefaults = true
-	local configure = options.configure
-	options.configure = function(config)
-		table.insert(config.Roles, {
-			Id = "builder",
-			Name = "Builder",
-			Level = 600,
-			Color = "#FFFFFF",
-			Inherits = "admin",
-			Permissions = { "developer.dex" },
-			Members = {},
-		})
-		for _, role in config.Roles do
-			if STAFF[role.Id] then
-				role.Members.Users = { STAFF[role.Id] }
-			end
-		end
-		if configure then
-			configure(config)
-		end
-	end
-	local world = Harness.new(options)
-	world:bootServer()
-	return world
-end
-
-local function join(world, role)
-	return world:addPlayer({ Name = NAMES[role], UserId = STAFF[role] })
-end
-
-local function remote(world)
-	return world:service("ReplicatedStorage").Keystone.Request
-end
-
-local function dex(world, player, ...)
-	return world:invokeRemote(player, remote(world), "dex", ...)
-end
-
---- Sends a request that has to work and returns its result.
-local function done(world, player, ...)
-	local reply = dex(world, player, ...)
-	assert(reply.Ok, `{(...)} failed: {reply.Message}`)
-	return reply.Result
-end
-
---- Sends a request that has to be refused with a message containing some text.
-local function refused(world, player, expected, ...)
-	local reply = dex(world, player, ...)
-	assert(not reply.Ok, `{(...)} should have been refused ({expected})`)
-	assert(string.find(reply.Message, expected, 1, true), `"{reply.Message}" does not contain "{expected}"`)
-	assert(not reply.Local, `{(...)} may not be applied by the client either`)
-	return reply
-end
-
-local function run(world, player, line)
-	world:run(1)
-	local response = world:invokeRemote(player, remote(world), "run", line)
-	assert(response.Ok, response.Message)
-	local result = response.Results[#response.Results]
-	return result.Ok, result.Message or ""
-end
-
---- A server with one person who has Dex open, without a running client.
-local function opened(role, options)
-	local world = newServer(options)
-	local player = join(world, role or "owner")
-	world:run(0.5)
-	local ok, message = run(world, player, "dex")
-	assert(ok, message)
-	return world, player
-end
-
-local function make(world, className, parent, properties)
-	local instance = world:env().Instance.new(className)
-	for name, value in properties or {} do
-		instance[name] = value
-	end
-	instance.Parent = parent
-	return instance
-end
-
---- Texts of the command log, newest first.
-local function logged(world)
-	world:run(1.2)
-	local Log = world:require(world:service("ServerScriptService").Keystone.Server.Log)
-	local texts = {}
-	for _, entry in Log.Read("commands", 100) do
-		table.insert(texts, entry.Text)
-	end
-	return texts
-end
-
-local function expectLog(world, text)
-	local texts = logged(world)
-	assert(table.find(texts, text), `the log has no "{text}":\n{table.concat(texts, "\n")}`)
-end
-
-local function findGui(world, player)
-	return player.PlayerGui:FindFirstChild("Dex_Client")
-end
+local newServer, join, remote, opened =
+	DexServer.newServer, DexServer.join, DexServer.remote, DexServer.opened
+local dex, done, refused, run = DexServer.dex, DexServer.done, DexServer.refused, DexServer.run
+local make, logged, expectLog, findGui =
+	DexServer.make, DexServer.logged, DexServer.expectLog, DexServer.findGui
 
 -- ---------------------------------------------------------------- Access
 
@@ -332,7 +232,7 @@ test("the server view reaches what clients can't see", function()
 	assert(created.DexChain[#created.DexChain][2] == "Part" and secret:FindFirstChild("Part"))
 	assert(#done(world, owner, "ServerContext", "changes").Changes > 0, "it notices the new name")
 
-	local found = done(world, owner, "ServerContext", "search", "renam")
+	local found = done(world, owner, "ServerContext", "search", "renam").Results
 	assert(#found == 1 and found[1][#found[1]][2] == "Renamed")
 	local values = done(
 		world,
@@ -630,7 +530,7 @@ test("server messages go to people with Dex open, in batches", function()
 
 	table.clear(world.traffic)
 	for index = 1, 300 do
-		world:env().print(`line {index} {string.rep("x", 3000)}`)
+		world:env().print(`line {index}`)
 	end
 	world:run(1)
 	local batches = {}
@@ -640,8 +540,23 @@ test("server messages go to people with Dex open, in batches", function()
 			table.insert(batches, entry.arguments[2])
 		end
 	end
-	assert(#batches == 1 and #batches[1] == 100, `{#batches} batches`)
-	assert(#batches[1][1].message < 2100, "long messages are cut")
+	assert(#batches == 1 and #batches[1].Logs == 100 and batches[1].Dropped > 0, `{#batches} batches`)
+
+	table.clear(world.traffic)
+	for index = 1, 300 do
+		world:env().print(`line {index} {string.rep("x", 5000)}`)
+	end
+	world:run(1)
+	local length = 0
+	for _, entry in world.traffic do
+		if entry.arguments and entry.arguments[1] == "dexlog" then
+			for _, message in entry.arguments[2].Logs do
+				assert(#message.message < 4100, "long messages are cut")
+				length += #message.message
+			end
+		end
+	end
+	assert(length > 90000 and length < 110000, `{length} bytes were sent`)
 	assert(#done(world, owner, "GetServerLogHistory") <= 500)
 	assert(guest.Parent)
 
@@ -652,267 +567,6 @@ test("server messages go to people with Dex open, in batches", function()
 	for _, entry in world.traffic do
 		assert(not (entry.arguments and entry.arguments[1] == "dexlog"), "sent after closing")
 	end
-end)
-
--- ---------------------------------------------------------------- Client
-
---- The visible label, button or empty box with a text, or nil.
-local function shown(client, text)
-	for _, descendant in client:gui():GetDescendants() do
-		local own
-		if descendant:IsA("TextBox") then
-			own = descendant.PlaceholderText
-		elseif descendant:IsA("TextLabel") or descendant:IsA("TextButton") then
-			own = descendant.Text
-		end
-		if own == text and client:isVisible(descendant) then
-			return descendant
-		end
-	end
-	return nil
-end
-
-local function press(client, text)
-	local found = assert(shown(client, text), `"{text}" is not on the screen`)
-	client:click(found.AbsolutePosition + Vector2.new(4, 6))
-end
-
-local function openedClient(role)
-	local world = newServer()
-	local player = join(world, role or "owner")
-	local client = world:bootClient(player)
-	world:run(1)
-	assert(run(world, player, "dex"))
-	world:run(2)
-	assert(shown(client, "Explorer") and shown(client, "Properties"), "Dex didn't open")
-	return world, client, player
-end
-
---- Names of what Dex has on a client's screen.
-local function parts(client)
-	local names = {}
-	for _, child in client:gui():GetChildren() do
-		if string.find(child.Name, "^Dex_") then
-			table.insert(names, child.Name)
-		end
-	end
-	return names
-end
-
-local function selectInstance(world, client, name)
-	client:type(assert(shown(client, "Search instances")), name)
-	world:run(1)
-	press(client, name)
-	world:run(0.3)
-end
-
-test("the client opens below Keystone and closes completely", function()
-	local world, client, owner = openedClient()
-	for _, child in client:gui():GetChildren() do
-		if string.find(child.Name, "^Dex_") and child.Name ~= "Dex_SelectionVisuals" then
-			assert(child.DisplayOrder < 1000, `{child.Name} covers Keystone`)
-		end
-	end
-	world:await(function()
-		owner:LoadCharacter()
-	end)
-	world:run(1)
-	assert(shown(client, "Explorer"), "it stays open when respawning")
-
-	assert(run(world, owner, "undex"))
-	world:run(2)
-	assert(#parts(client) == 0, `left behind: {table.concat(parts(client), ", ")}`)
-
-	assert(run(world, owner, "dex"))
-	world:run(2)
-	assert(run(world, owner, "dex"))
-	world:run(2)
-	assert(shown(client, "Explorer"), "opening it twice leaves one")
-	local seen = {}
-	for _, name in parts(client) do
-		assert(not seen[name], `two of {name}`)
-		seen[name] = true
-	end
-
-	press(client, "Dex")
-	world:run(0.5)
-	press(client, "Unload Dex")
-	world:run(2)
-	assert(#parts(client) == 0)
-	refused(world, owner, "Dex isn't open", "GetServerLogHistory")
-	world:assertNoErrors()
-end)
-
-test("the console shows each server message once", function()
-	local world, client = openedClient()
-	local dexGui = client:gui():FindFirstChild("Dex_Client")
-	local modules = dexGui.main_NewDex
-	local Scope = client:require(modules.Core.Scope)
-	local Logs = client:require(modules.Stores.Logs)
-	world:env().print("first")
-	-- The history is requested while "second" is still waiting to be sent
-	world:env().print("second")
-	local logs = client:run(function()
-		return Logs.new(Scope.new())
-	end)
-	world:run(1)
-	world:env().print("second")
-	world:run(1)
-	local texts = {}
-	for _, entry in logs.Server:get() do
-		table.insert(texts, entry.Text)
-	end
-	assert(table.concat(texts, " "):find("first second second$"), table.concat(texts, " "))
-	world:assertNoErrors()
-end)
-
-test("losing the role closes the client's windows", function()
-	local world = newServer()
-	local owner = join(world, "owner")
-	local guest = world:addPlayer({ Name = "Guest", UserId = 90 })
-	local client = world:bootClient(guest)
-	world:run(1)
-	assert(run(world, owner, "setrole Guest builder"))
-	world:run(1)
-	assert(run(world, guest, "dex"))
-	world:run(2)
-	assert(shown(client, "Explorer"))
-	assert(run(world, owner, "removerole Guest"))
-	world:run(2)
-	assert(#parts(client) == 0 and guest.Parent)
-	world:assertNoErrors()
-end)
-
---- The box with the value of a property that is on the screen.
-local function valueBox(client, property)
-	local label = assert(shown(client, property), `{property} is not listed`)
-	for _, descendant in client:gui():GetDescendants() do
-		if
-			descendant:IsA("TextBox")
-			and client:isVisible(descendant)
-			and descendant.AbsolutePosition.Y == label.AbsolutePosition.Y
-		then
-			return descendant
-		end
-	end
-	return error(`{property} has no box`)
-end
-
-test("selecting, editing and deleting in the client's windows", function()
-	local world, client = openedClient()
-	local part = make(world, "Part", world:service("Workspace"), { Name = "Lamp" })
-	world:run(0.5)
-	selectInstance(world, client, "Lamp")
-
-	client:type(shown(client, "Search properties"), "Transparency")
-	world:run(0.5)
-	client:type(valueBox(client, "Transparency"), ".5\n")
-	world:run(0.5)
-	assert(part.Transparency == 0.5, `Transparency is {part.Transparency}`)
-	expectLog(world, "dex: set Workspace.Lamp.Transparency to 0.5")
-
-	press(client, "Lamp")
-	client:tapKey(Enum.KeyCode.Delete)
-	world:run(0.5)
-	assert(part.Parent == nil, "deleted on the server")
-	world:assertNoErrors()
-end)
-
-test("what the server refuses doesn't happen on the client either", function()
-	local world, client, owner = openedClient()
-	local dexGui = client:gui():FindFirstChild("Dex_Client")
-	local Instances = client:require(dexGui.main_NewDex.Actions.Instances)
-	local folder = world:service("ReplicatedStorage").Keystone
-	local selection = {
-		Items = {
-			get = function()
-				return { folder.Request }
-			end,
-		},
-		Set = function(self, items)
-			self.Kept = items
-		end,
-	}
-	local actions = Instances.new(selection, {}, {}, {}, false)
-	client:run(function()
-		actions:SetProperty(folder.Request, "Name", "Broken")
-		actions:Delete({ folder.Request })
-	end)
-	assert(client:run(function()
-		return folder:FindFirstChild("Request") ~= nil
-	end))
-	assert(#selection.Kept == 1, "what wasn't deleted stays selected")
-
-	-- An instance that only this client has can still be changed
-	local own = client:run(function()
-		local created = client:env().Instance.new("Folder")
-		created.Parent = client:env().workspace
-		actions:SetProperty(created, "Name", "Mine")
-		return created
-	end)
-	assert(client:run(function()
-		return own.Name
-	end) == "Mine")
-	client:run(function()
-		actions:Delete({ own })
-	end)
-	assert(client:run(function()
-		return own.Parent
-	end) == nil)
-	assert(owner.Parent)
-	world:assertNoErrors()
-end)
-
-test("shortcuts don't reach through Keystone's windows", function()
-	local world, client = openedClient()
-	local part = make(world, "Part", world:service("Workspace"), { Name = "Lamp" })
-	world:run(0.5)
-	selectInstance(world, client, "Lamp")
-	client:run(function()
-		local env = client:env()
-		local gui = env.Instance.new("ScreenGui")
-		gui.Name, gui.DisplayOrder = "KeystoneTest", 1001
-		local cover = env.Instance.new("Frame")
-		cover.Size, cover.Active = env.UDim2.fromScale(1, 1), true
-		cover.Parent = gui
-		gui.Parent = client:gui()
-	end)
-	world:run(0.2)
-	client:tapKey(Enum.KeyCode.Delete)
-	world:run(0.5)
-	assert(part.Parent, "deleted through another window")
-	world:assertNoErrors()
-end)
-
-test("a big selection isn't cut short by the allowance", function()
-	local world, client = openedClient()
-	local dexGui = client:gui():FindFirstChild("Dex_Client")
-	local Instances = client:require(dexGui.main_NewDex.Actions.Instances)
-	local folder = make(world, "Folder", world:service("Workspace"))
-	for _ = 1, 400 do
-		make(world, "Part", folder)
-	end
-	world:run(1)
-	local selection = {
-		Items = {
-			get = function()
-				return {}
-			end,
-		},
-		Set = function() end,
-	}
-	client:run(function()
-		Instances.new(selection, {}, {}, {}, false):Delete(folder:GetChildren())
-	end)
-	assert(#folder:GetChildren() == 0, `{#folder:GetChildren()} left`)
-	world:assertNoErrors()
-end)
-
-test("extensions are loaded from the Extensions folder", function()
-	local world = newServer()
-	local template = world:service("ServerScriptService").Keystone.Server.Dex.Dex_Client
-	assert(template.main_NewDex.Extensions.ClassName == "Folder")
-	assert(#template.main_NewDex.Extensions:GetChildren() == 0)
 end)
 
 Harness.finish()

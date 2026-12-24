@@ -12,6 +12,9 @@
 	Adonis, where Dex in Server/Dex and the flight in Shared/Flight and Client/Effects/Fly come from
 		Copyright (c) 2016-2026 Sceleratis (https://github.com/Sceleratis), Epix Incorporated, and the Adonis Community.
 
+	New Dex, the version of it in Server/Dex
+		Copyright (c) 2026 Drew Bokman and NewDex contributors.
+
 	Dex was originally made by Moon (LorekeeperZinnia). It was rebuilt by DrewBokman, with contributions
 	from SnowyShiro, karl-police, EasternBloxxer, xs4u and GuestDaProtogen. The flight was reworked for
 	Adonis by Drew Bokman. The code editor in Shared/CodeEditor, Shared/Luau and Server/Code/DexEditor comes

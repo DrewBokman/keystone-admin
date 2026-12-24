@@ -374,6 +374,7 @@ test("the licences are in the model and match those in the repository", function
 		contains(string.match(block, "Permission is hereby granted.*SOFTWARE%."), "a licence of NOTICE.md")
 	end
 	assert(count == 2, `{count} licences in NOTICE.md`)
+	contains("Copyright (c) 2026 Drew Bokman and NewDex contributors.", "New Dex")
 	for _, name in
 		{ "SnowyShiro", "karl-police", "EasternBloxxer", "xs4u", "GuestDaProtogen", "LorekeeperZinnia" }
 	do
@@ -381,6 +382,11 @@ test("the licences are in the model and match those in the repository", function
 	end
 	for _, path in { "src/Server/Dex/init.luau", "src/Shared/Flight.luau", "src/Client/Effects/Fly.luau" } do
 		local text = fs.readFile(path)
+		assert(
+			not string.find(path, "Dex", 1, true)
+				or string.find(text, "Copyright (c) 2026 Drew Bokman and NewDex contributors", 1, true),
+			path
+		)
 		assert(
 			string.find(text, "Copyright (c) 2016-2026 Sceleratis", 1, true)
 				and string.find(text, "Keystone/Licences", 1, true),

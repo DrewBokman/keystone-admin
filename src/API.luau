@@ -30,6 +30,7 @@ local Server = script.Parent.Server
 local AntiCheat = require(Server.AntiCheat.ForScripts)
 local Arguments = require(Server.Arguments)
 local Characters = require(Server.Characters)
+local Dex = require(Server.Dex)
 local Dispatcher = require(Server.Dispatcher)
 local Effects = require(Server.Effects)
 local Filter = require(Server.Filter)
@@ -91,6 +92,31 @@ end
 --- Returns the text to show, or nil and a sentence for the author. Yields.
 function API.SubmitText(player: Player, text: string): (string?, string?)
 	return Filter.Submit(player, text)
+end
+
+--- Shows a call in Dex's Remote Spy that it can't see by itself: those of RemoteFunctions, and events that the
+--- server sends. The direction is "ToServer" or "ToClient", the method is such as "FireAllClients", and the player
+--- is who sent or got it, if it was one. Arguments, and what an invoke returned, come from table.pack.
+--- Costs almost nothing while nobody watches.
+function API.LogRemote(
+	remote: Instance,
+	direction: string,
+	method: string,
+	player: Player?,
+	arguments: { [any]: any }?,
+	returned: { [any]: any }?
+)
+	-- Checked every time, or a mistake would only show while somebody watches.
+	assert(typeof(remote) == "Instance", "LogRemote needs a remote.")
+	assert(player == nil or (typeof(player) == "Instance" and player:IsA("Player")), "That is not a player.")
+	Dex.Spy:Log(remote, direction, method, player, arguments, returned)
+end
+
+--- Sets the OnServerInvoke of a RemoteFunction, so that Dex's Remote Spy shows its calls, what they returned and
+--- the errors they raised. Don't use it for one that API.Guard.Remote checks: that sets it as well, and only the
+--- last one counts. Call API.LogRemote in its handler instead.
+function API.WrapInvoke(remote: RemoteFunction, handler: (player: Player, ...any) -> ...any)
+	Dex.Spy:WrapInvoke(remote, handler)
 end
 
 --- Runs a line of commands as a player, with that player's permissions.

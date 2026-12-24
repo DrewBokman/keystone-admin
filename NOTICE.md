@@ -9,8 +9,9 @@ Keystone includes Dex, the explorer opened by `;dex`, in `src/Server/Dex`.
 Dex was originally made by Moon (LorekeeperZinnia). It was rebuilt by DrewBokman, with contributions from
 the people listed in its About window: SnowyShiro, karl-police, EasternBloxxer, xs4u and GuestDaProtogen.
 
-Keystone's version was taken from [Adonis](https://github.com/Epix-Incorporated/Adonis) and changed to
-use Keystone's permissions, remotes and logs. Adonis is distributed under the licence below.
+Keystone's version was taken from [New Dex](https://github.com/DrewBokman/NewDex) 1.5.2, which was developed in
+[Adonis](https://github.com/Epix-Incorporated/Adonis) before, and changed to use Keystone's permissions, remotes and
+logs. `src/Server/Dex/SOURCE.md` has the commit and the changes. Both are distributed under the licence below.
 
 ## Flight
 
@@ -19,12 +20,13 @@ Drew Bokman in [pull request 2236](https://github.com/Epix-Incorporated/Adonis/p
 sweeps and leans, its input actions and how it works with server authority. They were changed to fit
 Keystone's effects, commands and settings. Adonis is distributed under the licence below.
 
-## Licence of Adonis
+## Licence of Adonis and New Dex
 
 ```text
 MIT License
 
 Copyright (c) 2016-2026 Sceleratis (https://github.com/Sceleratis), Epix Incorporated, and the Adonis Community.
+Copyright (c) 2026 Drew Bokman and NewDex contributors.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

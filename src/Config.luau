@@ -253,6 +253,19 @@ Config.CodeExecution = {
 	},
 }
 
+--- For Dex, the explorer that ;dex opens.
+Config.Dex = {
+	--- Whether it plays sounds at all, and how loud: 0.5 is half as loud. Everyone can also turn them off for
+	--- themselves in its settings.
+	Sounds = true,
+	SoundVolume = 1,
+	--- Your own sounds, e.g. { Click = 123456, Open = "" }. "" is none. The names are Click, Toggle, Select, Open,
+	--- Close, Snap, Success, Error, Ready, GoodbyeOpen, GoodbyeType, GoodbyeBye and GoodbyeClose.
+	CustomSounds = {},
+	--- Names of remotes that its Remote Spy leaves out, such as one that is called all the time.
+	IgnoredRemotes = {},
+}
+
 Config.Limits = {
 	--- Commands a player can send at once, and how many they regain per second.
 	CommandBurst = 12,

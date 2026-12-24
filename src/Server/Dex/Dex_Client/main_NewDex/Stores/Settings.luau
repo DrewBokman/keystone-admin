@@ -1,7 +1,7 @@
 --!nonstrict
 -- Dex's settings. Read when needed, as they can change at any time.
 
-return {
+local Settings = {
 	Explorer = {
 		Sorting = true,
 		TeleportToOffset = Vector3.zero,
@@ -16,16 +16,19 @@ return {
 		ShowDeprecated = false,
 		ShowHidden = false,
 		NumberRounding = 3,
-		ShowAttributes = false,
+		ShowAttributes = true,
 		MaxAttributes = 50,
 	},
-	-- What the script editor does by itself. See Shared/CodeEditor.
 	ScriptEditor = {
 		SuggestWhileTyping = true,
-		InlineSuggestions = true,
+		InlineSuggestions = true, -- The suggestion shown faded after the caret, which Tab fills in
 		AutoEnd = true,
 		AutoCloseBrackets = true,
 		AutoCloseQuotes = true,
 		IndentGuides = true,
 	},
 }
+
+export type Settings = typeof(Settings)
+
+return Settings

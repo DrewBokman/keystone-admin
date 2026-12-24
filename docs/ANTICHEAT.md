@@ -89,7 +89,7 @@ Staff are checked like everyone else. What Keystone's own commands do to people 
 
 This is the part that helps most, and only you can do it. A cheat can fire any remote with anything. `Guard` checks the
 call before your code sees it, and works even when the anti-cheat is turned off. `;doctor` lists the remotes, prompts and
-click detectors that have none.
+click detectors that have none. The Remote Spy in `;dex` shows what players' devices really send to them.
 
 **A shop.** Say what each argument has to be. Numbers that aren't one (`NaN`) and infinity are always refused, and so are
 extra arguments:
@@ -112,7 +112,8 @@ Keystone.Guard.Remote(ReplicatedStorage.Buy, {
 end)
 ```
 
-It takes the place of `OnServerEvent:Connect` or `OnServerInvoke =`. Don't use both for one remote.
+It takes the place of `OnServerEvent:Connect` or `OnServerInvoke =`. Don't use both for one remote, nor this and
+`Keystone.WrapInvoke`.
 
 - An argument can be `"string"`, `"number"`, `"integer"`, `"boolean"`, `"Vector3"`, `"CFrame"`, `"Instance"`, or a table
   with `Type` and any of `Min`, `Max`, `MaxLength`, `IsA`, `Under`, `OneOf` and `Optional`.

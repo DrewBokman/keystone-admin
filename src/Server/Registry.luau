@@ -43,6 +43,9 @@ export type Context = {
 	--- Stops the command and shows the reason. Never returns. With isFree the cooldown doesn't start, for
 	--- commands that have done nothing yet, not even something that costs time.
 	Fail: (self: Context, reason: string, isFree: boolean?) -> never,
+	--- Like Fail, when everything is the way the command would leave it already, such as no music to stop. Whoever typed
+	--- it is told, while the steps of a custom command or an event go on.
+	Nothing: (self: Context, reason: string) -> never,
 	--- Set by commands that run code: the IDs of what they started, for whoever shows the output.
 	Runs: { number }?,
 	--- What the command log has about this command, if it takes or runs code.
@@ -66,6 +69,15 @@ export type Definition = {
 	--- Fine for the players someone names, but the interface asks first when a selector such as
 	--- "all" says who it is for.
 	AsksForGroups: boolean?,
+	--- Also works without anybody present, so a scheduled event may run it. The executor can then be a stand-in, which
+	--- has no character, device or team, see StandIn.
+	Unattended: boolean?,
+	--- Takes text that others read and that Roblox wants a minute between, see Filter.Submit.
+	WritesText: boolean?,
+	--- Made in the game out of other commands, see Automation/CustomCommands.
+	IsCustom: boolean?,
+	--- For those, the names of all commands that it runs.
+	Runs: { string }?,
 	--- Runs code that isn't typed after it, so it is logged like one that takes code.
 	RunsCode: boolean?,
 	--- For commands that only exist while something else is on. Registry.Update makes it look again.
@@ -85,6 +97,8 @@ export type Command = {
 	AsksForGroups: boolean,
 	--- Takes code or runs some, so it is logged before it starts.
 	HasCode: boolean,
+	--- Made in the game. The names of other commands win over its name.
+	IsCustom: boolean,
 	--- Whether it exists now.
 	IsOn: boolean,
 	Definition: Definition,
@@ -103,13 +117,15 @@ local lookup: { [string]: Command } = {}
 --- Every command that is on, sorted by name, and those of each role by its ID. Made when asked for, until something
 --- changes.
 local sorted: { Command }? = nil
+--- Goes up when the list of registered commands changes.
+local version = 0
 local availableByRole: { [string]: { Command } } = {}
 
 local function checkArgs(name: string, args: { Types.ArgSpec })
 	local sawOptional = false
 	for index, arg in args do
 		assert(Arguments.Get(arg.Type), `{name}: argument "{arg.Name}" has unknown type "{arg.Type}"`)
-		local takesRest = arg.Type == "text" or arg.Type == "code"
+		local takesRest = arg.Type == "text" or arg.Type == "code" or arg.Type == "steps"
 		assert(not takesRest or index == #args, `{name}: a text argument has to be the last one`)
 		local canSkip = arg.Optional == true or arg.Default ~= nil
 		-- Parser finds out whether a word in front of code was left out.
@@ -148,9 +164,23 @@ local function forgetLists()
 	table.clear(availableByRole)
 end
 
---- Adds a command. Errors on mistakes in the definition, so they surface at startup. The name of one that is off can be
---- used again, by another script for example.
-function Registry.Register(definition: Definition)
+--- Turns off custom commands that have one of these names, for a command of the game that comes later.
+local function pushAside(names: { string })
+	for _, name in names do
+		local other = lookup[name]
+		if other and other.IsCustom then
+			warn(
+				`[Keystone] The custom command {other.Name} is off, because the game adds one with that name.`
+			)
+			other.IsOn = false
+			for _, own in getNames(other) do
+				lookup[own] = nil
+			end
+		end
+	end
+end
+
+local function add(definition: Definition)
 	local name = string.lower(definition.Name)
 	assert(string.match(name, "^[%w_]+$"), `"{definition.Name}" is not a usable command name`)
 
@@ -167,6 +197,7 @@ function Registry.Register(definition: Definition)
 		Cooldown = 0,
 		Dangerous = definition.Dangerous == true,
 		AsksForGroups = definition.AsksForGroups == true,
+		IsCustom = definition.IsCustom == true,
 		HasCode = definition.RunsCode == true or (args[#args] ~= nil and args[#args].Type == "code"),
 		IsOn = true,
 		Definition = definition,
@@ -178,6 +209,9 @@ function Registry.Register(definition: Definition)
 	configure(command)
 
 	if command.IsOn then
+		if not command.IsCustom then
+			pushAside(getNames(command))
+		end
 		assert(not lookup[name], `The command name "{name}" is already used`)
 		for _, alias in command.Aliases do
 			assert(not lookup[alias], `{name}: the alias "{alias}" is already used`)
@@ -187,8 +221,65 @@ function Registry.Register(definition: Definition)
 		end
 	end
 	table.insert(registered, command)
+	version += 1
 	forgetLists()
+end
+
+--- Adds a command. Errors on mistakes in the definition, so they surface at startup. The name of one that is off can be
+--- used again, by another script for example.
+function Registry.Register(definition: Definition)
+	add(definition)
 	Registry.Changed:Fire()
+end
+
+--- Puts these custom commands in the place of all that there were. One whose name is taken is left out.
+function Registry.SetCustom(definitions: { Definition })
+	for index = #registered, 1, -1 do
+		local command = registered[index]
+		if command.IsCustom then
+			table.remove(registered, index)
+			for _, name in getNames(command) do
+				if lookup[name] == command then
+					lookup[name] = nil
+				end
+			end
+		end
+	end
+	version += 1
+	forgetLists()
+	for _, definition in definitions do
+		local ok, problem = pcall(add, definition)
+		if not ok then
+			warn(`[Keystone] The custom command {definition.Name} was left out: {problem}`)
+		end
+	end
+	Registry.Changed:Fire()
+end
+
+--- Whether a name belongs to a command that wasn't made in the game, even one that is off.
+function Registry.IsTaken(name: string): boolean
+	local lowered = string.lower(name)
+	for _, command in registered do
+		if not command.IsCustom and table.find(getNames(command), lowered) then
+			return true
+		end
+	end
+	return false
+end
+
+--- Marks commands of a file as working without anybody present, except those that are named.
+function Registry.AllowUnattended(definitions: { Definition }, except: { string }?): { Definition }
+	for _, definition in definitions do
+		if not except or not table.find(except, definition.Name) then
+			definition.Unattended = true
+		end
+	end
+	return definitions
+end
+
+--- A number that changes whenever commands were added or removed.
+function Registry.GetVersion(): number
+	return version
 end
 
 --- Goes by the settings of now, and looks which commands are on.
@@ -245,7 +336,7 @@ end
 --- Whether a command takes words that somebody made up, which others may only read once they are filtered.
 function Registry.HasFreeText(command: Command): boolean
 	for _, arg in command.Args do
-		if arg.Type == "text" or arg.Type == "string" or arg.Type == "code" then
+		if arg.Type == "text" or arg.Type == "string" or arg.Type == "code" or arg.Type == "steps" then
 			return true
 		end
 	end
@@ -296,6 +387,7 @@ function Registry.Describe(command: Command): Types.CatalogCommand
 		Args = command.Args,
 		Dangerous = command.Dangerous,
 		AsksForGroups = command.AsksForGroups,
+		Runs = command.Definition.Runs,
 	}
 end
 

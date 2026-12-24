@@ -102,7 +102,7 @@ function CharacterActions.Removal(removal: Removal): Registry.Definition
 				end
 			end
 			if #stopped == 0 then
-				context:Fail(`There is no {removal.Noun} to remove from {Format.Players(players)}.`)
+				context:Nothing(`There is no {removal.Noun} to remove from {Format.Players(players)}.`)
 			end
 			return `Removed {removal.Noun} from {Format.Players(stopped)}.`
 		end,

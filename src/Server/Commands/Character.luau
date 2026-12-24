@@ -740,4 +740,4 @@ local definitions: { Registry.Definition } = {
 	},
 }
 
-return definitions
+return Registry.AllowUnattended(definitions)

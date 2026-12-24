@@ -45,6 +45,9 @@ export type Name =
 	| "Stop"
 	| "Shield"
 	| "Lock"
+	| "Pin"
+	| "Pinned"
+	| "Bolt"
 
 export type Options = {
 	Name: Name,
@@ -283,6 +286,26 @@ local DRAW: { [string]: (pen: Pen) -> () } = {
 	end,
 	Stop = function(pen)
 		pen.Outline(3.5, 3.5, 9, 9, 2)
+	end,
+	Pin = function(pen)
+		pen.Outline(5, 1.5, 6, 6, 2)
+		pen.Line(3.5, 9.5, 12.5, 9.5)
+		pen.Line(5.5, 7.5, 3.5, 9.5)
+		pen.Line(10.5, 7.5, 12.5, 9.5)
+		pen.Line(8, 9.5, 8, 14.5)
+	end,
+	Pinned = function(pen)
+		pen.Fill(5, 1.5, 6, 7, 1.5)
+		pen.Fill(3, 8, 10, 2.5, 1.25)
+		pen.Fill(7.25, 10, 1.5, 4.75, 0.75)
+	end,
+	Bolt = function(pen)
+		pen.Line(9, 1.5, 3.5, 9)
+		pen.Line(3.5, 9, 8, 9)
+		pen.Line(8, 9, 7, 14.5)
+		pen.Line(7, 14.5, 12.5, 7)
+		pen.Line(12.5, 7, 8, 7)
+		pen.Line(8, 7, 9, 1.5)
 	end,
 	Shield = function(pen)
 		pen.Line(8, 1.75, 2.5, 3.75)

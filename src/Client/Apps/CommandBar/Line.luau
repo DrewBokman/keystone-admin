@@ -7,7 +7,8 @@
 	Tab         Accepts the best completion, or the row chosen with the arrow keys.
 	Enter       Runs the line exactly as it is read back under it. Only when it can't run yet does
 	            Enter finish the word that was started, and it never picks something for a word
-	            that wasn't. A row chosen with the arrow keys is always accepted first.
+	            that wasn't. A row chosen with the arrow keys is always accepted first, and a pinned line that
+	            was chosen runs at once.
 	Up, Down    Move through the rows. Up from the line itself goes through earlier lines instead,
 	            and Down returns to what was typed before that. Held, they go on, but only among the rows
 	            or only among the earlier lines, wherever they began.
@@ -22,6 +23,7 @@ local People = require(Client.Stores.People)
 local Runner = require(Client.Stores.Runner)
 local Scope = require(Client.Core.Scope)
 local Session = require(Client.Stores.Session)
+local Shortcuts = require(Client.Stores.Shortcuts)
 local State = require(Client.Core.State)
 local Types = require(Client.Parent.Shared.Types)
 local Windows = require(Client.Stores.Windows)
@@ -118,6 +120,7 @@ return function(scope: Scope.Scope, open: State.State<boolean>): Line
 			Catalog = Session.Catalog:get(),
 			World = People.World:get(),
 			Usage = Runner.Usage:get(),
+			Pins = Shortcuts.Offers:get(),
 		})
 	end
 
@@ -231,7 +234,7 @@ return function(scope: Scope.Scope, open: State.State<boolean>): Line
 			end
 		end)
 	end
-	for _, source in { open, Session.Catalog, People.World } :: { any } do
+	for _, source in { open, Session.Catalog, People.World, Shortcuts.Offers } :: { any } do
 		scope:Add(source:onChange(refresh))
 	end
 	scope:Add(Windows.BarText:onChange(function(text)
@@ -290,7 +293,12 @@ return function(scope: Scope.Scope, open: State.State<boolean>): Line
 		end,
 		Enter = function()
 			local index = selected:get()
-			if index and accept(index) then
+			local suggestion = if index then completion:get().Suggestions[index] else nil
+			if suggestion and suggestion.Runs and accept(index) then
+				-- A pinned line only has to be chosen.
+				tried:set(not completion:get().Ready)
+				return if completion:get().Ready then "run" else "refused"
+			elseif index and accept(index) then
 				return "completed"
 			elseif completion:get().Ready then
 				return "run"

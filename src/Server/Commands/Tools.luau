@@ -32,6 +32,7 @@ return {
 	{
 		Name = "give",
 		Category = "Tools",
+		Unattended = true,
 		Description = "Gives players a tool.",
 		Args = {
 			{ Name = "players", Type = "players" },
@@ -71,6 +72,7 @@ return {
 		Name = "removetools",
 		Aliases = { "notools" },
 		Category = "Tools",
+		Unattended = true,
 		Description = "Takes away the tools players carry. Starter tools come back when they respawn.",
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
@@ -84,7 +86,7 @@ return {
 				end
 			end
 			if count == 0 then
-				context:Fail(`No tools to remove from {Format.Players(players)}.`)
+				context:Nothing(`No tools to remove from {Format.Players(players)}.`)
 			end
 			return `Removed {Format.Count(count, "tool")} from {Format.Players(players)}.`
 		end,

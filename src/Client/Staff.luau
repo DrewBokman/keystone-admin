@@ -25,6 +25,7 @@ local People = require(Client.Stores.People)
 local Questions = require(Client.Stores.Questions)
 local Scope = require(Client.Core.Scope)
 local Session = require(Client.Stores.Session)
+local Shortcuts = require(Client.Stores.Shortcuts)
 local Theme = require(Client.Theme)
 local Warn = require(Client.Core.Warn)
 local Windows = require(Client.Stores.Windows)
@@ -38,6 +39,7 @@ local MESSAGES: { [string]: (payload: any) -> () } = {
 	anticheat = AntiCheat.Receive,
 	open = Windows.OpenPanel,
 	settings = GameSettings.Receive,
+	shortcuts = Shortcuts.Receive,
 }
 
 --- Has everything while it runs.
@@ -86,6 +88,61 @@ local function bindKeys(scope: Scope.Scope)
 	end)
 end
 
+--- Runs the lines that the player gave to keys. A press counts once, however long the key is held, and not again while
+--- its line still runs.
+local function bindShortcuts(scope: Scope.Scope)
+	local held: { [Enum.KeyCode]: boolean } = {}
+	local underWay: { [string]: boolean } = {}
+	local function isDown(left: Enum.KeyCode, right: Enum.KeyCode): boolean
+		return UserInputService:IsKeyDown(left) or UserInputService:IsKeyDown(right)
+	end
+	scope:Connect(UserInputService.InputBegan, function(input: InputObject, processed: boolean)
+		local key = input.KeyCode
+		if input.UserInputType ~= Enum.UserInputType.Keyboard or held[key] then
+			return
+		end
+		held[key] = true
+		if
+			UserInputService:GetFocusedTextBox()
+			or not Interface.IsForUs(input, processed)
+			or Questions.Current:get()
+			or Windows.Capturing:get()
+			or Windows.BarOpen:get()
+		then
+			return
+		end
+		local line = Shortcuts.FindLine(
+			key,
+			isDown(Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl),
+			isDown(Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt),
+			isDown(Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift)
+		)
+		if line and not underWay[line] then
+			underWay[line] = true
+			-- The command bar may open, and the key would type itself into it.
+			task.delay(0, function()
+				Shortcuts.Use(line)
+				underWay[line] = nil
+			end)
+		end
+	end)
+	scope:Connect(UserInputService.InputEnded, function(input: InputObject)
+		held[input.KeyCode] = nil
+	end)
+	-- Keys that are let go elsewhere aren't heard of.
+	scope:Connect(UserInputService.WindowFocusReleased, function()
+		table.clear(held)
+	end)
+	-- They are loaded as soon as the role allows them.
+	scope:Add(Session.Catalog:observe(function()
+		if not Shortcuts.CanUse() then
+			Shortcuts.Clear()
+		elseif not Shortcuts.IsLoaded:get() then
+			task.spawn(Shortcuts.Load)
+		end
+	end))
+end
+
 --- Builds everything, closed. Does nothing while it runs already.
 function Staff.Start()
 	if running then
@@ -111,6 +168,7 @@ function Staff.Start()
 	end
 	Interface.OnNotice = AntiCheatNotices.Show
 	bindKeys(scope)
+	bindShortcuts(scope)
 end
 
 --- Closes and removes everything.
@@ -130,6 +188,7 @@ function Staff.Stop()
 	scope:Destroy()
 	People.Stop()
 	Interface.LauncherWidth:set(0)
+	Shortcuts.Clear()
 end
 
 return Staff

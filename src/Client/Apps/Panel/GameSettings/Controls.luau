@@ -16,6 +16,7 @@ local GameSettings = require(Client.Stores.GameSettings)
 local KeyField = require(Client.Components.KeyField)
 local Label = require(Client.Components.Label)
 local ListControl = require(script.Parent.ListControl)
+local Menu = require(Client.Components.Menu)
 local New = require(Client.Core.New)
 local NumberField = require(Client.Components.NumberField)
 local OptionRules = require(Client.Parent.Shared.OptionRules)
@@ -148,7 +149,7 @@ local function buildTime(scope: Scope, given: Given): Control
 		-- Without a unit these are seconds.
 		return tonumber(lowered) or Duration.Parse(lowered) or text
 	end
-	local items: { { Id: string, Label: string } } = {}
+	local items: { Menu.Item } = {}
 	if option.None then
 		table.insert(items, { Id = NONE, Label = option.None })
 	end

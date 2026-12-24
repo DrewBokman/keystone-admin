@@ -18,6 +18,7 @@ local Effects = require(Server.Effects)
 local Readings = require(Server.Services.Readings)
 local Registry = require(Server.Registry)
 local Show = require(Server.Parent.Shared.FireworksShow)
+local Viewer = require(Server.Services.Viewer)
 
 type Context = Registry.Context
 
@@ -76,7 +77,7 @@ end)
 
 local random = Random.new()
 
-return {
+return Registry.AllowUnattended({
 	{
 		Name = "fireworks",
 		Category = "Fun",
@@ -110,7 +111,7 @@ return {
 					true
 				)
 			end
-			local viewer = target or context.Executor
+			local viewer = target or Viewer.Of(context.Executor)
 			local isOther = viewer ~= context.Executor
 			-- They would show everybody where to look. Only those who may find them get this far, since a target has to
 			-- be below the role of whoever runs this.
@@ -119,10 +120,7 @@ return {
 			end
 			local parts = Characters.Get(viewer)
 			if not parts then
-				context:Fail(
-					`{if isOther then viewer.DisplayName .. " doesn't" else "You don't"} have a living character right now.`,
-					true
-				)
+				context:Fail(Viewer.Missing(context.Executor, viewer), true)
 			end
 			local position, heading = placeFor(parts :: Characters.Parts)
 			local current = {
@@ -153,10 +151,10 @@ return {
 		Description = "Ends the fireworks, which fade within a moment.",
 		Run = function(context: Context)
 			if not params then
-				context:Fail("There are no fireworks to stop.")
+				context:Nothing("There are no fireworks to stop.")
 			end
 			finish()
 			return "Stopped the fireworks."
 		end,
 	},
-} :: { Registry.Definition }
+} :: { Registry.Definition })

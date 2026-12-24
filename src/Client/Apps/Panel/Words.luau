@@ -31,6 +31,11 @@ function Words.exact(time: number): string
 	return format(time, "lll")
 end
 
+--- The day and time within the next week where the player is, e.g. "Fri 18:00".
+function Words.soon(time: number): string
+	return format(time, "ddd HH:mm")
+end
+
 --- "3 hours", rounded down to one unit.
 local function length(seconds: number): string
 	for _, unit in UNITS do

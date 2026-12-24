@@ -7,6 +7,8 @@
 	2. every argument is valid and every target ranks below the caller
 	3. after anything that yielded, that the caller still has permission
 	4. its cooldown has passed
+
+	Dispatcher.RunStep does the same for one step of a custom command or a scheduled event.
 ]]
 
 local Players = game:GetService("Players")
@@ -21,6 +23,9 @@ local Parser = require(Keystone.Shared.Parser)
 local Permissions = require(script.Parent.Permissions)
 local Registry = require(script.Parent.Registry)
 local Settings = require(script.Parent.Settings)
+local StandIn = require(script.Parent.StandIn)
+local Steps = require(Keystone.Shared.Automation.Steps)
+local Targets = require(script.Parent.Targets)
 local Types = require(Keystone.Shared.Types)
 
 type Segment = Types.Segment
@@ -29,9 +34,10 @@ type Result = Types.CommandResult
 local Dispatcher = {}
 
 --- Marks errors raised by context:Fail, whose text is meant for the user.
-type Failure = { KeystoneFailure: string, IsFree: boolean }
+type Failure = { KeystoneFailure: string, IsFree: boolean, IsNothing: boolean? }
 
-local lastUsed: { [Player]: { [string]: number } } = {}
+--- Weak, because nobody says when a stand-in is no longer needed.
+local lastUsed: { [Player]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 local contextMethods = {}
 
@@ -39,8 +45,14 @@ function contextMethods.Fail(_self: any, reason: string, isFree: boolean?): neve
 	error({ KeystoneFailure = reason, IsFree = isFree == true } :: any)
 end
 
+function contextMethods.Nothing(_self: any, reason: string): never
+	error({ KeystoneFailure = reason, IsFree = false, IsNothing = true } :: any)
+end
+
 function contextMethods.Reply(self: any, text: string, kind: Types.MessageKind?)
-	Network.Toast(self.Executor, text, kind)
+	if not StandIn.Is(self.Executor) then
+		Network.Toast(self.Executor, text, kind)
+	end
 end
 
 local function createContext(
@@ -55,6 +67,7 @@ local function createContext(
 		Typed = typed,
 		Entry = entry,
 		Fail = contextMethods.Fail,
+		Nothing = contextMethods.Nothing,
 		Reply = contextMethods.Reply,
 	} :: any
 end
@@ -104,7 +117,7 @@ local function parseArguments(
 	end
 
 	local last = command.Args[#command.Args]
-	local takesRest = last ~= nil and (last.Type == "text" or last.Type == "code")
+	local takesRest = last ~= nil and (last.Type == "text" or Parser.TakesAll(command.Args))
 	if not takesRest and #tokens - 1 > #command.Args then
 		return nil, `That's more than {command.Name} takes. Usage: {usage}`, typed
 	end
@@ -118,14 +131,15 @@ local function cooldownLeft(player: Player, command: Registry.Command): number
 	return if used then math.max(0, command.Cooldown - (os.clock() - used)) else 0
 end
 
---- Entry is what the log already has about it, for commands with code.
+--- Entry is what the log already has about it, for commands with code. The second result says that it only failed because
+--- there was nothing to do.
 local function runSegment(
 	executor: Player,
 	text: string,
 	segment: Segment,
 	entry: Log.Entry?,
 	fromChat: boolean
-): Result
+): (Result, boolean)
 	local nameToken = segment.Tokens[1]
 	local command = Registry.Find(nameToken.Value)
 	-- The same answer for both cases, so that hidden commands can't be discovered. It is looked up each time, since it
@@ -140,21 +154,23 @@ local function runSegment(
 		return { Ok = false, Message = Commands.Unknown(available, nameToken.Value) }
 	end
 	if not command or not isAllowed() then
-		return deny()
+		return deny(), false
 	end
 
 	local parsed, values, extra, typed = pcall(parseArguments, executor, command, text, segment)
 	if not parsed then
 		warn(`[Keystone] Reading arguments for {command.Name} failed: {values}`)
-		return { Command = command.Name, Ok = false, Message = "Something went wrong while reading that." }
+		return { Command = command.Name, Ok = false, Message = "Something went wrong while reading that." },
+			false
 	end
 	if not values then
-		return { Command = command.Name, Ok = false, Message = extra }
+		return { Command = command.Name, Ok = false, Message = extra },
+			extra ~= nil and Targets.IsNobody(extra)
 	end
 
 	-- Looking up users yields, and roles can change in the meantime.
 	if executor.Parent ~= Players or not isAllowed() then
-		return deny()
+		return deny(), false
 	end
 
 	-- Checked and started without yielding in between, so requests sent together can't share a turn.
@@ -164,7 +180,8 @@ local function runSegment(
 			Command = command.Name,
 			Ok = false,
 			Message = `Wait {math.ceil(wait)}s to use {command.Name} again.`,
-		}
+		},
+			false
 	end
 	if command.Cooldown > 0 then
 		lastUsed[executor] = lastUsed[executor] or {}
@@ -178,7 +195,7 @@ local function runSegment(
 		if extra then
 			message = if message then `{message} {extra}` else extra
 		end
-		return { Command = command.Name, Ok = true, Message = message, Runs = context.Runs }
+		return { Command = command.Name, Ok = true, Message = message, Runs = context.Runs }, false
 	end
 
 	if type(outcome) == "table" and (outcome :: any).KeystoneFailure then
@@ -190,20 +207,22 @@ local function runSegment(
 			Ok = false,
 			Message = (outcome :: any).KeystoneFailure,
 			Runs = context.Runs,
-		}
+		},
+			(outcome :: any).IsNothing == true
 	end
 	warn(`[Keystone] {command.Name} failed: {tostring(outcome)}`)
 	return {
 		Command = command.Name,
 		Ok = false,
 		Message = `Something went wrong while running {command.Name}.`,
-	}
+	},
+		false
 end
 
---- Characters of the code in a segment, or 0 when its command doesn't take any.
-local function lengthOfCode(segment: Segment): number
+--- Characters of the code or the steps in a segment, or 0 when its command doesn't take any.
+local function lengthOfRest(segment: Segment): number
 	local args = Registry.FindArgs(segment.Tokens[1].Value)
-	if not args or not Parser.TakesCode(args) or #segment.Tokens <= #args then
+	if not args or not Parser.TakesAll(args) or #segment.Tokens <= #args then
 		return 0
 	end
 	return #segment.Tokens[#segment.Tokens].Value
@@ -215,6 +234,17 @@ local function codeLengthFor(executor: Player): number
 	return if isOn then Settings.CodeExecution.MaxCodeLength else 0
 end
 
+--- Characters of steps that someone may send, or 0, in the same way.
+local function stepsLengthFor(executor: Player): number
+	local role = Permissions.GetRole(executor)
+	for _, command in Registry.GetAvailable(role) do
+		if Parser.TakesAll(command.Args) and not command.HasCode then
+			return Steps.MAX_TOTAL
+		end
+	end
+	return 0
+end
+
 --- Notes a command before it runs, if it has code: that could keep the end from being reached. Nil for others.
 local function logFirst(executor: Player, text: string, segment: Segment): Log.Entry?
 	local command = Registry.Find(segment.Tokens[1].Value)
@@ -223,7 +253,7 @@ local function logFirst(executor: Player, text: string, segment: Segment): Log.E
 	end
 	return Log.Add("commands", executor, text, true, {
 		Command = command.Name,
-		Code = { Length = lengthOfCode(segment), Level = Permissions.GetRole(executor).Level },
+		Code = { Length = lengthOfRest(segment), Level = Permissions.GetRole(executor).Level },
 	})
 end
 
@@ -241,7 +271,7 @@ function Dispatcher.Execute(executor: Player, input: unknown, fromChat: boolean?
 	if isLong then
 		Permissions.AwaitRole(executor)
 		local maxCode = codeLengthFor(executor)
-		if #input > maxLength + maxCode then
+		if #input > maxLength + math.max(maxCode, stepsLengthFor(executor)) then
 			local message = if maxCode > 0
 				then `Code can't be longer than {maxCode} characters.`
 				else "That command is too long."
@@ -255,14 +285,17 @@ function Dispatcher.Execute(executor: Player, input: unknown, fromChat: boolean?
 	Permissions.AwaitRole(executor)
 
 	local segments = {}
-	local codeLength = 0
+	local restLength = 0
+	local takesCode = false
 	for _, segment in Parser.Parse(input, Settings.Interface.Prefix, Registry.FindArgs) do
 		if #segment.Tokens > 0 then
 			table.insert(segments, segment)
-			codeLength = lengthOfCode(segment)
+			restLength = lengthOfRest(segment)
+			takesCode = Parser.TakesCode(Registry.FindArgs(segment.Tokens[1].Value))
 		end
 	end
-	if isLong and #input - codeLength > maxLength then
+	local mostRest = if takesCode then codeLengthFor(executor) else Steps.MAX_TOTAL
+	if isLong and (#input - restLength > maxLength or restLength > mostRest) then
 		return { { Ok = false, Message = "That command is too long." } }
 	end
 	if #segments == 0 then
@@ -294,6 +327,33 @@ function Dispatcher.Execute(executor: Player, input: unknown, fromChat: boolean?
 		end
 	end
 	return results
+end
+
+--- Why somebody can't use a command right now, as a sentence, or nil when they can.
+function Dispatcher.WhyNot(executor: Player, name: string): string?
+	local command = Registry.Find(name)
+	if command and Permissions.Has(executor, command.Permission) then
+		return nil
+	end
+	return `There is no command "{name}" you can use.`
+end
+
+--- Checks and runs one step, which has to be a single command, and logs it for whoever it runs for. Note says what ran
+--- it. The second result says that it only failed because there was nothing to do. Yields.
+function Dispatcher.RunStep(
+	executor: Player,
+	step: string,
+	fromChat: boolean,
+	note: string
+): (Result, boolean)
+	local segment = Parser.Parse(step, "")[1]
+	local result, isNothing = runSegment(executor, step, segment, nil, fromChat)
+	Log.Add("commands", executor, step, result.Ok, {
+		Command = result.Command,
+		IsMinor = Permissions.GetRole(executor) == Permissions.GetDefaultRole(),
+		Note = note,
+	})
+	return result, isNothing
 end
 
 --- Forgets a player's cooldowns when they leave.

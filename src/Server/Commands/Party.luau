@@ -377,7 +377,7 @@ local definitions: { Registry.Definition } = {
 				released += if Conga.Leave(player) then 1 else 0
 			end
 			if released == 0 then
-				context:Fail(`There is no conga line with {Format.Players(players)}.`)
+				context:Nothing(`There is no conga line with {Format.Players(players)}.`)
 			end
 			return `Released {Format.Count(released, "player")} from the conga line.`
 		end,
@@ -446,7 +446,7 @@ local definitions: { Registry.Definition } = {
 		Description = "Ends the party or disco early.",
 		Run = function(context: Context)
 			if not Party.StopShow() then
-				context:Fail("There is no party or disco.")
+				context:Nothing("There is no party or disco.")
 			end
 			return "The party is over."
 		end,
@@ -522,6 +522,7 @@ local definitions: { Registry.Definition } = {
 	{
 		Name = "poll",
 		Category = "Server",
+		WritesText = true,
 		Description = "Lets everyone vote for a minute, by pressing a button. Shows everyone the result.",
 		Args = {
 			{
@@ -581,7 +582,7 @@ local definitions: { Registry.Definition } = {
 		Run = function(context: Context)
 			local outcome = Poll.Finish()
 			if not outcome then
-				context:Fail("There is no poll running.")
+				context:Nothing("There is no poll running.")
 			end
 			return `The poll is over, with {Format.Count((outcome :: Poll.Outcome).Total, "vote")}.`
 		end,
@@ -609,4 +610,4 @@ local definitions: { Registry.Definition } = {
 	},
 }
 
-return definitions
+return Registry.AllowUnattended(definitions, { "roll", "coinflip", "choose", "eightball", "vote" })

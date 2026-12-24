@@ -8,6 +8,9 @@
 			OnChanged = function(name) key:set(name) end,
 		})
 
+	With Modifiers it also takes keys that are pressed together with Ctrl, Alt or Shift, and the value is written as in
+	Shared/Automation/Hotkey.
+
 	Whoever listens for keys has to leave them alone while Capturing is true. Escape stops waiting, and so does
 	setting Capturing to false. With touch or a gamepad the name of the key is typed instead.
 ]]
@@ -16,6 +19,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Client = script.Parent.Parent
 local Device = require(Client.Core.Device)
+local Hotkey = require(Client.Parent.Shared.Automation.Hotkey)
 local Interaction = require(script.Parent.Interaction)
 local Label = require(script.Parent.Label)
 local Motion = require(Client.Theme.Motion)
@@ -29,6 +33,7 @@ local Theme = require(Client.Theme)
 export type Options = {
 	Value: State.State<string>,
 	Capturing: State.State<boolean>,
+	Modifiers: boolean?,
 	--- Dims it and ignores presses.
 	Disabled: State.Can<boolean>?,
 	Invalid: State.State<boolean>?,
@@ -39,12 +44,37 @@ export type Options = {
 
 --- Longer than the name of any key.
 local MAX_LENGTH = 20
+local MAX_LENGTH_TOGETHER = 40
+
+--- Keys that are only held while another is pressed, and what they are called.
+local HELD: { [Enum.KeyCode]: string } = {
+	[Enum.KeyCode.LeftControl] = "Ctrl",
+	[Enum.KeyCode.RightControl] = "Ctrl",
+	[Enum.KeyCode.LeftAlt] = "Alt",
+	[Enum.KeyCode.RightAlt] = "Alt",
+	[Enum.KeyCode.LeftShift] = "Shift",
+	[Enum.KeyCode.RightShift] = "Shift",
+}
 
 --- What is printed on a key, with its name when that says more.
 local function show(name: string): string
+	if string.find(name, "+", 1, true) then
+		return (string.gsub(name, "%+", " + "))
+	elseif name == "" then
+		return "Press to choose a key"
+	end
 	local key = Enum.KeyCode:FromName(name)
 	local text = if key then UserInputService:GetStringForKeyCode(key) else ""
 	return if text == "" or string.upper(text) == string.upper(name) then name else `{name}  {text}`
+end
+
+--- A key with everything that is held at the moment.
+local function together(key: Enum.KeyCode): string
+	local held: { [string]: boolean } = {}
+	for code, name in HELD do
+		held[name] = held[name] or UserInputService:IsKeyDown(code)
+	end
+	return Hotkey.Format({ Key = key.Name, Ctrl = held.Ctrl, Alt = held.Alt, Shift = held.Shift })
 end
 
 --- Fills the width it is given unless Props has a Size.
@@ -84,9 +114,13 @@ return Theme.component("KeyField", function(scope: Scope.Scope, options: Options
 		listening:Connect(UserInputService.InputBegan, function(input: InputObject)
 			if input.UserInputType == Enum.UserInputType.Keyboard then
 				local key = input.KeyCode
+				if options.Modifiers and HELD[key] then
+					return
+				end
+				local name = if options.Modifiers then together(key) else key.Name
 				stop()
 				if key ~= Enum.KeyCode.Escape and key ~= Enum.KeyCode.None then
-					options.OnChanged(key.Name)
+					options.OnChanged(name)
 				end
 			elseif string.match(input.UserInputType.Name, "^Gamepad%d") then
 				-- Whoever took a gamepad meanwhile has no key to press.
@@ -145,7 +179,9 @@ return Theme.component("KeyField", function(scope: Scope.Scope, options: Options
 		Shape.stroke(scope, Motion.follow(scope, line, Motion.Hover)),
 		Label(scope, {
 			Text = State.computed(scope, { isWaiting, value }, function(waiting, name)
-				return if waiting then "Press a key" else show(tostring(name))
+				return if waiting
+					then (if options.Modifiers then "Press a key, with Ctrl if you like" else "Press a key")
+					else show(tostring(name))
 			end),
 			Font = "Medium",
 			Color = State.computed(
@@ -175,7 +211,7 @@ return Theme.component("KeyField", function(scope: Scope.Scope, options: Options
 	local field = TextField(scope, {
 		Text = text,
 		Placeholder = "Name of a key",
-		MaxLength = MAX_LENGTH,
+		MaxLength = if options.Modifiers then MAX_LENGTH_TOGETHER else MAX_LENGTH,
 		Invalid = invalid,
 		Props = { Parent = root },
 	})

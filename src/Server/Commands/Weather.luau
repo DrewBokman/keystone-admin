@@ -116,7 +116,7 @@ local function change(name: string, kind: string, description: string, reply: st
 		Description = description,
 		Run = function(context: Context)
 			if current == kind then
-				context:Fail(
+				context:Nothing(
 					`There is {if name == "storm" then "a storm" else name} already. Use clearweather to end it.`
 				)
 			end
@@ -139,7 +139,7 @@ local function change(name: string, kind: string, description: string, reply: st
 	}
 end
 
-return {
+return Registry.AllowUnattended({
 	change("rain", "Rain", "Makes it rain for everyone, until clearweather.", "It is raining."),
 	change("snow", "Snow", "Makes it snow for everyone, until clearweather.", "It is snowing."),
 	change(
@@ -154,7 +154,7 @@ return {
 		Description = "Ends rain, snow and storms.",
 		Run = function(context: Context)
 			if not current then
-				context:Fail("There is no rain, snow or storm.")
+				context:Nothing("There is no rain, snow or storm.")
 			end
 			current, storm = nil, nil
 			for _, player in Players:GetPlayers() do
@@ -164,4 +164,4 @@ return {
 			return "The weather has cleared up."
 		end,
 	},
-} :: { Registry.Definition }
+} :: { Registry.Definition })

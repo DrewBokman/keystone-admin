@@ -11,12 +11,13 @@
 local Client = script.Parent.Parent
 local Cautions = require(script.Parent.Cautions)
 local Cut = require(Client.Parent.Shared.Cut)
+local Groups = require(Client.Parent.Shared.Groups)
 local Net = require(script.Parent.Net)
 local Parser = require(Client.Parent.Shared.Parser)
 local Questions = require(script.Parent.Questions)
-local Selectors = require(Client.Parent.Shared.Selectors)
 local Session = require(script.Parent.Session)
 local State = require(Client.Core.State)
+local Steps = require(Client.Parent.Shared.Automation.Steps)
 local Toasts = require(script.Parent.Toasts)
 local Types = require(Client.Parent.Shared.Types)
 
@@ -24,6 +25,8 @@ local Types = require(Client.Parent.Shared.Types)
 local MAX_HISTORY = 50
 --- Characters of a line that a question shows. Only code gets longer.
 local MAX_ASKED = 300
+--- Runs the steps that are given to it.
+local TEST = "testcommand"
 
 --- A question about a line in the words of whoever sends it, in place of the general one.
 export type Question = { Title: string, Text: string, ConfirmLabel: string }
@@ -39,31 +42,17 @@ Runner.Usage = State.value({} :: { [string]: number })
 --- Lines the server hasn't answered yet.
 Runner.Pending = State.value(0)
 
---- Whether a player argument uses a selector that can stand for many people. Naming several is not
---- a surprise to whoever typed the names.
-local function findGroup(text: string): string?
-	for _, piece in string.split(string.lower(text), ",") do
-		local entry = string.match(piece, "^%s*(.-)%s*$") :: string
-		for _, selector in Selectors do
-			local matches = if selector.Takes
-				then string.sub(entry, 1, #selector.Text) == selector.Text
-				else entry == selector.Text
-			if selector.Many and matches then
-				return entry
-			end
-		end
-	end
-	return nil
-end
-
 --- What one command should be confirmed for, or nil when it can just run.
 local function findRisk(command: Types.CatalogCommand, segment: Types.Segment): string?
-	if command.Dangerous then
+	if command.Dangerous and command.Runs then
+		-- What its author wrote about it doesn't have to say all of it.
+		return `It runs {Steps.List(command.Runs)}.`
+	elseif command.Dangerous then
 		return command.Description
 	elseif command.AsksForGroups then
 		for index, arg in command.Args do
 			local token = segment.Tokens[index + 1]
-			local group = if token and arg.Type == "players" then findGroup(token.Value) else nil
+			local group = if token and arg.Type == "players" then Groups.Find(token.Value) else nil
 			if group then
 				return `"{group}" can stand for many players.`
 			end
@@ -83,6 +72,25 @@ local function hasCode(input: string): boolean
 	return name ~= nil and Parser.TakesCode(Session.FindArgs(name.Value))
 end
 
+--- The commands that a line runs, with those that testcommand tries out in place of it.
+local function readRunning(input: string): { Types.Segment }
+	local running: { Types.Segment } = {}
+	for _, segment in readSegments(input) do
+		local name, steps = segment.Tokens[1], segment.Tokens[2]
+		if not name or string.lower(name.Value) ~= TEST or not steps then
+			table.insert(running, segment)
+			continue
+		end
+		for _, step in Steps.Split(steps.Value, Session.Catalog:get().Interface.Prefix) do
+			if not Steps.GetWait(step) then
+				table.insert(running, Parser.Parse(step, "", Session.FindArgs)[1])
+			end
+		end
+	end
+	return running
+end
+
+--- Asks about a line when something in it asks first. Returns whether it may run. Yields.
 local function agrees(input: string, from: Vector2?, question: Question?): boolean
 	if question then
 		return Questions.Ask({
@@ -96,7 +104,7 @@ local function agrees(input: string, from: Vector2?, question: Question?): boole
 	local risks: { [string]: string } = {}
 	local names: { string } = {}
 	local cautions: { string } = {}
-	for _, segment in readSegments(input) do
+	for _, segment in readRunning(input) do
 		local name = segment.Tokens[1]
 		local command = if name then Session.FindCommand(name.Value) else nil
 		local risk = if command then findRisk(command, segment) else nil
@@ -186,6 +194,9 @@ function Runner.Send(
 	count(results)
 	return results
 end
+
+--- The same question for those who send a line themselves.
+Runner.Ask = agrees
 
 --- Shows each reply as a toast, which grows out of the given place on the screen.
 Runner.Report = Toasts.Report

@@ -68,6 +68,7 @@ function ToolCommands.New(options: Options): (Registry.Definition, Registry.Defi
 		Aliases = options.UndoAliases,
 		Category = "Fun",
 		Description = `Takes {noun}s away.`,
+		Unattended = true,
 		Args = { { Name = "players", Type = "players", Default = "me" } },
 		Run = function(context: Context, players: { Player })
 			local taken: { Player } = {}
@@ -77,7 +78,7 @@ function ToolCommands.New(options: Options): (Registry.Definition, Registry.Defi
 				end
 			end
 			if #taken == 0 then
-				context:Fail(`There is no {noun} to take from {Format.Players(players)}.`)
+				context:Nothing(`There is no {noun} to take from {Format.Players(players)}.`)
 			end
 			return `Took the {noun} from {Format.Players(taken)}.`
 		end,

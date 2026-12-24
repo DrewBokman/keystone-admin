@@ -441,9 +441,11 @@ for _, body in { "R15", "R6" } do
 				world:run(0.4)
 			end
 
-			local before = CommandLines.BEFORE[command.Name]
+			local before = CommandLines.before(command.Name)
 			if before then
-				attempt(before)
+				for _, line in before do
+					attempt(line)
+				end
 			elseif starts[command.Name] then
 				attempt(CommandLines.write(starts[command.Name]))
 			end

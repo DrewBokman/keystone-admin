@@ -19,6 +19,7 @@ local Harm = require(Server.Services.Harm)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Timeline = require(Server.Parent.Shared.NukeTimeline)
+local Viewer = require(Server.Services.Viewer)
 
 type Context = Registry.Context
 type Nuke = {
@@ -145,7 +146,7 @@ end)
 
 local random = Random.new()
 
-return {
+return Registry.AllowUnattended({
 	{
 		Name = "nuke",
 		Category = "Fun",
@@ -174,12 +175,10 @@ return {
 				context:Fail("There is a nuke already. Wait until it is over, or use stopnuke.", true)
 			end
 			local owner = context.Executor
-			local parts = Characters.Get(target or owner)
+			local viewer = target or Viewer.Of(owner)
+			local parts = Characters.Get(viewer)
 			if not parts then
-				context:Fail(
-					`{if target and target ~= owner then target.DisplayName .. " doesn't" else "You don't"} have a living character right now.`,
-					true
-				)
+				context:Fail(Viewer.Missing(owner, viewer), true)
 			end
 			local R = Timeline.SIZES[size]
 			local position = if target
@@ -204,7 +203,7 @@ return {
 				show(player, nuke)
 			end
 			local where = if not target
-				then "in front of you"
+				then `in front of {if viewer == owner then "you" else viewer.DisplayName}`
 				elseif target == owner then "on you"
 				else `on {target.DisplayName}`
 			return `A {size} nuke lands {where} in {-Timeline.START} seconds. {if deadly
@@ -219,10 +218,10 @@ return {
 		Description = "Ends a nuke at once and cleans up after it.",
 		Run = function(context: Context)
 			if not current then
-				context:Fail("There is no nuke to stop.")
+				context:Nothing("There is no nuke to stop.")
 			end
 			finish()
 			return "Stopped the nuke."
 		end,
 	},
-} :: { Registry.Definition }
+} :: { Registry.Definition })

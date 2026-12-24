@@ -98,6 +98,10 @@ and [other words](docs/COMMANDS.md#choosing-players) stand for groups, and `-` l
 The command bar completes with Tab, shows whom a command will affect before you run it, and goes through earlier lines
 with the up arrow. Everything also works by touch and gamepad.
 
+**Pin** the lines you use a lot, and they come first in the command bar. The panel's Automation page also gives them a key,
+puts several commands under one name, such as `;bossfight` for night, storm and music, and runs things by itself, such as
+fireworks every hour. None of it needs code: see [docs/AUTOMATION.md](docs/AUTOMATION.md).
+
 `;theme` switches between Graphite, Paper and Terminal. [docs/THEMES.md](docs/THEMES.md) explains how to make your own.
 
 `;sounds` turns what you hear of commands down or off. [docs/SOUNDS.md](docs/SOUNDS.md) lists every sound and how to replace it.
@@ -190,12 +194,13 @@ as the highest role. It deletes them as well, and takes the person out of the ba
 settings you saved in the game and the saved scripts. It lists what is left: a ban stays with Roblox until you lift it,
 and so does the note about it, with the name of who banned. If you changed `Config.DataStoreName`, use that name.
 
-**What Keystone saves:** the user IDs, names and roles of staff; warnings, mutes and bans with their reason, their time and the
-user ID of who gave them; the code and date of a kick by the anti-cheat, for 30 days; what the anti-cheat learned about your
-game, without names or user IDs; the theme you chose, how you have capes shown and how loud you have sounds; warps; saved scripts with the user ID of who changed them last; and
-settings that were changed in the game, with the last changes and the user ID of who made them. Warnings go after
-`Config.Moderation.WarningDays`, and what has ended goes too, with the next change to the same person. Chat, commands
-and joins are kept only while a server runs. Nothing is sent outside Roblox.
+**What Keystone saves:** the user IDs, names and roles of staff; warnings, mutes and bans with their reason, their time
+and the user ID of who gave them; the code and date of a kick by the anti-cheat, for 30 days; what the anti-cheat
+learned about your game, without names or user IDs; the theme you chose, how you have capes shown and how loud you have
+sounds; the lines you pinned or gave a key; warps; saved scripts, custom commands and events with the user ID of who
+changed them last; and settings that were changed in the game, with the last changes and the user ID of who made them.
+Warnings go after `Config.Moderation.WarningDays`, and what has ended goes too, with the next change to the same person.
+Chat, commands and joins are kept only while a server runs. Nothing is sent outside Roblox.
 
 ## Adding commands
 

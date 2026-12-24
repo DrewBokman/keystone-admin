@@ -111,7 +111,9 @@ return function(scope: Scope.Scope, options: Options): ScrollingFrame
 						scope,
 						{ suggestion, Theme.font("Mono"), Theme.font("Medium") },
 						function(item: Suggestion?, mono, medium)
-							return if item and item.Kind == "command" then mono else medium
+							return if item and (item.Kind == "command" or item.Kind == "pin")
+								then mono
+								else medium
 						end
 					),
 				},

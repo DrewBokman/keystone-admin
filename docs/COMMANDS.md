@@ -327,6 +327,40 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;dex` | Opens Dex, an explorer that can view and change anything in this server. | `explorer`, `newdex` | `developer.dex` | Owner |
 | `;undex` | Closes Dex. |  | `developer.dex` | Owner |
 
+## Shortcuts
+
+| Command | What it does | Other names | Permission | Who |
+| --- | --- | --- | --- | --- |
+| `;bindkey <key> <line>` | Lets a key on your keyboard run a line. Commands that ask first still do. |  | `shortcuts.use` | Helper |
+| `;movepin <from> <to>` | Moves a pinned line up or down. |  | `shortcuts.use` | Helper |
+| `;pin <line>` | Keeps a line at the top of your command bar, where one press runs it. |  | `shortcuts.use` | Helper |
+| `;shortcuts` | Opens the page with your pinned lines and your keys. |  | `shortcuts.use` | Helper |
+| `;unbindkey <key>` | Frees a key that runs a line. |  | `shortcuts.use` | Helper |
+| `;unpin <number>` | Takes a line from the top of your command bar. |  | `shortcuts.use` | Helper |
+
+## Automation
+
+| Command | What it does | Other names | Permission | Who |
+| --- | --- | --- | --- | --- |
+| `;customcommands` | Opens the page where you make commands out of others, without code. |  | `automation.commands` | Admin |
+| `;deletecommand <command>` | Deletes a custom command in every server of this place. restorecommand brings it back. |  | `automation.commands` | Admin |
+| `;deleteevent <event>` | Deletes a scheduled event in every server of this place. restoreevent brings it back. |  | `automation.events` | Owner |
+| `;events` | Opens the page with what this place does by itself, such as fireworks every hour. |  | `automation.events` | Owner |
+| `;pauseevent <event>` | Keeps a scheduled event from running, in every server of this place, until resumeevent. |  | `automation.events` | Owner |
+| `;restorecommand <command>` | Brings back a custom command that was deleted in this server. |  | `automation.commands` | Admin |
+| `;restoreevent <number>` | Brings back a scheduled event that was deleted in this server. |  | `automation.events` | Owner |
+| `;resumeevent <event>` | Lets a paused event go on. |  | `automation.events` | Owner |
+| `;runevent <event>` | Runs a scheduled event right now, in this server. Its schedule stays as it is. |  | `automation.events` | Owner |
+| `;savecommand <command> <revision> <name> <description> <steps>` | Saves a custom command. The Automation page writes this for you. |  | `automation.commands` | Admin |
+| `;saveevent <event> <revision> <name> <when> <unasked> <steps>` | Saves a scheduled event, which runs with your rights. The Automation page writes this for you. |  | `automation.events` | Owner |
+| `;testcommand <steps>` | Runs steps once without saving them. Placeholders stand for you and for examples. |  | `automation.commands` | Admin |
+
+## Custom
+
+| Command | What it does | Other names | Permission | Who |
+| --- | --- | --- | --- | --- |
+| `;stopcustom` | Ends the custom commands you started that are still running. |  | `custom.stopcustom` | Helper |
+
 ## Choosing players
 
 Arguments for players take names, beginnings of names, and these words. Join several with commas, as in

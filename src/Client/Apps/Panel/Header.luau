@@ -21,8 +21,8 @@ local Theme = require(Client.Theme)
 
 export type Options = {
 	Title: State.Can<string>,
-	--- Font token. Defaults to "SemiBold".
-	Font: string?,
+	--- A font token, or a font that can change. Defaults to "SemiBold".
+	Font: (string | State.State<Font>)?,
 	Subtitle: State.Can<string>?,
 	--- A number next to the title.
 	Count: State.State<string>?,

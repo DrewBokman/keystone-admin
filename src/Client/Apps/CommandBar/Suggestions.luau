@@ -6,7 +6,7 @@
 	that the best one is always right next to the line and the thumbs.
 
 	The key that accepts a row is shown on it: Enter on the one that is marked, or else Tab on
-	the best one.
+	the best one. Lines that the player pinned have a number of their own.
 ]]
 
 local Client = script.Parent.Parent.Parent
@@ -66,7 +66,7 @@ local function fillRow(scope: Scope.Scope, row: VirtualList.Row<Entry>, options:
 		return State.computed(scope, { suggestion }, read)
 	end
 	local isCommand = follow(function(item)
-		return item.Kind == "command"
+		return item.Kind == "command" or item.Kind == "pin"
 	end)
 	local isPerson = follow(function(item)
 		return item.UserId ~= nil
@@ -204,7 +204,10 @@ local function fillRow(scope: Scope.Scope, row: VirtualList.Row<Entry>, options:
 			},
 		}) :: Instance,
 		KeyHint(scope, {
-			Key = State.computed(scope, { row.Selected }, function(selected)
+			Key = State.computed(scope, { row.Item, row.Selected }, function(entry: Entry, selected)
+				if entry.Suggestion.Kind == "pin" and not selected then
+					return `Ctrl {entry.Index}`
+				end
 				return if selected then "Enter" else "Tab"
 			end),
 			Props = {
@@ -214,7 +217,7 @@ local function fillRow(scope: Scope.Scope, row: VirtualList.Row<Entry>, options:
 					{ row.Item, row.Selected, options.Selected, options.CanComplete, Device.Input },
 					function(entry: Entry, selected, any: number?, canComplete, input)
 						local isBest = entry.Index == 1 and not any and canComplete
-						return input == "mouse" and (selected or isBest)
+						return input == "mouse" and (selected or isBest or entry.Suggestion.Kind == "pin")
 					end
 				),
 			},

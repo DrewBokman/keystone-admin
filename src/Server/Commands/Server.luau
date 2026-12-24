@@ -78,10 +78,11 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
-return {
+return Registry.AllowUnattended({
 	{
 		Name = "announce",
 		Category = "Server",
+		WritesText = true,
 		Description = "Shows a large message to everyone in this server.",
 		Args = {
 			{ Name = "text", Type = "text", MaxLength = MAX_MESSAGE },
@@ -94,6 +95,7 @@ return {
 	{
 		Name = "broadcast",
 		Category = "Server",
+		WritesText = true,
 		Description = "Shows a large message to everyone in every server.",
 		Dangerous = true,
 		Args = {
@@ -116,6 +118,7 @@ return {
 	{
 		Name = "message",
 		Category = "Server",
+		WritesText = true,
 		Description = "Shows a notice from the staff to the players you choose. They can't answer it.",
 		Args = {
 			{ Name = "players", Type = "players" },
@@ -158,7 +161,7 @@ return {
 		Description = "Stops the countdown.",
 		Run = function(context: Context)
 			if not Workspace:GetAttribute(COUNTDOWN) then
-				context:Fail("There is no countdown running.")
+				context:Nothing("There is no countdown running.")
 			end
 			Workspace:SetAttribute(COUNTDOWN, nil)
 			return "Stopped the countdown."
@@ -193,4 +196,4 @@ return {
 			return nil
 		end,
 	},
-}
+}, { "broadcast" })

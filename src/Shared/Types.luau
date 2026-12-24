@@ -58,6 +58,8 @@ export type CatalogCommand = {
 	Dangerous: boolean,
 	--- The same, but only when a selector such as "all" says who it is for.
 	AsksForGroups: boolean,
+	--- Names of the commands that it runs, if it was made out of others.
+	Runs: { string }?,
 }
 
 export type CatalogRole = {
@@ -86,6 +88,8 @@ export type InterfaceSettings = {
 	Prefix: string,
 	CommandBarKey: string,
 	PanelKey: string,
+	--- The key that starts and stops flight, for those with a role.
+	FlightKey: string?,
 	--- File name of the theme: the player's own choice or the experience's.
 	Theme: string,
 	--- How the player wants capes shown, "smooth" or "simple", or nil if they never chose.

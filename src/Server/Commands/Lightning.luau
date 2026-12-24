@@ -70,48 +70,52 @@ local giveStaff, takeStaff = ToolCommands.New({
 	end,
 })
 
-return {
+-- The staff needs whoever gave it to be here.
+return Registry.AllowUnattended(
 	{
-		Name = "smite",
-		Category = "Fun",
-		Description = "Strikes players down with lightning. Nobody next to them is harmed.",
-		Args = {
-			{ Name = "players", Type = "players" },
-			{
-				Name = "damage",
-				Type = "number",
-				Description = "Health it takes. Defeats them if left out, 0 is only a show",
-				Optional = true,
-				Min = 0,
-				Max = MOST_DAMAGE,
+		{
+			Name = "smite",
+			Category = "Fun",
+			Description = "Strikes players down with lightning. Nobody next to them is harmed.",
+			Args = {
+				{ Name = "players", Type = "players" },
+				{
+					Name = "damage",
+					Type = "number",
+					Description = "Health it takes. Defeats them if left out, 0 is only a show",
+					Optional = true,
+					Min = 0,
+					Max = MOST_DAMAGE,
+				},
 			},
+			Run = function(context: Context, players: { Player }, damage: number?)
+				local orders: { Strikes.Order } = {}
+				local hurt: { Player } = {}
+				local protected: { Player } = {}
+				if Strikes.GetWait() > LONGEST then
+					context:Fail("There is a lot of lightning already. Try again in a moment.", true)
+				end
+				local names = CharacterActions.Each(context, players, function(player, parts)
+					table.insert(orders, strike(player, parts, damage))
+					table.insert(if Harm.IsProtected(player, parts) then protected else hurt, player)
+				end)
+				Strikes.Call(orders, LONGEST)
+				if #protected > 0 and damage ~= 0 then
+					context:Reply(
+						`{Format.Players(protected)} can't be hurt, because of god mode or a force field.`,
+						"warning"
+					)
+				end
+				if damage == 0 or #hurt == 0 then
+					return `Struck {names} with lightning that harms nobody.`
+				end
+				return if damage
+					then `Struck {Format.Players(hurt)} with lightning for {Format.Number(damage)} health.`
+					else `Struck down {Format.Players(hurt)} with lightning.`
+			end,
 		},
-		Run = function(context: Context, players: { Player }, damage: number?)
-			local orders: { Strikes.Order } = {}
-			local hurt: { Player } = {}
-			local protected: { Player } = {}
-			if Strikes.GetWait() > LONGEST then
-				context:Fail("There is a lot of lightning already. Try again in a moment.", true)
-			end
-			local names = CharacterActions.Each(context, players, function(player, parts)
-				table.insert(orders, strike(player, parts, damage))
-				table.insert(if Harm.IsProtected(player, parts) then protected else hurt, player)
-			end)
-			Strikes.Call(orders, LONGEST)
-			if #protected > 0 and damage ~= 0 then
-				context:Reply(
-					`{Format.Players(protected)} can't be hurt, because of god mode or a force field.`,
-					"warning"
-				)
-			end
-			if damage == 0 or #hurt == 0 then
-				return `Struck {names} with lightning that harms nobody.`
-			end
-			return if damage
-				then `Struck {Format.Players(hurt)} with lightning for {Format.Number(damage)} health.`
-				else `Struck down {Format.Players(hurt)} with lightning.`
-		end,
-	},
-	giveStaff,
-	takeStaff,
-} :: { Registry.Definition }
+		giveStaff,
+		takeStaff,
+	} :: { Registry.Definition },
+	{ LightningTool.COMMAND }
+)

@@ -21,6 +21,9 @@ local Queries = require(script.Parent.Queries)
 local Registry = require(script.Parent.Registry)
 local Saved = require(script.Parent.Saved)
 local Settings = require(script.Parent.Settings)
+local CustomCommands = require(script.Parent.Automation.CustomCommands)
+local Events = require(script.Parent.Automation.Events)
+local Shortcuts = require(script.Parent.Automation.Shortcuts)
 local CapeMesh = require(script.Parent.Services.CapeMesh)
 local CapeStyles = require(script.Parent.Services.CapeStyles)
 local FlightService = require(script.Parent.Services.Flight)
@@ -108,6 +111,7 @@ local function buildCatalog(player: Player): Types.Catalog
 			Prefix = Settings.Interface.Prefix,
 			CommandBarKey = Settings.Interface.CommandBarKey,
 			PanelKey = Settings.Interface.PanelKey,
+			FlightKey = if isStaff(role) then Settings.Interface.FlightKey.Name else nil,
 			Theme = Themes.Get(player),
 			CapeStyle = CapeStyles.Choice.Get(player),
 			Accent = Settings.Interface.Accent,
@@ -213,6 +217,9 @@ function Main.Start(replicated: Folder)
 	CapeMesh.Start(replicated)
 	Sounds.Start()
 	Dispatcher.Start()
+	CustomCommands.Start()
+	Events.Start()
+	Shortcuts.Start()
 	Chat.Start()
 
 	-- A device also asks this again when a container of modules didn't arrive, with its name as Lost and whether it was

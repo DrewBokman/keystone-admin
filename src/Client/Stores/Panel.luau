@@ -9,6 +9,7 @@
 ]]
 
 local Client = script.Parent.Parent
+local Automation = require(script.Parent.Automation)
 local Code = require(script.Parent.Code)
 local Query = require(script.Parent.Query)
 local State = require(Client.Core.State)
@@ -24,8 +25,8 @@ export type Form = {
 
 local Panel = {}
 
---- "players", "anticheat", "commands", "code", "bans", "logs", "roles" or "settings", or "more" for the list of those
---- without a tab on a phone. Empty until the first visit.
+--- "players", "anticheat", "commands", "code", "automation", "bans", "logs", "roles" or "settings", or "more" for the
+--- list of those without a tab on a phone. Empty until the first visit.
 Panel.Page = State.value("")
 --- How far the player dragged the window from the middle.
 Panel.Moved = State.value(Vector2.zero)
@@ -123,6 +124,8 @@ Windows.PanelRequest:onChange(function(request)
 		elseif page == "code" and request.Tab then
 			Code.Tab:set(request.Tab)
 			Code.Shown:set(nil)
+		elseif page == "automation" and request.Tab then
+			Automation.Tab:set(request.Tab :: any)
 		end
 		local search = Panel.Search[page]
 		if search then

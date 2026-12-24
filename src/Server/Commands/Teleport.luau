@@ -258,6 +258,7 @@ return {
 	{
 		Name = "setwarp",
 		Category = "Teleport",
+		WritesText = true,
 		Description = "Saves where you stand as a warp, for every server of this place.",
 		Args = {
 			{ Name = "name", Type = "string", MaxLength = 30 },

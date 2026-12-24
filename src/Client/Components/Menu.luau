@@ -42,7 +42,8 @@ local Surface = require(script.Parent.Surface)
 local Theme = require(Client.Theme)
 local VirtualList = require(script.Parent.VirtualList)
 
-export type Item = { Id: string, Label: string }
+--- Detail says more about it behind the label.
+export type Item = { Id: string, Label: string, Detail: string? }
 
 export type Options = {
 	Open: State.State<boolean>,
@@ -55,6 +56,8 @@ export type Options = {
 	Opener: GuiObject?,
 	--- A text box that belongs to the anchor. Loses the focus when something is chosen.
 	Box: TextBox?,
+	--- Font token of the labels. Defaults to "Regular", with "Medium" for the one that is ticked.
+	Font: string?,
 	--- Said below the items, e.g. why some are missing. Not shown when it is empty.
 	Note: State.Can<string>?,
 }
@@ -68,6 +71,8 @@ local PADDING = 5
 local TICK = 14
 local SIDE = 7
 local ROW_SPACE = SIDE + 12 + TICK + SIDE + 3
+--- Between a label and what is said about it.
+local DETAIL_GAP = 10
 --- It isn't wider than this unless its anchor is.
 local MAX_WIDTH = 360
 --- More items than this scroll, also when there is room.
@@ -122,41 +127,78 @@ local function fillRow(
 	row: VirtualList.Row<Item>,
 	selected: State.State<string>,
 	most: State.State<number>,
+	font: string?,
 	measured: (width: number) -> ()
 )
 	local isTicked = State.computed(scope, { row.Item, selected }, function(item: Item, id)
 		return item.Id == id
 	end)
 	local label: TextLabel
+	local detail: TextLabel? = nil
+	local function measure()
+		local besides = if detail and detail.Visible then DETAIL_GAP + Measure.size(detail).X else 0
+		measured(Measure.size(label).X + besides)
+	end
 	label = Label(scope, {
 		Text = State.computed(scope, { row.Item }, function(item: Item)
 			return item.Label
 		end),
-		Font = State.computed(
-			scope,
-			{ isTicked, Theme.font("Medium"), Theme.font("Regular") },
-			function(ticked, medium, regular)
-				return if ticked then medium else regular
-			end
-		),
+		Font = if font
+			then font
+			else State.computed(
+				scope,
+				{ isTicked, Theme.font("Medium"), Theme.font("Regular") },
+				function(ticked, medium, regular)
+					return if ticked then medium else regular
+				end
+			),
 		Props = {
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, SIDE, 0.5, 0),
 			Changed = {
-				AbsoluteSize = function()
-					measured(Measure.size(label).X)
-				end,
+				AbsoluteSize = measure,
 			},
 			Parent = row.Button,
 		},
-	})
+	}) :: TextLabel
 	New(scope, "UISizeConstraint", {
 		MaxSize = State.computed(scope, { most }, function(width)
 			return Vector2.new(width, math.huge)
 		end),
 		Parent = label,
 	})
-	measured(Measure.size(label).X)
+	-- What is left of the row after the label.
+	detail = Label(scope, {
+		Text = State.computed(scope, { row.Item }, function(item: Item)
+			return item.Detail or ""
+		end),
+		Size = "Small",
+		Color = "Secondary",
+		Props = {
+			Name = "Detail",
+			AnchorPoint = Vector2.new(0, 0.5),
+			Visible = State.computed(scope, { row.Item }, function(item: Item)
+				return item.Detail ~= nil
+			end),
+			Changed = { AbsoluteSize = measure },
+			Parent = row.Button,
+		},
+	}) :: TextLabel
+	local labelWidth = State.value(0)
+	scope:Connect(label:GetPropertyChangedSignal("AbsoluteSize"), function()
+		labelWidth:set(Measure.size(label).X)
+	end)
+	labelWidth:set(Measure.size(label).X)
+	scope:Add(labelWidth:observe(function(width)
+		(detail :: TextLabel).Position = UDim2.new(0, SIDE + math.ceil(width) + DETAIL_GAP, 0.5, 0)
+	end))
+	New(scope, "UISizeConstraint", {
+		MaxSize = State.computed(scope, { most, labelWidth }, function(width, taken)
+			return Vector2.new(math.max(0, width - taken - DETAIL_GAP), math.huge)
+		end),
+		Parent = detail,
+	})
+	measure()
 	Icon(scope, {
 		Name = "Check",
 		Size = TICK,
@@ -289,7 +331,7 @@ return function(scope: Scope.Scope, options: Options)
 			Padding = PADDING,
 			Selected = at,
 			CreateRow = function(rowScope: Scope.Scope, row: VirtualList.Row<Item>)
-				fillRow(rowScope, row, options.Selected, most, function(width)
+				fillRow(rowScope, row, options.Selected, most, options.Font, function(width)
 					widest:set(math.max(widest:get(), width))
 				end)
 				rows[row.Button] = row.Index

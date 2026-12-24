@@ -178,8 +178,11 @@ for part = 1, PARTS do
 			if command.Name == "cleartools" then
 				create(world, "Tool", { Name = "Lost sword", Parent = world.game.Workspace })
 			end
-			if CommandLines.BEFORE[command.Name] then
-				attempt(CommandLines.BEFORE[command.Name], 0.5)
+			local before = CommandLines.before(command.Name)
+			if before then
+				for _, line in before do
+					attempt(line, 0.5)
+				end
 			elseif starts[command.Name] then
 				attempt(CommandLines.write(starts[command.Name]), 1)
 			end

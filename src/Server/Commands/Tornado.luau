@@ -19,6 +19,7 @@ local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Timeline = require(Server.Parent.Shared.TornadoTimeline)
 local Whirl = require(Server.Services.Whirl)
+local Viewer = require(Server.Services.Viewer)
 
 type Context = Registry.Context
 type Tornado = {
@@ -239,7 +240,7 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
-return {
+return Registry.AllowUnattended({
 	{
 		Name = "tornado",
 		Aliases = { "twister" },
@@ -277,12 +278,10 @@ return {
 				context:Fail("There is a tornado already. Wait until it is over, or use stoptornado.", true)
 			end
 			local owner = context.Executor
-			local parts = Characters.Get(target or owner)
+			local viewer = target or Viewer.Of(owner)
+			local parts = Characters.Get(viewer)
 			if not parts then
-				context:Fail(
-					`{if target and target ~= owner then target.DisplayName .. " doesn't" else "You don't"} have a living character right now.`,
-					true
-				)
+				context:Fail(Viewer.Missing(owner, viewer), true)
 			end
 			local kind, force = Timeline.KINDS[strength], Whirl.FORCES[strength]
 			local points, where
@@ -291,6 +290,9 @@ return {
 				where = if target == owner then "near you" else `near {target.DisplayName}`
 			else
 				points, where = wayInFront(kind, force.Reach, parts :: Characters.Parts)
+				if viewer ~= owner then
+					where = string.gsub(where, "you$", viewer.DisplayName)
+				end
 			end
 			local at = Workspace:GetServerTimeNow()
 			local tornado: Tornado = {
@@ -325,10 +327,10 @@ return {
 		Description = "Ends a tornado at once and cleans up after it.",
 		Run = function(context: Context)
 			if not current then
-				context:Fail("There is no tornado to stop.")
+				context:Nothing("There is no tornado to stop.")
 			end
 			finish()
 			return "Stopped the tornado."
 		end,
 	},
-} :: { Registry.Definition }
+} :: { Registry.Definition })

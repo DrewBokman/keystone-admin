@@ -7,6 +7,7 @@ local Button = require(Client.Components.Button)
 local Context = require(script.Parent.Context)
 local Describe = require(Shared.Describe)
 local Header = require(script.Parent.Header)
+local IconButton = require(Client.Components.IconButton)
 local Icon = require(Client.Components.Icon)
 local Label = require(Client.Components.Label)
 local ListPage = require(script.Parent.ListPage)
@@ -21,6 +22,7 @@ local Runner = require(Client.Stores.Runner)
 local Scope = require(Client.Core.Scope)
 local Session = require(Client.Stores.Session)
 local Shape = require(Client.Components.Shape)
+local Shortcuts = require(Client.Stores.Shortcuts)
 local Split = require(script.Parent.Split)
 local State = require(Client.Core.State)
 local Status = require(script.Parent.Status)
@@ -121,11 +123,32 @@ local function details(scope: Scope.Scope, context: Context.Context, name: strin
 			Windows.OpenBar(`{command.Name} `, Measure.center(use))
 		end,
 	}) :: TextButton
+	local tools: { Instance } = { use }
+	if Shortcuts.CanUse() and command.Category ~= "Shortcuts" and not Parser.TakesCode(command.Args) then
+		for _, pinned in { false, true } do
+			local pin: TextButton
+			pin = IconButton(scope, {
+				Icon = if pinned then "Pinned" else "Pin",
+				Label = if pinned then "Unpin" else "Pin to the command bar",
+				Color = if pinned then "Accent" else nil,
+				LitColor = if pinned then "Accent" else nil,
+				OnActivated = function()
+					task.spawn(Shortcuts.TogglePin, command.Name, Measure.center(pin))
+				end,
+				Props = {
+					Visible = State.computed(scope, { Shortcuts.Pins }, function()
+						return (Shortcuts.FindPin(command.Name) ~= nil) == pinned
+					end),
+				},
+			}) :: TextButton
+			table.insert(tools, 1, pin)
+		end
+	end
 	Header(scope, context, {
 		Title = command.Name,
 		Font = "Mono",
 		Subtitle = command.Category,
-		Tools = { use },
+		Tools = tools,
 		OnBack = function()
 			Panel.Command:set(nil)
 		end,

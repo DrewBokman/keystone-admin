@@ -52,6 +52,8 @@ Config.Roles = {
 			"moderation.*",
 			"logs.*",
 			"anticheat.*",
+			-- Making custom commands. Scheduled events need "automation.events", which only the owner has.
+			"automation.commands",
 		},
 		Members = { Users = {}, Groups = {} },
 	},
@@ -89,6 +91,9 @@ Config.Roles = {
 			"moderation.kick",
 			"teleport.goto",
 			"teleport.return",
+			"shortcuts.*",
+			-- Custom commands. Each step in one still needs its own permission.
+			"custom.*",
 		},
 		Members = { Users = {}, Groups = {} },
 	},

@@ -101,7 +101,8 @@ get a newer version. `Dex.Open` clones it into one player's PlayerGui, with the 
 4. `Arguments.luau` turns every word into a value. Player arguments go through `Targets.luau`, which leaves out or
    refuses anyone who isn't below the caller, unless the argument has `Scope = "any"`.
 5. Looking someone up takes time, so the permission is checked again. Then the cooldown starts.
-6. `Run` does the work and returns a sentence. `context:Fail("...")` stops with a reason.
+6. `Run` does the work and returns a sentence. `context:Fail("...")` stops with a reason. `context:Nothing("...")`
+   does the same when there was nothing to do, which doesn't end a custom command or an event.
 7. The command goes into the log. A failure ends the rest of the line.
 
 `Permissions.luau` works out roles from the settings, ownership, groups, passes and saved assignments. When a lookup
@@ -147,6 +148,36 @@ data store -> Settings/Document -/
 `Settings` keeps its tables and changes what is in them. So **read a setting where it is used, never into a local while a
 module loads**. What has to be made anew follows it with `Settings.Follow({ "ToolFolders" }, apply)`. `Settings.Changed`
 fires after all of those.
+
+## Automation
+
+Custom commands, events and shortcuts, for the page that [AUTOMATION.md](AUTOMATION.md) explains.
+
+```text
+Shared/Automation  Steps (what a step is, placeholders), When (times), Hotkey (keys), Alone (words for events)
+Server/Automation  Shelf (one saved list for a place) -> CustomCommands -> Registry.SetCustom
+                                                      -> Events, with a StandIn
+                   Checks (may this person save these steps), Sequence (runs them one by one)
+                   Shortcuts (one saved table for each person)
+```
+
+- A line stays text until it runs. `Steps.Fill` puts a value in place of a placeholder after the step was split into words,
+  and quotes it again. So nothing in a value can start another word or command.
+- `Sequence` asks before anything runs whether the person may use every step. Then each step goes through
+  `Dispatcher.RunStep`, which does everything that a typed command goes through, with the role of that moment.
+- A custom command is a definition like any other, which `Registry.SetCustom` replaces as a whole. Names of the game's
+  commands win, whichever comes first.
+- An event runs for a `StandIn`: something with the name and user ID of whoever saved it, which has their role as long as
+  they have one, and no character or device. **Only commands marked as `Unattended` can run for one**, since the others may
+  expect a real player.
+- An event keeps the steps that its custom commands had when it was saved. When they are different now, and whoever changed
+  them has fewer rights than whoever saved the event, it doesn't run.
+- `Shelf` compares revisions while the data store holds the key, so two editors can't overwrite each other. Other servers
+  are told through `Bus` and read the list themselves.
+- Keys only send a line, as the command bar does. `Client/Staff.luau` listens to them.
+
+What is saved: `customcommands_<PlaceId>`, `events_<PlaceId>` and `shortcuts_<UserId>`. `;eraseuser` deletes the last and
+takes the person's ID out of the others.
 
 ## The anti-cheat
 
@@ -209,6 +240,7 @@ Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
 | `src/Server` | The parts above, `Store` (saved data), `Bus` (messages between servers), `Effects`, `Filter` (typed text), `Names`, `Chat`, `Log`. |
 | `src/Server/Commands` | One file per category. Each returns a list of definitions. |
 | `src/Server/Services` | What several commands share, such as moderation, teleporting and warps. |
+| `src/Server/Automation` | Custom commands, scheduled events and shortcuts. See above. |
 | `src/Server/AntiCheat` | See above. |
 | `src/Fragments` | The four scripts of the anti-cheat for players' devices. Nothing else runs there without `src/Client`. |
 | `src/Server/Dex` | The explorer, kept apart from everything else. |
@@ -225,6 +257,8 @@ Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
 `Scope` alone for anything that acts on someone. Text that people type for others goes through `Filter.Submit`, which
 allows one a minute for each person. Do every other check first, so that a mistake doesn't cost the minute. Mark
 commands that are hard to undo as `Dangerous`, or as `AsksForGroups` if they are only risky for many players at once.
+Mark those that also work without anybody there as `Unattended`, so that events can run them, and those that send text to
+others as `WritesText`.
 Then add a line to `Tests/Commands.spec.luau` and run `lune run scripts/commands.luau`. `Tests/Clean.spec.luau` runs
 every command and what undoes it, which is `un<name>` unless you tell it otherwise there, and fails when anything stays
 behind.

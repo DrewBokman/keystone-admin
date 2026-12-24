@@ -15,6 +15,7 @@ local Values = require(script.Parent.Completion.Values)
 
 export type Person = CompletionTypes.Person
 export type World = CompletionTypes.World
+export type Pin = CompletionTypes.Pin
 export type Request = CompletionTypes.Request
 export type SuggestionKind = CompletionTypes.SuggestionKind
 export type Suggestion = CompletionTypes.Suggestion
@@ -127,6 +128,36 @@ local function placeCommands(suggestions: { Suggestion }, first: number, last: n
 	end
 end
 
+--- Pinned lines, for when nothing was typed yet.
+local function suggestPins(pins: { Pin }): { Suggestion }
+	local suggestions: { Suggestion } = {}
+	for index, pin in pins do
+		suggestions[index] = {
+			Label = pin.Line,
+			Detail = pin.Detail,
+			Kind = "pin",
+			Insert = pin.Line,
+			ReplaceStart = 1,
+			ReplaceFinish = 0,
+			Matches = {},
+			Dangerous = pin.Dangerous,
+			KeepOpen = false,
+			Continues = not pin.Runs,
+			Group = "Pinned",
+			Runs = pin.Runs,
+		}
+	end
+	return suggestions
+end
+
+local function pinnedLines(pins: { Pin }): { string }
+	local lines: { string } = {}
+	for index, pin in pins do
+		lines[index] = pin.Line
+	end
+	return lines
+end
+
 --- Suggestions at the caret. The second result says whether the word there can still become
 --- valid by typing on.
 local function suggest(
@@ -146,6 +177,16 @@ local function suggest(
 		end
 		local typed = string.sub(word.Value, 1, word.Offset)
 		local suggestions, isReal = Commands.Suggest(request.Catalog, typed, usage)
+		if #tokens == 0 and position.SegmentIndex == 1 and request.Pins then
+			local pins = suggestPins(request.Pins)
+			-- A command that is pinned itself is there already.
+			for index = #suggestions, 1, -1 do
+				if table.find(pinnedLines(request.Pins), suggestions[index].Label) then
+					table.remove(suggestions, index)
+				end
+			end
+			suggestions = table.move(suggestions, 1, #suggestions, #pins + 1, pins)
+		end
 		placeCommands(suggestions, word.Start, word.Finish, position.NeedsSpace)
 		return suggestions, isReal
 	end
@@ -265,7 +306,7 @@ local function readSegment(
 
 	for index, spec in command.Args do
 		local token = tokens[index + 1]
-		local takesRest = spec.Type == "text" or spec.Type == "code"
+		local takesRest = spec.Type == "text" or spec.Type == "code" or spec.Type == "steps"
 		local raw: string? = nil
 		if token then
 			raw = if spec.Type == "text" then Parser.Rest(request.Text, segment, index + 1) else token.Value

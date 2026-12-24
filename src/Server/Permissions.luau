@@ -22,6 +22,7 @@ local Names = require(script.Parent.Names)
 local Saved = require(script.Parent.Saved)
 local Settings = require(script.Parent.Settings)
 local Signal = require(Keystone.Shared.Signal)
+local StandIn = require(script.Parent.StandIn)
 local Store = require(script.Parent.Store)
 
 local ASSIGNMENTS_KEY = "roles"
@@ -317,7 +318,7 @@ end
 function Permissions.GetRole(player: Player): Role
 	local state = states[player]
 	if not state or not state.Resolved then
-		return defaultRole
+		return StandIn.GetRole(player) or defaultRole
 	end
 	if state.Expires and state.Expires <= os.time() then
 		states[player] = { Role = defaultRole, Resolved = true, Facts = state.Facts }
@@ -358,9 +359,10 @@ function Permissions.CanSeeRoles(player: Player): boolean
 	return Permissions.Has(player, "roles.view")
 end
 
---- Whether a player may act on another: always on themselves, otherwise only on lower levels.
+--- Whether a player may act on another: always on themselves, otherwise only on lower levels. For a stand-in the
+--- person it stands for is themselves.
 function Permissions.CanManage(executor: Player, target: Player): boolean
-	if executor == target then
+	if executor == target or (StandIn.Is(executor) and executor.UserId == target.UserId) then
 		return true
 	end
 	if not Permissions.IsKnown(target) then

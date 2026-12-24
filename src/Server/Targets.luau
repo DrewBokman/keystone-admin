@@ -14,6 +14,10 @@ local Permissions = require(script.Parent.Permissions)
 
 local Targets = {}
 
+--- Beginning of the answer when a group is empty, and the one when nobody in it is below whoever asks.
+local NOBODY = "Nobody matches "
+local ALL_ABOVE = "Everyone that matches has the same role as you or a higher one."
+
 type Resolver = (executor: Player) -> { Player }
 
 --- Distance between two characters, or nil when either is missing.
@@ -269,6 +273,11 @@ export type Resolution = {
 	Skipped: number,
 }
 
+--- Whether a problem that Resolve gave only means that a group is empty at the moment.
+function Targets.IsNobody(problem: string): boolean
+	return string.sub(problem, 1, #NOBODY) == NOBODY or problem == ALL_ABOVE
+end
+
 --- Resolves a comma separated list. With the "manage" scope, naming someone you can't act
 --- on is an error, while selectors such as "all" quietly leave them out.
 function Targets.Resolve(executor: Player, text: string, scope: "manage" | "any"): (Resolution?, string?)
@@ -335,9 +344,9 @@ function Targets.Resolve(executor: Player, text: string, scope: "manage" | "any"
 
 	if #resolution.Players == 0 then
 		if resolution.Skipped > 0 and Permissions.CanSeeRoles(executor) then
-			return nil, "Everyone that matches has the same role as you or a higher one."
+			return nil, ALL_ABOVE
 		end
-		return nil, `Nobody matches "{text}".`
+		return nil, `{NOBODY}"{text}".`
 	end
 	if not Permissions.CanSeeRoles(executor) then
 		resolution.Skipped = 0

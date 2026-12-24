@@ -9,7 +9,7 @@
 	  Any kind of quote ends a quoted word, so curly ones inside need a backslash too.
 	* && starts another command when it stands alone outside quotes.
 	* A trailing "text" argument takes the rest of the segment as typed.
-	* A trailing "code" argument takes everything up to the end of the input, && and all.
+	* A trailing "code" or "steps" argument takes everything up to the end of the input, && and all.
 ]]
 
 local Types = require(script.Parent.Types)
@@ -128,7 +128,7 @@ local function namesPlayers(text: string, token: Token): boolean
 		)
 end
 
---- Makes the last token of a segment out of everything that is left, for a command that takes code.
+--- Makes the last token of a segment out of everything that is left, for a command that takes code or steps.
 local function takeCode(text: string, segment: Segment, args: { Types.ArgSpec })
 	local tokens = segment.Tokens
 	local position = (tokens[1] :: Token).Finish + 1
@@ -166,9 +166,15 @@ function Parser.TakesCode(args: { Types.ArgSpec }?): boolean
 	return last ~= nil and last.Type == "code"
 end
 
+--- Whether a command takes everything up to the end of the line: code, or the steps of another command.
+function Parser.TakesAll(args: { Types.ArgSpec }?): boolean
+	local last = args and args[#args]
+	return last ~= nil and (last.Type == "code" or last.Type == "steps")
+end
+
 --- Splits a line into command segments. A leading prefix is skipped when present.
 --- Empty segments are kept so autocomplete can offer commands right after "&&".
---- `findArgs` gives the arguments of a command by name, to know which ones take code.
+--- `findArgs` gives the arguments of a command by name, to know which ones take everything.
 function Parser.Parse(
 	text: string,
 	prefix: string?,
@@ -191,7 +197,7 @@ function Parser.Parse(
 				and token.Raw ~= Parser.CHAIN
 			then findArgs(token.Value)
 			else nil
-		if args and Parser.TakesCode(args) then
+		if args and Parser.TakesAll(args) then
 			table.insert(current.Tokens, token)
 			takeCode(text, current, args)
 			break

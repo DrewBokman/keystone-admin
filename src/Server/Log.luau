@@ -45,11 +45,13 @@ export type More = {
 	Code: Code?,
 	--- From someone without a role, or refused because they may not use it.
 	IsMinor: boolean?,
+	--- What ran it, if that wasn't somebody typing it.
+	Note: string?,
 }
 
 local Log = {}
 
---- Fires with a new entry and its author, who is still here at that moment.
+--- Fires with a new entry and its author, who is still here at that moment or has a stand-in.
 Log.Added = Signal.new() :: Signal.Signal<LogName, Entry, Player>
 
 --- Characters of an entry in a list, and of one that hardly matters.
@@ -113,7 +115,7 @@ function Log.Add(name: LogName, player: Player, text: string, ok: boolean?, more
 		Ok = ok,
 		Command = extra.Command,
 		Code = extra.Code,
-		Note = if name == "commands" and Log.NoteFor then Log.NoteFor(player) else nil,
+		Note = extra.Note or (if name == "commands" and Log.NoteFor then Log.NoteFor(player) else nil),
 	}
 	local entries = logs[part]
 	table.insert(entries, entry)

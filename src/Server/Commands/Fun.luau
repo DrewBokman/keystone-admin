@@ -239,4 +239,4 @@ local definitions: { Registry.Definition } = {
 	removal("unemote", "Emote", "emote", "Ends the emote that players are doing."),
 }
 
-return definitions
+return Registry.AllowUnattended(definitions)

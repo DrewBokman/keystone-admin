@@ -742,6 +742,7 @@ return {
 		Name = "lock",
 		Aliases = { "serverlock" },
 		Category = "Moderation",
+		Unattended = true,
 		Description = "Lets only people with a role, or a higher one, join this server.",
 		Args = {
 			{
@@ -775,6 +776,7 @@ return {
 		Name = "unlock",
 		Aliases = { "unserverlock" },
 		Category = "Moderation",
+		Unattended = true,
 		Description = "Lets everyone join this server again.",
 		Run = function(context: Context)
 			if not Moderation.GetLock() then

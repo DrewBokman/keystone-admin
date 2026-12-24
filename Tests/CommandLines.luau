@@ -29,7 +29,12 @@ local VALUES = {
 	theme = "paper",
 	tool = "sword",
 	warp = "home",
+	steps = "night && day",
 }
+
+--- What makes a custom command and an event for the commands about them.
+local COMMAND = "savecommand new 0 testing - night && wait 1 && day"
+local EVENT = 'saveevent new 0 tester "every 600" no night && day'
 
 --- Lines for commands whose arguments mean more than their type.
 local LINES = {
@@ -56,6 +61,19 @@ local LINES = {
 	copytools = "copytools bob me",
 	send = "send bob ann",
 	swap = "swap bob ann",
+	savecommand = COMMAND,
+	deletecommand = "deletecommand testing",
+	restorecommand = "restorecommand testing",
+	saveevent = EVENT,
+	deleteevent = "deleteevent tester",
+	restoreevent = "restoreevent 1",
+	pauseevent = "pauseevent tester",
+	resumeevent = "resumeevent tester",
+	runevent = "runevent tester",
+	unpin = "unpin 1",
+	movepin = "movepin 1 2",
+	bindkey = "bindkey K night",
+	unbindkey = "unbindkey K",
 }
 
 --- What takes a command back, where that isn't "un" and its name.
@@ -100,10 +118,13 @@ local UNDO = {
 	theme = "theme graphite",
 	capes = "capes smooth",
 	sounds = "sounds full",
+	savecommand = "deletecommand testing",
+	testcommand = "restorelighting",
+	saveevent = "deleteevent tester",
 }
 
---- What has to be going on before a command does anything.
-CommandLines.BEFORE = {
+--- What has to be going on before a command does anything: a line, or a list of them.
+local BEFORE = {
 	flyspeed = "fly bob",
 	resetstats = "speed bob 30",
 	removetools = "give bob sword",
@@ -123,10 +144,26 @@ CommandLines.BEFORE = {
 	warp = "setwarp home",
 	removerole = "setrole bob helper",
 	unwarn = "warn bob Too loud && warn bob Too loud",
+	restorecommand = { COMMAND, "deletecommand testing" },
+	stopcustom = "testcommand night && wait 60 && day",
+	restoreevent = { EVENT, "deleteevent tester" },
+	pauseevent = EVENT,
+	resumeevent = { EVENT, "pauseevent tester" },
+	runevent = EVENT,
+	movepin = { "pin night", "pin day" },
 }
 
 --- Takes back what BEFORE did, for commands that don't.
-CommandLines.AFTER = { warp = "removewarp home" }
+CommandLines.AFTER = {
+	warp = "removewarp home",
+	restorecommand = "deletecommand testing",
+	stopcustom = "restorelighting",
+	restoreevent = "deleteevent tester",
+	pauseevent = "deleteevent tester",
+	resumeevent = "deleteevent tester",
+	runevent = "deleteevent tester && restorelighting",
+	movepin = "unpin 1 && unpin 1",
+}
 
 --- Bodies of the older kind can't be stretched.
 CommandLines.ONLY_R15 = { width = true, unwidth = true, paper = true, unpaper = true }
@@ -157,6 +194,12 @@ function CommandLines.write(command): string
 		table.insert(words, value)
 	end
 	return table.concat(words, " ")
+end
+
+--- The lines to run before a command, or nil when it needs none.
+function CommandLines.before(name: string): { string }?
+	local lines = BEFORE[name]
+	return if type(lines) == "string" then { lines } else lines
 end
 
 --- The commands with their undo, as a catalog tells them.

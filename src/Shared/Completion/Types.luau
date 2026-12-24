@@ -6,6 +6,9 @@ local Types = require(script.Parent.Parent.Types)
 --- Someone in the server. Role is a role ID from the catalog, nil while it isn't known.
 export type Person = { UserId: number, Name: string, DisplayName: string, Team: string?, Role: string? }
 
+--- A line that the player pinned. Runs says that nothing is missing in it.
+export type Pin = { Line: string, Detail: string, Runs: boolean, Dangerous: boolean }
+
 --- Who and what is in the server. Treat it as immutable: make a new table when anything in it
 --- changes, because what is prepared from it is kept for as long as the table lives.
 export type World = { Me: Person, People: { Person }, Teams: { { Name: string, Color: string? } } }
@@ -19,9 +22,11 @@ export type Request = {
 	World: World,
 	--- How recently or often commands were used, by command name. Higher comes first.
 	Usage: { [string]: number }?,
+	--- Suggested before everything else while nothing is typed.
+	Pins: { Pin }?,
 }
 
-export type SuggestionKind = "command" | "player" | "selector" | "team" | "option" | "value" | "hint"
+export type SuggestionKind = "command" | "pin" | "player" | "selector" | "team" | "option" | "value" | "hint"
 
 export type Suggestion = {
 	Label: string,
@@ -46,6 +51,8 @@ export type Suggestion = {
 	Caret: number?,
 	--- Heading for a run of suggestions. Only set while no command has been typed.
 	Group: string?,
+	--- A whole line that is ready to run, so choosing it can run it right away.
+	Runs: boolean?,
 }
 
 export type SpanKind =

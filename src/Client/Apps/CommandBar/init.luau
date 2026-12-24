@@ -7,6 +7,9 @@
 	right above the keyboard with the rest above it, and there are quick keys for what is tedious
 	to type. A phone held sideways has the suggestions side by side.
 
+	Before anything is typed the lines that the player pinned come first. Choosing one that is complete runs it, and Ctrl
+	with a number does the same.
+
 	Line.luau explains what the keys do. The line is only sent as text: the server reads it again.
 
 	Running a line closes the bar at once, and a toast says what came of it. When a command failed,
@@ -42,6 +45,7 @@ local Runner = require(Client.Stores.Runner)
 local Scope = require(Client.Core.Scope)
 local Session = require(Client.Stores.Session)
 local Shape = require(Client.Components.Shape)
+local Shortcuts = require(Client.Stores.Shortcuts)
 local Signature = require(script.Signature)
 local Spinner = require(Client.Components.Spinner)
 local State = require(Client.Core.State)
@@ -87,7 +91,24 @@ local KEEPS_OPEN: { [string]: boolean } = {
 	[Disguise.Get("KeystoneConfirm")] = true,
 }
 
+--- Together with Ctrl they choose a pinned line while nothing is typed.
+local PIN_KEYS = {
+	Enum.KeyCode.One,
+	Enum.KeyCode.Two,
+	Enum.KeyCode.Three,
+	Enum.KeyCode.Four,
+	Enum.KeyCode.Five,
+	Enum.KeyCode.Six,
+	Enum.KeyCode.Seven,
+	Enum.KeyCode.Eight,
+}
+
 type Suggestion = Autocomplete.Suggestion
+
+local function isControlDown(): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+		or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
+end
 
 --- A light that runs along the line when it is sent, brightest in front.
 local function createSweep(scope: Scope.Scope, parent: GuiObject): () -> ()
@@ -400,6 +421,7 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 	---------------------------------------------------------------------------------------- parts
 
 	local run: (keepOpen: boolean) -> ()
+	local enter: (keepOpen: boolean) -> ()
 	local field: Field.Field
 	local keys: QuickKeys.QuickKeys
 
@@ -418,12 +440,18 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 		end)
 	end
 
-	accept = function(index)
+	--- Runs the line when it was a pinned one that was chosen, and otherwise goes on with typing.
+	accept = function(index: number)
+		local suggestion = line.Completion:get().Suggestions[index]
 		line.Accept(index)
-		focusSoon()
+		if suggestion and suggestion.Runs then
+			enter(false)
+		else
+			focusSoon()
+		end
 	end
 
-	local function enter(keepOpen: boolean)
+	enter = function(keepOpen: boolean)
 		local result = line.Enter()
 		if result == "run" then
 			run(keepOpen)
@@ -432,6 +460,13 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 		end
 	end
 
+	--- Whether the line can be pinned, which needs a command in it.
+	local canPin = State.computed(scope, { line.Completion, Session.Catalog }, function(completion)
+		return completion.Command ~= nil and Shortcuts.CanUse()
+	end)
+	local pinSpace = State.computed(scope, { canPin, Theme.Control }, function(can, side): number
+		return if can then side else 0
+	end)
 	field = Field(scope, {
 		Content = line.Content,
 		Completion = line.Completion,
@@ -448,9 +483,7 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 			if not open:get() then
 				return
 			elseif submitted then
-				local control = UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
-					or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
-				enter(control)
+				enter(isControlDown())
 				focusSoon()
 			elseif input and input.KeyCode == Enum.KeyCode.Escape then
 				Windows.CloseBar()
@@ -461,8 +494,8 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 		end,
 		Props = {
 			Position = UDim2.fromOffset(38, 0),
-			Size = State.computed(scope, { docked }, function(isDocked)
-				return UDim2.new(1, -38 - (if isDocked then Theme.TOUCH_TARGET else 12), 1, 0)
+			Size = State.computed(scope, { docked, pinSpace }, function(isDocked, pinned)
+				return UDim2.new(1, -38 - pinned - (if isDocked then Theme.TOUCH_TARGET else 12), 1, 0)
 			end),
 		},
 	})
@@ -516,6 +549,34 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 			},
 		}) :: Instance,
 	})
+	local isPinned = State.computed(scope, { line.Content, Shortcuts.Pins }, function(content: Line.Content)
+		return Shortcuts.FindPin(content.Text) ~= nil
+	end)
+	for _, pinned in { false, true } do
+		local pin: TextButton
+		pin = IconButton(scope, {
+			Icon = if pinned then "Pinned" else "Pin",
+			Label = if pinned then "Unpin" else "Pin",
+			Color = if pinned then "Accent" else nil,
+			LitColor = if pinned then "Accent" else nil,
+			OnActivated = function()
+				task.spawn(Shortcuts.TogglePin, line.Content:get().Text, Measure.center(pin))
+				if Device.Input:get() ~= "gamepad" then
+					focusSoon()
+				end
+			end,
+			Props = {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = State.computed(scope, { docked, Theme.Control }, function(isDocked, side)
+					return UDim2.new(1, if isDocked then -side else -4, 0.5, 0)
+				end),
+				Visible = State.computed(scope, { canPin, isPinned }, function(can, is)
+					return can and is == pinned
+				end),
+				Parent = box,
+			},
+		}) :: TextButton
+	end
 	local sweep = createSweep(scope, box)
 	field.Root.Parent = box
 	createMark(
@@ -787,10 +848,15 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 				Windows.CloseBar()
 			end
 		elseif field.Focused:get() then
-			local handler = keyHandlers[input.KeyCode]
+			local handler, number = keyHandlers[input.KeyCode], table.find(PIN_KEYS, input.KeyCode)
 			if handler then
 				field.Read()
 				handler()
+			elseif number and isControlDown() and line.Content:get().Text == "" then
+				local suggestion = line.Completion:get().Suggestions[number]
+				if suggestion and suggestion.Kind == "pin" then
+					accept(number)
+				end
 			end
 		end
 	end)

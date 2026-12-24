@@ -32,6 +32,12 @@ Pages.All = {
 	},
 	{ Id = "commands", Label = "Commands", Icon = "Prompt", About = "What each command does" },
 	{ Id = "code", Label = "Code", Icon = "Code", About = "Write code and run it" },
+	{
+		Id = "automation",
+		Label = "Automation",
+		Icon = "Bolt",
+		About = "Shortcuts, your own commands and scheduled events",
+	},
 	{ Id = "bans", Label = "Bans", Icon = "Ban", About = "Who is banned, and for how long" },
 	{ Id = "logs", Label = "Logs", Icon = "List", About = "What was run and said, and who came and went" },
 	{ Id = "roles", Label = "Roles", Icon = "Key", About = "Who has which role" },
@@ -42,7 +48,8 @@ Pages.All = {
 Pages.More = { Id = "more", Label = "More", Icon = "More", About = "" } :: Page
 
 --- Which pages get one of those first. The most used ones, and what may be urgent.
-local TABS_FIRST = { "players", "anticheat", "commands", "bans", "logs", "code", "roles", "settings" }
+local TABS_FIRST =
+	{ "players", "anticheat", "commands", "bans", "logs", "code", "automation", "roles", "settings" }
 
 --- The query that a page can't be without, when its name isn't that of the page.
 local FROM_QUERY = { anticheat = "acoverview", code = "code", bans = "bans", logs = "logs", roles = "roles" }
@@ -51,6 +58,10 @@ local FROM_QUERY = { anticheat = "acoverview", code = "code", bans = "bans", log
 function Pages.IsAllowed(id: string, catalog: Types.Catalog): boolean
 	if FROM_QUERY[id] then
 		return catalog.Queries[FROM_QUERY[id]] == true
+	elseif id == "automation" then
+		return catalog.Queries.shortcuts == true
+			or catalog.Queries.customcommands == true
+			or catalog.Queries.events == true
 	elseif id == "players" then
 		return Actions.CanActOnAnyone(catalog.Commands)
 	end

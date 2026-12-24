@@ -9,6 +9,8 @@
 		ForBroadcast  the reasons of moderators and what is logged, which don't need the minute
 		Saved         text that was saved earlier and is about to be shown again
 
+	What a scheduled event says was written once, when it was saved, so the minute doesn't count for it.
+
 	Someone who changes servers takes the rest of the minute along. Only Dex and code that people run don't
 	go through here.
 ]]
@@ -16,6 +18,8 @@
 local MemoryStoreService = game:GetService("MemoryStoreService")
 local Players = game:GetService("Players")
 local TextService = game:GetService("TextService")
+
+local StandIn = require(script.Parent.StandIn)
 
 --- Seconds between two texts by the same person. Not a setting on purpose, see above.
 local SUBMIT_SECONDS = 60
@@ -54,15 +58,21 @@ end
 --- Filters text for everyone, in the name of who wrote it. Returns nil and a sentence for them when that
 --- failed, in which case the text must not be shown or saved. Yields.
 function Filter.ForBroadcast(author: Player, text: string): (string?, string?)
+	-- The service only knows people who are here.
+	local isStandIn = StandIn.Is(author)
+	local from = if isStandIn then StandIn.GetPresent(author) else author
+	if not from then
+		return nil, UNAVAILABLE
+	end
 	local ok, result = pcall(function()
-		return TextService:FilterStringAsync(text, author.UserId):GetNonChatStringForBroadcastAsync()
+		return TextService:FilterStringAsync(text, from.UserId):GetNonChatStringForBroadcastAsync()
 	end)
 	if not ok then
 		return nil, UNAVAILABLE
 	elseif isLimited(result) and not isLimited(text) then
 		return nil, LIMITED
 	end
-	if author.Parent == Players then
+	if not isStandIn and author.Parent == Players then
 		latest[author] = { Text = text, Filtered = result }
 	end
 	return result, nil
@@ -100,6 +110,8 @@ end
 function Filter.Submit(author: Player, text: string): (string?, string?)
 	if isMuted(author) then
 		return nil, "You are muted, so others can't see what you write."
+	elseif StandIn.Is(author) then
+		return Filter.ForBroadcast(author, text)
 	end
 	local now = os.clock()
 	for userId, at in lastSubmit do
@@ -130,7 +142,9 @@ end
 
 --- Gives the minute back after Submit, when the text reached nobody after all.
 function Filter.TakeBack(author: Player)
-	lastSubmit[author.UserId] = nil
+	if not StandIn.Is(author) then
+		lastSubmit[author.UserId] = nil
+	end
 end
 
 --- Filters saved texts again, as what the filter lets through changes. Each is checked once in this server,

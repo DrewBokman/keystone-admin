@@ -3,12 +3,15 @@
 
 local Server = script.Parent.Parent
 local CapeStyles = require(Server.Services.CapeStyles)
+local CustomCommands = require(Server.Automation.CustomCommands)
+local Events = require(Server.Automation.Events)
 local Moderation = require(Server.Services.Moderation)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Saved = require(Server.Saved)
 local Scripts = require(Server.Code.Scripts)
+local Shortcuts = require(Server.Automation.Shortcuts)
 local Sounds = require(Server.Services.Sounds)
 local Themes = require(Server.Services.Themes)
 local Warps = require(Server.Services.Warps)
@@ -55,9 +58,12 @@ return {
 				describe("Theme", Themes.Erase(userId)),
 				describe("Capes", CapeStyles.Choice.Erase(userId)),
 				describe("Sounds", Sounds.Choice.Erase(userId)),
+				describe("Shortcuts", Shortcuts.Erase(userId)),
 				describe("Warps", Warps.Erase()),
 				describe("Settings page", Saved.Erase(userId)),
 				describe("Saved scripts", Scripts.Forget(userId)),
+				describe("Custom commands", CustomCommands.Erase(userId)),
+				describe("Events", Events.Erase(userId)),
 				-- What this can't do.
 				{ Label = "Punishments they gave", Detail = "Keep their ID, older ones their name" },
 				{ Label = "Bans at Roblox", Detail = "Stay until you use unban" },

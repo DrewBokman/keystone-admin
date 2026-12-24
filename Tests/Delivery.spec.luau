@@ -844,8 +844,11 @@ for part = 1, 4 do
 			if index % 4 ~= part - 1 or CommandLines.AWAY[command.Name] or command.Name == "doctor" then
 				continue
 			end
-			if CommandLines.BEFORE[command.Name] then
-				type(CommandLines.BEFORE[command.Name])
+			local before = CommandLines.before(command.Name)
+			if before then
+				for _, line in before do
+					type(line)
+				end
 			end
 			local line = CommandLines.write(command)
 			local response = type(line)

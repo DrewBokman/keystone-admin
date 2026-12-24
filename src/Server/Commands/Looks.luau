@@ -1294,6 +1294,7 @@ add("title", "Shows a text above players, filtered by Roblox.", {
 	end)
 	return `Gave {names} a title.`
 end)
+definitions[#definitions].WritesText = true
 addRemoval("untitle", "Title", "title")
 
 add("hat", "Puts a hat or another accessory from the Roblox catalogue on players.", {
@@ -1347,9 +1348,9 @@ add("clearfx", "Ends every fun effect on players and gives them their normal siz
 		end
 	end
 	if #cleared == 0 then
-		context:Fail(`There are no fun effects on {Format.Players(players)}.`)
+		context:Nothing(`There are no fun effects on {Format.Players(players)}.`)
 	end
 	return `Ended the fun effects on {Format.Players(cleared)}.`
 end)
 
-return definitions
+return Registry.AllowUnattended(definitions)

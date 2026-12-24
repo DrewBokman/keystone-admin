@@ -136,7 +136,7 @@ local function loadSound(sound: Sound): boolean
 	return status ~= Enum.AssetFetchStatus.Failure
 end
 
-return {
+return Registry.AllowUnattended({
 	{
 		Name = "time",
 		Category = "World",
@@ -245,7 +245,7 @@ return {
 				return `Set gravity to {Format.Number(amount)}.`
 			end
 			if not restore(Workspace, "Gravity") then
-				context:Fail("Gravity is already normal.")
+				context:Nothing("Gravity is already normal.")
 			end
 			return `Gravity is back to {Format.Number(Workspace.Gravity)}.`
 		end,
@@ -257,7 +257,7 @@ return {
 		Description = "Undoes every change to light, time, fog and gravity.",
 		Run = function(context: Context)
 			if not restoreAll() then
-				context:Fail("Light, time, fog and gravity have not been changed.")
+				context:Nothing("Light, time, fog and gravity have not been changed.")
 			end
 			return "Light, time, fog and gravity are back to normal."
 		end,
@@ -340,7 +340,7 @@ return {
 		Description = "Stops the music started with music.",
 		Run = function(context: Context)
 			if not stopMusic() then
-				context:Fail("No music is playing.")
+				context:Nothing("No music is playing.")
 			end
 			return "Stopped the music."
 		end,
@@ -374,9 +374,9 @@ return {
 				end
 			end
 			if count == 0 then
-				context:Fail("There is nothing to clear.")
+				context:Nothing("There is nothing to clear.")
 			end
 			return `Removed {Format.Count(count, "item")}.`
 		end,
 	},
-}
+}, { "fullbright", "unfullbright" })

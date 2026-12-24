@@ -124,8 +124,8 @@ end
 function Snapshot.Build(known: number?): SettingsTypes.Snapshot
 	local name = Lookup.GetPlaceName()
 	-- Nothing below yields, so that it all belongs together.
-	if #Registry.GetRegistered() ~= outlineCommands then
-		outlineCommands = #Registry.GetRegistered()
+	if Registry.GetVersion() ~= outlineCommands then
+		outlineCommands = Registry.GetVersion()
 		outlineId += 1
 	end
 	local document, layered = Saved.GetDocument(), Settings.GetLayered()

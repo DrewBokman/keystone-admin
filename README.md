@@ -66,8 +66,7 @@ Names can be shortened as long as they fit one person. `all`, `others`, `nearest
 and [other words](docs/COMMANDS.md#choosing-players) stand for groups, and `-` leaves someone out. `&&` joins commands.
 
 The command bar completes with Tab, shows whom a command will affect before you run it, and goes through earlier lines
-with the up arrow. Everything also works by touch and gamepad. Coming from Infinite Yield?
-[docs/MIGRATION.md](docs/MIGRATION.md) says what each of its commands is called here, and which were left out and why.
+with the up arrow. Everything also works by touch and gamepad.
 
 `;theme` switches between Graphite, Paper and Terminal. [docs/THEMES.md](docs/THEMES.md) explains how to make your own.
 

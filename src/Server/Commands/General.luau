@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
+local CapeStyles = require(Server.Services.CapeStyles)
 local Describe = require(Server.Parent.Shared.Describe)
 local Duration = require(Server.Parent.Shared.Duration)
 local Format = require(Server.Format)
@@ -168,6 +169,19 @@ local commands: { Registry.Definition } = {
 				context:Fail(problem :: string)
 			end
 			return "Rejoining."
+		end,
+	},
+	{
+		Name = "capes",
+		Category = "General",
+		Description = "Changes how capes look on your screen: smooth moves them like cloth, simple costs less. "
+			.. "Until you choose, they are simple at the lowest graphics quality.",
+		Args = { { Name = "style", Type = "option", Options = CapeStyles.Names } },
+		Run = function(context: Context, style: string)
+			local saved = CapeStyles.Choice.Set(context.Executor, style)
+			return if saved
+				then `Capes are {style} for you now.`
+				else `Capes are {style} for you now. The choice couldn't be saved, so it lasts until you leave.`
 		end,
 	},
 }

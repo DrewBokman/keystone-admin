@@ -2,8 +2,11 @@
 -- Meshes made by scripts, and the bones in them. They are only data: nothing here is drawn.
 --
 -- EditableMesh is refused, as in an experience that hasn't turned it on, unless options.editableApis is true.
--- With options.losesSkinning "everywhere" or "devices", meshes have no bones for anyone or for clients.
--- options.meshes lists uploaded ones: { [assetId] = { skinned = true, size = Vector3 } }.
+-- With options.losesSkinning "everywhere" or "devices", meshes have no bones, or those that clients load.
+-- options.meshes lists uploaded ones: { [assetId] = { skinned = true, size = Vector3 } }. Other IDs are refused.
+-- Without it only the mesh of capes in Config.luau exists.
+-- options.meshSeconds is how long a client takes to load one, and world.missingContent[uri] keeps it from that,
+-- where "opaque" stands for content without an address.
 local Context = require("../Context")
 local Datatypes = require("../Datatypes")
 local Instances = require("../Instances")
@@ -12,6 +15,8 @@ local World = require("../World")
 local Enum = Datatypes.Enum
 local Vector3, CFrame, Content = Datatypes.Vector3, Datatypes.CFrame, Datatypes.Content
 local throw = Context.throw
+
+local UPLOADED = { [98160019514091] = { skinned = true, size = Vector3.new(2.24, 3.2, 0.2) } }
 
 --- The mesh behind content that has no other name, weak because content is a plain value.
 local baked = setmetatable({}, { __mode = "k" })
@@ -172,18 +177,26 @@ Instances.define("methods", "AssetService", {
 		if world.options.storageFull then
 			return Enum.CreateContentResult.StorageLimitExceeded, Content.none
 		end
-		local copy = Content.fromUri(`rbxopaque://{world.editableMeshes}`)
+		local copy = Content.fromOpaque()
 		baked[copy] = table.clone(meshOf(source))
 		return Enum.CreateContentResult.Success, copy
 	end,
 	CreateMeshPartAsync = function(_, world, content)
 		world:async("AssetService.CreateMeshPartAsync")
+		local side = Context.side
+		local isClient = side ~= nil and side.kind == "client"
+		if isClient then
+			world.scheduler:wait(world.options.meshSeconds or 0)
+			if world.missingContent[content.Uri or "opaque"] then
+				throw("CreateMeshPartAsync failed: the content can't be loaded")
+			end
+		end
 		local mesh = baked[content]
 		if not mesh and content.Object then
 			mesh = meshOf(Instances.record(content.Object))
 		elseif not mesh then
-			local id = tonumber(tostring(content.Uri):match("%d+$"))
-			local known = world.options.meshes and world.options.meshes[id]
+			local id = tonumber((tostring(content.Uri):match("%d+$")))
+			local known = (world.options.meshes or UPLOADED)[id]
 			if not known then
 				throw("CreateMeshPartAsync failed: the asset is not a mesh or can't be accessed")
 			end
@@ -191,10 +204,9 @@ Instances.define("methods", "AssetService", {
 			mesh.bones = if known.skinned then { { name = "Joint", cframe = CFrame.identity } } else {}
 			mesh.vertices = { (known.size or Vector3.one) / 2, (known.size or Vector3.one) / -2 }
 		end
-		local side = Context.side
-		local record =
-			Instances.create(world, "MeshPart", if side and side.kind == "client" then side else nil)
+		local record = Instances.create(world, "MeshPart", if isClient then side else nil)
 		record.props.MeshContent = content
+		record.isLoadedByClient = isClient
 		record.mesh = mesh
 		record.props.Size = sizeOf(mesh)
 		return record.proxy
@@ -203,8 +215,8 @@ Instances.define("methods", "AssetService", {
 Instances.define("getters", "MeshPart", {
 	HasSkinnedMesh = function(record)
 		local lost = record.world.options.losesSkinning
-		local isLost = lost == "everywhere"
-			or lost == "devices" and Context.side ~= nil and Context.side.kind == "client"
+		-- What the server found out replicates, so it says nothing about the client.
+		local isLost = lost == "everywhere" or lost == "devices" and record.isLoadedByClient
 		return not isLost and record.mesh ~= nil and next(record.mesh.bones) ~= nil
 	end,
 	MeshSize = function(record)

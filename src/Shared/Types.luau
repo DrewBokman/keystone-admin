@@ -82,6 +82,8 @@ export type InterfaceSettings = {
 	PanelKey: string,
 	--- File name of the theme: the player's own choice or the experience's.
 	Theme: string,
+	--- How the player wants capes shown, "smooth" or "simple", or nil if they never chose.
+	CapeStyle: string?,
 	--- Hex colour that replaces the theme's accent.
 	Accent: string?,
 	--- Whether windows may blur what is behind them, and dialogs the whole scene.

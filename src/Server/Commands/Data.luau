@@ -2,6 +2,7 @@
 --- Deleting what is saved about people.
 
 local Server = script.Parent.Parent
+local CapeStyles = require(Server.Services.CapeStyles)
 local Moderation = require(Server.Services.Moderation)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
@@ -50,6 +51,7 @@ return {
 				describe("Ban list", bans),
 				describe("Roles", Permissions.Erase(userId)),
 				describe("Theme", Themes.Erase(userId)),
+				describe("Capes", CapeStyles.Choice.Erase(userId)),
 				describe("Warps", Warps.Erase()),
 				describe("Saved scripts", Scripts.Forget(userId)),
 				-- What this can't do.

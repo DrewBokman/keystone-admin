@@ -1,21 +1,19 @@
 --!nocheck
 --[[
-	How the cloth of the SmartCape add-on moves, how much each cape is worth, and the mesh. These run the modules
+	How the cloth of capes moves, how much each cape is worth, and the mesh. These run the modules
 	alone, without a character.
 ]]
 
-local fs = require("@lune/fs")
-
-local Harness = require("../Harness")
+local Harness = require("./Harness")
 
 local test = Harness.test
 local create, dot, magnitude = vector.create, vector.dot, vector.magnitude
 
-local world = Harness.new({ addons = { SmartCape = "addons/SmartCape/src" } })
-local addon = world.game.ServerScriptService.Keystone.Addons.SmartCape
-local Shape = world:require(addon.Shape)
-local Solver = world:require(addon.Client.Solver)
-local Levels = world:require(addon.Client.Levels)
+local world = Harness.new()
+local keystone = world.game.ServerScriptService.Keystone
+local Shape = world:require(keystone.Shared.CapeShape)
+local Solver = world:require(keystone.Client.Capes.Solver)
+local Levels = world:require(keystone.Client.Capes.Levels)
 
 local COLUMNS, ROWS = Shape.Columns, Shape.Rows
 local UP = create(0, 1, 0)
@@ -284,19 +282,16 @@ test("levels follow the height on the screen and don't flicker", function()
 end)
 
 test("each device moves no more capes than it can take", function()
-	for name, expected in { Weak = "0 4 12 44", Touch = "4 8 16 32", Strong = "12 20 28 0" } do
+	for name, expected in { Weak = "0 4 12 44", Touch = "4 8 16 32", Strong = "12 20 8 20" } do
 		local capes = newCapes(60, 0.5)
-		Levels.Assign(capes, Levels[name], 1, 100)
+		Levels.Assign(capes, Levels[name], 1)
 		assert(tally(capes) == expected, `{name} has {tally(capes)}, not {expected}`)
 	end
-	local capes = newCapes(60, 0.5)
-	Levels.Assign(capes, Levels.Strong, 1, 40)
-	assert(tally(capes) == "12 20 8 20", `with a limit of 40 there are {tally(capes)}`)
 	-- The player's own is the smallest here and still comes first.
-	capes = newCapes(60, 0.5)
+	local capes = newCapes(60, 0.5)
 	capes[60].IsOwn = true
 	local own = capes[60]
-	Levels.Assign(capes, Levels.Weak, 0.1, 40)
+	Levels.Assign(capes, Levels.Weak, 0.1)
 	assert(own.Level == 2, `the own cape is at level {own.Level}`)
 end)
 
@@ -358,11 +353,6 @@ test("the mesh is closed, centred, faces outwards, and every point hangs on its 
 	for index, bone in bones do
 		assert(not bone.Parent or bone.Parent < index, `{bone.Name} comes before its parent`)
 	end
-end)
-
-test("the licence is in the model", function()
-	local text = addon.License.Value
-	assert(text == fs.readFile("LICENSE") and string.find(text, "Permission is hereby granted"), "it is not")
 end)
 
 Harness.finish()

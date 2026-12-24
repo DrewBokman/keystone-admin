@@ -1,8 +1,0 @@
-{
-	"name": "Addons",
-	"emitLegacyScripts": false,
-	"tree": {
-		"$className": "Folder",
-		"SmartCape": { "$path": "src" }
-	}
-}

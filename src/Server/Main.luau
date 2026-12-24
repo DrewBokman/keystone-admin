@@ -17,6 +17,8 @@ local Permissions = require(script.Parent.Permissions)
 local Queries = require(script.Parent.Queries)
 local Registry = require(script.Parent.Registry)
 local Settings = require(script.Parent.Settings)
+local CapeMesh = require(script.Parent.Services.CapeMesh)
+local CapeStyles = require(script.Parent.Services.CapeStyles)
 local FlightService = require(script.Parent.Services.Flight)
 local Themes = require(script.Parent.Services.Themes)
 local Types = require(Keystone.Shared.Types)
@@ -88,6 +90,7 @@ local function buildCatalog(player: Player): Types.Catalog
 			CommandBarKey = Settings.Interface.CommandBarKey,
 			PanelKey = Settings.Interface.PanelKey,
 			Theme = Themes.Get(player),
+			CapeStyle = CapeStyles.Choice.Get(player),
 			Accent = Settings.Interface.Accent,
 			Blur = Settings.Interface.Blur,
 			SceneBlur = Settings.Interface.SceneBlur,
@@ -164,6 +167,8 @@ function Main.Start(replicated: Folder)
 	Effects.Watch()
 	FlightService.Watch()
 	Themes.Start()
+	CapeStyles.Choice.Start()
+	CapeMesh.Start(replicated)
 	Dispatcher.Start()
 	Chat.Start()
 
@@ -195,6 +200,7 @@ function Main.Start(replicated: Folder)
 	end
 	Permissions.RoleChanged:Connect(refresh)
 	Themes.Changed:Connect(refresh)
+	CapeStyles.Choice.Changed:Connect(refresh)
 	Registry.Changed:Connect(function()
 		table.clear(shares)
 		commandsChanged = true

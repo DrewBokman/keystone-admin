@@ -15,7 +15,7 @@ export type Cape = {
 }
 
 export type Device = {
-	--- The most capes at levels 1, 2 and 3.
+	--- The most capes at levels 1, 2 and 3. No more than MOST move in all.
 	Most: { number },
 	--- Seconds that all capes together may take in a frame.
 	Budget: number,
@@ -41,6 +41,9 @@ Levels.Weak = { Most = { 12, 4, 0 }, Budget = 0.4e-3 } :: Device
 Levels.Touch = { Most = { 16, 8, 4 }, Budget = 0.8e-3 } :: Device
 Levels.Strong = { Most = { 40, 20, 12 }, Budget = 1e-3 } :: Device
 
+--- The most capes that move at once, whatever the device can take.
+local MOST = 40
+
 --- Frames over the budget before fewer capes move, seconds well below it before more do, and how many.
 local FRAMES_OVER, SECONDS_UNDER = 30, 5
 local FEWER, MORE = 0.75, 1.25
@@ -64,14 +67,14 @@ local function comesFirst(a: Cape, b: Cape): boolean
 	return a.Height > b.Height
 end
 
---- Sorts the capes by importance and hands out the levels. No more than most of them move at all.
-function Levels.Assign(capes: { Cape }, device: Device, share: number, most: number)
+--- Sorts the capes by importance and hands out the levels. Share is that of the load, see Measure.
+function Levels.Assign(capes: { Cape }, device: Device, share: number)
 	table.sort(capes, comesFirst)
 	local low, reduced, full =
 		math.floor(device.Most[1] * share),
 		math.floor(device.Most[2] * share),
 		math.floor(device.Most[3] * share)
-	local left = most
+	local left = MOST
 	for _, cape in capes do
 		local level = if left > 0 then Levels.Wanted(cape.Height, cape.Level) else 0
 		if level == 3 then

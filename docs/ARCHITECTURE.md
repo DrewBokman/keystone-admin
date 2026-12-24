@@ -87,9 +87,9 @@ Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
 | `src/Server/Dex` | The explorer, kept apart from everything else. |
 | `src/Server/Code` | Runs code that people type, when it is turned on. See [CODE.md](CODE.md). `Lumen` is what runs it. |
 | `src/Shared` | Used by both sides: the parser, autocomplete, wording, flight. |
-| `src/Client` | The interface, see [UI.md](UI.md), and `Effects`. |
+| `src/Client` | The interface, see [UI.md](UI.md), `Effects`, and `Capes`, see [CAPES.md](CAPES.md). |
 | `src/Themes` | See [THEMES.md](THEMES.md). |
-| `addons` | Optional extras, each a folder with its own project file and README. Not part of Keystone's model. |
+| `assets` | Files to upload to Roblox. Not part of Keystone's model. |
 | `Tests` | Specs, a simulated Roblox (`Harness`) and a painter for the interface (`Preview`). |
 
 ## Adding things
@@ -120,9 +120,12 @@ parameters are untrusted. Every action in the interface is a command.
 **An add-on**, for something that not everyone wants. It is a ModuleScript in a folder called `Addons` inside Keystone, and
 returns a table with `Start(replicated)`. `Loader.server.luau` calls that once when the server starts, with the folder
 that players are about to get, and that call is all Keystone knows of add-ons. `Start` has to return at once: put what
-takes time into `task.spawn`. A client script in it has to wait for the modules next to it, as SmartCape's does. One that waits is reported, and players get Keystone without what it adds later. Keep settings, client code and texts in the
-add-on, and put nothing into that folder when it is turned off. `addons/SmartCape` is one. `Tests/Standard.spec.luau`
-makes sure that nothing of it gets into Keystone's own model.
+takes time into `task.spawn`. One that waits is reported, and players get Keystone without what it adds later. A client
+script in it starts as soon as it arrives, so it has to wait for the modules next to it, as `Client/Main.client.luau`
+does. Keep settings, client code and texts in the add-on, and put nothing into that folder when it is turned off.
+
+**Something that every player picks for themselves**, such as a theme. `Choice.New(name, values)` in `Server/Services`
+remembers and saves it. Send it with the catalog in `Server/Main.luau`, and add a command and a line in `eraseuser`.
 
 **Another kind of request.** Don't. A second way in would need every check above again. The one other kind there is, `code`,
 only takes reports from a device about code that the server sent there, and starts nothing.

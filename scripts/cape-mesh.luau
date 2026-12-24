@@ -1,9 +1,9 @@
 --!nocheck
 --[[
-	Writes Cape.glb, the mesh for Settings.Mesh, from the numbers in src/Shape.luau.
+	Writes assets/Cape.glb, the mesh to upload for Config.CapeMesh, from the numbers in src/Shared/CapeShape.luau.
 
-		lune run addons/SmartCape/make-mesh.luau          writes the file
-		lune run addons/SmartCape/make-mesh.luau check    fails when it isn't what the numbers say
+		lune run scripts/cape-mesh.luau          writes the file
+		lune run scripts/cape-mesh.luau check    fails when it isn't what the numbers say
 
 	It is glTF 2.0 with one mesh and one skin. A unit is a stud, and nothing is rotated or scaled.
 ]]
@@ -11,9 +11,9 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 
-local Shape = require("./src/Shape")
+local Shape = require("../src/Shared/CapeShape")
 
-local PATH = debug.info(1, "s"):gsub("[^/]+$", "") .. "Cape.glb"
+local PATH = "assets/Cape.glb"
 
 local FLOAT, BYTE, SHORT = 5126, 5121, 5123
 
@@ -106,7 +106,7 @@ local function make(): string
 	}
 	local triangles = add("SCALAR", 1, SHORT, indices, 34963)
 	local description = serde.encode("json", {
-		asset = { version = "2.0", generator = "Keystone SmartCape" },
+		asset = { version = "2.0", generator = "Keystone" },
 		scene = 0,
 		scenes = { { nodes = { 0, 1 } } },
 		nodes = nodes,
@@ -148,7 +148,7 @@ end
 local file = make()
 if process.args[1] == "check" then
 	if not fs.isFile(PATH) or fs.readFile(PATH) ~= file then
-		print("addons/SmartCape/Cape.glb is out of date. Run: lune run addons/SmartCape/make-mesh.luau")
+		print(`{PATH} is out of date. Run "lune run scripts/cape-mesh.luau".`)
 		process.exit(1)
 	end
 else

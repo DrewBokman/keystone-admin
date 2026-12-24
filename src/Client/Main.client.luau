@@ -41,10 +41,9 @@ local function connect()
 	end
 end
 
-Capes.Start()
-
 local hello = connect()
 Session.SetCatalog(hello.Catalog)
+Capes.Start()
 Interface.Start({ CommandBar = CommandBar, Panel = Panel })
 
 Net.On("catalog", Session.SetCatalog)

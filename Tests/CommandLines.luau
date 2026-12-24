@@ -95,6 +95,7 @@ local UNDO = {
 	setrole = "removerole bob",
 	temprole = "removerole bob",
 	theme = "theme graphite",
+	capes = "capes smooth",
 }
 
 --- What has to be going on before a command does anything.

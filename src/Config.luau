@@ -124,6 +124,12 @@ Config.ToolFolders = { "ServerStorage", "ReplicatedStorage" }
 --- play, so 0 leaves it out.
 Config.NukeSiren = 0
 
+--- The mesh of capes: the number in the MeshId of the MeshPart that Studio makes when you import assets/Cape.glb.
+--- The ID of the imported model is another one and doesn't work. With 0 the server makes the mesh itself, which
+--- needs "Allow Mesh / Image APIs" in Experience Settings, Security, and an ID-verified owner. docs/CAPES.md has the
+--- steps.
+Config.CapeMesh = 98160019514091
+
 Config.Interface = {
 	--- Typed before commands in chat. Optional in the command bar.
 	Prefix = ";",

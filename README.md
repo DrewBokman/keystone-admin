@@ -132,21 +132,23 @@ typed in chat go on working. For them every device gets a list of all commands, 
 `Config.ChatCommands = false` avoids that list, and with it commands in chat.
 
 **Delete data when Roblox asks.** Roblox sends you a message when someone wants to be forgotten. Let Roblox do most of
-it: in the Creator Dashboard open your game, then Configurations, Data stores manager, RTBF Deletion, and create two
+it: in the Creator Dashboard open your game, then Configurations, Data stores manager, RTBF Deletion, and create three
 templates of the type Standard Key for the data store `Keystone_v1` with the scope `global`:
 
 - `user/{UserId}` for warnings, mutes and bans
 - `theme_{UserId}` for the chosen theme
+- `capes_{UserId}` for how they have capes shown
 
-Check in the message about the next request that both were found. Then run `;eraseuser <user ID>` from the command bar,
-as the highest role. It deletes both as well, and takes the person out of the ban list, the roles, the warps and the saved
+Check in the message about the next request that all were found. Then run `;eraseuser <user ID>` from the command bar,
+as the highest role. It deletes them as well, and takes the person out of the ban list, the roles, the warps and the saved
 scripts. It lists what is left: a ban stays with Roblox until you lift it, and so does the note about it, with the name of
 who banned. If you changed `Config.DataStoreName`, use that name.
 
 **What Keystone saves:** the user IDs, names and roles of staff; warnings, mutes and bans with their reason, their time and the
 user ID of who gave them; the code and date of a kick by the anti-cheat, for 30 days; what the anti-cheat learned about your
-game, without names or user IDs; the theme you chose; warps; and saved scripts with the user ID of who changed them last. Warnings
-go after `Config.Moderation.WarningDays`, and what has ended goes too, with the next change to the same person. Chat,
+game, without names or user IDs; the theme you chose and how you have capes shown; warps; and saved scripts with the user ID of
+who changed them last. Warnings go after `Config.Moderation.WarningDays`, and what has ended goes too, with the next change to
+the same person. Chat,
 commands and joins are kept only while a server runs. Nothing is sent outside Roblox.
 
 ## Adding commands
@@ -176,12 +178,11 @@ Keystone.AddCommand({
 It is completed, checked and logged like any other command. `HasPermission`, `GetRole`, `HasEffect`, `Teleport`,
 `Run`, `SubmitText`, `AddArgumentType`, `EffectChanged`, `Guard` and `AntiCheat` are described in `src/API.luau`.
 
-## Add-ons
+## Capes
 
-Extras that you only have if you want them. They aren't in `Keystone.rbxm`, and Keystone is complete without them.
-
-- [SmartCape](addons/SmartCape/README.md) makes the capes of `;cape` move like cloth. Drag `KeystoneSmartCape.rbxm` into the
-  `Keystone` folder, and delete the `Addons` folder to be rid of it.
+`;cape` gives players a cape that moves like cloth. `;capes simple` shows all capes on your own screen in a version that
+costs your device less. [docs/CAPES.md](docs/CAPES.md) has what the server needs for the best look, and what to do when
+capes are only strips.
 
 ## Limits
 

@@ -902,6 +902,34 @@ test("a theme is chosen from its picture, and size and animations apply at once"
 	assert(get("Theme").textSize("Body"):get() > before, "the text did not grow")
 	press(world, client, "Reduced")
 	expect(get("Theme/Motion").Reduced:get(), true, "reduced motion")
+	expect(get("Stores/CapeStyle").Current:get(), "smooth", "how capes look at first")
+	press(world, client, "Simple")
+	world:run(0.5)
+	expect(get("Stores/CapeStyle").Current:get(), "simple", "how capes look")
+	world:assertNoErrors()
+end)
+
+test("simple can be chosen for good when it is only what suits the device", function()
+	local world, client, _, get = start()
+	client:run(function()
+		get("Core/Device").LowQuality:set(true)
+	end)
+	open(world, client, "settings")
+	client:scroll(find(client, "Scroller"), -5)
+	world:run(0.5)
+	assert(
+		says(
+			client,
+			"Simple until you choose, because your graphics quality is at its lowest. Your choice is saved."
+		)
+	)
+	press(world, client, "Simple")
+	world:run(0.5)
+	assert(says(client, "How they move on your screen. Simple costs your device less. Saved for you."))
+	client:run(function()
+		get("Core/Device").LowQuality:set(false)
+	end)
+	expect(get("Stores/CapeStyle").Current:get(), "simple", "how capes look at a higher quality")
 	world:assertNoErrors()
 end)
 

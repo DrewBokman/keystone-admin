@@ -111,6 +111,10 @@ local function look(world, side)
 			if child.class.name == "PlayerGui" then
 				continue
 			end
+			-- The server gets this with the first cape, for all that follow.
+			if own == "ReplicatedStorage.Keystone (Folder).CapeMesh (MeshPart)" then
+				continue
+			end
 			add(child, own)
 			visit(child, own)
 		end

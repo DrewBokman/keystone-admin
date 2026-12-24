@@ -15,7 +15,7 @@
 	Only the middle column needs to be simulated. The other two are then carried along by it.
 ]]
 
-local Shape = require(script.Parent.Parent.Shape)
+local Shape = require(script.Parent.Parent.Parent.Shared.CapeShape)
 
 local create, dot, cross = vector.create, vector.dot, vector.cross
 local magnitude, normalize = vector.magnitude, vector.normalize
@@ -85,6 +85,9 @@ export type Cloth = {
 	OffsetShare: number,
 	--- How fast the world last moved past the body, as far as the cape felt it.
 	Passing: vector,
+	--- Whether the next step is the first in a while. The cape then starts at rest beside the body, however fast
+	--- that moves.
+	Starts: boolean,
 	--- Seconds without movement, and time for flutter.
 	Quiet: number,
 	Time: number,
@@ -100,8 +103,11 @@ local function indexOf(row: number, column: number): number
 	return (row - 1) * COLUMNS + column
 end
 
---- A cape that hangs straight down, of which only the middle column is simulated. Widen is its width compared to that of Shape at the same scale.
-function Solver.New(scale: number, widen: number, phase: number): Cloth
+--- A cape of which only the middle column is simulated. Widen is its width compared to that of Shape at the same
+--- scale. It starts out along a line, given by the ends of equally long pieces from the top down, or hangs
+--- straight down.
+function Solver.New(scale: number, widen: number, phase: number, line: { vector }?): Cloth
+	local ends = line or { create(0, -Shape.Height * scale, 0) }
 	local cloth: Cloth = {
 		Scale = scale,
 		Widen = widen,
@@ -117,6 +123,7 @@ function Solver.New(scale: number, widen: number, phase: number): Cloth
 		Offsets = table.create(COUNT, vector.zero),
 		OffsetShare = 0,
 		Passing = vector.zero,
+		Starts = true,
 		Quiet = 0,
 		Time = phase,
 		Middles = table.create(ROWS, vector.zero),
@@ -124,11 +131,15 @@ function Solver.New(scale: number, widen: number, phase: number): Cloth
 		Ups = table.create(ROWS, create(0, 1, 0)),
 	}
 	for row = 1, ROWS do
+		local along = row * #ends / ROWS
+		local piece = min(math.floor(along), #ends - 1)
+		local from = if piece > 0 then ends[piece] else vector.zero
+		local middle = from + (ends[piece + 1] - from) * (along - piece)
 		for column = 1, COLUMNS do
 			local index = indexOf(row, column)
 			local rest = Shape.Rest(row, column)
 			cloth.Aside[index] = rest.x * scale * widen
-			cloth.Points[index] = create(rest.x * scale * widen, -cloth.Length * row, 0)
+			cloth.Points[index] = middle + create(rest.x * scale * widen, 0, 0)
 		end
 	end
 	return cloth
@@ -352,6 +363,13 @@ function Solver.Advance(cloth: Cloth, seconds: number, shift: vector, turn: vect
 		z = z * cosine + cross(axis, z) * sine + axis * (axis.z * (1 - cosine))
 	end
 	local passing = move / each
+	if cloth.Starts then
+		cloth.Starts = false
+		cloth.Passing = passing
+		for index, p in cloth.Points do
+			cloth.Speeds[index] = (p - move - x * p.x - y * p.y - z * p.z) / each
+		end
+	end
 	local last = cloth.Passing
 	local carried = (x * last.x + y * last.y + z * last.z - passing) * CARRY
 	cloth.Passing = passing

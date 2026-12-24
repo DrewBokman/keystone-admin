@@ -1,32 +1,24 @@
 --!strict
 --[[
-	Moves the capes that this device sees.
+	The smooth way to show capes: a mesh with bones that moves like cloth and stays out of the body.
 
-	Keystone tags the folder of each cape with KeystoneCape and sways it cheaply. Taking the tag off here hands
-	the cape over, see Client/Capes.luau in Keystone. It goes back on when the cape leaves the game, so that
-	one that streams in again is found again.
+	Until this device has the mesh, and for good when it can't get it, the strips that the server made move like
+	cloth instead. They are hidden while a mesh is shown.
 
 	Everything runs in two connections, and only while there are capes: PreRender for those with a mesh and
-	PreSimulation for those of strips, see Cloth. Ten times a second each cape gets a level, see Levels. Bones
-	and joints don't replicate, so nothing here is sent to anyone.
+	PreSimulation for those of strips, see Cloth. Ten times a second each cape gets a level, see Levels.
 ]]
 
-local CollectionService = game:GetService("CollectionService")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
--- This starts as soon as it arrives, which can be before the modules do.
-script.Parent.Parent:WaitForChild("Shape")
-while #script.Parent:GetDescendants() < (script.Parent:GetAttribute("Size") :: number? or 0) do
-	script.Parent.DescendantAdded:Wait()
-end
-
 local Body = require(script.Parent.Body)
 local Cloth = require(script.Parent.Cloth)
+local Device = require(script.Parent.Parent.Core.Device)
 local Levels = require(script.Parent.Levels)
+local Mesh = require(script.Parent.Mesh)
 local Solver = require(script.Parent.Solver)
 
 type Cape = {
@@ -38,19 +30,19 @@ type Cape = {
 	Body: Body.Body,
 	Cloth: Solver.Cloth,
 	View: Cloth.View,
-	--- Seconds since the last update, and where the cape hung then.
+	--- Seconds since the last update, how many there have to be for the next, and where the cape hung then.
 	Elapsed: number,
+	Due: number,
 	Last: CFrame,
-	--- The level before the last choice.
+	--- The level before the last choice, and whether it is about to move again after hanging still.
 	Before: number,
+	Starts: boolean,
 	--- Whether it has come to rest since it was last moved. Otherwise it sinks down once its level is 0, but
 	--- only while it is seen: out of sight it stays as it is.
 	Hangs: boolean,
 	--- Number that makes its gusts different from those of the others.
 	Phase: number,
 }
-
-local TAG = "KeystoneCape"
 
 --- Seconds between two choices of levels.
 local CHOICE = 0.1
@@ -65,23 +57,23 @@ local WAKE, WAKE_TURN = 0.06, math.cos(math.rad(2))
 --- Updates per second while sinking down.
 local SETTLE_RATE = 30
 
-local folder = script.Parent.Parent
-local collides = folder:GetAttribute("Collisions") ~= false
-local most = folder:GetAttribute("MostCapes") or 40
+local Smooth = {}
 
---- Capes that arrived but aren't complete, capes that move, and the same as a list in order of importance.
+--- Capes that aren't complete, capes that move, and the same as a list in order of importance.
 local waiting: { [Instance]: boolean } = {}
 local capes: { [Instance]: Cape } = {}
 local order: { Cape } = {}
 
 local load = Levels.NewLoad()
 local device = Levels.Strong
-local template: MeshPart? = nil
 local wind = vector.zero
 local sinceChoice = math.huge
 local connections: { RBXScriptConnection } = {}
 --- Seconds that the capes of strips took since the last picture.
 local spentOnStrips = 0
+
+--- The mesh, once capes are shown with it.
+local template: MeshPart? = nil
 
 local function toVector(value: Vector3): vector
 	return vector.create(value.X, value.Y, value.Z)
@@ -90,13 +82,7 @@ end
 --- What this device can take. Nothing tells the quality while Roblox chooses it, so the time that the capes
 --- really need corrects this later.
 local function readDevice(): Levels.Device
-	local isLowest = false
-	-- These settings aren't documented for scripts, so do without them if that ever fails.
-	pcall(function()
-		local settings = UserSettings():GetService("UserGameSettings")
-		isLowest = settings.SavedQualityLevel == Enum.SavedQualitySetting.QualityLevel1
-	end)
-	if isLowest then
+	if Device.LowQuality:get() then
 		return Levels.Weak
 	end
 	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -127,9 +113,9 @@ local function measure(cape: Cape, camera: Camera): number
 	return size / (2 * math.max(distance, 1) * math.tan(math.rad(camera.FieldOfView) / 2))
 end
 
---- Takes a cape over once all of it is here. Returns whether it is.
-local function take(tagged: Instance): boolean
-	local body = Body.Find(tagged)
+--- Starts to move a cape if all of it is here. Returns whether it is. Turns are those of the strips' joints.
+local function take(folder: Instance, turns: { CFrame }?): boolean
+	local body = Body.Find(folder)
 	if not body then
 		return false
 	end
@@ -139,42 +125,50 @@ local function take(tagged: Instance): boolean
 		Height = 0,
 		IsOwn = false,
 		IsSeen = false,
-		Before = 0,
 		Body = body,
-		Cloth = Solver.New(body.Scale, body.Widen, phase),
+		Cloth = Solver.New(body.Scale, body.Widen, phase, Body.GetLine(body, turns)),
 		View = Cloth.New(body, template),
 		Elapsed = 0,
+		Due = 0,
 		Last = CFrame.identity,
-		Hangs = true,
+		Before = 0,
+		Starts = false,
+		Hangs = false,
 		Phase = phase,
 	}
-	capes[tagged] = cape
+	capes[folder] = cape
 	table.insert(order, cape)
 	Cloth.Write(cape.View, cape.Cloth)
-	tagged:RemoveTag(TAG)
 	return true
 end
 
---- Takes over what has arrived and lets go of what has left, with its wearer or because the server took it away.
-local function refresh()
-	for tagged in waiting do
-		if not tagged:IsDescendantOf(game) or take(tagged) then
-			waiting[tagged] = nil
-		end
-	end
-	for tagged, cape in capes do
-		if not tagged:IsDescendantOf(game) then
-			capes[tagged] = nil
-			table.remove(order, table.find(order, cape))
+local function release(folder: Instance, cape: Cape)
+	capes[folder] = nil
+	table.remove(order, table.find(order, cape))
+	Cloth.Remove(cape.View)
+end
+
+--- Shows every cape with the mesh as soon as there is one, and starts over with capes of which parts have come
+--- or gone.
+local function tidy()
+	if not template then
+		template = Mesh.Get()
+		for _, cape in if template then order else {} do
 			Cloth.Remove(cape.View)
-			tagged:AddTag(TAG)
+			cape.View = Cloth.New(cape.Body, template)
+			Cloth.Write(cape.View, cape.Cloth)
 		end
 	end
-	if #order == 0 and not next(waiting) then
-		for _, connection in connections do
-			connection:Disconnect()
+	for folder, cape in capes do
+		if not Cloth.IsWhole(cape.View) then
+			release(folder, cape)
+			waiting[folder] = true
 		end
-		table.clear(connections)
+	end
+	for folder in waiting do
+		if take(folder) then
+			waiting[folder] = nil
+		end
 	end
 end
 
@@ -183,7 +177,7 @@ local function choose()
 	local camera = Workspace.CurrentCamera
 	device = readDevice()
 	wind = toVector(Workspace.GlobalWind)
-	local isStill = GuiService.ReducedMotionEnabled
+	local isStill = Device.ReducedMotion:get()
 	local own = Players.LocalPlayer.Character
 	for _, cape in order do
 		cape.IsOwn = cape.Body.Character == own
@@ -194,20 +188,14 @@ local function choose()
 		cape.Before = cape.Level
 	end
 	-- Levels only knows a part of what a cape is.
-	Levels.Assign(order :: { any }, device, load.Share, most :: number)
+	Levels.Assign(order :: { any }, device, load.Share)
 	for _, cape in order do
 		if cape.Level > 0 then
 			cape.Hangs = false
 			-- Strips can't bend sideways, so the outer columns would only twist them apart.
 			Solver.SetWide(cape.Cloth, cape.Level == 3 and cape.View.Mesh ~= nil)
-			if cape.Before == 0 then
-				-- Goes on from how it looks. What the body did meanwhile is forgotten. Capes take turns.
-				cape.Last = cape.Body.Torso.CFrame * cape.Body.Offset
-				cape.Elapsed = math.random() / Levels.Rates[cape.Level]
-			end
-			if collides then
-				Body.FindLegs(cape.Body)
-			end
+			cape.Starts = cape.Starts or cape.Before == 0
+			Body.FindLegs(cape.Body)
 		end
 	end
 end
@@ -218,13 +206,20 @@ local function move(cape: Cape, delta: number, now: number): boolean
 	if cape.Level == 0 and (cape.Hangs or not cape.IsSeen) then
 		return false
 	end
-	cape.Elapsed += delta
 	local rate = if cape.Level > 0 then Levels.Rates[cape.Level] else SETTLE_RATE
-	if cape.Elapsed < 1 / rate - 0.002 then
+	if cape.Starts and cape.Level > 0 then
+		-- Goes on from how it looks. What the body did meanwhile is forgotten. Capes take turns.
+		cape.Starts, cloth.Starts = false, true
+		cape.Last = body.Torso.CFrame * body.Offset
+		cape.Elapsed, cape.Due = 0, math.random() / rate
+		return false
+	end
+	cape.Elapsed += delta
+	if cape.Elapsed < math.min(cape.Due, 1 / rate) - 0.002 then
 		return false
 	end
 	local elapsed = cape.Elapsed
-	cape.Elapsed = 0
+	cape.Elapsed, cape.Due = 0, 1 / rate
 	if cape.Level == 0 then
 		cape.Hangs = Solver.Settle(cloth, elapsed)
 		Cloth.Write(cape.View, cloth)
@@ -267,7 +262,7 @@ local function move(cape: Cape, delta: number, now: number): boolean
 		)
 	end
 	-- The legs count at the full level, and always for the player's own cape, which is the closest.
-	if collides and (cape.Level == 3 or cape.IsOwn) then
+	if cape.Level == 3 or cape.IsOwn then
 		if cloth.LegCount == 0 then
 			cloth.LegShare = 0
 		end
@@ -284,9 +279,7 @@ end
 local function update(hasMesh: boolean, delta: number, now: number)
 	for _, cape in order do
 		if (cape.View.Mesh ~= nil) == hasMesh then
-			if cape.IsOwn then
-				Cloth.HideStrips(cape.View)
-			end
+			Cloth.HideStrips(cape.View)
 			if not move(cape, delta, now) and cape.IsSeen then
 				Cloth.Keep(cape.View)
 			end
@@ -299,7 +292,7 @@ local function beforePicture(delta: number)
 	sinceChoice += delta
 	if sinceChoice >= CHOICE then
 		sinceChoice = 0
-		refresh()
+		tidy()
 		choose()
 	end
 	update(true, delta, began)
@@ -313,8 +306,11 @@ local function beforePhysics(delta: number)
 	spentOnStrips += os.clock() - began
 end
 
-local function add(tagged: Instance)
-	waiting[tagged] = true
+--- Moves a cape from now on. Turns are those of its joints, or nil for how the server made it.
+function Smooth.Add(folder: Instance, turns: { CFrame }?)
+	if not take(folder, turns) then
+		waiting[folder] = true
+	end
 	sinceChoice = math.huge
 	if #connections == 0 then
 		table.insert(connections, RunService.PreRender:Connect(beforePicture))
@@ -322,31 +318,21 @@ local function add(tagged: Instance)
 	end
 end
 
---- Shows every cape with the mesh from now on. One that has lost its bones on the way here would be a stiff
---- board, so capes stay strips until it has them.
-local function setTemplate(child: Instance)
-	if not child:IsA("MeshPart") or template == child then
-		return
-	elseif not child.HasSkinnedMesh then
-		child:GetPropertyChangedSignal("HasSkinnedMesh"):Once(function()
-			setTemplate(child)
-		end)
-		return
+--- Leaves a cape as the server made it. Returns the turns that show it as it was, unless it wasn't complete.
+function Smooth.Remove(folder: Instance): { CFrame }?
+	local cape = capes[folder]
+	local turns = if cape then Cloth.GetTurns(cape.View, cape.Cloth) else nil
+	waiting[folder] = nil
+	if cape then
+		release(folder, cape)
 	end
-	template = child
-	for _, cape in order do
-		Cloth.Remove(cape.View)
-		cape.View = Cloth.New(cape.Body, template)
-		Cloth.Write(cape.View, cape.Cloth)
+	if #order == 0 and not next(waiting) then
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		table.clear(connections)
 	end
+	return turns
 end
 
-folder.ChildAdded:Connect(setTemplate)
-local arrived = folder:FindFirstChildWhichIsA("MeshPart")
-if arrived then
-	setTemplate(arrived)
-end
-CollectionService:GetInstanceAddedSignal(TAG):Connect(add)
-for _, tagged in CollectionService:GetTagged(TAG) do
-	add(tagged)
-end
+return Smooth

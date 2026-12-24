@@ -1,16 +1,16 @@
 --!strict
 --[[
-	Where a cape hangs, how large it is, and where the legs of its wearer are. All of it is read from the plain
-	cape that the server made and from the parts of the body, so every kind and size of body works.
+	Where a cape hangs, how large it is, and where the legs of its wearer are. All of it is read from the strips
+	that the server made and from the parts of the body, so every kind and size of body works.
 ]]
 
-local Shape = require(script.Parent.Parent.Shape)
+local Shape = require(script.Parent.Parent.Parent.Shared.CapeShape)
 local Solver = require(script.Parent.Solver)
 
 export type Body = {
 	Character: Instance,
 	Torso: BasePart,
-	--- The plain cape, from the shoulders down.
+	--- What the server made, from the shoulders down.
 	Strips: { BasePart },
 	Joints: { Motor6D },
 	--- The middle of the top edge on the torso.
@@ -34,7 +34,7 @@ local LEGS: { [string]: number } = {
 
 local Body = {}
 
---- Reads a plain cape, or nil while parts of it haven't arrived.
+--- Reads a cape, or nil while parts of it aren't here. With streaming, parts come and go while the folder stays.
 function Body.Find(folder: Instance): Body?
 	local character = folder.Parent
 	local strips: { BasePart } = {}
@@ -49,7 +49,7 @@ function Body.Find(folder: Instance): Body?
 		table.insert(joints, joint)
 	end
 	local torso = joints[1].Part0
-	if not character or not torso then
+	if not character or not torso or not torso.Parent then
 		return nil
 	end
 	local height = (joints[1].C1.Y - joints[2].C0.Y) * #strips
@@ -65,6 +65,24 @@ function Body.Find(folder: Instance): Body?
 		Legs = {},
 		Sides = {},
 	}
+end
+
+--- Where the ends of the strips are in the space of the cape, from the shoulders down. Turns are those of the
+--- joints. Without them it is the cape as the server made it.
+function Body.GetLine(body: Body, turns: { CFrame }?): { vector }
+	local line: { vector } = {}
+	local length = Shape.Height * body.Scale / #body.Joints
+	local turned, at = CFrame.identity, vector.zero
+	for index, joint in body.Joints do
+		turned *= joint.C0.Rotation
+		if turns then
+			turned *= turns[index]
+		end
+		local up = turned.UpVector
+		at -= vector.create(up.X, up.Y, up.Z) * length
+		line[index] = at
+	end
+	return line
 end
 
 --- Looks for the legs again. They can arrive later than the cape, and change with the avatar.

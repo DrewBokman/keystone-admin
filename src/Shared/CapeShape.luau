@@ -1,8 +1,8 @@
 --!strict
 --[[
 	The form of the cape: where its bones are and the mesh around them, in studs for a body of normal size.
-	The server builds the mesh from this, make-mesh.luau writes the same into Cape.glb, and devices place the
-	bones by it, so all three always agree.
+	The server builds the mesh from this, scripts/cape-mesh.luau writes the same into assets/Cape.glb, and devices
+	make the bones by it, so all three always agree.
 
 	The mesh hangs from y = HEIGHT / 2 to -HEIGHT / 2 with the back of the wearer towards -Z. Its box is centred
 	on the origin, because Roblox places a MeshPart by the middle of its mesh.

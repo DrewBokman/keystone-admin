@@ -1,27 +1,26 @@
 --!nocheck
 --[[
-	What the specs of the SmartCape add-on share: a server with it, and a body that walks. The harness has no
+	What the specs of capes share: a server with one player, and a body that walks. The harness has no
 	physics and no animations, so the parts of a body are put where those would have them.
 ]]
 
-local Datatypes = require("../Harness/Datatypes")
-local Harness = require("../Harness")
+local Datatypes = require("./Harness/Datatypes")
+local Harness = require("./Harness")
 
 local CFrame, Vector3 = Datatypes.CFrame, Datatypes.Vector3
 
-local Support = {}
+local CapeWorld = {}
 
 local OWNER = 1
 
---- A server with the add-on, and Olga with a running device, where animations put joints and bones back in
---- every frame unless options.resetsPoses is false. Options are those of Harness.new, and settings to replace, whether there is no add-on, and options for the device.
-function Support.start(options)
+--- A server that makes the mesh of capes itself, and Olga with a running device, where animations put joints and
+--- bones back in every frame unless options.resetsPoses is false. Options are those of Harness.new, mesh for
+--- Config.CapeMesh, and device for the options of the device.
+function CapeWorld.start(options)
 	options = options or {}
 	options.configure = function(config)
 		config.Limits.CommandBurst = 100000
-	end
-	if not options.plain then
-		options.addons = { SmartCape = "addons/SmartCape/src" }
+		config.CapeMesh = options.mesh or 0
 	end
 	if options.resetsPoses == nil then
 		options.resetsPoses = true
@@ -30,12 +29,6 @@ function Support.start(options)
 		options.editableApis = true
 	end
 	local world = Harness.new(options)
-	if options.settings then
-		local settings = world:require(world.game.ServerScriptService.Keystone.Addons.SmartCape.Settings)
-		for name, value in options.settings do
-			settings[name] = value
-		end
-	end
 	world:bootServer()
 	local owner = world:addPlayer({ Name = "Olga", UserId = OWNER })
 	local client = world:bootClient(owner, options.device)
@@ -43,7 +36,7 @@ function Support.start(options)
 	return world, owner, client
 end
 
-function Support.command(world, player, text: string)
+function CapeWorld.command(world, player, text: string)
 	local request = world.game.ReplicatedStorage.Keystone.Request
 	local response = world:invokeRemote(player, request, "run", text)
 	assert(response.Ok, response.Message)
@@ -52,7 +45,7 @@ function Support.command(world, player, text: string)
 end
 
 --- Gives a character the six parts of the older kind of body.
-function Support.toR6(world, character)
+function CapeWorld.toR6(world, character)
 	local root = character.HumanoidRootPart
 	for _, child in character:GetChildren() do
 		if child:IsA("BasePart") and child ~= root and child.Name ~= "Head" then
@@ -76,7 +69,7 @@ function Support.toR6(world, character)
 end
 
 --- Puts a body somewhere, with its legs swung by an angle in radians.
-function Support.pose(character, frame, swing: number, velocity)
+function CapeWorld.pose(character, frame, swing: number, velocity)
 	local scale = character:GetScale()
 	local function put(name: string, place)
 		local part = character:FindFirstChild(name)
@@ -101,15 +94,15 @@ end
 
 --- Walks a body forwards for some seconds, with a camera that follows from behind, and calls check after each
 --- frame. Returns where it got to.
-function Support.walk(world, client, character, from, speed: number, seconds: number, check)
+function CapeWorld.walk(world, client, character, from, speed: number, seconds: number, check)
 	local scale = character:GetScale()
 	local at, phase = from, 0
 	for _ = 1, seconds * 60 do
 		at *= CFrame.new(0, 0, -speed / 60)
 		phase += speed / 60 / scale * 0.55
 		local swing = if speed > 0 then math.sin(phase) * math.rad(38) else 0
-		Support.pose(character, at, swing, at.LookVector * speed)
-		Support.look(world, client, at * CFrame.new(0, 2 * scale, 12 * scale))
+		CapeWorld.pose(character, at, swing, at.LookVector * speed)
+		CapeWorld.look(world, client, at * CFrame.new(0, 2 * scale, 12 * scale))
 		world:step()
 		if check then
 			check()
@@ -118,14 +111,14 @@ function Support.walk(world, client, character, from, speed: number, seconds: nu
 	return at
 end
 
-function Support.look(world, client, frame)
+function CapeWorld.look(world, client, frame)
 	client:run(function()
 		world.game.Workspace.CurrentCamera.CFrame = frame
 	end)
 end
 
 --- Where the device has the bones of a cape, in the world by name, and the mesh, which is nil without one.
-function Support.getBones(client, character)
+function CapeWorld.getBones(client, character)
 	return client:run(function()
 		local mesh = character.KeystoneCape:FindFirstChild("CapeMesh")
 		if not mesh then
@@ -147,9 +140,9 @@ function Support.getBones(client, character)
 	end)
 end
 
---- Counts how often the scripts of a device call a function of one of the add-on's modules from now on.
-function Support.count(world, client, module: string, name: string)
-	local loaded = client:require(world.game.ReplicatedStorage.Keystone.SmartCape.Client[module])
+--- Counts how often the scripts of a device call a function of one of the modules in Client/Capes from now on.
+function CapeWorld.count(world, client, module: string, name: string)
+	local loaded = client:require(world.game.ReplicatedStorage.Keystone.Client.Capes[module])
 	local original = loaded[name]
 	local counter = { Count = 0 }
 	loaded[name] = function(...)
@@ -159,12 +152,12 @@ function Support.count(world, client, module: string, name: string)
 	return counter
 end
 
-function Support.expect(actual, expected, what: string)
+function CapeWorld.expect(actual, expected, what: string)
 	assert(actual == expected, `{what} is {tostring(actual)}, not {tostring(expected)}`)
 end
 
-function Support.near(actual: number, expected: number, tolerance: number, what: string)
+function CapeWorld.near(actual: number, expected: number, tolerance: number, what: string)
 	assert(math.abs(actual - expected) <= tolerance, `{what} is {actual}, not {expected}`)
 end
 
-return Support
+return CapeWorld

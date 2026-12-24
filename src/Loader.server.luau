@@ -32,6 +32,12 @@ end
 -- docs/ARCHITECTURE.md.
 for _, folder in Keystone:GetChildren() do
 	for _, addon in if folder.Name == "Addons" then folder:GetChildren() else {} do
+		if addon.Name == "SmartCape" then
+			warn(
+				"[Keystone] The add-on SmartCape is part of Keystone now and isn't started. Delete it from Addons."
+			)
+			continue
+		end
 		local hasEnded = false
 		task.spawn(function()
 			local ok, problem = pcall(function()
@@ -50,10 +56,14 @@ end
 
 -- Nothing is run from anywhere else, which would otherwise look like an add-on that does nothing.
 for _, place in { Keystone.Server, Keystone.Parent } :: { Instance } do
-	if place:FindFirstChild("Addons") then
-		warn(
-			`[Keystone] The folder Addons is in {place.Name}. Move it into the folder {Keystone.Name}, next to Config.`
-		)
+	local folder = place:FindFirstChild("Addons")
+	if folder then
+		local advice = `Move it into the folder {Keystone.Name}, next to Config.`
+		if folder:FindFirstChild("SmartCape") then
+			advice =
+				`Delete SmartCape in it, which is part of Keystone now. If anything else is left: {advice}`
+		end
+		warn(`[Keystone] The folder Addons is in {place.Name}. {advice}`)
 	end
 end
 

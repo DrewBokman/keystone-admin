@@ -769,7 +769,7 @@ test("players get only harmless commands", function()
 		table.insert(names, command.Name)
 	end
 	local harmless =
-		"choose coinflip eightball help panel ping rejoin role roles roll rules serverinfo theme vote whois"
+		"capes choose coinflip eightball help panel ping rejoin role roles roll rules serverinfo theme vote whois"
 	assert(table.concat(names, " ") == harmless, table.concat(names, " "))
 	world:assertNoErrors()
 end)

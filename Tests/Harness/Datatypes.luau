@@ -1258,6 +1258,10 @@ end
 function Content.fromObject(object)
 	return makeContent({ Object = object, SourceType = Enum.ContentSourceType.Object })
 end
+--- What AssetService:CreateDataModelContentAsync returns. Scripts can't make it themselves. Each is its own.
+function Content.fromOpaque()
+	return makeContent({ SourceType = Enum.ContentSourceType.Opaque, id = {} })
+end
 Datatypes.Content = Content
 
 ------------------------------------------------------------------------------------------- 3D odds and ends

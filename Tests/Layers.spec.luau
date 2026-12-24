@@ -10,6 +10,7 @@ local ALLOWED = {
 	Theme = { "Core" },
 	Components = { "Core", "Theme" },
 	Stores = { "Core" },
+	Capes = { "Core", "Stores" },
 	Shell = { "Core", "Theme", "Components", "Stores" },
 	Apps = { "Core", "Theme", "Components", "Stores", "Shell" },
 	Effects = { "Core", "Theme", "Components", "Stores", "LocalCharacter", "MoveInput" },

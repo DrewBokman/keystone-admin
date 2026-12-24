@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Shows a cape: moves the bones of a mesh, or the strips of the plain cape while there is no mesh.
+	Shows a cape of the smooth style: moves the bones of a mesh, or the strips while there is no mesh.
 
 	Animations may put joints and bones back in any frame, also those that they don't move. So a view remembers
 	what it wrote, and Cloth.Keep writes it again when it is gone. Joints are taken over right after PreSimulation
@@ -9,7 +9,7 @@
 ]]
 
 local Body = require(script.Parent.Body)
-local Shape = require(script.Parent.Parent.Shape)
+local Shape = require(script.Parent.Parent.Parent.Shared.CapeShape)
 local Solver = require(script.Parent.Solver)
 
 export type View = {
@@ -35,7 +35,7 @@ local function toVector3(value: vector): Vector3
 	return Vector3.new(value.x, value.y, value.z)
 end
 
---- Copies a property of the plain cape now and whenever it changes, such as when its wearer turns invisible.
+--- Copies a property of a strip now and whenever it changes, such as when its wearer turns invisible.
 local function follow(view: View, from: BasePart, mesh: MeshPart, property: string)
 	local function copy()
 		(mesh :: any)[property] = (from :: any)[property]
@@ -44,7 +44,31 @@ local function follow(view: View, from: BasePart, mesh: MeshPart, property: stri
 	table.insert(view.Connections, from:GetPropertyChangedSignal(property :: any):Connect(copy))
 end
 
---- Shows a cape with a copy of the mesh, or with its strips.
+--- Gives a mesh the bones that move it. Roblox makes none for a mesh that a script loads, and they stay where they
+--- are when a part changes its size, so each cape gets its own in the right place.
+local function makeBones(view: View, mesh: MeshPart, size: Vector3)
+	local bones = Shape.Bones()
+	local made: { Bone } = {}
+	for index, bone in bones do
+		local instance = Instance.new("Bone")
+		instance.Name = bone.Name
+		local parent = bone.Parent and bones[bone.Parent]
+		instance.Position = size
+			* toVector3(if parent then bone.Position - parent.Position else bone.Position)
+		instance.Parent = if bone.Parent then made[bone.Parent] else mesh
+		made[index] = instance
+	end
+	for row = 1, ROWS do
+		for column = 1, COLUMNS do
+			table.insert(
+				if column == MIDDLE then view.Middles else view.Outers,
+				made[Shape.BoneIndex(row, column)]
+			)
+		end
+	end
+end
+
+--- Shows a cape with a copy of the mesh, or with its strips. Cloth.Write comes right after.
 function Cloth.New(body: Body.Body, template: MeshPart?): View
 	local view: View = {
 		Body = body,
@@ -59,25 +83,9 @@ function Cloth.New(body: Body.Body, template: MeshPart?): View
 		return view
 	end
 	local mesh = template:Clone()
-	for row = 1, ROWS do
-		for column = 1, COLUMNS do
-			local bone = mesh:FindFirstChild(Shape.BoneName(row, column), true)
-			if not bone or not bone:IsA("Bone") then
-				mesh:Destroy()
-				view.Middles, view.Outers = {}, {}
-				return view
-			end
-			table.insert(if column == MIDDLE then view.Middles else view.Outers, bone)
-		end
-	end
 	local size = Vector3.new(body.Scale * body.Widen, body.Scale, body.Scale)
 	mesh.Size = template.Size * size
-	-- Bones stay where they were when a part changes its size.
-	for _, bone in mesh:GetDescendants() do
-		if bone:IsA("Bone") then
-			bone.Position *= size
-		end
-	end
+	makeBones(view, mesh, size)
 	local top = body.Strips[1]
 	for _, property in { "Color", "Material", "Transparency", "Reflectance" } do
 		follow(view, top, mesh, property)
@@ -89,20 +97,36 @@ function Cloth.New(body: Body.Body, template: MeshPart?): View
 	weld.C0 = body.Offset * CFrame.new(0, -Shape.Height / 2 * body.Scale, 0)
 	weld.Parent = mesh
 	mesh.CFrame = body.Torso.CFrame * weld.C0
-	-- Inside the plain cape, so that it goes when the server takes that away.
+	-- The camera script fades the player's own cape. It hears of the mesh later.
+	mesh.LocalTransparencyModifier = top.LocalTransparencyModifier
+	-- Inside the cape, so that it goes when the server takes that away.
 	mesh.Parent = top.Parent
 	view.Mesh = mesh
 	Cloth.HideStrips(view)
 	return view
 end
 
---- Keeps the strips out of sight when there is a mesh. The camera script shows the player's own again.
+--- Keeps the strips out of sight when there is a mesh. The camera script shows the player's own again, and so
+--- does streaming when it brings them back.
 function Cloth.HideStrips(view: View)
-	if view.Mesh and view.Body.Strips[1].LocalTransparencyModifier ~= 1 then
+	if view.Mesh then
 		for _, strip in view.Body.Strips do
-			strip.LocalTransparencyModifier = 1
+			if strip.LocalTransparencyModifier ~= 1 then
+				strip.LocalTransparencyModifier = 1
+			end
 		end
 	end
+end
+
+--- Whether no part has gone. With streaming, parts leave while the folder they were in stays. What this device
+--- made or changed may be lost then.
+function Cloth.IsWhole(view: View): boolean
+	local strips = view.Body.Strips
+	local folder = strips[1].Parent
+	if not folder or not view.Body.Torso.Parent or view.Mesh and view.Mesh.Parent ~= folder then
+		return false
+	end
+	return strips[2].Parent == folder and strips[3].Parent == folder
 end
 
 --- Moves the bones to where the cape is. Solver.Pose comes first.
@@ -132,8 +156,9 @@ local function writeBones(view: View, cloth: Solver.Cloth)
 	view.IsSpread = isSpread
 end
 
---- Turns the strips so that their ends lie on the middle column of the cape.
-local function writeStrips(view: View, cloth: Solver.Cloth)
+--- The turns of the strips' joints that put their ends on the middle column of the cape. Solver.Pose comes first.
+function Cloth.GetTurns(view: View, cloth: Solver.Cloth): { CFrame }
+	local turns: { CFrame } = if view.Mesh then {} else view.Poses
 	local joints = view.Body.Joints
 	local each = ROWS / #joints
 	local above, turned = vector.zero, CFrame.identity
@@ -146,11 +171,10 @@ local function writeStrips(view: View, cloth: Solver.Cloth)
 		local side = cloth.Rights[math.min(row + 1, ROWS)]
 		local right = vector.normalize(side - up * vector.dot(side, up))
 		local turn = CFrame.fromMatrix(Vector3.zero, toVector3(right), toVector3(up))
-		local pose = joint.C0.Rotation:Inverse() * turned:Inverse() * turn
-		joint.Transform = pose
-		view.Poses[index] = pose
+		turns[index] = joint.C0.Rotation:Inverse() * turned:Inverse() * turn
 		above, turned = below, turn
 	end
+	return turns
 end
 
 --- Shows the cape as it is now.
@@ -159,7 +183,9 @@ function Cloth.Write(view: View, cloth: Solver.Cloth)
 	if view.Mesh then
 		writeBones(view, cloth)
 	else
-		writeStrips(view, cloth)
+		for index, turn in Cloth.GetTurns(view, cloth) do
+			view.Body.Joints[index].Transform = turn
+		end
 	end
 end
 
@@ -182,16 +208,16 @@ function Cloth.Keep(view: View)
 	end
 end
 
---- Takes everything back, so that the plain cape is as the server made it.
+--- Takes everything back, so that the cape is as the server made it.
 function Cloth.Remove(view: View)
 	for _, connection in view.Connections do
 		connection:Disconnect()
 	end
 	if view.Mesh then
-		view.Mesh:Destroy()
 		for _, strip in view.Body.Strips do
-			strip.LocalTransparencyModifier = 0
+			strip.LocalTransparencyModifier = view.Mesh.LocalTransparencyModifier
 		end
+		view.Mesh:Destroy()
 	end
 	for _, joint in view.Body.Joints do
 		joint.Transform = CFrame.identity

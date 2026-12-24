@@ -34,6 +34,7 @@ local LINES = {
 	"whois bob",
 	"rules",
 	"theme paper",
+	"capes simple",
 	-- Characters
 	"god bob",
 	"ungod bob",

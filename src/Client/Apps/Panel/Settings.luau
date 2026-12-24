@@ -4,6 +4,7 @@
 local UserInputService = game:GetService("UserInputService")
 
 local Client = script.Parent.Parent.Parent
+local CapeStyle = require(Client.Stores.CapeStyle)
 local Checkbox = require(Client.Components.Checkbox)
 local Context = require(script.Parent.Context)
 local Device = require(Client.Core.Device)
@@ -224,7 +225,37 @@ return function(scope: Scope, context: Context.Context, parent: Frame)
 		},
 	})
 
-	local size = setting(scope, column, 3, "Size", "How large text and buttons are. Lasts until you leave.")
+	if Session.CanUse("capes") then
+		-- Whether simple is only what suits the device. Neither is marked then, so that either can be chosen.
+		local isGuess = State.computed(scope, { CapeStyle.Current, Session.Catalog }, function(style, catalog)
+			return style == "simple" and not catalog.Interface.CapeStyle
+		end)
+		local capes = setting(
+			scope,
+			column,
+			3,
+			"Capes",
+			State.computed(scope, { isGuess }, function(guess)
+				return if guess
+					then "Simple until you choose, because your graphics quality is at its lowest. Your choice is saved."
+					else "How they move on your screen. Simple costs your device less. Saved for you."
+			end)
+		)
+		Tabs(scope, {
+			Items = { { Id = "smooth", Label = "Smooth" }, { Id = "simple", Label = "Simple" } },
+			Selected = State.computed(scope, { isGuess, CapeStyle.Current }, function(guess, style)
+				return if guess then "" else style
+			end),
+			OnSelected = function(id)
+				task.spawn(function()
+					Runner.Run(`capes {id}`, Measure.center(capes))
+				end)
+			end,
+			Props = { LayoutOrder = 3, Parent = capes },
+		})
+	end
+
+	local size = setting(scope, column, 4, "Size", "How large text and buttons are. Lasts until you leave.")
 	Tabs(scope, {
 		Items = SIZES :: any,
 		Selected = State.computed(scope, { Theme.Scale }, function(scale)
@@ -245,7 +276,7 @@ return function(scope: Scope, context: Context.Context, parent: Frame)
 		Props = { LayoutOrder = 3, Parent = size },
 	})
 
-	local keys = setting(scope, column, 4, "Keys", "What opens and closes things.")
+	local keys = setting(scope, column, 5, "Keys", "What opens and closes things.")
 	keys.Visible = Device.Input:get() == "mouse"
 	scope:Add(Device.Input:onChange(function(input)
 		keys.Visible = input == "mouse"

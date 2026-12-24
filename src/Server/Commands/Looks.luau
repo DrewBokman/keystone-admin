@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
+local CapeMesh = require(Server.Services.CapeMesh)
 local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
 local Effects = require(Server.Effects)
@@ -646,16 +647,17 @@ local function addCrown(parts: Parts, layer: Layer)
 	folder.Parent = parts.Character
 end
 
---- The strips of a plain cape from the shoulders down: how wide each is, in widths of the torso, and how
+--- The strips of a cape from the shoulders down: how wide each is, in widths of the torso, and how
 --- far it leans away from the strip above, in degrees.
 local CAPE_STRIPS = { { Width = 0.95, Lean = 9 }, { Width = 1, Lean = -2 }, { Width = 1.05, Lean = -2 } }
 --- What a strip shares with the one above, so that no gap opens when they bend.
 local CAPE_OVERLAP = 0.12
 local CAPE_HEIGHT = 3.2
 
---- Three strips, each jointed to the one above and the first to the back. Client/Capes.luau sways them. Its
---- header says what else may rely on the names, the joints and the tag.
+--- Three strips, each jointed to the one above and the first to the back. Client/Capes moves them or shows a
+--- mesh in their place, and relies on the names, the joints and the tag.
 local function addCape(parts: Parts, layer: Layer, _: Player, color: Color3)
+	CapeMesh.Prepare()
 	local torso, scale = getTorso(parts), parts.Character:GetScale()
 	Looks.Follow(layer, torso, "Size")
 	local folder = addFolder(layer, "Cape")

@@ -77,6 +77,21 @@ local function readBlur(container: any): boolean
 	return value
 end
 
+--- The number of the uploaded mesh for capes, or 0 for none.
+local function readCapeMesh(): number
+	local id = Config.CapeMesh
+	if id == nil then
+		return 0
+	elseif type(id) ~= "number" or id < 0 or id % 1 ~= 0 then
+		problem(
+			"CapeMesh",
+			`must be the number in the MeshId of the mesh, or 0, not {tostring(id)}. Using 0.`
+		)
+		return 0
+	end
+	return id
+end
+
 --- The key that toggles flight. It has to exist and to be free.
 local function readFlightKey(container: any, commandBarKey: string, panelKey: string): Enum.KeyCode
 	local function read(name: string): (Enum.KeyCode?, string?)
@@ -420,6 +435,7 @@ local Settings = {
 	Warps = readWarps(),
 	ToolFolders = field(Config, "", "ToolFolders", {} :: { string }),
 	Rules = readRules(),
+	CapeMesh = readCapeMesh(),
 	ChatCommands = field(Config, "", "ChatCommands", true),
 	DataStoreName = field(Config, "", "DataStoreName", "Keystone_v1"),
 	Interface = {

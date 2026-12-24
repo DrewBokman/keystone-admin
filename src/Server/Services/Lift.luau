@@ -32,7 +32,7 @@ export type Launch = {
 }
 
 --- Effects that hold or move someone in a way that a push would break or be useless against.
-local HOLDING = { "Jail", "Freeze", "Stun", "Fly", "Launch" }
+local HOLDING = { "Jail", "Freeze", "Ice", "Stun", "Fly", "Launch", "Carry" }
 
 --- Seconds between looks at where someone is.
 local TICK = 0.1
@@ -75,10 +75,10 @@ local CALM = 5
 
 local Lift = {}
 
---- Whether nothing holds or carries a player already.
-function Lift.IsFree(player: Player): boolean
+--- Whether nothing holds or carries a player already, apart from one effect if that is given.
+function Lift.IsFree(player: Player, except: string?): boolean
 	for _, effect in HOLDING do
-		if Effects.Has(player, effect) then
+		if effect ~= except and Effects.Has(player, effect) then
 			return false
 		end
 	end

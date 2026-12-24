@@ -79,6 +79,13 @@ function Net.Strike(origin: Vector3, direction: Vector3): boolean
 	return send("strike", { Origin = origin, Direction = direction }).Ok == true
 end
 
+--- Uses another tool that this player holds: "freeze" or "rocket" to shoot, or "grab" with what to Do. Returns whether it
+--- did, the reason if not or something to say about it, and everything that the server answered. Yields.
+function Net.UseTool(kind: string, payload: { [string]: any }): (boolean, string?, { [string]: any })
+	local answer: any = send(kind, payload)
+	return answer.Ok == true, answer.Message, answer
+end
+
 --- Handles one kind of message from the server.
 function Net.On(kind: string, handler: (payload: any) -> ())
 	assert(not handlers[kind], `"{kind}" already has a handler`)

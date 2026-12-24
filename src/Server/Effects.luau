@@ -57,6 +57,7 @@ type Active = {
 local MOVING: { [string]: boolean } = {
 	Blast = true,
 	Bounce = true,
+	Carry = true,
 	Conga = true,
 	Dizzy = true,
 	Float = true,

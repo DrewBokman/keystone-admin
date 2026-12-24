@@ -12,6 +12,7 @@ local LightningTool = require(Server.Services.LightningTool)
 local Readings = require(Server.Services.Readings)
 local Registry = require(Server.Registry)
 local Strikes = require(Server.Services.Strikes)
+local ToolCommands = require(Server.Services.ToolCommands)
 
 type Context = Registry.Context
 
@@ -46,6 +47,28 @@ local function strike(player: Player, parts: Characters.Parts, damage: number?):
 		end,
 	}
 end
+
+local giveStaff, takeStaff = ToolCommands.New({
+	Command = LightningTool.COMMAND,
+	Aliases = { "zeus" },
+	UndoAliases = { "unzeus" },
+	Noun = "lightning staff",
+	Description = "Gives players a staff that calls lightning to where they click.",
+	Give = LightningTool.Give,
+	Take = LightningTool.Take,
+	Argument = {
+		Name = "damage",
+		Type = "number",
+		Description = "Health it takes where it strikes, less around it. 0 is only a show",
+		Default = STAFF_DAMAGE,
+		Min = 0,
+		Max = MOST_DAMAGE,
+	},
+	Explain = function(damage)
+		local harm = if damage == 0 then "It harms nobody." else "It hurts people who rank below you."
+		return `Hold it and click or tap where lightning should strike. {harm}`
+	end,
+})
 
 return {
 	{
@@ -89,60 +112,6 @@ return {
 				else `Struck down {Format.Players(hurt)} with lightning.`
 		end,
 	},
-	{
-		Name = LightningTool.COMMAND,
-		Aliases = { "zeus" },
-		Category = "Fun",
-		Description = "Gives players a staff that calls lightning to where they click.",
-		Args = {
-			{ Name = "players", Type = "players", Default = "me" },
-			{
-				Name = "damage",
-				Type = "number",
-				Description = "Health it takes where it strikes, less around it. 0 is only a show",
-				Default = STAFF_DAMAGE,
-				Min = 0,
-				Max = MOST_DAMAGE,
-			},
-		},
-		Run = function(context: Context, players: { Player }, damage: number)
-			local given: { Player } = {}
-			for _, player in players do
-				if LightningTool.Give(player, context.Executor, damage) then
-					table.insert(given, player)
-				end
-			end
-			if #given == 0 then
-				context:Fail("The lightning staff could not be given. The players may still be loading.")
-			end
-			local missed = #players - #given
-			local sentence =
-				`Gave {Format.Players(given)} a lightning staff. Hold it and click or tap where lightning should strike.`
-			local harm = if damage == 0 then "It harms nobody." else "It hurts people who rank below you."
-			return `{sentence} {harm}{if missed > 0
-				then ` {Format.Count(missed, "player")} could not get it.`
-				else ""}`
-		end,
-	},
-	{
-		Name = `un{LightningTool.COMMAND}`,
-		Aliases = { "unzeus" },
-		Category = "Fun",
-		Description = "Takes lightning staffs away.",
-		Args = {
-			{ Name = "players", Type = "players", Default = "me" },
-		},
-		Run = function(context: Context, players: { Player })
-			local taken: { Player } = {}
-			for _, player in players do
-				if LightningTool.Take(player) then
-					table.insert(taken, player)
-				end
-			end
-			if #taken == 0 then
-				context:Fail(`There is no lightning staff to take from {Format.Players(players)}.`)
-			end
-			return `Took the lightning staff from {Format.Players(taken)}.`
-		end,
-	},
+	giveStaff,
+	takeStaff,
 } :: { Registry.Definition }

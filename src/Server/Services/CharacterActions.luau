@@ -70,6 +70,8 @@ type Removal = {
 	Description: string,
 	--- The effect it stops.
 	Effect: string,
+	--- Another one that means the same to whoever ends it, and is stopped along with it.
+	Also: string?,
 	--- What the effect is called in replies, without an article, e.g. "god mode".
 	Noun: string,
 }
@@ -79,6 +81,9 @@ function CharacterActions.Removal(removal: Removal): Registry.Definition
 	local effects = removable[removal.Category] or {}
 	removable[removal.Category] = effects
 	table.insert(effects, removal.Effect)
+	if removal.Also then
+		table.insert(effects, removal.Also)
+	end
 	return {
 		Name = removal.Name,
 		Aliases = removal.Aliases,
@@ -90,7 +95,9 @@ function CharacterActions.Removal(removal: Removal): Registry.Definition
 		Run = function(context: Registry.Context, players: { Player })
 			local stopped: { Player } = {}
 			for _, player in players do
-				if Effects.Stop(player, removal.Effect) then
+				local also = removal.Also
+				local hadOther = also ~= nil and Effects.Stop(player, also)
+				if Effects.Stop(player, removal.Effect) or hadOther then
 					table.insert(stopped, player)
 				end
 			end

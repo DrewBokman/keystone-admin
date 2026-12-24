@@ -461,6 +461,205 @@ test("nobody is blamed for where the blast of a nuke throws them", function()
 	needClean(place, "after the end")
 end)
 
+test("nobody is blamed for being carried, thrown, frozen or hit by a rocket", function()
+	local place = open()
+	local world = place.world
+	local owner = join(place, "Olga", OWNER)
+	local people = {}
+	for index, net in { "good", "far", "bad" } do
+		people[index] = join(place, `Person{index}`, 40 + index, NETS[net])
+	end
+	local Characters = place:module("Characters")
+	-- What the tools declare has to be enough without what the anti-cheat sees by itself.
+	place:module("AntiCheat.Movement.Movers").Read = function()
+		return { Speed = 0, FreeAir = false, Lift = 0 }
+	end
+	live(place, 6)
+	Characters.Teleport(owner, CFrame.new(0, 3, 400))
+	live(place, 3)
+	place.incidents = {}
+	local function hold(command, name)
+		assert(run(place, owner, command))
+		owner.Character.Humanoid:EquipTool(owner.Backpack[name])
+		live(place, 0.3)
+	end
+	local function use(kind, at, what, distance)
+		local from = Characters.Get(owner).Root.Position + Vector3.new(0, 4, 0)
+		return world:invokeRemote(owner, Harness.remotes(world).Request, kind, {
+			Do = what,
+			Origin = from,
+			Direction = (at - from).Unit,
+			Distance = distance,
+		})
+	end
+	local ground = Vector3.new(0, 3, 370)
+	local function each(doing)
+		for _, player in people do
+			Characters.Teleport(player, CFrame.new(ground))
+			live(place, 2)
+			doing(player, Characters.Get(player).Root)
+			live(place, 9)
+			needClean(place, player.Name)
+			assert(player.Character.Humanoid.Health == 100, `{player.Name} was hurt`)
+			Characters.Teleport(player, CFrame.new(300, 3, 300))
+			live(place, 2)
+		end
+	end
+
+	hold("gravitygun me", "Gravity Gun")
+	each(function(player, root)
+		local answer = use("grab", root.Position, "grab")
+		assert(answer.Ok, answer.Message)
+		local highest = 0
+		-- Swung about as far as it goes.
+		for index = 1, 30 do
+			local to = Vector3.new(40 * math.sin(index / 3), 30 + 20 * math.cos(index / 4), 340)
+			use("grab", to, "move", 48)
+			live(place, 0.2)
+			highest = math.max(highest, root.Position.Y)
+		end
+		assert(highest > 25, `{player.Name} only got {highest} studs up`)
+		local from = root.Position
+		assert(use("grab", Vector3.new(0, 40, 300), "throw").Ok, "the throw")
+		live(place, 3)
+		local way = (root.Position - from) * Vector3.new(1, 0, 1)
+		assert(way.Magnitude > 25, `{player.Name} only flew {way.Magnitude} studs`)
+	end)
+	hold("freezeray me 3", "Freeze Ray")
+	each(function(_, root)
+		assert(use("freeze", root.Position).Ok)
+		live(place, 1)
+		assert(root.Anchored, "they aren't frozen")
+	end)
+	hold("rocketlauncher me 0", "Rocket Launcher")
+	each(function(_, root)
+		local from = root.Position
+		assert(use("rocket", from + Vector3.new(1, -2, 4)).Ok)
+		live(place, 3)
+		assert((root.Position - from).Magnitude > 8, `they only went {root.Position - from}`)
+	end)
+	-- And its holder, who jumps with it.
+	for _ = 1, 3 do
+		assert(use("rocket", Characters.Get(owner).Root.Position + Vector3.new(0.5, -3, 1)).Ok)
+		live(place, 4)
+	end
+	needClean(place, "after rocket jumps")
+end)
+
+test("nobody is blamed for what is carried into them, or for standing on it", function()
+	local place = open()
+	local world = place.world
+	local Characters = place:module("Characters")
+	local owner = join(place, "Olga", OWNER)
+	local people = {}
+	for index, net in { "good", "far", "bad" } do
+		local player, device = join(place, `Person{index}`, 40 + index, NETS[net])
+		people[index] = { Player = player, Device = device }
+	end
+	live(place, 6)
+	Characters.Teleport(owner, CFrame.new(0, 3, 400))
+	live(place, 3)
+	place.incidents = {}
+	assert(run(place, owner, "gravitygun me"))
+	owner.Character.Humanoid:EquipTool(owner.Backpack["Gravity Gun"])
+	live(place, 0.3)
+	local function use(what, at, distance)
+		local from = Characters.Get(owner).Root.Position + Vector3.new(0, 4, 0)
+		return world:invokeRemote(owner, Harness.remotes(world).Request, "grab", {
+			Do = what,
+			Origin = from,
+			Direction = (at - from).Unit,
+			Distance = distance,
+		})
+	end
+	--- The block goes where the gun pulls it, as fast as that may be, with whoever is on it or in its way.
+	local function pull(block, seconds, act)
+		for _ = 1, seconds / FRAME do
+			local anchor = block:FindFirstChild("KeystoneCarry")
+			local align = anchor and anchor:FindFirstChildOfClass("AlignPosition")
+			assert(align, "it isn't carried")
+			local offset = align.Position - block.Position
+			local velocity = if offset.Magnitude > 0.1
+				then offset.Unit * math.min(offset.Magnitude * 8, align.MaxVelocity)
+				else Vector3.zero
+			block.CFrame = CFrame.new(block.Position + velocity * FRAME)
+			block.AssemblyLinearVelocity = velocity
+			act(velocity)
+			live(place, FRAME)
+		end
+	end
+	local function newBlock(size, at)
+		local block = create(world, "Part", { Size = size, Position = at, Parent = world.game.Workspace })
+		live(place, 0.3)
+		local answer = use("grab", at)
+		assert(answer.Ok, answer.Message)
+		return block
+	end
+	for _, one in people do
+		local player, device = one.Player, one.Device
+		-- Swept over the ground from one side to the other, five times.
+		Characters.Teleport(player, CFrame.new(-18, 3, 370))
+		live(place, 2)
+		local block = newBlock(Vector3.new(6, 6, 6), Vector3.new(-36, 4, 370))
+		local pushed = 0
+		for index = 1, 5 do
+			local side = if index % 2 == 1 then 1 else -1
+			local isTouched = false
+			-- Over them to their other side, and from there through where they are.
+			local from = device.position.X - side * 12
+			for _, to in
+				{
+					Vector3.new(block.Position.X, 20, 370),
+					Vector3.new(from, 20, 370),
+					Vector3.new(from, 4, 370),
+				}
+			do
+				use("move", to, 47)
+				pull(block, 0.8, function() end)
+			end
+			use("move", Vector3.new(from + side * 45, 4, 370), 47)
+			pull(block, 1.5, function(velocity)
+				local ahead = (device.position.X - block.Position.X) * side
+				if ahead > -3 and ahead < 4.5 and velocity.X * side > 1 then
+					device.position = Vector3.new(block.Position.X + side * 4.5, device.position.Y, 370)
+					-- They slide on for a moment.
+					device.push = Vector3.new(velocity.X, 0, 0)
+					isTouched = true
+				end
+			end)
+			pushed += if isTouched then 1 else 0
+		end
+		assert(pushed == 5, `{player.Name} was only pushed {pushed} times`)
+		-- And thrown at them, slowed down by the ground.
+		use("drop", Vector3.zero)
+		block:Destroy()
+		live(place, 6)
+		needClean(place, `{player.Name}, who was pushed`)
+
+		block = newBlock(Vector3.new(12, 1, 12), Vector3.new(0, 1, 372))
+		use("move", Vector3.new(0, 1, 372), 28)
+		device.position = Vector3.new(0, 4.5, 372)
+		Characters.Teleport(player, CFrame.new(0, 4.5, 372))
+		for index = 1, 12 do
+			use("move", Vector3.new(30 * math.sin(index / 2), 12 + 10 * math.sin(index / 3), 365), 40)
+			local before = block.Position
+			pull(block, 0.8, function()
+				device.position += block.Position - before
+				device.position = Vector3.new(device.position.X, block.Position.Y + 3.5, device.position.Z)
+				device.rise, device.push = 0, Vector3.zero
+				before = block.Position
+			end)
+		end
+		use("drop", Vector3.zero)
+		live(place, 3)
+		block:Destroy()
+		needClean(place, `{player.Name}, who rode along`)
+		Characters.Teleport(player, CFrame.new(300, 3, 300))
+		live(place, 2)
+	end
+	world:assertNoErrors()
+end)
+
 for _, strength in { "e1", "e3", "e5" } do
 	test(`nobody is blamed for where an {strength} tornado throws them`, function()
 		math.randomseed(11)

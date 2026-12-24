@@ -1,7 +1,7 @@
 # Sounds
 
 Keystone plays sounds for announcements, polls, countdowns, `;explode`, `;rocket`, `;launch`, `;confetti`, `;jail`,
-`;nuke`, `;smite`, the lightning staff and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
+`;nuke`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
 there is nothing to upload or credit. The volumes are a first choice from measurements: listen to them in your own
 experience and change what doesn't fit.
 
@@ -64,6 +64,23 @@ teleports; and everything that lasts and that people would soon be tired of, suc
 | Confetti | confetti, and the start of a party | 9119669295 Suction Pop 2 (SFX) |
 | Jail | jail | 9114884923 Jail Cell Door 1 (SFX) |
 | Unjail | unjail | 9114885622 Jail Cell Door 13 (SFX) |
+
+### Tools
+
+The lightning staff has the thunder of the weather. Carrying something is silent.
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| GravityGrab | A gravity gun takes hold of something | 9119669295 Suction Pop 2 (SFX) |
+| GravityThrow | A gravity gun throws something | 9125647857 Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) |
+| FreezeShot | A freeze ray fires | 9125647857 Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) |
+| IceGrows | A freeze ray freezes somebody | 9125611312 Ice Freeze Large Piece Crackles Liquid Nitro (SFX)<br>9125611419 Ice Freeze Large Piece Crackles Liquid Nitro (SFX) |
+| IceCracks | The ice around somebody cracks | 9125611312 Ice Freeze Large Piece Crackles Liquid Nitro (SFX)<br>9125611419 Ice Freeze Large Piece Crackles Liquid Nitro (SFX) |
+| IceBreaks | The ice around somebody breaks | 9119669295 Suction Pop 2 (SFX) |
+| RocketShot | A rocket launcher fires | 9116973607 Mortar Explosion 5 (SFX)<br>9116973348 Mortar Explosion 2 (SFX) |
+| RocketFlies | A rocket of a launcher flies | 9118591417 Rocket Amateur Model Ignite Quick Burn 2 (SFX) |
+| RocketBurst | A rocket of a launcher goes off | 9114086424 Dirt Explosion 2 (SFX)<br>9114087096 Dirt Explosion 3 (SFX) |
+| RocketReload | The next rocket is in the tube | 15675059323 Roblox_UI_Bright_Click |
 
 ### The nuke
 

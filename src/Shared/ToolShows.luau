@@ -1,0 +1,68 @@
+--!strict
+--[[
+	What the server tells every device about the gravity gun, the freeze ray and the rocket launcher, and how long each part
+	of it takes. The server decides all that matters by these times, and devices draw it by them, so everybody sees the same.
+
+	All times are the server's, from Workspace:GetServerTimeNow().
+]]
+
+local ToolShows = {}
+
+---------------------------------------------------------------------- the gravity gun, for Client/Effects/Tether
+
+--- Something that somebody carries. Thing is nil on devices to which that part of the map hasn't come.
+export type Hold = { Id: number, Holder: Player, Thing: BasePart?, Who: Player?, At: number }
+--- One more, or the ID of one that is over and whether it was thrown.
+export type TetherNews = { Hold: Hold? } | { Over: number, IsThrown: boolean }
+
+---------------------------------------------------------------------------- the freeze ray, for Client/Effects/Frost
+
+export type Ray = {
+	Id: number,
+	Holder: Player,
+	--- Where it ends, and which way what it hits faces there. Without that it ends in the air.
+	Place: Vector3,
+	Normal: Vector3?,
+	--- Whom it hits, and whether it does nothing to them.
+	Who: Player?,
+	IsShielded: boolean,
+	At: number,
+	--- When the ray has charged again.
+	Ready: number,
+}
+--- Somebody in a block of ice.
+export type Ice = { Id: number, Who: Player, At: number, Until: number, Seed: number }
+export type FrostNews = { Ray: Ray? } | { Ice: Ice? } | { Over: number, At: number }
+
+--- Seconds that a ray takes to where it ends, and how long it can be seen.
+ToolShows.RAY_HITS, ToolShows.RAY_LASTS = 0.12, 0.55
+--- Seconds that ice takes to grow.
+ToolShows.ICE_GROWS = 0.35
+--- Seconds before it breaks in which it cracks.
+ToolShows.ICE_CRACKS = 1.4
+
+----------------------------------------------------------------- the rocket launcher, for Client/Effects/Rockets
+
+export type Rocket = {
+	Id: number,
+	Holder: Player,
+	From: Vector3,
+	--- One stud long.
+	Way: Vector3,
+	At: number,
+	Ready: number,
+	Seed: number,
+	--- Where and when it goes off, once that is known, which is a moment before it does.
+	Burst: Burst?,
+}
+export type Burst = { Place: Vector3, Normal: Vector3?, At: number }
+export type RocketNews = { Rocket: Rocket? } | { Id: number, Burst: Burst }
+
+--- Studs per second.
+ToolShows.ROCKET_SPEED = 110
+--- Studs around the place in which people are pushed and hurt. What is drawn is about as large.
+ToolShows.BLAST_RADIUS = 14
+--- Seconds after which nobody has anything left of a rocket that went off.
+ToolShows.BLAST_OVER = 4
+
+return ToolShows

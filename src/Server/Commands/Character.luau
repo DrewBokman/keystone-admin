@@ -524,8 +524,9 @@ local definitions: { Registry.Definition } = {
 		Name = "thaw",
 		Aliases = { "unfreeze" },
 		Category = "Character",
-		Description = "Lets frozen players move again.",
+		Description = "Lets frozen players move again, also those in the ice of a freeze ray.",
 		Effect = "Freeze",
+		Also = "Ice",
 		Noun = "freeze",
 	}),
 	{

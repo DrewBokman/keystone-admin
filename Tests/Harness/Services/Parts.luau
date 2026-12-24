@@ -208,15 +208,40 @@ Instances.define("methods", "BasePart", {
 			return part ~= record and world:boxesOverlap(record, part)
 		end)
 	end,
+	--- Those of a character hang together. Others by welds, wherever these are, also with a character.
 	GetConnectedParts = function(record)
-		local root = assemblyRoot(record)
-		if root.props.Name ~= "HumanoidRootPart" then
-			return { record.proxy }
+		local welds, top = {}, record
+		while top.parent do
+			top = top.parent
 		end
-		local list = {}
-		for index, part in partsOf(root.parent) do
-			list[index] = part.proxy
+		Instances.descend(top, function(child)
+			if Api.isA(child.class, "Weld") or Api.isA(child.class, "WeldConstraint") then
+				local one, other = child.props.Part0, child.props.Part1
+				if one and other and child.props.Enabled ~= false then
+					table.insert(welds, { Instances.record(one), Instances.record(other) })
+				end
+			end
+		end)
+		local list, isIn = {}, {}
+		local function add(part)
+			if isIn[part] then
+				return
+			end
+			isIn[part] = true
+			table.insert(list, part.proxy)
+			local root = assemblyRoot(part)
+			if root.props.Name == "HumanoidRootPart" then
+				for _, other in partsOf(root.parent) do
+					add(other)
+				end
+			end
+			for _, weld in welds do
+				if weld[1] == part or weld[2] == part then
+					add(if weld[1] == part then weld[2] else weld[1])
+				end
+			end
 		end
+		add(record)
 		return list
 	end,
 	GetJoints = function(record)
@@ -411,6 +436,24 @@ Instances.define("getters", "Attachment", {
 	end,
 	WorldPosition = function(record)
 		return Instances.get(record, "WorldCFrame").Position
+	end,
+})
+Instances.define("methods", "Attachment", {
+	--- Every constraint that this is an end of, wherever that is in the world.
+	GetConstraints = function(record)
+		local constraints, top = {}, record
+		while top.parent do
+			top = top.parent
+		end
+		Instances.descend(top, function(child)
+			if
+				Api.isA(child.class, "Constraint")
+				and (child.props.Attachment0 == record.proxy or child.props.Attachment1 == record.proxy)
+			then
+				table.insert(constraints, child.proxy)
+			end
+		end)
+		return constraints
 	end,
 })
 Instances.define("setters", "Attachment", {

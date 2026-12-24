@@ -84,6 +84,7 @@ local function readServer(self, humanoid, root)
 		local force = blast and blast:FindFirstChildOfClass("LinearVelocity")
 		blow = if force and force.Enabled then force else blow
 	end
+	local carry = root:FindFirstChild("KeystoneCarry")
 	local wind = root:FindFirstChild("KeystoneWind")
 	local gust = wind and wind:FindFirstChildOfClass("LinearVelocity")
 	local flightSpeed = nil
@@ -105,6 +106,7 @@ local function readServer(self, humanoid, root)
 		isAnchored = root.Anchored,
 		pusher = pusher,
 		blast = if blow then blow.VectorVelocity else nil,
+		carry = carry and carry:FindFirstChildOfClass("AlignPosition"),
 		wind = if gust and gust.Enabled then wind:GetAttribute("Pull") else nil,
 		flightSpeed = flightSpeed,
 		effects = effects,
@@ -148,6 +150,15 @@ local function move(self, known, dt)
 	local position, effects = self.position, known.effects
 	if known.isAnchored then
 		self.rise, self.push = 0, Vector3.zero
+		return
+	end
+	if known.carry then
+		-- As fast as a gravity gun pulls them at most, and slower the closer they are.
+		local offset = known.carry.Position - position
+		local speed = math.min(offset.Magnitude * 8, known.carry.MaxVelocity)
+		local velocity = if offset.Magnitude > 0.01 then offset.Unit * speed else Vector3.zero
+		self.position += velocity * dt
+		self.push, self.rise = velocity * Vector3.new(1, 0, 1), velocity.Y
 		return
 	end
 	if self.isBusy and math.random() < dt / 2 then

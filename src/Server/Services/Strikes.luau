@@ -9,12 +9,10 @@
 	after the ones before, see Shared/StrikeTimeline.
 ]]
 
-local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
-local Effects = require(Server.Effects)
-local Network = require(Server.Network)
+local Audience = require(script.Parent.Audience)
 local Timeline = require(Server.Parent.Shared.StrikeTimeline)
 
 export type Order = {
@@ -26,7 +24,6 @@ export type Order = {
 	Land: (() -> ())?,
 }
 
-local EFFECT = "Strike"
 --- Seconds in which every device has to hear of a bolt before it strikes, and in which it may also have to get what
 --- draws it.
 local LEAD, FIRST_LEAD = 0.45, 1
@@ -35,71 +32,25 @@ local LEAD, FIRST_LEAD = 0.45, 1
 local JOIN = 0.6
 --- Seconds after which nobody has anything left of a volley.
 local OVER = 3
---- Seconds after the last bolt until devices stop waiting for more, if nobody has a staff.
-local LINGER = 30
 
 local Strikes = {}
 
 --- Those that aren't over, in order. The same table is what devices get when they start.
 local volleys: { Timeline.Volley } = {}
-local params = { Volleys = volleys }
---- When all devices were told to be ready, or nil when they aren't.
-local awakeSince: number? = nil
---- Whoever has a staff.
-local holders: { [Player]: boolean } = {}
+local audience = Audience.new("Strike", { Volleys = volleys })
 local lastId = 0
 --- When the latest volley begins.
 local latest = -math.huge
 local random = Random.new()
 
---- Gets every device ready to draw bolts.
-local function wake()
-	if awakeSince then
-		return
-	end
-	awakeSince = Workspace:GetServerTimeNow()
-	for _, player in Players:GetPlayers() do
-		-- Without an attribute, since it is nothing that a player has.
-		Effects.StartOnClient(player, EFFECT, params, true)
-	end
-end
-
---- Lets devices forget about it once nothing has happened for a while.
-local function sleepLater()
-	local id = lastId
-	task.delay(LINGER, function()
-		if awakeSince and id == lastId and not next(holders) then
-			awakeSince = nil
-			for _, player in Players:GetPlayers() do
-				Effects.Stop(player, EFFECT)
-			end
-		end
-	end)
-end
-
-Players.PlayerAdded:Connect(function(player)
-	if awakeSince then
-		Effects.StartOnClient(player, EFFECT, params, true)
-	end
-end)
-
 --- Keeps devices ready for as long as somebody has a staff, so that its first bolt doesn't have to wait.
-function Strikes.Hold(player: Player)
-	holders[player] = true
-	wake()
-end
-
-function Strikes.Release(player: Player)
-	if holders[player] then
-		holders[player] = nil
-		sleepLater()
-	end
-end
+Strikes.Hold = audience.Hold
+Strikes.Release = audience.Release
 
 --- Opens a volley, which strikes as soon as it may.
 local function open(now: number): Timeline.Volley
 	lastId += 1
-	local lead = if awakeSince and now - awakeSince < FIRST_LEAD then FIRST_LEAD else LEAD
+	local lead = if audience.AwakeFor() < FIRST_LEAD then FIRST_LEAD else LEAD
 	latest = math.max(now + lead, latest + Timeline.SPACING)
 	local volley: Timeline.Volley = { Id = lastId, At = latest, Bolts = {} }
 	table.insert(volleys, volley)
@@ -109,7 +60,6 @@ local function open(now: number): Timeline.Volley
 			table.remove(volleys, index)
 		end
 	end)
-	sleepLater()
 	return volley
 end
 
@@ -124,7 +74,7 @@ end
 	seconds after its bolt the staff of a holder has charged again.
 ]]
 function Strikes.Call(orders: { Order }, longest: number, ready: number?): number?
-	wake()
+	audience.Wake()
 	local now = Workspace:GetServerTimeNow()
 	local volley: Timeline.Volley? = volleys[#volleys]
 	-- Everyone has to hear of it in time.
@@ -161,12 +111,7 @@ function Strikes.Call(orders: { Order }, longest: number, ready: number?): numbe
 				task.delay(at - now, order.Land)
 			end
 		end
-		local message: Timeline.Volley = { Id = into.Id, At = at, Bolts = new }
-		for _, player in Players:GetPlayers() do
-			if Effects.Has(player, EFFECT) then
-				Network.Push(player, "effectData", { Name = EFFECT, Data = message })
-			end
-		end
+		audience.Send({ Id = into.Id, At = at, Bolts = new } :: Timeline.Volley)
 	end
 	return at
 end

@@ -161,7 +161,7 @@ Keystone also says before such a ban.
 Community Standards, also report it to Roblox.
 
 **Fill in the maturity questionnaire again.** Answer for the most extreme thing a player can see. If your staff can use
-`explode`, `smite`, `lightningtool`, `kill`, `damage`, or `nuke` or `tornado` with `deadly`, your game contains violence against people, even if the rest of it
+`explode`, `smite`, `lightningtool`, `rocketlauncher`, `kill`, `damage`, or `nuke` or `tornado` with `deadly`, your game contains violence against people, even if the rest of it
 doesn't. If you don't want that, turn these commands off in `Config.Commands`. Whenever an update changes an answer,
 submit the questionnaire again.
 

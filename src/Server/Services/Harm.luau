@@ -11,11 +11,17 @@ local Permissions = require(Server.Permissions)
 local Harm = {}
 
 --- Whether damage doesn't reach someone: god mode, of Keystone or not, and force fields, also those after a
---- spawn or during a launch.
-function Harm.IsProtected(player: Player, parts: Characters.Parts): boolean
-	return Effects.Has(player, "God")
-		or parts.Humanoid.MaxHealth == math.huge
-		or parts.Character:FindFirstChildWhichIsA("ForceField") ~= nil
+--- spawn or during a launch. One force field can be left out of it, for whoever made that one.
+function Harm.IsProtected(player: Player, parts: Characters.Parts, except: Instance?): boolean
+	if Effects.Has(player, "God") or parts.Humanoid.MaxHealth == math.huge then
+		return true
+	end
+	for _, child in parts.Character:GetChildren() do
+		if child:IsA("ForceField") and child ~= except then
+			return true
+		end
+	end
+	return false
 end
 
 --- Whether someone ranks below whoever started it. Level is the one that the owner had then: they may have left

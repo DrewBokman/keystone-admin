@@ -11,12 +11,11 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
+local Blast = require(Server.Services.Blast)
 local Characters = require(Server.Characters)
-local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Ground = require(Server.Services.Ground)
 local Harm = require(Server.Services.Harm)
-local Lift = require(Server.Services.Lift)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Timeline = require(Server.Parent.Shared.NukeTimeline)
@@ -42,21 +41,12 @@ local COOLDOWN = 180
 --- How far in front of someone it lands, in radii of the fireball: the first of these with ground.
 local AHEAD = { 5, 4, 3, 2 }
 
---- The effect that people have while the blast pushes them, so with the attribute "Keystone_Blast", and for how
---- many seconds.
-local BLAST = "Blast"
-local PUSH_SECONDS = 0.3
---- Studs per second outwards and up, for someone in the middle. It falls to nothing where the blast ends.
+--- Studs per second outwards and up, for someone in the middle, see Services/Blast. It falls to nothing where the blast
+--- ends.
 local PUSH_OUT = 62
 local PUSH_UP = 34
---- What the anti-cheat leaves to those who are pushed, also until they have landed and stopped.
-local BLAST_ALLOWS: Effects.Allows = { Limits = { Speed = PUSH_OUT + PUSH_UP, FreeAir = true }, Tail = 5 }
 --- The weakest push that is worth it.
 local LEAST_PUSH = 0.08
---- How hard they are pushed, in studs per second squared.
-local PUSH_FORCE = 900
---- Seconds that someone is carried by the hardest push. All the way there has to be ground.
-local FLIGHT = 1
 
 local current: Nuke? = nil
 
@@ -78,57 +68,6 @@ local function groundAhead(parts: Characters.Parts, R: number): Vector3
 	return groundUnder(parts)
 end
 
---[[
-	PUSHES PLAYERS. This is the only place where the nuke moves anyone, and an anti-cheat has to know it: for
-	PUSH_SECONDS they have the effect "Blast", with the attribute Keystone_Blast, and get up to PUSH_OUT studs per
-	second outwards and PUSH_UP upwards. They keep flying for a moment after it. Keystone's own allows that with
-	BLAST_ALLOWS.
-
-	The push is a constraint, because the player's own device simulates the character.
-]]
-local function push(player: Player, parts: Characters.Parts, out: Vector3, strength: number)
-	-- Nobody is thrown together with a vehicle, or out of a tornado that holds them.
-	if
-		parts.Humanoid.SeatPart
-		or parts.Root.Anchored
-		or not Lift.IsFree(player)
-		or Effects.Has(player, "Whirl")
-	then
-		return
-	end
-	-- Nor off the map or into a gap: there they get less of it, or only a lift. Someone in the air gets nothing.
-	local outwards: Vector3? = nil
-	for _, share in { 1, 0.5, 0 } do
-		local try = out * PUSH_OUT * strength * share
-		if Ground.IsSafe(parts.Root.Position, try * FLIGHT) then
-			outwards = try
-			break
-		end
-	end
-	if not outwards then
-		return
-	end
-	local velocity = outwards + Vector3.new(0, PUSH_UP * strength, 0)
-	Effects.Start(player, BLAST, function(body)
-		local attachment = Instance.new("Attachment")
-		attachment.Name = Disguise.Get("KeystoneBlast")
-		local pusher = Instance.new("LinearVelocity")
-		pusher.RelativeTo = Enum.ActuatorRelativeTo.World
-		pusher.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
-		pusher.VectorVelocity = velocity
-		pusher.ForceLimitsEnabled = true
-		pusher.ForceLimitMode = Enum.ForceLimitMode.Magnitude
-		pusher.MaxForce = body.Root.AssemblyMass * PUSH_FORCE
-		pusher.Attachment0 = attachment
-		pusher.Parent = attachment
-		attachment.Parent = body.Root
-		return function()
-			attachment:Destroy()
-		end
-	end, false, BLAST_ALLOWS)
-	task.delay(PUSH_SECONDS, Effects.Stop, player, BLAST)
-end
-
 --- What the front does to someone when it gets there.
 local function reach(nuke: Nuke, player: Player, parts: Characters.Parts, offset: Vector3)
 	local R: number = nuke.Params.Radius
@@ -145,7 +84,8 @@ local function reach(nuke: Nuke, player: Player, parts: Characters.Parts, offset
 	local strength = 1 - distance / (Timeline.PUSH * R)
 	if strength >= LEAST_PUSH then
 		local out = offset * Vector3.new(1, 0, 1)
-		push(player, parts, if out.Magnitude > 0.5 then out.Unit else Vector3.xAxis, strength)
+		local way = if out.Magnitude > 0.5 then out.Unit else Vector3.xAxis
+		Blast.Push(player, parts, way * PUSH_OUT * strength, PUSH_UP * strength)
 	end
 end
 
@@ -158,7 +98,7 @@ local function finish()
 	current = nil
 	for _, player in Players:GetPlayers() do
 		Effects.Stop(player, EFFECT)
-		Effects.Stop(player, BLAST)
+		Blast.Stop(player)
 	end
 	if nuke.Thread and nuke.Thread ~= coroutine.running() then
 		task.cancel(nuke.Thread)

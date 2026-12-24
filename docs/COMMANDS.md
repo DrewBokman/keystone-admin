@@ -112,7 +112,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;speed <players> <speed>` | Sets walking speed until resetstats. The usual speed is 16. | `ws`, `walkspeed` | `character.speed` | Moderator |
 | `;stun <players>` | Knocks players down so they can't move. Ends flight. |  | `character.stun` | Moderator |
 | `;team <players> <team>` | Moves players to a team. |  | `character.team` | Moderator |
-| `;thaw [players]` | Lets frozen players move again. | `unfreeze` | `character.thaw` | Moderator |
+| `;thaw [players]` | Lets frozen players move again, also those in the ice of a freeze ray. | `unfreeze` | `character.thaw` | Moderator |
 | `;trip <players>` | Makes players fall over. |  | `character.trip` | Moderator |
 | `;unbecome [players]` | Gives players their own avatar back. | `unchar` | `character.unbecome` | Moderator |
 | `;unforcefield [players]` | Removes force fields. | `unff` | `character.unforcefield` | Moderator |
@@ -233,7 +233,9 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;face [players]` | Gives players their face back after noface. | `unnoface` | `fun.face` | Admin |
 | `;fire [players]` | Surrounds players with harmless fire. |  | `fun.fire` | Admin |
 | `;fireworks [target] [length] [style]` | Shows fireworks in the sky, for everyone to see. |  | `fun.fireworks` | Admin |
+| `;freezeray [players] [seconds]` | Gives players a ray that freezes people in a block of ice. | `icegun` | `fun.freezeray` | Admin |
 | `;giant [players]` | Makes players three times as big. |  | `fun.giant` | Admin |
+| `;gravitygun [players]` | Gives players a gun that carries and throws loose things and people. | `gravgun`, `physgun` | `fun.gravitygun` | Admin |
 | `;halo [players]` | Puts a halo above players. |  | `fun.halo` | Admin |
 | `;hat <players> <catalogId>` | Puts a hat or another accessory from the Roblox catalogue on players. |  | `fun.hat` | Admin |
 | `;headsize <players> <scale>` | Changes the size of players' heads. 1 is the normal size. |  | `fun.headsize` | Admin |
@@ -249,6 +251,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;party [seconds]` | Starts a short party with disco lights, confetti and dancing. |  | `fun.party` | Admin |
 | `;rainbow [players]` | Lets players shine in slowly changing colors. |  | `fun.rainbow` | Admin |
 | `;rocket [players]` | Takes players for a short ride on a rocket. They come down gently. |  | `fun.rocket` | Admin |
+| `;rocketlauncher [players] [damage]` | Gives players a launcher whose rockets hurt and push people. The map stays whole. | `rpg`, `bazooka` | `fun.rocketlauncher` | Admin |
 | `;slippery [players]` | Makes players slide as if they walked on ice. |  | `fun.slippery` | Admin |
 | `;smite <players> [damage]` | Strikes players down with lightning. Nobody next to them is harmed. |  | `fun.smite` | Admin |
 | `;smoke [players]` | Surrounds players with smoke. |  | `fun.smoke` | Admin |
@@ -274,6 +277,8 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;undizzy [players]` | Ends dizziness early. |  | `fun.undizzy` | Admin |
 | `;unemote [players]` | Ends the emote that players are doing. |  | `fun.unemote` | Admin |
 | `;unfire [players]` | Removes fire. |  | `fun.unfire` | Admin |
+| `;unfreezeray [players]` | Takes freeze rays away. | `unicegun` | `fun.unfreezeray` | Admin |
+| `;ungravitygun [players]` | Takes gravity guns away. | `ungravgun`, `unphysgun` | `fun.ungravitygun` | Admin |
 | `;unhalo [players]` | Removes halo. |  | `fun.unhalo` | Admin |
 | `;unhat [players]` | Takes off what hat put on. Other accessories stay. |  | `fun.unhat` | Admin |
 | `;unheadsize [players]` | Undoes headsize and bighead. | `unbighead` | `fun.unheadsize` | Admin |
@@ -285,6 +290,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;unpaper [players]` | Makes flat players normal again. |  | `fun.unpaper` | Admin |
 | `;unparty` | Ends the party or disco early. | `undisco` | `fun.unparty` | Admin |
 | `;unrainbow [players]` | Removes rainbow. |  | `fun.unrainbow` | Admin |
+| `;unrocketlauncher [players]` | Takes rocket launchers away. | `unrpg`, `unbazooka` | `fun.unrocketlauncher` | Admin |
 | `;unsize [players]` | Puts players back to their normal size after giant, tiny or size. | `ungiant`, `untiny` | `fun.unsize` | Admin |
 | `;unslippery [players]` | Lets players walk normally again. |  | `fun.unslippery` | Admin |
 | `;unsmoke [players]` | Removes smoke. |  | `fun.unsmoke` | Admin |

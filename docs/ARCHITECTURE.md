@@ -56,14 +56,14 @@ Two remotes connect the sides, both made in `Server/Network.luau`:
 
 | Remote | Direction | Carries |
 | --- | --- | --- |
-| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings`, `strike` |
+| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings`, `strike`, `freeze`, `rocket`, `grab` |
 | `Push` | server to client | messages, new catalogs, effects to start and stop |
 
 They have other names in the game, see above. There are two more RemoteEvents, `Channel` and `Relay`. Nothing uses them, so whoever calls one is trying everything.
 
 Requests are limited in rate and in how many can run at once. `dex` only answers players for whom the server has opened
 Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decides what stays out of its reach. `settings`
-only exists for the creator, see below, and `strike` for whoever has a lightning staff.
+only exists for the creator, see below, and `strike`, `freeze`, `rocket` and `grab` for whoever has the tool that sends them.
 
 ## Dex
 
@@ -284,12 +284,35 @@ people can be hurt.
 - Every device hears of a bolt 0.45 seconds before it strikes. One that is meant for somebody follows them on the way
   down as each device sees them, and the server hurts whoever it was meant for. A bolt joins a volley until 0.6 seconds
   before that strikes. A device that hears of one while its volley is on the way down already draws it too, more simply.
-- The staff has no remote and no script. The holder's device sends the ray that it aims along as the request `strike`,
-  which doesn't exist for anyone without a staff. `Services/LightningTool` checks that they hold the very tool that they
-  were given, how far away it is and how long ago the last one was, and casts the ray itself.
-- A staff acts for whoever gave it: it hurts only people below them, and goes away when they may not use the command any
-  more. After they have left it is only a show, until they are back and their role is known. `;refresh` puts tools
-  nowhere for a moment, so a staff only ends after half a minute there, or when it is destroyed. It pushes nobody, so the anti-cheat has nothing to know.
+
+**Tools with a power**: the lightning staff, the gravity gun, the freeze ray and the rocket launcher. What they share is
+in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of each. A new one needs its model
+(`Services/ToolModel`), what happens when it is used, and a show.
+
+- They have no remote and no script. The holder's device sends the ray that it aims along as a request of its own, which
+  doesn't exist for anyone without the tool. `PowerTools` checks that they hold the very tool that they were given, how
+  far away their camera is and how long ago the last use was. `Services/Aim` casts the ray itself.
+- A tool acts for whoever gave it: it does something only to people below them, and goes away when they may not use the
+  command any more. After they have left it is only a show, until they are back and their role is known. `;refresh` puts
+  tools nowhere for a moment, so a tool only ends after half a minute there, or when it is destroyed.
+- What everyone sees of them goes on for as long as somebody holds one, and half a minute longer. `Services/Audience`
+  tells devices of it, and those of late players too. `Shared/ToolShows.luau` has what is sent and the times that both
+  sides need. Lists in there are arrays: a table whose keys are numbers with gaps doesn't get through a remote.
+- Two of them hold people. Whoever gets free of one can't be held by any for half of the time that it took, 3 to 10
+  seconds, so several holders can't take turns (`PowerTools.NoteFreed`).
+- **The gravity gun** pulls with an `AlignPosition`. Before that it looks at everything that hangs on a part, by welds and
+  constraints, and refuses when somebody sits in it, wears it or holds it, and when somebody stands on it whom it couldn't
+  carry. It lets go when that changes. Nothing gets nearer to its holder than its size allows,
+  or they could lift themselves. Parts belong to the server meanwhile and for 5 seconds after, so no
+  device can move them another way. People simulate themselves, so for them it is the effect `Carry`, which says how
+  fast and how high they can get. `Services/Landing` protects them until they stand again, and puts back whoever has no
+  ground below them.
+- **The freeze ray** holds people with `Hold` for as long as the effect `Ice` lasts. The ice is only drawn, and only moved
+  while it grows or cracks.
+- **A rocket** flies in a straight line with one speed, so its start is all that devices need. The server looks a quarter
+  of a second ahead and says where it goes off before it gets there. `Services/Blast` pushes people, as for the nuke.
+- `Tests/PowerTools.spec.luau` tests all three. The harness has no physics, so how a carried thing swings and how far
+  somebody flies has to be tried in Roblox.
 
 **An option with other spellings.** `Also` in an argument of type `option` maps what people may type as well to one of the
 options, and `Words` says a few words about each, which completion and the panel show.

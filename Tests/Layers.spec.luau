@@ -52,6 +52,7 @@ local EXEMPT = {
 	["Effects/Weather/init"] = true,
 	["Effects/Weather/Kinds"] = true,
 	["Effects/Weather/Picture"] = true,
+	["Effects/Wield/Look"] = true,
 }
 
 local problems = {}

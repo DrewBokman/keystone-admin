@@ -108,20 +108,37 @@ local function finish()
 	end
 end
 
+--- Puts things back until a frame's time is used up. Returns whether that was all.
+local function restoreSome(started: number): boolean
+	local handled = 0
+	-- In one go through the table. Finding its first entry anew each time would pass over all that were removed.
+	for instance in changes do
+		restore(instance)
+		handled += 1
+		if handled % BATCH == 0 and os.clock() - started > BUDGET then
+			return false
+		end
+	end
+	return true
+end
+
 --- Does as much as fits in a frame.
 local function work()
 	local started = os.clock()
+	local value = wanted
+	if not value then
+		if restoreSome(started) then
+			finish()
+		end
+		return
+	end
 	repeat
 		for _ = 1, BATCH do
-			local value = wanted
-			if value and (#arrivals > 0 or #branches > 0) then
-				visit(value)
-			elseif not value and next(changes) then
-				restore((next(changes)) :: Instance)
-			else
+			if #arrivals == 0 and #branches == 0 then
 				finish()
 				return
 			end
+			visit(value)
 		end
 	until os.clock() - started > BUDGET
 end

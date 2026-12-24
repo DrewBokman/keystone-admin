@@ -46,6 +46,8 @@ local function newSide(world, kind, player)
 		notifications = {},
 		core = {},
 		coreGui = {},
+		-- How often its scripts set a property, also to what it was already.
+		writes = 0,
 	}
 end
 

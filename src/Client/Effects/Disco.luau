@@ -76,6 +76,9 @@ type Ball = {
 	Shafts: { Shaft },
 	Lights: { Light },
 	Emitters: { ParticleEmitter },
+	--- Whether these are on, or nil before the first frame.
+	IsLit: boolean?,
+	HasParticles: boolean?,
 }
 
 local function getDetail(): Detail
@@ -292,13 +295,20 @@ return function(params: { [string]: any }): () -> ()
 		for _, ball in balls do
 			local part = ball.Part
 			local distance = (camera - part.Position).Magnitude
-			for _, emitter in ball.Emitters do
-				emitter.Enabled = distance < PARTICLES_DISTANCE
+			local hasParticles, isLit = distance < PARTICLES_DISTANCE, distance < LIGHTS_DISTANCE
+			if hasParticles ~= ball.HasParticles then
+				ball.HasParticles = hasParticles
+				for _, emitter in ball.Emitters do
+					emitter.Enabled = hasParticles
+				end
 			end
-			for _, light in ball.Lights do
-				light.Enabled = distance < LIGHTS_DISTANCE
+			if isLit ~= ball.IsLit then
+				ball.IsLit = isLit
+				for _, light in ball.Lights do
+					light.Enabled = isLit
+				end
 			end
-			if distance < LIGHTS_DISTANCE then
+			if isLit then
 				part.CFrame = CFrame.new(part.Position) * turn
 			end
 			fadeShafts(ball, camera)

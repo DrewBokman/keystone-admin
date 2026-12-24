@@ -31,7 +31,10 @@ type Entry = {
 --- Everything that is partly faded at the moment, by instance.
 local faded: { [Instance]: { Entry } } = {}
 
-local function propertiesOf(instance: Instance): { string }?
+--- The properties to fade by class, once an instance of it was met. Shared, so don't change them.
+local known: { [string]: { string } } = {}
+
+local function findProperties(instance: Instance): { string }
 	if instance:IsA("TextLabel") or instance:IsA("TextButton") or instance:IsA("TextBox") then
 		return { "BackgroundTransparency", "TextTransparency" }
 	elseif instance:IsA("ImageLabel") or instance:IsA("ImageButton") then
@@ -43,7 +46,17 @@ local function propertiesOf(instance: Instance): { string }?
 	elseif instance:IsA("UIStroke") or instance:IsA("UIShadow") or instance.ClassName == "UIBlur" then
 		return { "Transparency" }
 	end
-	return nil
+	return {}
+end
+
+local function propertiesOf(instance: Instance): { string }
+	local class = instance.ClassName
+	local properties = known[class]
+	if not properties then
+		properties = findProperties(instance)
+		known[class] = properties
+	end
+	return properties
 end
 
 local function entriesOf(instance: Instance): { Entry }?
@@ -52,7 +65,7 @@ local function entriesOf(instance: Instance): { Entry }?
 		return entries
 	end
 	local properties = propertiesOf(instance)
-	if not properties then
+	if #properties == 0 then
 		return nil
 	end
 	local created: { Entry } = {}
@@ -82,8 +95,10 @@ local function write(entry: Entry)
 	local value = 1 - (1 - entry.Base) * visibility
 	if value ~= current then
 		entry.Instance[entry.Property] = value
+		-- Instances keep fewer digits.
+		current = entry.Instance[entry.Property]
 	end
-	entry.Written = entry.Instance[entry.Property]
+	entry.Written = current
 end
 
 return function(scope: Scope.Scope, root: GuiObject, opacity: State.State<number>)

@@ -22,9 +22,9 @@ function Measure.scale(instance: Instance): number
 	return math.max(scale, 0.001)
 end
 
---- Size without any UIScale, to the nearest quarter pixel.
-function Measure.size(object: GuiObject): Vector2
-	local size = object.AbsoluteSize / Measure.scale(object)
+--- Size without any UIScale, to the nearest quarter pixel. Pass the scale if it is known already.
+function Measure.size(object: GuiObject, scale: number?): Vector2
+	local size = object.AbsoluteSize / (scale or Measure.scale(object))
 	return Vector2.new(math.round(size.X * 4) / 4, math.round(size.Y * 4) / 4)
 end
 

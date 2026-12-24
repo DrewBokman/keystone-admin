@@ -1,5 +1,4 @@
 --!strict
---!native
 --[[
 	Suggests and reads arguments that name players.
 

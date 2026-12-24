@@ -1,6 +1,5 @@
 --!strict
 --!native
---!optimize 2
 --[[
 	How a cape moves: points on strings, pulled by gravity and pushed by the air, that may not enter the body.
 	Knows nothing about instances, and makes no tables after Solver.New.

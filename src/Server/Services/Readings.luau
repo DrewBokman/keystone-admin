@@ -90,18 +90,20 @@ function Readings.BodySizes(player: Player): { [string]: PartSize }
 	local ratios: { [string]: number } = {}
 	local sorted: { number } = {}
 	for _, part in character:GetChildren() do
-		if not part:IsA("BasePart") or sizes[part.Name] then
+		if not part:IsA("BasePart") then
 			continue
 		end
-		sizes[part.Name] = { Size = part.Size, Enlarged = false }
+		local name, size = part.Name, part.Size
+		if sizes[name] then
+			continue
+		end
+		sizes[name] = { Size = size, Enlarged = false }
 		-- Roblox keeps the size before scaling in the part.
 		local original = part:FindFirstChild("OriginalSize")
-		local usual = if original and original:IsA("Vector3Value")
-			then original.Value
-			else usualSizes[part.Name]
+		local usual = if original and original:IsA("Vector3Value") then original.Value else usualSizes[name]
 		if usual and usual.X > 0 and usual.Y > 0 and usual.Z > 0 then
-			ratios[part.Name] = growth(part.Size, usual)
-			table.insert(sorted, ratios[part.Name])
+			ratios[name] = growth(size, usual)
+			table.insert(sorted, ratios[name])
 		end
 	end
 

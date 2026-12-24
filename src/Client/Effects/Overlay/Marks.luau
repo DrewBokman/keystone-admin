@@ -98,6 +98,23 @@ type Mark = {
 	--- Position among everyone, from the nearest.
 	Rank: number,
 	WasShown: boolean,
+	--- What Placement is told about the label. Used again every frame.
+	Item: Placement.Item,
+
+	-- What the pieces were last set to, so that only what changes is written. Nothing else may set it.
+	BoxShown: boolean,
+	BoxX: number?,
+	BoxTop: number?,
+	BoxWidth: number?,
+	BoxHeight: number?,
+	LineShown: boolean,
+	LineTo: Vector2?,
+	LineView: Vector2?,
+	ChipShown: boolean,
+	ChipX: number?,
+	ChipY: number?,
+	--- Whether the label has its arrow instead of its dot.
+	Points: boolean,
 }
 
 --- Seconds in which everyone's texts are brought up to date once.
@@ -439,21 +456,37 @@ end
 
 ---------------------------------------------------------------------------------------------- drawing
 
-local function hideShape(mark: Mark)
-	if mark.Box then
-		mark.Box.Visible = false
+local function showBox(mark: Mark, isShown: boolean)
+	if mark.Box and mark.BoxShown ~= isShown then
+		mark.BoxShown = isShown
+		mark.Box.Visible = isShown
 	end
-	if mark.Line then
-		mark.Line.Visible = false
+end
+
+local function showLine(mark: Mark, isShown: boolean)
+	if mark.Line and mark.LineShown ~= isShown then
+		mark.LineShown = isShown
+		mark.Line.Visible = isShown
+	end
+end
+
+local function showChip(mark: Mark, isShown: boolean)
+	if mark.Chip and mark.ChipShown ~= isShown then
+		mark.ChipShown = isShown
+		mark.Chip.Visible = isShown
 	end
 end
 
 local function hide(mark: Mark)
-	hideShape(mark)
+	showBox(mark, false)
+	showLine(mark, false)
+	showChip(mark, false)
 	mark.WasShown = false
-	if mark.Chip then
-		mark.Chip.Visible = false
-	end
+end
+
+--- Numbers with the same result are the same pixel as an offset, which is a whole number however it is rounded.
+local function toHalf(value: number): number
+	return math.floor(value * 2)
 end
 
 --- Where on the edge of the screen to point to a place that is out of view, and the angle.
@@ -469,20 +502,33 @@ local function findEdge(camera: Camera, position: Vector3, view: Vector2): (Vect
 end
 
 local function drawBox(mark: Mark, x: number, top: number, bottom: number, width: number, view: Vector2)
-	if mark.Box then
-		mark.Box.Visible = true
-		mark.Box.Position = UDim2.fromOffset(x, top)
-		mark.Box.Size = UDim2.fromOffset(width, bottom - top)
+	local box, line = mark.Box, mark.Line
+	if box then
+		showBox(mark, true)
+		local boxX, boxTop = toHalf(x), toHalf(top)
+		if boxX ~= mark.BoxX or boxTop ~= mark.BoxTop then
+			mark.BoxX, mark.BoxTop = boxX, boxTop
+			box.Position = UDim2.fromOffset(x, top)
+		end
+		local boxWidth, boxHeight = toHalf(width), toHalf(bottom - top)
+		if boxWidth ~= mark.BoxWidth or boxHeight ~= mark.BoxHeight then
+			mark.BoxWidth, mark.BoxHeight = boxWidth, boxHeight
+			box.Size = UDim2.fromOffset(width, bottom - top)
+		end
 	end
-	if mark.Line and mark.Rank > DETAILED then
-		mark.Line.Visible = false
-	elseif mark.Line then
-		local start = Vector2.new(view.X / 2, view.Y)
-		local along = Vector2.new(x, bottom) - start
-		mark.Line.Visible = true
-		mark.Line.Position = UDim2.fromOffset(start.X + along.X / 2, start.Y + along.Y / 2)
-		mark.Line.Size = UDim2.fromOffset(along.Magnitude, 1)
-		mark.Line.Rotation = math.deg(math.atan2(along.Y, along.X))
+	if line and mark.Rank > DETAILED then
+		showLine(mark, false)
+	elseif line then
+		showLine(mark, true)
+		local to = Vector2.new(x, bottom)
+		if to ~= mark.LineTo or view ~= mark.LineView then
+			mark.LineTo, mark.LineView = to, view
+			local start = Vector2.new(view.X / 2, view.Y)
+			local along = to - start
+			line.Position = UDim2.fromOffset(start.X + along.X / 2, start.Y + along.Y / 2)
+			line.Size = UDim2.fromOffset(along.Magnitude, 1)
+			line.Rotation = math.deg(math.atan2(along.Y, along.X))
+		end
 	end
 end
 
@@ -535,19 +581,23 @@ local function draw(own: Layer, delta: number)
 		else
 			local edge, angle = findEdge(camera, position, view)
 			x, y = edge.X, edge.Y + mark.ChipSize.Y / 2
-			hideShape(mark)
+			showBox(mark, false)
+			showLine(mark, false)
 			if mark.Arrow then
 				(mark.Arrow :: any).Rotation = angle
 			end
 		end
 		if mark.Chip then
-			(mark.Arrow :: any).Visible = not isInView;
-			(mark.Dot :: Frame).Visible = isInView
+			if mark.Points == isInView then
+				mark.Points = not isInView;
+				(mark.Arrow :: any).Visible = not isInView;
+				(mark.Dot :: Frame).Visible = isInView
+			end
+			local item = mark.Item
+			item.X, item.Y, item.AtEdge = x, y, not isInView
+			item.Width, item.Height = mark.ChipSize.X, mark.ChipSize.Y
 			table.insert(labelled, mark)
-			table.insert(
-				items,
-				{ X = x, Y = y, Width = mark.ChipSize.X, Height = mark.ChipSize.Y, AtEdge = not isInView }
-			)
+			table.insert(items, item)
 		end
 	end
 
@@ -564,8 +614,12 @@ local function draw(own: Layer, delta: number)
 		mark.Shift = if mark.WasShown then mark.Shift + (shift - mark.Shift) * glide else shift
 		mark.WasShown = not place.Hidden
 		mark.More = place.More
-		chip.Visible = not place.Hidden
-		chip.Position = UDim2.fromOffset(math.round(place.X), math.round(items[index].Y + mark.Shift))
+		showChip(mark, not place.Hidden)
+		local x, y = math.round(place.X), math.round(items[index].Y + mark.Shift)
+		if x ~= mark.ChipX or y ~= mark.ChipY then
+			mark.ChipX, mark.ChipY = x, y
+			chip.Position = UDim2.fromOffset(x, y)
+		end
 	end
 end
 
@@ -615,6 +669,12 @@ local function update(own: Layer, player: Player)
 		More = 0,
 		Rank = #own.Order + 1,
 		WasShown = false,
+		Item = { X = 0, Y = 0, Width = 0, Height = 0, AtEdge = false },
+		-- As they are built.
+		BoxShown = false,
+		LineShown = false,
+		ChipShown = false,
+		Points = false,
 	}
 	build(new, own.Gui)
 	own.Marks[player.UserId] = new

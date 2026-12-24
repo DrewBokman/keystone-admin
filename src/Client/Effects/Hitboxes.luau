@@ -31,8 +31,10 @@ local TOLERANCE = 0.05
 local MAX_NAMED = 3
 
 type Person = { Player: Player, Distance: number }
+--- A box, and what it was last set to, so that only what changes is written.
+type Box = { Adornment: BoxHandleAdornment, Size: Vector3?, Color: Color3? }
 --- The boxes of one person, by body part.
-type Body = { [BasePart]: BoxHandleAdornment }
+type Body = { [BasePart]: Box }
 
 local function describe(size: Vector3): string
 	local function round(value: number): number
@@ -52,13 +54,13 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 	local serverSizes: { [number]: { [string]: ServerSize } } = {}
 	local bodies: { [Player]: Body } = {}
 	--- Boxes nobody uses, to be used again.
-	local spare: { BoxHandleAdornment } = {}
+	local spare: { Box } = {}
 
 	local function release(body: Body, part: BasePart)
 		local box = body[part]
 		body[part] = nil
-		box.Adornee = nil :: any
-		box.Visible = false
+		box.Adornment.Adornee = nil :: any
+		box.Adornment.Visible = false
 		table.insert(spare, box)
 	end
 
@@ -69,27 +71,43 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		bodies[player] = nil
 	end
 
-	local function getBox(body: Body, part: BasePart): BoxHandleAdornment
-		local box = body[part]
-			or table.remove(spare)
-			or New(scope, "BoxHandleAdornment", {
-				AlwaysOnTop = true,
-				ZIndex = 1,
-				Transparency = 0.65,
-				Parent = folder,
-			}) :: BoxHandleAdornment
+	local function getBox(body: Body, part: BasePart): Box
+		local current = body[part]
+		if current then
+			return current
+		end
+		local box: Box = table.remove(spare)
+			or {
+				Adornment = New(scope, "BoxHandleAdornment", {
+					AlwaysOnTop = true,
+					ZIndex = 1,
+					Transparency = 0.65,
+					Parent = folder,
+				}) :: BoxHandleAdornment,
+			}
 		body[part] = box
-		box.Adornee = part
-		box.Visible = true
+		box.Adornment.Adornee = part
+		box.Adornment.Visible = true
 		return box
 	end
 
+	local function draw(box: Box, size: Vector3, color: Color3)
+		if box.Size ~= size then
+			box.Size = size
+			box.Adornment.Size = size
+		end
+		if box.Color ~= color then
+			box.Color = color
+			box.Adornment.Color3 = color
+		end
+	end
+
 	--- What a part should be pointed out for, and how to colour it.
-	local function judge(part: BasePart, known: ServerSize?): (string, string?)
-		if known and not part.Size:FuzzyEq(known.Size, TOLERANCE) then
-			return "Danger", `{part.Name} {describe(part.Size)}, server {describe(known.Size)}`
+	local function judge(name: string, size: Vector3, known: ServerSize?): (string, string?)
+		if known and not size:FuzzyEq(known.Size, TOLERANCE) then
+			return "Danger", `{name} {describe(size)}, server {describe(known.Size)}`
 		elseif known and known.Enlarged then
-			return "Warning", `{part.Name} {describe(part.Size)}`
+			return "Warning", `{name} {describe(size)}`
 		end
 		return "SyntaxPlayer", nil
 	end
@@ -112,15 +130,14 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 			if not part:IsA("BasePart") then
 				continue
 			end
-			local color, finding = judge(part, known[part.Name])
+			local name, size = part.Name, part.Size
+			local color, finding = judge(name, size, known[name])
 			if finding then
 				table.insert(findings, finding)
 			end
 			if isShown then
 				present[part] = true
-				local box = getBox(body, part)
-				box.Size = part.Size
-				box.Color3 = Theme.color(color):get()
+				draw(getBox(body, part), size, Theme.color(color):get())
 			end
 		end
 		if isShown then

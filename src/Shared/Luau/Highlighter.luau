@@ -25,6 +25,9 @@ do
 end
 
 local function escape(text: string): string
+	if not string.find(text, "[&<>\"']") then
+		return text
+	end
 	return (
 		string.gsub(text, "[&<>\"']", {
 			["&"] = "&amp;",
@@ -71,8 +74,11 @@ function Highlighter.tokenize(source: string)
 
 	while position <= #source do
 		local character = string.sub(source, position, position)
-		local commentEquals = string.match(source, "^%-%-%[(=*)%[", position)
-		local stringEquals = string.match(source, "^%[(=*)%[", position)
+		-- Most characters can't start either, and this runs for every one of them.
+		local commentEquals = if character == "-"
+			then string.match(source, "^%-%-%[(=*)%[", position)
+			else nil
+		local stringEquals = if character == "[" then string.match(source, "^%[(=*)%[", position) else nil
 		if commentEquals then
 			add(findLongEnd(source, position, commentEquals), "Comment")
 		elseif string.sub(source, position, position + 1) == "--" then

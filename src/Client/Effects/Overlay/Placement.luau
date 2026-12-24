@@ -1,4 +1,5 @@
 --!strict
+--!native
 --[[
 	Finds room for labels, so that those of people who stand together don't cover each other.
 
@@ -36,6 +37,8 @@ local STEP = 0.01
 --- Pixels a label may be away from where it should be.
 local REACH = 110
 
+local NOTHING: { Area } = {}
+
 local Placement = {}
 
 --- Places labels in an area. Earlier ones go first, so the most important should be there.
@@ -66,7 +69,7 @@ function Placement.solve(items: { Item }, area: Area, obstacles: { Area }): { Pl
 			return places[blocker].Y - items[blocker].Height, places[blocker].Y
 		end
 		local item = items[index]
-		for _, obstacle in if item.AtEdge then obstacles else {} do
+		for _, obstacle in if item.AtEdge then obstacles else NOTHING do
 			if
 				x + item.Width / 2 > obstacle.Left - GAP
 				and x - item.Width / 2 < obstacle.Right + GAP

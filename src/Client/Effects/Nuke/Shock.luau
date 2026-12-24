@@ -428,8 +428,11 @@ return function(scope: Scope.Scope, stage: Stage.Stage, began: number): (t: numb
 			return
 		end
 		for _, player in Players:GetPlayers() do
+			if dusted[player] then
+				continue
+			end
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			if dusted[player] or not root or not root:IsA("BasePart") then
+			if not root or not root:IsA("BasePart") then
 				continue
 			end
 			local distance = (root.Position - stage.Origin).Magnitude

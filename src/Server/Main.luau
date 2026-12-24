@@ -26,23 +26,49 @@ local Main = {}
 --- Clients that have connected and expect updates.
 local connected: { [Player]: boolean } = {}
 
+--- What the catalogs of everyone with the same role have in common.
+type Share = {
+	Commands: { Types.CatalogCommand },
+	--- Argument types of these commands that have a list.
+	ListTypes: { [string]: boolean },
+}
+
+--- By role ID, until a command is added. Nothing may change them.
+local shares: { [string]: Share } = {}
+
 local function describeRole(role: Permissions.Role): Types.CatalogRole
 	return { Id = role.Id, Name = role.Name, Level = role.Level, Color = role.Color }
+end
+
+local function getShare(role: Permissions.Role): Share
+	local known = shares[role.Id]
+	if known then
+		return known
+	end
+	local share: Share = { Commands = {}, ListTypes = {} }
+	for _, command in Registry.GetAvailable(role) do
+		table.insert(share.Commands, Registry.Describe(command))
+		for _, arg in command.Args do
+			local argType = Arguments.Get(arg.Type)
+			if argType and argType.List then
+				share.ListTypes[arg.Type] = true
+			end
+		end
+	end
+	shares[role.Id] = share
+	return share
 end
 
 --- Everything a player's interface may know about, limited to what their role can use.
 local function buildCatalog(player: Player): Types.Catalog
 	local role = Permissions.GetRole(player)
-	local commands: { Types.CatalogCommand } = {}
+	local share = getShare(role)
+	-- These can differ between players.
 	local lists: { [string]: { string } } = {}
-
-	for _, command in Registry.GetAvailable(role) do
-		table.insert(commands, Registry.Describe(command))
-		for _, arg in command.Args do
-			local argType = Arguments.Get(arg.Type)
-			if argType and argType.List and not lists[arg.Type] then
-				lists[arg.Type] = argType.List(player)
-			end
+	for name in share.ListTypes do
+		local argType = Arguments.Get(name)
+		if argType and argType.List then
+			lists[name] = argType.List(player)
 		end
 	end
 
@@ -54,7 +80,7 @@ local function buildCatalog(player: Player): Types.Catalog
 	return {
 		Role = describeRole(role),
 		Roles = roles,
-		Commands = commands,
+		Commands = share.Commands,
 		Queries = Queries.GetAvailable(role),
 		Lists = lists,
 		Interface = {
@@ -74,17 +100,29 @@ local function buildCatalog(player: Player): Types.Catalog
 end
 
 local catalogsQueued = false
+--- What changed since: lists, by argument type, or the commands.
+local changedLists: { [string]: boolean } = {}
+local commandsChanged = false
 
---- Sends everyone a new catalog, once for any number of changes in the same moment.
+--- Sends new catalogs to those whose role has something that changed, once for any number of changes in the
+--- same moment.
 local function refreshCatalogs()
 	if catalogsQueued then
 		return
 	end
 	catalogsQueued = true
 	task.defer(function()
-		catalogsQueued = false
+		local lists, isForAll = changedLists, commandsChanged
+		catalogsQueued, changedLists, commandsChanged = false, {}, false
 		for player in connected do
-			Network.Push(player, "catalog", buildCatalog(player))
+			local isMeant = isForAll
+			local shown = getShare(Permissions.GetRole(player)).ListTypes
+			for name in lists do
+				isMeant = isMeant or shown[name] == true
+			end
+			if isMeant then
+				Network.Push(player, "catalog", buildCatalog(player))
+			end
 		end
 	end)
 end
@@ -157,8 +195,15 @@ function Main.Start(replicated: Folder)
 	end
 	Permissions.RoleChanged:Connect(refresh)
 	Themes.Changed:Connect(refresh)
-	Registry.Changed:Connect(refreshCatalogs)
-	Arguments.ListChanged:Connect(refreshCatalogs)
+	Registry.Changed:Connect(function()
+		table.clear(shares)
+		commandsChanged = true
+		refreshCatalogs()
+	end)
+	Arguments.ListChanged:Connect(function(name: string)
+		changedLists[name] = true
+		refreshCatalogs()
+	end)
 
 	Players.PlayerAdded:Connect(onJoin)
 	for _, player in Players:GetPlayers() do

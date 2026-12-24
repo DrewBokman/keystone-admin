@@ -90,6 +90,9 @@ Registry.Changed = Signal.new() :: Signal.Signal<>
 
 local commands: { [string]: Command } = {}
 local lookup: { [string]: Command } = {}
+--- Every command sorted by name, and those of each role by its ID. Made when asked for, until a command is added.
+local sorted: { Command }? = nil
+local availableByRole: { [string]: { Command } } = {}
 
 local function checkArgs(name: string, args: { Types.ArgSpec })
 	local sawOptional = false
@@ -139,6 +142,8 @@ function Registry.Register(definition: Definition)
 	assert(not lookup[name], `The command name "{name}" is already used`)
 	lookup[name] = command
 	commands[name] = command
+	sorted = nil
+	table.clear(availableByRole)
 	for _, alias in definition.Aliases or {} do
 		local lowered = string.lower(alias)
 		assert(not lookup[lowered], `{name}: the alias "{lowered}" is already used`)
@@ -160,8 +165,11 @@ function Registry.FindArgs(name: string): { Types.ArgSpec }?
 	return if command then command.Args else nil
 end
 
---- Every command, sorted by name.
+--- Every command, sorted by name. The list is shared, so don't change it.
 function Registry.GetAll(): { Command }
+	if sorted then
+		return sorted
+	end
 	local all: { Command } = {}
 	for _, command in commands do
 		table.insert(all, command)
@@ -169,17 +177,23 @@ function Registry.GetAll(): { Command }
 	table.sort(all, function(a: Command, b: Command)
 		return a.Name < b.Name
 	end)
+	sorted = all
 	return all
 end
 
---- Commands a role may use, sorted by name.
+--- Commands a role may use, sorted by name. The list is shared, so don't change it.
 function Registry.GetAvailable(role: Permissions.Role): { Command }
+	local known = availableByRole[role.Id]
+	if known then
+		return known
+	end
 	local available: { Command } = {}
 	for _, command in Registry.GetAll() do
 		if Permissions.RoleHas(role, command.Permission) then
 			table.insert(available, command)
 		end
 	end
+	availableByRole[role.Id] = available
 	return available
 end
 

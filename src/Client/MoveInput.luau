@@ -71,11 +71,16 @@ function MoveInput.IsDown(keys: { Enum.KeyCode }): boolean
 	return not MoveInput.IsTyping() and MoveInput.IsHeld(keys)
 end
 
+--- Like GetAxis, for when the player isn't typing.
+local function readAxis(positive: { Enum.KeyCode }, negative: { Enum.KeyCode }): number
+	local up = if MoveInput.IsHeld(positive) then 1 else 0
+	local down = if MoveInput.IsHeld(negative) then 1 else 0
+	return up - down
+end
+
 --- 1 when a key of the first list is held, -1 for the second, 0 for neither or both.
 function MoveInput.GetAxis(positive: { Enum.KeyCode }, negative: { Enum.KeyCode }): number
-	local up = if MoveInput.IsDown(positive) then 1 else 0
-	local down = if MoveInput.IsDown(negative) then 1 else 0
-	return up - down
+	return if MoveInput.IsTyping() then 0 else readAxis(positive, negative)
 end
 
 --- Position of a gamepad stick. Up and right are positive.
@@ -142,8 +147,8 @@ function MoveInput.GetMove(humanoid: Humanoid?): Vector3
 	end
 	if move.Magnitude == 0 then
 		local stick = MoveInput.GetStick(Enum.KeyCode.Thumbstick1)
-		local x = MoveInput.GetAxis(RIGHT, LEFT)
-		local z = MoveInput.GetAxis(BACKWARD, FORWARD)
+		local x = readAxis(RIGHT, LEFT)
+		local z = readAxis(BACKWARD, FORWARD)
 		move = Vector3.new(x + stick.X, 0, z - stick.Y)
 	end
 	return if move.Magnitude > 1 then move.Unit else move

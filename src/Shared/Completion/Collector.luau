@@ -1,5 +1,4 @@
 --!strict
---!native
 --[[
 	Gathers suggestions for one word and puts them in order.
 

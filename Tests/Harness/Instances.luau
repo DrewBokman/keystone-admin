@@ -656,6 +656,9 @@ local function newindex(self, key, value)
 	end
 	checkSimulation(record, member)
 	if member.kind == "property" then
+		if Context.side then
+			Context.side.writes += 1
+		end
 		setProperty(record, member, value)
 	elseif member.kind == "callback" then
 		if member.write ~= "-" then

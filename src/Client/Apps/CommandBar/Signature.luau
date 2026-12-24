@@ -74,14 +74,16 @@ return function(scope: Scope.Scope, options: Options): Frame
 	local function mark()
 		local index = current:get()
 		local label = if index then labels[index] else nil
-		local width = if label then Measure.size(label).X else 0
+		-- The labels have no scale of their own.
+		local scale = if label then Measure.scale(names) else 1
+		local width = if label then Measure.size(label, scale).X else 0
 		if not label or width == 0 then
 			range:set(nil)
 			return
 		end
 		local command = arguments:get()[1].Command
 		range:set({
-			Start = (label.AbsolutePosition.X - names.AbsolutePosition.X) / Measure.scale(names),
+			Start = (label.AbsolutePosition.X - names.AbsolutePosition.X) / scale,
 			Size = width,
 			Instantly = command ~= marked,
 		})

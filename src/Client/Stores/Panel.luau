@@ -29,6 +29,8 @@ local Panel = {}
 Panel.Page = State.value("")
 --- How far the player dragged the window from the middle.
 Panel.Moved = State.value(Vector2.zero)
+--- The size they gave it, or nil for the usual one.
+Panel.Size = State.value(nil :: Vector2?)
 
 --- What is typed in the search field of each page.
 Panel.Search = {

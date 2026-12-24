@@ -13,8 +13,8 @@
 		})
 		title.Parent = window.Body
 
-	It owns opening and closing, dragging, and staying on screen when that is resized or a
-	keyboard appears. Opening while it closes, or the reverse, carries on from where it is.
+	It owns opening and closing, dragging, pulling its sides and corners to another size where Resize allows
+	it, and staying on screen when that is resized or a keyboard appears. Opening while it closes, or the reverse, carries on from where it is.
 
 	On phones it is a sheet that slides up from the bottom, as wide as the screen, and is dragged
 	down to dismiss. Give Sheet = false to windows that aren't.
@@ -25,6 +25,7 @@ local GuiService = game:GetService("GuiService")
 
 local Client = script.Parent.Parent
 local Device = require(Client.Core.Device)
+local Edges = require(script.Parent.Edges)
 local Fade = require(Client.Components.Fade)
 local Input = require(Client.Core.Input)
 local Motion = require(Client.Theme.Motion)
@@ -39,6 +40,13 @@ local Theme = require(Client.Theme)
 --- May lie above the layer, in the top bar.
 export type Place = (available: Vector2, size: Vector2) -> Vector2
 
+export type Resize = {
+	--- The size that the player gave it, instead of Width and Height, or nil. Give a state from a store.
+	Size: State.State<Vector2?>,
+	--- It can't be made smaller than this.
+	Least: Vector2,
+}
+
 export type Options = {
 	Layer: ScreenGui,
 	Name: string,
@@ -52,6 +60,8 @@ export type Options = {
 	--- How far the player has dragged it from there. Give a state from a store to have it kept
 	--- when the interface is built again.
 	Moved: State.State<Vector2>?,
+	--- Lets the player change its size, unless it is a sheet. Two presses on a side bring back the usual one.
+	Resize: Resize?,
 	--- Whether it is a sheet on phones. Defaults to true.
 	Sheet: boolean?,
 	--- Middle of what opened it, on the screen.
@@ -102,6 +112,8 @@ local GRAB = 20
 --- A sheet dragged this part of its height, or thrown faster than this, goes away.
 local DISMISS_PART = 0.35
 local DISMISS_SPEED = 700
+--- Seconds within which a second press on a side brings back the usual size.
+local TWICE_SECONDS = 0.35
 --- How large a window is at the thing that opened it.
 local ORIGIN_SCALE = 0.2
 --- Above the default priority, so B closes a window before the game reacts to it.
@@ -269,7 +281,8 @@ return function(scope: Scope.Scope, options: Options): Floating
 	--- Works out where it belongs. Sizes are whole pixels, so that text stays sharp.
 	local function arrange(instantly: boolean?)
 		local room = available:get()
-		local wanted = Vector2.new(wantedWidth:get(), wantedHeight:get())
+		local chosen = if options.Resize and not sheet:get() then options.Resize.Size:get() else nil
+		local wanted = chosen or Vector2.new(wantedWidth:get(), wantedHeight:get())
 		local target: Vector2, extent: Vector2
 		if sheet:get() then
 			local height = math.min(wanted.Y + GRAB, room.Y - SHEET_GAP)
@@ -373,6 +386,90 @@ return function(scope: Scope.Scope, options: Options): Floating
 	end
 
 	local drag = scope:Child()
+	--- Changes the size with the pointer. The sides that aren't pulled stay where they are.
+	local function makeResizable(resize: Resize)
+		local edges: Edges.Edges
+		local isPulled = false
+		local pressedAt = -math.huge
+		local function pull(side: Vector2, input: InputObject)
+			if not open:get() or sheet:get() then
+				return
+			end
+			drag:Clear()
+			local now = os.clock()
+			local isSecond = now - pressedAt < TWICE_SECONDS
+			pressedAt = if isSecond then -math.huge else now
+			if isSecond then
+				resize.Size:set(nil)
+				return
+			end
+			-- Where it is drawn, in case it was still on its way.
+			local first = corner.Value:get()
+			local last = first + size.Value:get()
+			edges.Hold(side)
+			-- Also when the drag is cut short, such as by another press.
+			drag:Add(function()
+				edges.Hold(nil)
+			end)
+			Input.drag(drag, input, {
+				OnMove = function(delta)
+					if delta.Magnitude > 2 then
+						pressedAt = -math.huge
+					elseif resize.Size:get() == nil then
+						return
+					end
+					local room = available:get()
+					local least = resize.Least:Min(room - Vector2.new(MARGIN, MARGIN) * 2)
+					--- Both ends along one axis.
+					local function along(
+						near: number,
+						far: number,
+						way: number,
+						by: number,
+						most: number,
+						min: number
+					)
+						if way < 0 then
+							near = math.clamp(near + by, math.min(MARGIN, far - min), far - min)
+						elseif way > 0 then
+							far = math.clamp(far + by, near + min, math.max(most - MARGIN, near + min))
+						end
+						return math.round(near), math.round(far)
+					end
+					local left, right = along(first.X, last.X, side.X, delta.X, room.X, least.X)
+					local top, below = along(first.Y, last.Y, side.Y, delta.Y, room.Y, least.Y)
+					local extent = Vector2.new(right - left, below - top)
+					isPulled = true
+					State.batch(function()
+						resize.Size:set(extent)
+						moved:set(Vector2.new(left, top) - place:get()(room, extent))
+					end)
+					isPulled = false
+					arrange(true)
+				end,
+				OnEnd = function()
+					edges.Hold(nil)
+					arrange()
+				end,
+			})
+		end
+		edges = Edges(scope, {
+			Root = root,
+			Visible = State.computed(scope, { sheet, open }, function(isSheet, isOpen)
+				return isOpen and not isSheet
+			end),
+			OnPress = pull,
+		})
+		scope:Add(resize.Size:onChange(function()
+			if visible:get() and not isPulled then
+				arrange()
+			end
+		end))
+	end
+	if options.Resize then
+		makeResizable(options.Resize)
+	end
+
 	local function startDrag(input: InputObject)
 		if not Input.isPrimary(input) or not open:get() then
 			return

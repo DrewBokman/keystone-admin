@@ -42,6 +42,8 @@ export type Room = {
 local LOW = 440
 --- A phone held sideways is lower than this. Its top bar has free space in the middle.
 local LOW_SCREEN = 500
+--- Tabs and buttons of a window that ends this many pixels above the bottom of the screen need no room.
+local FAR = 120
 
 --- LauncherWidth is what the launcher takes at the right end of the top bar.
 return function(scope: Scope.Scope, launcherWidth: State.State<number>): Room
@@ -122,7 +124,8 @@ return function(scope: Scope.Scope, launcherWidth: State.State<number>): Room
 			scope,
 			{ Windows.PanelOpen, Windows.PanelTabs, Windows.PanelButtons, Windows.PanelBelow },
 			function(panel, tabs: number, buttons: number, below: number)
-				return if panel and tabs + buttons > 0 then below + tabs + buttons else 0
+				-- A window that ends far above has them out of the way already.
+				return if panel and tabs + buttons > 0 and below < FAR then below + tabs + buttons else 0
 			end
 		),
 	}

@@ -258,6 +258,143 @@ test("it opens where it was left, dragged and on the same page", function()
 	world:assertNoErrors()
 end)
 
+--- Pulls a side or corner of the panel, given as -1, 0 or 1 in each direction, by some pixels.
+local function pull(world, client, side, by)
+	local root = find(client, "Navigation"):FindFirstAncestor("Panel")
+	local at = root.AbsolutePosition + root.AbsoluteSize * (side + Vector2.one) / 2 + side * 3
+	client:drag(at, at + by)
+	world:run(0.6)
+	return root
+end
+
+test("every side and corner changes the size, and the others stay where they are", function()
+	local world, client, _, get = start({ viewport = Vector2.new(1800, 1300) })
+	open(world, client, "players")
+	local root = find(client, "Navigation"):FindFirstAncestor("Panel")
+	for _, by in { Vector2.new(-60, -40), Vector2.new(50, 30) } do
+		for x = -1, 1 do
+			for y = -1, 1 do
+				if x == 0 and y == 0 then
+					continue
+				end
+				local side = Vector2.new(x, y)
+				local first, last = root.AbsolutePosition, root.AbsolutePosition + root.AbsoluteSize
+				pull(world, client, side, by)
+				local newFirst, newLast = root.AbsolutePosition, root.AbsolutePosition + root.AbsoluteSize
+				local wantedFirst = first + Vector2.new(if x < 0 then by.X else 0, if y < 0 then by.Y else 0)
+				local wantedLast = last + Vector2.new(if x > 0 then by.X else 0, if y > 0 then by.Y else 0)
+				assert(
+					(newFirst - wantedFirst).Magnitude < 2,
+					`{side}: starts at {newFirst}, not {wantedFirst}`
+				)
+				assert((newLast - wantedLast).Magnitude < 2, `{side}: ends at {newLast}, not {wantedLast}`)
+				-- Two pulls at once would count as two presses.
+				world:run(0.4)
+			end
+		end
+	end
+	local size, place = root.AbsoluteSize, root.AbsolutePosition
+	client:tapKey(Enum.KeyCode.F4)
+	world:run(1)
+	client:tapKey(Enum.KeyCode.F4)
+	world:run(1)
+	assert((root.AbsoluteSize - size).Magnitude < 2, "it opens with another size")
+	assert((root.AbsolutePosition - place).Magnitude < 2, "it opens in another place")
+	expect(get("Theme/Motion").activeCount(), 0, "moving springs")
+	world:assertNoErrors()
+end)
+
+test("it can't be made too small or larger than the screen, and two presses bring its size back", function()
+	local world, client = start({ viewport = Vector2.new(1280, 720) })
+	open(world, client, "players")
+	local root = find(client, "Navigation"):FindFirstAncestor("Panel")
+	local usual = root.AbsoluteSize
+	pull(world, client, Vector2.new(1, 1), Vector2.new(-1200, -700))
+	expect(root.AbsoluteSize, Vector2.new(340, 400), "the least")
+	local body = find(client, "Navigation").Parent
+	for _, object in body:GetChildren() do
+		if object:IsA("GuiObject") and object.Visible then
+			local over = object.AbsolutePosition
+				+ object.AbsoluteSize
+				- body.AbsolutePosition
+				- body.AbsoluteSize
+			assert(over.X <= 1 and over.Y <= 1, `{object.Name} sticks out`)
+		end
+	end
+	expect(
+		find(client, "Navigation").AbsoluteSize,
+		Vector2.new(340, 60),
+		"the navigation is tabs at the bottom"
+	)
+	world:run(0.5)
+	pull(world, client, Vector2.new(1, 1), Vector2.new(2000, 2000))
+	world:run(0.5)
+	pull(world, client, Vector2.new(-1, -1), Vector2.new(-2000, -2000))
+	assert(root.AbsolutePosition.X >= 0 and root.AbsolutePosition.Y >= 0, "it leaves the screen")
+	assert(root.AbsoluteSize.X >= 1260 and root.AbsoluteSize.Y >= 640, `only {root.AbsoluteSize} large`)
+	world:run(0.5)
+	local at = root.AbsolutePosition + Vector2.new(-3, 200)
+	client:click(at)
+	client:click(at)
+	world:run(1)
+	expect(root.AbsoluteSize, usual, "after two presses")
+	-- A smaller screen makes it smaller for as long as it lasts.
+	client:resize(Vector2.new(620, 640))
+	world:run(0.6)
+	assert(root.AbsolutePosition.X + root.AbsoluteSize.X <= 620, "it is wider than the window")
+	world:assertNoErrors()
+end)
+
+test("the window changes to the layout of a phone while it gets narrower, and back", function()
+	local world, client, _, get = start({ viewport = Vector2.new(1280, 720) })
+	open(world, client, "players")
+	local root = find(client, "Navigation"):FindFirstAncestor("Panel")
+	local function navigation()
+		return find(client, "Navigation").AbsoluteSize
+	end
+	expect(navigation().X, 176, "a sidebar at first")
+	pull(world, client, Vector2.new(1, 0), Vector2.new(650 - root.AbsoluteSize.X, 0))
+	expect(navigation().X, 76, "a rail")
+	world:run(0.5)
+	pull(world, client, Vector2.new(1, 0), Vector2.new(400 - root.AbsoluteSize.X, 0))
+	expect(navigation(), Vector2.new(400, 60), "tabs")
+	local before = get("Theme/Motion").activeCount()
+	expect(before, 0, "moving springs")
+	-- Every page is still there and fits.
+	for _, page in { "players", "anticheat", "commands", "bans", "logs", "roles", "settings" } do
+		open(world, client, page)
+		local body = find(client, "Navigation").Parent
+		for _, object in body:GetDescendants() do
+			if object:IsA("TextButton") and object.AbsoluteSize.X > 0 and object.Name ~= "FreeMouse" then
+				local right = object.AbsolutePosition.X + object.AbsoluteSize.X
+				local scroller = object:FindFirstAncestorWhichIsA("ScrollingFrame")
+				if not scroller then
+					assert(right <= body.AbsolutePosition.X + 401, `{page}: {object.Name} sticks out`)
+				end
+			end
+		end
+	end
+	world:run(0.5)
+	pull(world, client, Vector2.new(1, 0), Vector2.new(500, 0))
+	expect(navigation().X, 176, "a sidebar again")
+	world:assertNoErrors()
+end)
+
+test("a sheet on a phone has no sides to pull", function()
+	local world, client, _, get = start({ viewport = PORTRAIT, platform = "touch" })
+	client:run(function()
+		get("Stores/Panel").Size:set(Vector2.new(500, 400))
+	end)
+	open(world, client, "players")
+	local root = find(client, "Navigation"):FindFirstAncestor("Panel")
+	expect(root.AbsoluteSize.X, 390, "width")
+	assert(root.AbsoluteSize.Y > 600, "it has the height of the window")
+	for _, object in root:GetChildren() do
+		assert(not string.find(object.Name, "^Resize") or not object.Visible, "a side can be pulled")
+	end
+	world:assertNoErrors()
+end)
+
 test("the layout fits every screen and nothing leaves the window", function()
 	for _, case in
 		{

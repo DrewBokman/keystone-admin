@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Switches between the pages. It is a sidebar next to the page, a narrow rail on a phone held
-	sideways, and a row of tabs within reach of the thumb on a phone held upright.
+	Switches between the pages. It is a sidebar next to the page, a narrow rail in a smaller window and on a phone
+	held sideways, and a row of tabs in a narrow window and on a phone held upright, within reach of the thumb.
 
 	The mark behind the current page glides to the next one. Pages that have no room among the tabs are behind the last
 	one, which stays marked while one of them is open.

@@ -5,7 +5,8 @@
 	server's read-only queries or the game itself.
 
 	Stores/Panel.luau has where the player is in it. The window here only puts the navigation and
-	the page in place: next to each other on a computer, with tabs at the bottom on a phone.
+	the page in place: next to each other on a computer, with tabs at the bottom on a phone or once the
+	player has made the window about as narrow as one.
 ]]
 
 local UserInputService = game:GetService("UserInputService")
@@ -18,11 +19,13 @@ local Commands = require(script.Commands)
 local Context = require(script.Context)
 local Device = require(Client.Core.Device)
 local EmptyState = require(Client.Components.EmptyState)
+local Fade = require(Client.Components.Fade)
 local Floating = require(Client.Shell.Floating)
 local Header = require(script.Header)
 local IconButton = require(Client.Components.IconButton)
 local Logs = require(script.Logs)
 local More = require(script.More)
+local Motion = require(Client.Theme.Motion)
 local Nav = require(script.Nav)
 local Measure = require(Client.Core.Measure)
 local New = require(Client.Core.New)
@@ -60,13 +63,18 @@ local BUILDERS: { [string]: Builder } = {
 local PART = Vector2.new(0.58, 0.85)
 local SMALLEST = Vector2.new(900, 560)
 local LARGEST = Vector2.new(1080, 740)
+--- The player can't make it smaller than this.
+local LEAST = Vector2.new(340, 400)
 --- Widest sheet that Floating makes.
 local SHEET_WIDTH = 640
 --- Windows narrower than this have a rail instead of a sidebar.
 local SIDEBAR_FROM = 720
+--- Windows narrower than this are laid out as on a phone held upright, with tabs at the bottom.
+local RAIL_FROM = 520
 --- A page with less room shows a list or its details instead of both.
 local TWO_COLUMNS_FROM = 620
---- A screen this low has no room for headers above a keyboard.
+--- A screen this low has no room for headers above a keyboard, and a window this low has little for anything
+--- above a page.
 local LOW_SCREEN = 500
 --- Seconds between updates of times such as "5 min ago".
 local TICK = 20
@@ -119,7 +127,7 @@ local function fill(
 		scope,
 		{ window.Sheet, Device.Viewport, width },
 		function(isSheet, viewport, wide): Nav.Style
-			if isSheet and viewport.Y >= viewport.X then
+			if if isSheet then viewport.Y >= viewport.X else wide < RAIL_FROM then
 				return "bottom"
 			end
 			return if isSheet or wide < SIDEBAR_FROM then "rail" else "side"
@@ -210,6 +218,7 @@ local function fill(
 
 	local pages = State.computed(scope, { Session.Catalog }, Pages.Allowed)
 	local navScope = scope:Child()
+	local navOpacity = Motion.fade(scope, 1)
 	local function buildNav()
 		navScope:Clear()
 		local is = style:get()
@@ -242,9 +251,14 @@ local function fill(
 			Context = context,
 			Parent = bar,
 		})
+		Fade(navScope, bar, navOpacity.Value)
 	end
 	buildNav()
-	scope:Add(style:onChange(buildNav))
+	scope:Add(style:onChange(function()
+		navOpacity:Jump(0)
+		buildNav()
+		navOpacity:To(1)
+	end))
 	scope:Add(context.Tabs:onChange(buildNav))
 	--- The catalog is sent again for reasons that don't change the pages.
 	local shown = pages:get()
@@ -298,6 +312,7 @@ return Theme.component("Panel", function(scope: Scope.Scope, options: Options)
 			end
 		),
 		Moved = Panel.Moved,
+		Resize = { Size = Panel.Size, Least = LEAST },
 		From = Windows.PanelFrom,
 		Focus = function()
 			local navigation = window.Body:FindFirstChild("Navigation")
@@ -322,9 +337,17 @@ return Theme.component("Panel", function(scope: Scope.Scope, options: Options)
 				return if keyboard > 0 and viewport.Y < LOW_SCREEN then 0 else Context.HEADER
 			end
 		),
-		Low = State.computed(scope, { Device.Viewport }, function(viewport: Vector2)
-			return viewport.Y < LOW_SCREEN
-		end),
+		Low = State.computed(
+			scope,
+			{ Device.Viewport, window.Sheet, Panel.Size },
+			function(viewport: Vector2, isSheet, chosen: Vector2?)
+				if viewport.Y < LOW_SCREEN then
+					return true
+				end
+				-- What saves height puts things next to each other, for which a narrow window has no room.
+				return not isSheet and chosen ~= nil and chosen.Y < LOW_SCREEN and chosen.X >= RAIL_FROM
+			end
+		),
 		Tabs = State.value(math.huge),
 		Open = open,
 		Now = State.value(Words.now()),
@@ -336,9 +359,10 @@ return Theme.component("Panel", function(scope: Scope.Scope, options: Options)
 	--- What it gets, which is less on a small screen.
 	local width = State.computed(
 		scope,
-		{ wantedWidth, Device.Viewport, window.Sheet },
-		function(wanted, viewport, isSheet)
-			return math.min(if isSheet then SHEET_WIDTH else wanted, viewport.X)
+		{ wantedWidth, Device.Viewport, window.Sheet, Panel.Size },
+		function(wanted, viewport, isSheet, chosen: Vector2?)
+			local wide = if chosen then chosen.X else wanted
+			return math.min(if isSheet then SHEET_WIDTH else wide, viewport.X)
 		end
 	)
 

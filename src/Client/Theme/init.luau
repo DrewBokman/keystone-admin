@@ -27,6 +27,7 @@ local Graphite = require(Client.Parent.Themes.Graphite)
 local Motion = require(script.Motion)
 local Scope = require(Core.Scope)
 local State = require(Core.State)
+local Warn = require(Core.Warn)
 
 --- Values by group and name, with every colour a Color3.
 export type Tokens = { [string]: { [string]: any } }
@@ -258,14 +259,19 @@ function Theme.apply(theme: Resolved, accent: Color3?, instantly: boolean?)
 	Motion.Character.Speed = theme.Tokens.Motion.Speed
 	Motion.Character.Bounce = theme.Tokens.Motion.Bounce
 
-	for name in theme.Components do
-		if not components[name] then
-			warn(`[Keystone] Theme "{theme.Id}" replaces a component called "{name}", which doesn't exist.`)
-		end
-	end
 	Theme.Current:set(theme.Id)
 	if next(theme.Components) or next(Theme.Overrides:get()) then
 		Theme.Overrides:set(theme.Components)
+	end
+end
+
+--- Warns about components that the active theme replaces although they don't exist. Only makes sense where every
+--- component could be, so for staff.
+function Theme.reportUnknown()
+	for name in Theme.Overrides:get() do
+		if not components[name] then
+			Warn(`Theme "{Theme.Current:get()}" replaces a component called "{name}", which doesn't exist.`)
+		end
 	end
 end
 
@@ -307,7 +313,7 @@ function Theme.component<O, R>(
 		local key = `{Theme.Current:get()} {name} {problem}`
 		if not reported[key] then
 			reported[key] = true
-			warn(`[Keystone] Theme "{Theme.Current:get()}": {name} failed, using the default one: {problem}`)
+			Warn(`Theme "{Theme.Current:get()}": {name} failed, using the default one: {problem}`)
 		end
 		return original(parent, options)
 	end

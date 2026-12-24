@@ -798,6 +798,7 @@ function Dex.Open(player: Player): (boolean, string?)
 	local copy = template:Clone()
 	local id = HttpService:GenerateGUID(false)
 	copy:SetAttribute("Session", id)
+	Network.Describe(copy)
 	-- Theme/Sounds reads these.
 	copy:SetAttribute("Sounds", Settings.Dex.Sounds)
 	copy:SetAttribute("SoundVolume", Settings.Dex.SoundVolume)
@@ -853,7 +854,10 @@ function Dex.Close(player: Player, closeTime: number?): boolean
 	return true
 end
 
-Network.Handle("dex", onRequest)
+-- For everyone who couldn't open Dex, this kind of request doesn't exist.
+Network.Handle("dex", onRequest, function(player)
+	return sessions[player] ~= nil or (Permissions.IsKnown(player) and Permissions.Has(player, PERMISSION))
+end)
 
 Permissions.RoleChanged:Connect(function(player: Player)
 	local session = sessions[player]

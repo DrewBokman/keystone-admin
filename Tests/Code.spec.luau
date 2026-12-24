@@ -189,7 +189,7 @@ local function assertAbsent(world, players)
 		refuse(world, players.Olive, `{name} x`, `There is no command "{name}"`)
 	end
 	for _, action in { "ready", "report", "x" } do
-		assert(request(world, players.Olive, "code", action, {}).Message == "Unknown request.")
+		assert(request(world, players.Olive, "code", action, {}).Message == "Not available.")
 	end
 	local answer = query(world, players.Olive, "code")
 	assert(not answer.Ok and answer.Message == query(world, players.Olive, "nothing").Message)
@@ -674,7 +674,7 @@ end)
 
 test("a device can only say things about its own runs, and only as text", function()
 	local world, players = newServer()
-	assert(request(world, players.Bob, "code", "report", "x", {}).Message == "Unknown request.")
+	assert(request(world, players.Bob, "code", "report", "x", {}).Message == "Not available.")
 	local first = expect(world, players.Olive, "runclient @Bob task.wait(100)").Runs[1]
 	local firstKey, order = claim(world, players.Bob)
 	assert(order.Id == first and buffer.len(order.Bytecode) > 0)

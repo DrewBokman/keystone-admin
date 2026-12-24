@@ -11,6 +11,9 @@ only do so for words such as `all`.
 that, give the permission to a role, or its whole category, as in `"moderation.*"`. `Config.Commands` can
 also turn a command off, move it to another permission or give it a cooldown.
 
+One permission belongs to no command alone: `roles.view` lets someone see who has which role, also in the panel. Without it
+people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobody.
+
 `;help <command>` shows what each argument takes.
 
 ## General
@@ -22,7 +25,7 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;coinflip` | Flips a coin. People near you see the result. | `flipcoin` | `general.coinflip` | Player |
 | `;eightball <question>` | Answers a question by chance. People near you see the answer, but not the question. | `8ball` | `general.eightball` | Player |
 | `;help [command]` | Lists the commands you can use, or explains one. | `commands`, `cmds` | `general.help` | Player |
-| `;panel` | Opens the panel. |  | `general.panel` | Player |
+| `;panel` | Opens the panel, or a list of what you can type. |  | `general.panel` | Player |
 | `;ping` | Shows how long messages take between you and the server. |  | `general.ping` | Player |
 | `;rejoin` | Leaves and joins this server again. | `rj` | `general.rejoin` | Player |
 | `;roll [sides]` | Rolls a die. People near you see the result. |  | `general.roll` | Player |
@@ -60,7 +63,7 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;acalerts <on>` | Turns the notices of the anti-cheat on or off for you, in this server. |  | `anticheat.alerts` | Moderator |
 | `;acanswer <check> <answer>` | Answers what the anti-cheat asked about a check: whether it saw a feature of your game or cheating. |  | `anticheat.configure` | Admin |
 | `;acclear <player>` | Sets a player's anti-cheat score to 0, and lets go of them if they are held. What was found stays, marked as cleared. Asks first. |  | `anticheat.manage` | Admin |
-| `;acmode <check> <mode>` | Sets how far a check may go in this place. "on" lets it act without learning first, and "default" undoes both. |  | `anticheat.configure` | Admin |
+| `;acmode <check> <mode>` | Sets how far a check may go in this place. "on" lets it act without learning first, and "default" undoes both. "client" stands for the scripts on players' devices, which can be on or off. |  | `anticheat.configure` | Admin |
 | `;acstatus` | Shows what each check of the anti-cheat does here, and how far it is with learning. |  | `anticheat.view` | Moderator |
 | `;allow <player> [minutes]` | Turns the movement checks off for a player for a while. With 0 minutes they are on again. |  | `anticheat.manage` | Admin |
 | `;doctor` | Looks at how the game is set up, and says what the anti-cheat can't protect. |  | `anticheat.configure` | Admin |
@@ -71,8 +74,8 @@ also turn a command off, move it to another permission or give it a cooldown.
 | Command | What it does | Other names | Permission | Who |
 | --- | --- | --- | --- | --- |
 | `;removerole <user>` | Takes away a role given with setrole or temprole. | `unrank` | `roles.removerole` | Admin |
-| `;role [player]` | Shows which role a player has. |  | `general.role` | Player |
-| `;roles` | Lists the roles and who has them in this server. | `ranks` | `general.roles` | Player |
+| `;role [player]` | Shows which role you have, or another player. |  | `general.role` | Player |
+| `;roles` | Lists the roles and who has them in this server. | `ranks` | `roles.view` | Helper |
 | `;setrole <user> <role>` | Gives someone a role below yours, in every server and until it is removed. | `rank` | `roles.setrole` | Admin |
 | `;temprole <user> <role> <duration>` | Gives someone a role below yours for a limited time. | `temprank` | `roles.temprole` | Admin |
 

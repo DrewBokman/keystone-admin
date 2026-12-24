@@ -285,7 +285,8 @@ function Scheduler:runTimers()
 	local due, index = {}, 1
 	local timers = self.timers
 	while timers[index] and timers[index].time <= self.now + 1e-9 do
-		if timers[index].frame < self.frame then
+		local side = timers[index].side
+		if timers[index].frame < self.frame and not (side and side.held) then
 			table.insert(due, table.remove(timers, index))
 		else
 			index += 1

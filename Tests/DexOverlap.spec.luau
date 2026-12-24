@@ -22,6 +22,7 @@ test("shortcuts don't reach through Keystone's windows", function()
 		local env = client:env()
 		local gui = env.Instance.new("ScreenGui")
 		gui.Name, gui.DisplayOrder = "KeystoneTest", 1001
+		gui:SetAttribute("KeystoneMark", true)
 		local cover = env.Instance.new("Frame")
 		cover.Size, cover.Active = env.UDim2.fromScale(1, 1), true
 		cover.Parent = gui
@@ -57,7 +58,7 @@ test("menus open next to Keystone's buttons, not underneath", function()
 	local cut = assert(shown(client, "Cut"), "the menu isn't open")
 	local dexGui = client:gui():FindFirstChild("Dex_Client")
 	local launcher = client:run(function()
-		return client:require(dexGui.main_NewDex.Core.Keystone).launcher()
+		return client:require(dexGui.main_NewDex.Core.Host).launcher()
 	end)
 	local bottom = launcher.AbsolutePosition.Y + launcher.AbsoluteSize.Y
 	assert(cut.AbsolutePosition.Y >= bottom, `{cut.AbsolutePosition.Y} above {bottom}`)

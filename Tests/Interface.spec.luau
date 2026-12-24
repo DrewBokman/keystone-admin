@@ -1055,7 +1055,7 @@ test("the top bar buttons are for staff, and are large enough to touch", functio
 	expect(get("Stores/Windows").BarOpen:get(), true, "command bar after a tap")
 
 	world, client = start({ userId = PLAYER })
-	expect(find(client, "Launcher", "Launcher").Visible, false, "buttons for a player")
+	expect(layer(client, "Launcher"), nil, "buttons for a player")
 	world:assertNoErrors()
 end)
 

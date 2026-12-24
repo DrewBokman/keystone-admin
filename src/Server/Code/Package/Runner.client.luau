@@ -32,12 +32,12 @@ package:SetAttribute("Session", nil)
 
 local Execution = require(package:FindFirstChild("Execution") :: ModuleScript) :: any
 local Text = require(package:FindFirstChild("Text") :: ModuleScript) :: any
-local holder = (package.Parent :: Instance):WaitForChild("KeystoneCode")
+local holder = (package.Parent :: Instance):WaitForChild(package:GetAttribute("Holder") :: string)
 local LumenVM = require(holder:WaitForChild("LumenVM") :: ModuleScript) :: any
 
-local keystone = ReplicatedStorage:WaitForChild("Keystone")
-local push = keystone:WaitForChild("Push") :: RemoteEvent
-local request = keystone:WaitForChild("Request") :: RemoteFunction
+local keystone = ReplicatedStorage:WaitForChild(package:GetAttribute("Home") :: string)
+local push = keystone:WaitForChild(package:GetAttribute("Push") :: string) :: RemoteEvent
+local request = keystone:WaitForChild(package:GetAttribute("Request") :: string) :: RemoteFunction
 
 local player = Players.LocalPlayer
 local execution: any = nil
@@ -61,13 +61,19 @@ push.OnClientEvent:Connect(function(kind: string, payload: any)
 	end
 end)
 
+--- Whether something is in a container that Keystone put into PlayerGui. They all have the number of what is in them.
+local function isDelivered(instance: Instance): boolean
+	local gui = instance:FindFirstAncestorOfClass("ScreenGui")
+	return gui ~= nil and gui.Parent == package.Parent and gui:GetAttribute("Size") ~= nil
+end
+
 --- Keystone's own modules, and those of other runs, are nothing for code.
 local function requireFor(module: any): any
 	if typeof(module) == "Instance" then
 		local instance = module :: Instance
 		local isOwn = instance:IsDescendantOf(keystone)
 			or instance:IsDescendantOf(holder)
-			or instance:FindFirstAncestor("KeystoneRun") ~= nil
+			or isDelivered(instance)
 		if isOwn then
 			error("Code can't use Keystone's modules", 2)
 		end

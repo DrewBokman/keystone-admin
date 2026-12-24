@@ -957,7 +957,19 @@ end)
 ------------------------------------------------------------------------------------------------ access
 
 test("only pages with something for this player are there", function()
-	local world, client, players = start({ as = BOB })
+	local world, client, players = start({
+		as = BOB,
+		configure = function(config)
+			table.insert(config.Roles, {
+				Id = "guest",
+				Name = "Guest",
+				Level = 1,
+				Color = "#FFFFFF",
+				Permissions = { "general.*" },
+				Members = { Users = { BOB } },
+			})
+		end,
+	})
 	open(world, client)
 	local navigation = find(client, "Navigation")
 	for _, page in { "commands", "settings" } do

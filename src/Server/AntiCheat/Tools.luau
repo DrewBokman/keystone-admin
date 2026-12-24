@@ -25,17 +25,20 @@ local lastIncidents: { [Player]: number } = {}
 
 local function look(player: Player)
 	local character = player.Character
+	if not character or not character:FindFirstChildWhichIsA("Tool") then
+		-- Nearly everyone, nearly always.
+		held[player] = nil
+		return
+	end
 	local before = held[player]
 	local now: Held = {}
 	--- Those that were there both times, the one that was taken out last at the end.
 	local stayed: { Tool } = {}
-	if character then
-		for _, child in character:GetChildren() do
-			if child:IsA("Tool") then
-				now[child] = true
-				if before and before[child] then
-					table.insert(stayed, child)
-				end
+	for _, child in character:GetChildren() do
+		if child:IsA("Tool") then
+			now[child] = true
+			if before and before[child] then
+				table.insert(stayed, child)
 			end
 		end
 	end

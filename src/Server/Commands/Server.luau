@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
 local Bus = require(Server.Bus)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Duration = require(Server.Parent.Shared.Duration)
 local Filter = require(Server.Filter)
 local Format = require(Server.Format)
@@ -24,7 +25,7 @@ local MAX_NAME_BYTES = 80
 local closingMessage: string? = nil
 --- Set on Workspace while a countdown runs: when it ends, on the clock all devices share.
 --- Client/Shell/Countdown.luau shows it.
-local COUNTDOWN = "Keystone_Countdown"
+local COUNTDOWN = Disguise.Get("Keystone_Countdown")
 --- How long "Time is up" stays on screen, in seconds.
 local COUNTDOWN_LINGER = 3
 
@@ -86,7 +87,7 @@ return {
 			{ Name = "text", Type = "text", MaxLength = MAX_MESSAGE },
 		},
 		Run = function(context: Context, text: string)
-			announce(submit(context, text), context.Executor.DisplayName, "Announcement")
+			announce(submit(context, text), Format.Sender(context.Executor), "Announcement")
 			return "Announcement sent."
 		end,
 	},
@@ -103,7 +104,7 @@ return {
 				context:Fail("That message is too long to send to other servers. Shorten it.")
 			end
 			local filtered = submit(context, text)
-			local from = context.Executor.DisplayName
+			local from = Format.Sender(context.Executor)
 			if not Bus.Send("broadcast", { Text = filtered, From = from }) then
 				Filter.TakeBack(context.Executor)
 				context:Fail("Other servers can't be reached right now. Use announce for this server only.")
@@ -125,7 +126,7 @@ return {
 			Network.Announce(players, {
 				Title = "Notice from the staff",
 				Text = filtered,
-				From = context.Executor.DisplayName,
+				From = Format.Sender(context.Executor),
 				Duration = readingTime(filtered),
 				Sound = "Message",
 			})

@@ -514,6 +514,54 @@ test("being beside a wall isn't holding on to its edge", function()
 	clean(place, "standing on the edge")
 end)
 
+test("a conveyor that lies flush with the floor is noticed at once", function()
+	local place, bob = start()
+	part(place, Vector3.new(60, -0.45, 0), Vector3.new(20, 1, 400), {
+		AssemblyLinearVelocity = Vector3.new(0, 0, 40),
+	})
+	for _ = 1, 4 do
+		place:module("AntiCheat.Movement").Moved(bob, Vector3.new(80, 3, -190), "test")
+		bob.Character:PivotTo(CFrame.new(80, 3, -190))
+		place.world:run(1)
+		go(place, bob, 1, Vector3.new(-16, 0, 0))
+		go(place, bob, 4, Vector3.new(0, 0, 56))
+	end
+	clean(place, "conveyor")
+end)
+
+test("a floor that goes away, or lets people through, holds nobody up", function()
+	for _, isGone in { true, false } do
+		local place, bob = start()
+		local floor = part(place, Vector3.new(60, 30, 0), Vector3.new(40, 1, 40))
+		place:module("AntiCheat.Movement").Moved(bob, Vector3.new(60, 33.5, 0), "test")
+		bob.Character:PivotTo(CFrame.new(60, 33.5, 0))
+		place.world:run(3)
+		clean(place, "on the floor")
+		if isGone then
+			floor:Destroy()
+		else
+			floor.CanCollide = false
+		end
+		insist(place, bob, 6, Vector3.new(2, 0, 0))
+		assert(place:count("Hover", bob) > 0, `without a floor, {isGone}`)
+	end
+end)
+
+test("a ladder that goes away holds nobody up", function()
+	local place, bob = start()
+	local truss = place.world:env().Instance.new("TrussPart")
+	truss.Anchored = true
+	truss.Size = Vector3.new(2, 60, 2)
+	truss.CFrame = CFrame.new(60, 30, 2.5)
+	truss.Parent = place.world.game.Workspace
+	go(place, bob, 3, Vector3.new(0, 11, 0))
+	place.world:run(4)
+	clean(place, "on the ladder")
+	truss:Destroy()
+	insist(place, bob, 6, Vector3.new(0, 0, -0.1))
+	assert(place:count("Hover", bob) > 0, "without a ladder")
+end)
+
 test("trusses, ladders and water hold somebody", function()
 	local function climb(place, player)
 		local from = rootOf(player).Position
@@ -604,6 +652,25 @@ test("going through thick walls is found at once, through others the third time"
 	gateway.Parent = gate
 	pass(place, bob, 3)
 	clean(place, "a gate for them alone")
+end)
+
+test("nobody gets into a wall sideways or slowly without being seen", function()
+	-- Along the wall, and a little closer with each step.
+	local place, bob = start()
+	part(place, Vector3.new(80, 20, 0), Vector3.new(6, 40, 2000))
+	go(place, bob, 1, Vector3.new(14, 0, 0))
+	go(place, bob, 15, Vector3.new(1, 0, 14))
+	go(place, bob, 1, Vector3.new(0, 0, 14))
+	assert(place:count("Walls", bob) > 0, "sideways")
+
+	-- From a little further each time, since it depends on where they are when somebody looks.
+	for index = 0, 9 do
+		place, bob = start()
+		part(place, Vector3.new(80, 20, 0), Vector3.new(6, 40, 200))
+		go(place, bob, 1, Vector3.new(16.5 + index * 0.0055, 0, 0))
+		go(place, bob, 8, Vector3.new(0.3, 0, 0))
+		assert(place:count("Walls", bob) > 0, `slowly, {index}`)
+	end
 end)
 
 test("going through the same wall again and again may be a door on their device", function()
@@ -883,6 +950,42 @@ test("a pause of the server isn't held against anyone, but only for so long", fu
 		place.world:moveCharacter(bob, Vector3.new(60, 3, z + 40)):step(0.2)
 	end
 	assert(place:count("Speed", bob) > 0, "too fast on a slow server")
+end)
+
+test("a pause of the server doesn't leave everyone's turn in the same frame", function()
+	local place = start()
+	for index = 1, 39 do
+		place:join(`Guest{index}`)
+	end
+	place.world:run(8)
+	place.world:step(2)
+	local calls = place.world.server.calls
+	local worst, all = 0, 0
+	for _ = 1, 60 do
+		local before = calls.GetNetworkPing
+		place.world:step()
+		worst = math.max(worst, calls.GetNetworkPing - before)
+		all += calls.GetNetworkPing - before
+	end
+	assert(worst <= 7, `{worst} people in a frame`)
+	assert(all >= 40 * 6, `{all} samples in a second`)
+end)
+
+test("a server that becomes slow looks at everyone as often as it can", function()
+	local place = start()
+	for index = 1, 39 do
+		place:join(`Guest{index}`)
+	end
+	place.world:run(8)
+	local calls = place.world.server.calls
+	place.world:step(0.2)
+	-- Everyone is due in each of these frames.
+	for frame = 1, 5 do
+		local before = calls.GetNetworkPing
+		place.world:step(0.2)
+		local count = calls.GetNetworkPing - before
+		assert(count >= 40, `{count} people in long frame {frame}`)
+	end
 end)
 
 test("spawning gives time to arrive, and isn't a way to go anywhere", function()

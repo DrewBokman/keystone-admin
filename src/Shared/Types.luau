@@ -122,6 +122,8 @@ export type CommandResult = {
 
 --- Payloads the server sends through the Push remote, by kind.
 export type Toast = { Kind: MessageKind, Title: string?, Text: string, Duration: number? }
+--- Containers of modules that are on their way to this player, and those that are taken away again. See Server/Delivery.
+export type PartsUpdate = { Names: { string }?, Drop: { string }? }
 export type Announcement = {
 	Title: string,
 	Text: string,
@@ -138,7 +140,8 @@ export type SoundUpdate = {
 	--- When it was sent, on the clock of Workspace:GetServerTimeNow().
 	At: number,
 }
-export type EffectUpdate = { Name: string, Enabled: boolean, Params: { [string]: any } }
+--- Without Params the device has nothing to run for it and only has to know.
+export type EffectUpdate = { Name: string, Enabled: boolean, Params: { [string]: any }? }
 export type Listing = { Title: string, Rows: { { Label: string, Detail: string? } }, Empty: string? }
 --- A poll as one player may see it. Counts are per option, for staff and once it is over.
 export type PollUpdate = {

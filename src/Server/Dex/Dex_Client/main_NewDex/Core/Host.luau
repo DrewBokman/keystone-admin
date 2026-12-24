@@ -1,7 +1,8 @@
 --!strict
 --[[
 	What Dex has to know of the Keystone around it: its remotes, and which windows are Keystone's.
-	Not part of NewDex. Everything that depends on how Keystone names its parts is in here.
+	Not part of NewDex. Everything that depends on how Keystone names its parts is in here. Those names can differ in
+	every server, so the server writes them on Dex's ScreenGui, see Network.Describe.
 ]]
 
 local Players = game:GetService("Players")
@@ -9,28 +10,34 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Keystone = {}
 
+local dex = script:FindFirstAncestorOfClass("ScreenGui") :: any
 local folder: Instance? = nil
 
 local function getFolder(): Instance
-	local found = folder or ReplicatedStorage:WaitForChild("Keystone")
+	local found = folder or ReplicatedStorage:WaitForChild(dex:GetAttribute("Home") :: string)
 	folder = found
 	return found
 end
 
 --- "Request", which clients send to, or "Push", which the server sends through. Yields until it's there.
 function Keystone.remote(name: string): Instance
-	return getFolder():WaitForChild(name)
+	return getFolder():WaitForChild(dex:GetAttribute(name) :: string)
 end
 
 --- Whether a remote is Keystone's. The Remote Spy leaves those alone: listening to its own traffic would make more
 --- of it, and some only exist to notice who calls them.
 function Keystone.isOwnRemote(remote: Instance): boolean
-	return remote:IsDescendantOf(getFolder())
+	if remote:IsDescendantOf(getFolder()) then
+		return true
+	end
+	-- What the server sent to this player alone also says where the folder is.
+	local container = remote:FindFirstAncestorOfClass("ScreenGui")
+	return container ~= nil and container:GetAttribute("Home") == getFolder().Name
 end
 
 --- Whether a ScreenGui is one of Keystone's windows
 function Keystone.isWindow(gui: ScreenGui): boolean
-	return string.find(gui.Name, "^Keystone") ~= nil
+	return gui:GetAttribute(dex:GetAttribute("Mark")) == true
 end
 
 --- Keystone's buttons in the top bar, if this player has them

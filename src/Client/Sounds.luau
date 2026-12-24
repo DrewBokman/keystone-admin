@@ -30,6 +30,7 @@ local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent
+local Disguise = require(Client.Parent.Shared.Disguise)
 local Session = require(Client.Stores.Session)
 local SoundList = require(Client.Parent.Shared.SoundList)
 local Types = require(Client.Parent.Shared.Types)
@@ -251,7 +252,7 @@ local function newVoice(
 	isFallback: boolean
 ): Voice
 	local sound = Instance.new("Sound")
-	sound.Name = `Keystone{entry.Name}`
+	sound.Name = Disguise.Get(`Keystone{entry.Name}`)
 	sound.SoundId = content
 	sound.SoundGroup = group
 	local from, to = near or entry.Near, far or entry.Far
@@ -804,7 +805,7 @@ function Sounds.Start()
 		replaced = settings.Replace
 		if level > 0 and not group then
 			local made = Instance.new("SoundGroup")
-			made.Name = "KeystoneSounds"
+			made.Name = Disguise.Get("KeystoneSounds")
 			-- For when many loud ones come together, such as a nuke during fireworks. The usual ones stay below it.
 			local limiter = Instance.new("CompressorSoundEffect")
 			limiter.Threshold = LIMIT

@@ -6,12 +6,12 @@
 	for the game's own value, so two that did it would never let go of each other. All that is used here is our own.
 ]]
 
-local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
+local EffectRunner = require(Client.EffectRunner)
 local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
@@ -40,11 +40,6 @@ local SHAKES_FROM = 3
 local SHAKE_REACH = 1.4
 local SHAKE_STUDS, SHAKE_DEGREES = 0.25, 0.4
 
---- Whether an effect of Keystone is on for this player.
-local function hasEffect(name: string): boolean
-	return Players.LocalPlayer:GetAttribute(`Keystone_{name}`) == true
-end
-
 --- Shakes the camera a little. It comes after the camera scripts and is taken out again before they run, or it would
 --- add up. A nuke does the same between the two, so that each finds the camera as it left it.
 local function shaking(scope: Scope.Scope, stage: Stage.Stage)
@@ -61,7 +56,7 @@ local function shaking(scope: Scope.Scope, stage: Stage.Stage)
 	RunService:BindToRenderStep(UNDO, Enum.RenderPriority.Camera.Value - 11, undo)
 	RunService:BindToRenderStep(SHAKE, Enum.RenderPriority.Camera.Value + 11, function()
 		local camera = Workspace.CurrentCamera
-		if not camera or stage.Reduced or hasEffect("Freecam") then
+		if not camera or stage.Reduced or EffectRunner.Has("Freecam") then
 			return
 		end
 		local t = stage.T
@@ -136,7 +131,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera) -> ()
 			grade = New(lens, "ColorCorrectionEffect", { Name = "KeystoneTornado", Parent = camera })
 		end
 		-- Fullbright promises to show everything.
-		local isOn = not hasEffect("Fullbright")
+		local isOn = not EffectRunner.Has("Fullbright")
 		grade.Enabled = isOn
 		local cover = Timeline.cover(kind, stage.T) * kind.Gloom
 		for _, sheet in sheets do

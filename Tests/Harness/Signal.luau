@@ -163,6 +163,9 @@ function Signal.fire(signal, audience, ...)
 			end
 			state.fired = true
 		end
+		if side then
+			side.heard += 1
+		end
 		scheduler:enqueue(side, function(...)
 			if state.once then
 				disconnect(state)

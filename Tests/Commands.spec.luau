@@ -361,10 +361,12 @@ test("nobody can run a command that their role doesn't have, or find out that it
 		"nosuchcommand",
 		"NAME"
 	)
+	local server = world.game.ServerScriptService.Keystone.Server
+	local Permissions, Registry = world:require(server.Permissions), world:require(server.Registry)
 	local refused = 0
 	for _, name in { "Bob", "Hugo", "Mia", "Adam" } do
 		local allowed = {}
-		for _, command in catalogOf(world, players[name]).Commands do
+		for _, command in Registry.GetAvailable(Permissions.GetRole(players[name])) do
 			allowed[command.Name] = true
 			for _, alias in command.Aliases do
 				allowed[alias] = true
@@ -395,9 +397,16 @@ test("nobody can run a command that their role doesn't have, or find out that it
 	world:assertNoErrors()
 end)
 
-test("the command bar and the panel work for every role", function()
+test("the command bar and the panel work for every role, and nobody else has them", function()
 	local world, _, clients = newGame()
 	for name, client in clients do
+		if name == "Bob" or name == "Cleo" or name == "Dan" then
+			client:tapKey(Enum.KeyCode.Semicolon)
+			client:tapKey(Enum.KeyCode.F4)
+			world:run(0.5)
+			assert(not client:focused() and not client:gui():FindFirstChild("KeystonePanel"), name)
+			continue
+		end
 		client:tapKey(Enum.KeyCode.Semicolon)
 		world:run(0.5)
 		client:type(assert(client:focused(), `{name} has no command bar`), "ping")

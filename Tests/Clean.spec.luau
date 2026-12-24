@@ -896,11 +896,16 @@ end)
 
 test("someone who loses their role loses what they were watching with it", function()
 	local world, people, clients = start("R15")
+	-- A device that had a role once before is the measure, since the modules of staff's part stay on the device.
 	run(world, people.owner, "setrole bob admin")
+	world:run(3)
+	run(world, people.owner, "removerole bob")
 	place(people)
 	world:run(5)
 	local sides = { clients[2].side }
 	local baseline = lookAll(world, sides)
+	run(world, people.owner, "setrole bob admin")
+	world:run(3)
 	for _, line in
 		{
 			"esp",

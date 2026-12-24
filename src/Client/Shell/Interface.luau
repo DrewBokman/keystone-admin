@@ -1,34 +1,30 @@
 --!strict
 --[[
-	Puts the interface together: layers, messages from the server, keys, and the theme.
+	Puts the interface together that every player has: layers, messages from the server, and the theme. Client/Staff
+	adds the rest for those with a role.
 
-		Interface.Start({ CommandBar = CommandBar, Panel = Panel })
+		Interface.Start()
 
-	Layers, from back to front: Countdown, Poll, Panel, Listing, CommandBar, Launcher, Announcements,
-	Toasts, Confirm. Each is a ScreenGui whose contents are hidden while closed, so nothing here gets in the
-	way of the game's own interface.
+	Each layer is a ScreenGui whose contents are hidden while closed, so nothing here gets in the way of the
+	game's own interface.
 
-	A theme that replaces components has everything built again. What is open and typed is kept
-	in the stores and survives that.
+	A theme that replaces components has everything built again, and so has an experience whose scripts empty PlayerGui.
+	What is open and typed is kept in the stores and survives that.
 ]]
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
 local Client = script.Parent.Parent
-local AntiCheatNotices = require(Client.Stores.AntiCheatNotices)
 local Announcements = require(script.Parent.Announcements)
 local AnnouncementStore = require(Client.Stores.Announcements)
-local Confirm = require(script.Parent.Confirm)
 local Countdown = require(script.Parent.Countdown)
-local Launcher = require(script.Parent.Launcher)
 local Library = require(Client.Theme.Library)
 local Listing = require(script.Parent.Listing)
 local Net = require(Client.Stores.Net)
 local New = require(Client.Core.New)
 local Poll = require(script.Parent.Poll)
 local PollStore = require(Client.Stores.Poll)
-local Questions = require(Client.Stores.Questions)
 local Room = require(script.Parent.Room)
 local Scope = require(Client.Core.Scope)
 local Session = require(Client.Stores.Session)
@@ -40,43 +36,114 @@ local ToastStore = require(Client.Stores.Toasts)
 local Windows = require(Client.Stores.Windows)
 local Types = require(Client.Parent.Shared.Types)
 
---- The windows in Client/Apps. They follow Stores/Windows.luau.
-export type App = (scope: Scope.Scope, options: { Layer: ScreenGui }) -> any
-export type Apps = { CommandBar: App, Panel: App }
-
 --- Above what most experiences use, so staff tools are never covered.
 local BASE_ORDER = 1000
+--- The layers, from back to front.
+local LAYERS = {
+	"Countdown",
+	"Poll",
+	"Panel",
+	"Listing",
+	"CommandBar",
+	"Launcher",
+	"Announcements",
+	"Toasts",
+	"Confirm",
+}
+
+--- Seconds until removed layers are made again, twice as long each time that this happens within CALM_SECONDS: a script
+--- that removes them all the time will do it again, and building everything takes a moment.
+local PAUSE_SECONDS, MAX_PAUSE_SECONDS, CALM_SECONDS = 0.25, 16, 30
 
 local Interface = {}
 
+--- Pixels that the launcher takes at the right end of the top bar.
+Interface.LauncherWidth = State.value(0)
+--- Shows notices of the anti-cheat, which say who they are about. Only staff have something for that.
+Interface.OnNotice = nil :: ((notice: any) -> ())?
+
 --- Lives as long as the client.
 local always = Scope.new()
-local layers: { ScreenGui } = {}
+local layers: { [Instance]: boolean } = {}
+--- What makes the layers of each part again, by whether one of them is missing.
+local parts: { [() -> boolean]: () -> () } = {}
+local isRestoring = false
+local pause, restoredAt = PAUSE_SECONDS, -math.huge
 
-local function createLayer(name: string, insets: Enum.ScreenInsets?): ScreenGui
-	local layer: ScreenGui = New(always, "ScreenGui", {
+--- Makes the ScreenGui of one of the layers above. It leaves with the scope.
+local function createLayer(scope: Scope.Scope, name: string, insets: Enum.ScreenInsets): ScreenGui
+	local index = assert(table.find(LAYERS, name), "it isn't in LAYERS")
+	local layer: ScreenGui = New(scope, "ScreenGui", {
 		Name = `Keystone{name}`,
-		DisplayOrder = BASE_ORDER + #layers,
-		ScreenInsets = insets or Enum.ScreenInsets.CoreUISafeInsets,
+		DisplayOrder = BASE_ORDER + index - 1,
+		ScreenInsets = insets,
 		-- Shades and sheets reach past the safe area, to the edges of the screen.
 		ClipToDeviceSafeArea = false,
 		Parent = (Players.LocalPlayer :: Player):WaitForChild("PlayerGui"),
 	})
-	table.insert(layers, layer)
+	layers[layer] = true
+	scope:Add(function()
+		layers[layer] = nil
+	end)
 	return layer
 end
 
---- Turns a KeyCode name from the settings into a KeyCode, if it is one.
-local function readKey(name: string, setting: string): Enum.KeyCode?
-	local key = Enum.KeyCode:FromName(name)
-	if not key then
-		warn(`[Keystone] Interface.{setting}: there is no key called "{name}"`)
+--- Builds a part of the interface in layers of its own, given with their insets, for as long as the scope lives. It is
+--- built again when a theme replaces components, and with new layers when something removed one of them.
+function Interface.Build(
+	scope: Scope.Scope,
+	names: { [string]: Enum.ScreenInsets },
+	build: (shell: Scope.Scope, layers: { [string]: ScreenGui }) -> ()
+)
+	local all = scope:Child()
+	local made: { [string]: ScreenGui } = {}
+	local function make()
+		all:Clear()
+		for name, insets in names do
+			made[name] = createLayer(all, name, insets)
+		end
+		local shell = all:Child()
+		all:Add(Theme.Overrides:observe(function()
+			shell:Clear()
+			build(shell, made)
+		end))
 	end
-	return key
+	local function isBroken(): boolean
+		for _, layer in made do
+			if not layer.Parent then
+				return true
+			end
+		end
+		return false
+	end
+	make()
+	parts[isBroken] = make
+	scope:Add(function()
+		parts[isBroken] = nil
+	end)
+end
+
+--- Makes layers again that a script of the experience has removed, for example with PlayerGui:ClearAllChildren().
+local function restore(removed: Instance)
+	if not layers[removed] or isRestoring then
+		return
+	end
+	isRestoring = true
+	pause = if os.clock() - restoredAt > CALM_SECONDS
+		then PAUSE_SECONDS
+		else math.min(2 * pause, MAX_PAUSE_SECONDS)
+	task.delay(pause, function()
+		isRestoring, restoredAt = false, os.clock()
+		for isBroken, make in table.clone(parts) do
+			if isBroken() then
+				make()
+			end
+		end
+	end)
 end
 
 --- Whether a key press is meant for the interface rather than for typing or the game.
-local function isForUs(input: InputObject, processed: boolean): boolean
+function Interface.IsForUs(input: InputObject, processed: boolean): boolean
 	if not processed then
 		return true
 	end
@@ -85,46 +152,12 @@ local function isForUs(input: InputObject, processed: boolean): boolean
 	if not focused or UserInputService:GetStringForKeyCode(input.KeyCode) ~= "" then
 		return false
 	end
-	for _, layer in layers do
+	for layer in layers do
 		if focused:IsDescendantOf(layer) then
 			return true
 		end
 	end
 	return false
-end
-
---- Listens for the keys that the catalog names, which can change while somebody plays.
-local function bindKeys()
-	local barKey: Enum.KeyCode? = nil
-	local panelKey: Enum.KeyCode? = nil
-	local barName: string? = nil
-	local panelName: string? = nil
-	always:Add(Session.Catalog:observe(function(catalog)
-		local settings = catalog.Interface
-		if settings.CommandBarKey ~= barName then
-			barName = settings.CommandBarKey
-			barKey = readKey(settings.CommandBarKey, "CommandBarKey")
-		end
-		if settings.PanelKey ~= panelName then
-			panelName = settings.PanelKey
-			panelKey = readKey(settings.PanelKey, "PanelKey")
-		end
-	end))
-	always:Connect(UserInputService.InputBegan, function(input: InputObject, processed: boolean)
-		if input.UserInputType ~= Enum.UserInputType.Keyboard then
-			return
-		elseif Questions.Current:get() or Windows.Capturing:get() then
-			return
-		end
-		if input.KeyCode == barKey and isForUs(input, processed) then
-			-- Focus given right now would have the key type itself into the field.
-			task.delay(0, function()
-				Windows.ToggleBar()
-			end)
-		elseif input.KeyCode == panelKey and isForUs(input, processed) then
-			Windows.TogglePanel()
-		end
-	end)
 end
 
 --- Applies what the server decided about the look.
@@ -144,39 +177,31 @@ local function followSettings()
 end
 
 --- Builds everything, closed. Call once, after the catalog has arrived and before Net.Listen.
-function Interface.Start(apps: Apps)
+function Interface.Start()
 	followSettings()
 
-	local countdown = createLayer("Countdown", Enum.ScreenInsets.TopbarSafeInsets)
-	local poll = createLayer("Poll")
-	local panel = createLayer("Panel")
-	local listing = createLayer("Listing")
-	local commandBar = createLayer("CommandBar")
-	local launcher = createLayer("Launcher", Enum.ScreenInsets.TopbarSafeInsets)
-	local announcements = createLayer("Announcements")
-	local toasts = createLayer("Toasts")
-	local confirm = createLayer("Confirm")
-
-	local shell = always:Child()
-	always:Add(Theme.Overrides:observe(function()
-		shell:Clear()
-		local launcherWidth, covered = State.value(0), State.value(Vector2.zero)
+	local safe = Enum.ScreenInsets.CoreUISafeInsets
+	local names = {
+		Countdown = Enum.ScreenInsets.TopbarSafeInsets,
+		Poll = safe,
+		Listing = safe,
+		Announcements = safe,
+		Toasts = safe,
+	}
+	Interface.Build(always, names, function(shell, own)
+		local launcherWidth, covered = Interface.LauncherWidth, State.value(Vector2.zero)
 		local room = Room(shell, launcherWidth)
-		Countdown(shell, { Layer = countdown, Taken = launcherWidth, Room = room })
-		Poll(shell, { Layer = poll, Covered = covered })
-		apps.Panel(shell, { Layer = panel })
-		Listing(shell, { Layer = listing })
-		apps.CommandBar(shell, { Layer = commandBar })
-		Launcher(shell, { Layer = launcher, Width = launcherWidth })
-		Announcements(shell, { Layer = announcements, Room = room, Covered = covered })
-		Toasts(shell, { Layer = toasts, Room = room, Covered = covered })
-		Confirm(shell, { Layer = confirm })
-	end))
+		Countdown(shell, { Layer = own.Countdown, Taken = launcherWidth, Room = room })
+		Poll(shell, { Layer = own.Poll, Covered = covered })
+		Listing(shell, { Layer = own.Listing })
+		Announcements(shell, { Layer = own.Announcements, Room = room, Covered = covered })
+		Toasts(shell, { Layer = own.Toasts, Room = room, Covered = covered })
+	end)
+	always:Connect((Players.LocalPlayer :: Player):WaitForChild("PlayerGui").ChildRemoved, restore)
 
 	Net.On("toast", function(toast: any)
-		-- A notice of the anti-cheat says who it is about.
-		if toast.UserId then
-			AntiCheatNotices.Show(toast)
+		if toast.UserId and Interface.OnNotice then
+			Interface.OnNotice(toast)
 		else
 			ToastStore.Show(toast)
 		end
@@ -194,9 +219,6 @@ function Interface.Start(apps: Apps)
 			Sounds.Play("Poll")
 		end
 	end)
-	Net.On("open", Windows.OpenPanel)
-
-	bindKeys()
 end
 
 return Interface

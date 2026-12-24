@@ -28,6 +28,14 @@ local MAX_LAYERS = 4
 local MAX_WAY = 100
 --- Parts that are remembered.
 local MAX_KNOWN = 300
+--- Studs that are no way yet. They add up until they are one.
+local SHORT = 0.05
+--- A ray goes this many times as far as somebody did, up to so many studs. Until that is so many seconds ago, whoever
+--- goes on along it needs no other one, also up to so many studs beside it.
+local AHEAD = 4
+local MAX_AHEAD = 40
+local AHEAD_SECONDS = 0.5
+local ASIDE = 0.25
 
 type Known = {
 	--- When it last moved, or let players through or not.
@@ -53,6 +61,15 @@ export type Track = {
 	Hits: { { At: number, IsUnsure: boolean, Part: BasePart } },
 	--- What they went through before.
 	Before: { [BasePart]: boolean },
+	--- The end of the last way, and the point close to it that rays have reached. The next way goes on from there, so
+	--- that nobody gets into a wall between two rays.
+	End: Vector3?,
+	Reached: Vector3,
+	--- What the last ray found free: from where, which way, how far and when.
+	FreeFrom: Vector3,
+	FreeDirection: Vector3,
+	FreeLength: number,
+	FreeAt: number,
 }
 
 export type Way = {
@@ -85,6 +102,11 @@ function Walls.new(character: Model, root: BasePart): Track
 		Waiting = {},
 		Hits = {},
 		Before = setmetatable({}, { __mode = "k" }) :: any,
+		Reached = Vector3.zero,
+		FreeFrom = Vector3.zero,
+		FreeDirection = Vector3.zero,
+		FreeLength = 0,
+		FreeAt = -math.huge,
 	}
 end
 
@@ -148,12 +170,14 @@ local function recall(part: BasePart, now: number): Known
 	return entry
 end
 
+local THROUGH_RAYS = RaycastParams.new()
+THROUGH_RAYS.FilterType = Enum.RaycastFilterType.Include
+THROUGH_RAYS.RespectCanCollide = true
+
 --- Studs of a part along a way that enters it at a point.
 local function getThickness(part: BasePart, entry: Vector3, direction: Vector3): number
-	local rays = RaycastParams.new()
-	rays.FilterType = Enum.RaycastFilterType.Include
+	local rays = THROUGH_RAYS
 	rays.FilterDescendantsInstances = { part }
-	rays.RespectCanCollide = true
 	local through = direction * (part.Size.Magnitude + 1)
 	local back = Workspace:Raycast(entry + through, -through, rays)
 	return if back then (back.Position - entry).Magnitude else 0
@@ -166,9 +190,10 @@ local function isClear(rays: RaycastParams, from: Vector3, to: Vector3): boolean
 end
 
 --- Whether they could have gone around, over one of eight points on the way. All ways of the same length are an
---- ellipse, so that is how far to the side they can have been.
-local function hasWayAround(rays: RaycastParams, way: Way): boolean
-	local offset = way.To - way.From
+--- ellipse, so that is how far to the side they can have been. It begins where the rays have got to, since whoever is slow
+--- can already be in the wall at the start of the way, and rays from in there don't hit it.
+local function hasWayAround(rays: RaycastParams, start: Vector3, way: Way): boolean
+	local offset = way.To - start
 	local aside = math.sqrt(math.max(0, way.Reach ^ 2 - offset.Magnitude ^ 2)) / 2
 	if aside < 0.5 then
 		return false
@@ -176,7 +201,7 @@ local function hasWayAround(rays: RaycastParams, way: Way): boolean
 	local flat = Vector3.new(offset.X, 0, offset.Z)
 	local side = if flat.Magnitude > 0.01 then flat.Unit:Cross(Vector3.yAxis) else Vector3.xAxis
 	local up = Vector3.yAxis * math.min(1, way.JumpHeight / aside)
-	local middle = (way.From + way.To) / 2
+	local middle = (start + way.To) / 2
 	for _, direction in
 		{
 			side,
@@ -190,26 +215,61 @@ local function hasWayAround(rays: RaycastParams, way: Way): boolean
 		}
 	do
 		local point = middle + direction * aside
-		if isClear(rays, way.From, point) and isClear(rays, point, way.To) then
+		if isClear(rays, start, point) and isClear(rays, point, way.To) then
 			return true
 		end
 	end
 	return false
 end
 
+--- The point of the way that the last ray found free that is next to a position, or nil when that is too far away.
+local function getFree(track: Track, position: Vector3): Vector3?
+	local along = (position - track.FreeFrom):Dot(track.FreeDirection)
+	if not (along >= 0 and along <= track.FreeLength) then
+		return nil
+	end
+	local point = track.FreeFrom + track.FreeDirection * along
+	return if (position - point).Magnitude <= ASIDE then point else nil
+end
+
 --- Looks whether something solid is in the way that someone went. What it finds is only decided later, by
 --- Settle. Teachers are those whose way says what is normal here: when enough of them went through a part, it
---- isn't solid for players.
-function Walls.Check(track: Track, player: Player, way: Way, isTeacher: () -> boolean)
-	local offset = way.To - way.From
+--- isn't solid for players. The way isn't kept.
+function Walls.Check(track: Track, player: Player, way: Way, isTeacher: (player: Player) -> boolean)
+	local start = if track.End == way.From then track.Reached else way.From
+	local from = start
+	local offset = way.To - from
 	local length = offset.Magnitude
-	if length < 0.05 or length > MAX_WAY then
+	track.End, track.Reached = way.To, way.To
+	if length < SHORT then
+		track.Reached = from
+		return
+	elseif length > MAX_WAY then
 		return
 	end
+	if way.At - track.FreeAt <= AHEAD_SECONDS and getFree(track, from) then
+		local free = getFree(track, way.To)
+		if free then
+			track.Reached = free
+			return
+		end
+	end
+
 	local direction = offset / length
-	local from = way.From
-	for _ = 1, MAX_LAYERS do
-		local hit = Workspace:Raycast(from, way.To - from, track.Rays)
+	-- The first one also looks where they will be next if they go on like this.
+	local reach = math.max(length, math.min(length * AHEAD, MAX_AHEAD))
+	for layer = 1, MAX_LAYERS do
+		local hit =
+			Workspace:Raycast(from, if layer == 1 then direction * reach else way.To - from, track.Rays)
+		if layer == 1 then
+			local free = if hit then (hit.Position - from).Magnitude else reach
+			if free > length then
+				track.FreeFrom, track.FreeDirection = from, direction
+				-- Not up to the surface, since a ray that starts on it may already be inside.
+				track.FreeLength, track.FreeAt = math.max(length, free - SHORT), way.At
+				return
+			end
+		end
 		if not hit then
 			return
 		end
@@ -231,10 +291,10 @@ function Walls.Check(track: Track, player: Player, way: Way, isTeacher: () -> bo
 		then
 			continue
 		end
-		if hasWayAround(track.Rays, way) then
+		if hasWayAround(track.Rays, start, way) then
 			return
 		end
-		if not entry.Passers[player.UserId] and isTeacher() then
+		if not entry.Passers[player.UserId] and isTeacher(player) then
 			entry.Passers[player.UserId] = true
 			entry.Passed += 1
 		end

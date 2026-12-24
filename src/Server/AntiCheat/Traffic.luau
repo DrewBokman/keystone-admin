@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 
 local Server = script.Parent.Parent
 local Dex = require(Server.Dex)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Score = require(script.Parent.Score)
@@ -141,7 +142,7 @@ end
 function Traffic.Start()
 	Network.Observe(onRequest)
 	local folder = Network.GetFolder()
-	local push = if folder then folder:FindFirstChild("Push") else nil
+	local push = if folder then folder:FindFirstChild(Disguise.Get("Push")) else nil
 	if push and push:IsA("RemoteEvent") then
 		push.OnServerEvent:Connect(onBackwards)
 	end

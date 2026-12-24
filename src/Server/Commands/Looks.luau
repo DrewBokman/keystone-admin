@@ -9,6 +9,7 @@ local Server = script.Parent.Parent
 local CapeMesh = require(Server.Services.CapeMesh)
 local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Filter = require(Server.Filter)
 local Format = require(Server.Format)
@@ -277,7 +278,7 @@ end
 
 local function addRainbow(parts: Parts, layer: Layer, player: Player)
 	local highlight = Instance.new("Highlight")
-	highlight.Name = "KeystoneRainbow"
+	highlight.Name = Disguise.Get("KeystoneRainbow")
 	-- Never through walls, which would give away where someone is.
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.FillColor = getRainbowColor()
@@ -383,7 +384,7 @@ end
 --- scales it.
 local function addFolder(layer: Layer, name: string): Folder
 	local folder = Instance.new("Folder")
-	folder.Name = `Keystone{name}`
+	folder.Name = Disguise.Get(`Keystone{name}`)
 	table.insert(layer.Added, folder)
 	return folder
 end
@@ -416,7 +417,7 @@ end
 
 local function newAttachment(layer: Layer, parent: Instance, cframe: CFrame): Attachment
 	local attachment = Instance.new("Attachment")
-	attachment.Name = "KeystoneAttachment"
+	attachment.Name = Disguise.Get("KeystoneAttachment")
 	attachment.CFrame = cframe
 	attachment.Parent = parent
 	table.insert(layer.Added, attachment)
@@ -516,7 +517,7 @@ end
 local function addTrail(parts: Parts, layer: Layer, _: Player, color: Color3)
 	local scale = parts.Character:GetScale()
 	local trail = Instance.new("Trail")
-	trail.Name = "KeystoneTrail"
+	trail.Name = Disguise.Get("KeystoneTrail")
 	trail.Attachment0 = newAttachment(layer, parts.Root, CFrame.new(0, scale, 0))
 	trail.Attachment1 = newAttachment(layer, parts.Root, CFrame.new(0, -scale, 0))
 	trail.Color = ColorSequence.new(color)
@@ -679,7 +680,7 @@ local function addCape(parts: Parts, layer: Layer, _: Player, color: Color3)
 		strip.Parent = folder
 		above, offset = strip, CFrame.new(0, -reach / 2, 0)
 	end
-	folder:AddTag("KeystoneCape")
+	folder:AddTag(Disguise.Get("KeystoneCape"))
 	folder.Parent = parts.Character
 end
 
@@ -724,7 +725,7 @@ end
 local function addTitle(parts: Parts, layer: Layer, text: string)
 	local scale = parts.Character:GetScale()
 	local gui = Instance.new("BillboardGui")
-	gui.Name = "KeystoneTitle"
+	gui.Name = Disguise.Get("KeystoneTitle")
 	gui.Adornee = getHead(parts)
 	gui.Size = UDim2.fromScale(8 * scale, 0.9 * scale)
 	-- Above the name that Roblox shows.
@@ -816,7 +817,7 @@ end
 
 local function wearHat(parts: Parts, layer: Layer, template: Accessory)
 	local hat = template:Clone()
-	hat.Name = "KeystoneHat"
+	hat.Name = Disguise.Get("KeystoneHat")
 	table.insert(layer.Added, hat)
 	local scale = parts.Character:GetScale()
 	if scale ~= 1 then
@@ -838,7 +839,7 @@ local bursts = 0
 --- Gives off particles in several colours at one place, and cleans up after itself.
 local function burst(position: Vector3, colors: { Color3 }, shape: (emitter: ParticleEmitter) -> ())
 	local attachment = Instance.new("Attachment")
-	attachment.Name = "KeystoneBurst"
+	attachment.Name = Disguise.Get("KeystoneBurst")
 	attachment.CFrame = CFrame.new(position)
 	local emitters: { ParticleEmitter } = {}
 	for _, color in colors do
@@ -905,7 +906,7 @@ local function buildCopy(parts: Parts): Model?
 		return nil
 	end
 
-	model.Name = "KeystoneCopy"
+	model.Name = Disguise.Get("KeystoneCopy")
 	for _, instance in model:GetDescendants() do
 		if instance:IsA("LuaSourceContainer") then
 			instance:Destroy()

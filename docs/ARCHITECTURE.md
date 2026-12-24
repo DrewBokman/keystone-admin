@@ -4,13 +4,52 @@
 
 Only the server. A client can send anything at any time, so nothing it says is taken as true.
 
-`src/Loader.server.luau` puts copies of `Shared`, `Themes` and `Client` into ReplicatedStorage. `Config`, `Server` and
-`API` are never copied, so clients can't read them. A client is told the names, levels and colours of roles and the
-commands and lists that its own role can use. For any other command it gets the same answer as for one that doesn't
-exist.
+Modules in `Shared`, `Themes` and `Client` may be sent to players. `Config`, `Server` and `API` never are, so clients can't
+read them. Someone without a role is told their own role and how the interface should look, and staff the commands and
+lists that their role can use. For any other command people get the same answer as for one that doesn't exist, and for
+any request that isn't for them the answer "Not available."
 
-Roblox may start a client script before what is next to it has arrived. So the server writes on each of those copies how
-many descendants it has, as the attribute `Size`, and `Client/Main.client.luau` requires nothing until all are there.
+## What a player is sent
+
+`Server/Delivery.luau` decides that:
+
+| What | Who | How |
+| --- | --- | --- |
+| Messages, lists, polls, the countdown, themes, and what runs effects | everyone | a folder in ReplicatedStorage, with the remotes |
+| The command bar, the panel and all behind them, which is what `Client/Staff.luau` leads to | a role above level 0 | a container in their own PlayerGui, when they join or get the role |
+| An effect and what it needs | whoever has it | the same, when it starts for the first time |
+| The four scripts of the anti-cheat | everyone | a container each, with a channel of its own. See `Server/AntiCheat/Beat` |
+
+- `Server/Parts.luau` lists what every module requires. **Run `lune run scripts/parts.luau` after adding a module or a
+  require.** The server warns about modules that aren't in it, and `check.sh` fails when it is out of date.
+- Roblox may start a client script before what is next to it has arrived, and containers arrive piece by piece too. So the
+  server writes on each copy how many descendants it has, as the attribute `Size`. `Client/Main.client.luau` requires
+  nothing until all are there, and `Client/Stores/Parts.luau` waits for containers.
+- What the server sends after a container waits on the device until the container is there, in the order it came. Only
+  messages, announcements, lists and polls come at once, because they need nothing from it.
+- A container may take as long as it needs to arrive. When something on the device removes it before that, or nothing of it
+  moves for 20 seconds, or nothing of it is there after 30 seconds (10 in Studio), it is asked for again. The server sends
+  five again, and one more every 5 minutes.
+- That Roblox brings what the server puts into PlayerGui to the device hasn't been seen in a real game yet. So a container
+  that never came, or that was removed there twice, is put into Keystone's folder in ReplicatedStorage, and so is
+  everything that this player gets later. Others could look into it there. The server's output says so, once for each player.
+- `Client/Main.client.luau` tells the server when staff's part runs. If it doesn't within 3 minutes (1 in Studio), or a
+  container was lost too often, the output and a message on the device say to set `Config.Hidden = false`. That message and
+  commands in the chat are in what everyone gets.
+- What ends an effect doesn't wait for containers, and takes back starts of the same effect that still do.
+- `Client/Shell/Interface.luau` makes the layers of the interface again when something removes them from PlayerGui.
+- The device copies the modules to where they belong in the tree. So `script.Parent` works as usual, and a container isn't
+  needed after that.
+- When a role is lost, the interface closes and its modules leave. That only tidies up: whoever had them could have
+  kept a copy.
+- `Shared/Disguise.luau` gives names that say nothing, others in every server. **Whatever others can see gets its name from
+  `Disguise.Get("KeystoneTitle")`**, on both sides. `Core/New` does it by itself for names that start with Keystone.
+- `Config.Hidden = false` turns all of that off and puts everything into ReplicatedStorage under its own name. The specs run
+  that way unless they say `hidden = true`. `KEYSTONE_HIDDEN=1` turns it on for all, for those that don't use paths.
+
+This makes Keystone harder to look into, and protects nothing by itself. What does is that the server checks every request.
+
+## Requests
 
 Two remotes connect the sides, both made in `Server/Network.luau`:
 
@@ -19,7 +58,7 @@ Two remotes connect the sides, both made in `Server/Network.luau`:
 | `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings` |
 | `Push` | server to client | messages, new catalogs, effects to start and stop |
 
-There are two more RemoteEvents, `Channel` and `Relay`. Nothing uses them, so whoever calls one is trying everything.
+They have other names in the game, see above. There are two more RemoteEvents, `Channel` and `Relay`. Nothing uses them, so whoever calls one is trying everything.
 
 Requests are limited in rate and in how many can run at once. `dex` only answers players for whom the server has opened
 Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decides what stays out of its reach. `settings`
@@ -124,7 +163,18 @@ Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
 - `Movement/Model.luau` judges movement without touching the game, so it can be tested with recorded tracks.
 - `Movement/Allowances.luau` knows what Keystone itself lets people do. It only requires types, so that `Characters` and
   `Effects` can use it.
-- `Beat` is where checks on players' devices would report to. It does nothing yet.
+- `Beat` asks the four scripts in `src/Fragments` whether they still run, and concludes what it means when they don't. The
+  comments at the top of its modules describe the messages. The scripts can't require anything, so what they share is in
+  `scripts/blocks` and copied into them: **change it there and run `lune run scripts/fragments.luau`.** The checks they do
+  and what the server makes of the answers are in `Beat/Answers.luau`, with the same numbers on both sides.
+- `Beat/Liveness.luau` decides what a missing answer means. A question stays open until the player has been active for 2
+  seconds, a late answer still shows that the script lives, and a script that never answered in this visit is never
+  "blocked" or "silent". Whether silence may cost somebody their place is decided in one function, `mayRemove` in
+  `Beat/init.luau`. **Add conditions there, and take none away without a live test.**
+- Whatever runs on a device has to fail towards "can't tell": a check that doesn't find what it plants isn't used, a wrong
+  answer counts from the second time on, and nothing from there may have a mode above `notice`, except silence.
+- `Tests/AntiCheatInnocent.spec.luau` has honest devices that look odd, and `Tests/AntiCheatAttacks.spec.luau` devices whose
+  owner has read the source. Add a case to the first before you make anything stricter.
 
 **Every effect that moves people declares its limits**, and nothing moves a character without announcing it:
 
@@ -145,6 +195,7 @@ Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
 | `src/Server/Commands` | One file per category. Each returns a list of definitions. |
 | `src/Server/Services` | What several commands share, such as moderation, teleporting and warps. |
 | `src/Server/AntiCheat` | See above. |
+| `src/Fragments` | The four scripts of the anti-cheat for players' devices. Nothing else runs there without `src/Client`. |
 | `src/Server/Dex` | The explorer, kept apart from everything else. |
 | `src/Server/Code` | Runs code that people type, when it is turned on. See [CODE.md](CODE.md). `Lumen` is what runs it. |
 | `src/Shared` | Used by both sides: the parser, autocomplete, wording, flight. |
@@ -172,10 +223,12 @@ that others read, `Keywords` for what else people call it, and `Renamed` in that
 When it does nothing as long as something else is set, `Server/Configure/Hints.luau` can say so next to it.
 
 **Something that lasts.** Use `Effects.Start(player, name, apply)`. It is applied again after a respawn, cleaned up when
-the player leaves, and shown as the attribute `Keystone_<name>`. If it moves people, add it to `MOVING` in `Effects.luau`
+the player leaves. Other server scripts ask `API.HasEffect`, and effects on the player's own device read the attribute
+`Keystone_<name>`, which only that device has. If it moves people, add it to `MOVING` in `Effects.luau`
 and pass what it allows, or the anti-cheat puts them back. `Tests/AntiCheat.spec.luau` runs every command with all checks on.
 
-**Something on the player's own device**, such as movement or the camera. Add `Client/Effects/<Name>.luau`, which returns
+**Something on the player's own device**, such as movement or the camera. Add `Client/Effects/<Name>.luau` and run
+`scripts/parts.luau`. It returns
 `function(params)` that starts it and returns a function that stops it, and start it with `Effects.StartOnClient`. There
 is no request for a client to start one.
 
@@ -208,7 +261,8 @@ parameters are untrusted. Every action in the interface is a command.
 
 **An add-on**, for something that not everyone wants. It is a ModuleScript in a folder called `Addons` inside Keystone, and
 returns a table with `Start(replicated)`. `Loader.server.luau` calls that once when the server starts, with the folder
-that players are about to get, and that call is all Keystone knows of add-ons. `Start` has to return at once: put what
+that everyone is about to get, whose name differs from server to server, and that call is all Keystone knows of add-ons.
+`Start` has to return at once: put what
 takes time into `task.spawn`. One that waits is reported, and players get Keystone without what it adds later. A client
 script in it starts as soon as it arrives, so it has to wait for the modules next to it, as `Client/Main.client.luau`
 does. Keep settings, client code and texts in the add-on, and put nothing into that folder when it is turned off.

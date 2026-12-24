@@ -3,7 +3,7 @@
 	Two small buttons in the top bar that open the command bar and the panel, for touch
 	screens, gamepads and anyone who doesn't know the keys.
 
-	Only staff see them. Everyone else can still use the key and chat. They lie above the shade of a
+	They belong to Client/Staff, so only people with a role have them. They lie above the shade of a
 	window, so that the button that opened one also closes it.
 ]]
 
@@ -16,7 +16,6 @@ local Measure = require(Client.Core.Measure)
 local Motion = require(Client.Theme.Motion)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
-local Session = require(Client.Stores.Session)
 local Shape = require(Client.Components.Shape)
 local State = require(Client.Core.State)
 local Theme = require(Client.Theme)
@@ -86,9 +85,6 @@ local function createButton(
 end
 
 return Theme.component("Launcher", function(scope: Scope.Scope, options: Options): Frame
-	local isStaff = State.computed(scope, { Session.Catalog }, function(catalog)
-		return catalog.Role.Level > 0
-	end)
 	local shown = Motion.spring(scope, 0, Motion.Pop)
 	local opacity = Motion.fade(scope, 0)
 
@@ -116,10 +112,8 @@ return Theme.component("Launcher", function(scope: Scope.Scope, options: Options
 		createButton(scope, "Panel", "Panel", 2, Windows.PanelOpen, togglePanel) :: Instance,
 	})
 	Fade(scope, root, opacity.Value)
-	scope:Add(isStaff:observe(function(staff)
-		options.Width:set(if staff then SIDE * 2 + MARGIN else 0)
-		shown:To(if staff then 1 else 0)
-		opacity:To(if staff then 1 else 0)
-	end))
+	options.Width:set(SIDE * 2 + MARGIN)
+	shown:To(1)
+	opacity:To(1)
 	return root
 end)

@@ -2,7 +2,7 @@
 local Dex = script:FindFirstAncestor("main_NewDex") :: any
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local Shared = (game:GetService("ReplicatedStorage") :: any).Keystone.Shared
+local Shared = (script.Parent :: any).Shared
 
 local Assist = require(Shared.Luau.Assist)
 local Button = require(Dex.Components.Button)

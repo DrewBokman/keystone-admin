@@ -20,7 +20,8 @@ Roblox, which may look slightly different.*
 3. Open `Config` in that folder and add your staff to the roles.
 4. Publish the experience. Roles, warnings, mutes and bans are only remembered in a published one. To have them in Studio
    as well, turn on **Enable Studio Access to API Services** in its security settings.
-5. Play. Press `;` for the command bar, `F4` for the panel, or type a command in chat, such as `;help`.
+5. Play. Press `;` for the command bar, `F4` for the panel, or type a command in chat, such as `;help`. The bar and the panel
+   are for people with a role. Everyone else has chat.
 
 If the experience is yours, you are its owner in Keystone too. For a group's experience that is the owner of the group.
 
@@ -77,6 +78,8 @@ A role has a level, a list of permissions and rules for who has it:
 
 [docs/COMMANDS.md](docs/COMMANDS.md) lists every command with its permission. Two things to know before you start:
 
+- Players without a role aren't sent the panel, the command bar or a list of roles, and can't look up who is staff.
+  Give `roles.view` to those who may. `Config.Hidden` explains the rest.
 - In Studio everyone is an owner, so test players can't moderate each other. Set `StudioIsOwner = false` to try your roles.
 - Only owners have [Dex](#dex) by default, an explorer that can change almost anything in the server.
 
@@ -126,9 +129,12 @@ give full control of the live game: see [docs/CODE.md](docs/CODE.md).
 ## Anti-cheat
 
 Keystone watches movement and requests on the server: speed, flying, teleporting, going through walls, throwing players
-around, and requests that break rules you set. It runs no checks on players' devices. It is on from the start, but most
-checks only watch until they know what is normal in your game. Then players are put back, and staff are told.
+around, and requests that break rules you set. It is on from the start, but most checks only watch until they know what is
+normal in your game. Then players are put back, and staff are told.
 
+- Four small scripts on each player's device, which anyone can read, show that Keystone still runs there. They send numbers,
+  never what is in the console or what somebody runs. What they find is a hint for staff and no reason for a kick by score.
+  `Config.AntiCheat.Client = false` turns them off.
 - **It doesn't stop every cheat**, and can't see some at all, such as help with aiming.
 - **Your own remotes need a line of code each.** `Keystone.Guard` checks calls, hits and prompts before your scripts do.
 - **It watches first.** To let a check act right away in a small game, press "Let it act now" in the Checks tab.
@@ -233,6 +239,13 @@ capes are only strips.
 - **Glass behind windows is only on in Studio at first.** It uses Roblox's `UIBlur`, which is still in beta. Set
   `Config.Interface.Blur` to `true` once you have seen it work in your experience. Without it windows are solid, and
   dialogs still blur the scene behind them.
+- **If the command bar and the panel don't come**, look at the server's output. Keystone sends them only to staff, through
+  their PlayerGui. When they don't arrive there within half a minute, or a script of your game removes them, it takes the
+  way through ReplicatedStorage and says so. If that doesn't work either, it says that too: set `Config.Hidden = false`
+  then. Commands in the chat, such as `;fly me`, need none of it and work all the time.
+- **A LocalScript that empties PlayerGui** closes Keystone's windows for a moment, and they are made again. If it does that
+  again and again they come back less and less often, and the anti-cheat's scripts on devices can't run. Let your script
+  leave alone what it didn't make.
 - **Logs are kept in memory**, for one server and up to `Config.Limits.LogLength` entries.
   Commands of staff have a list of that length to themselves, so players without a role can't push them out.
 - `bans` lists bans made with Keystone. `baninfo` also shows Roblox's own record.

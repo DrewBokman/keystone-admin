@@ -238,6 +238,75 @@ local function elsewhere(harness, capture)
 end
 add("elsewhere", DESKTOP, nil, elsewhere)
 add("phoneelsewhere", PORTRAIT, "touch", elsewhere)
+--- What the scripts on players' devices do. How they answer is made up, but the words are those of Beat.
+local function devices(harness, capture)
+	local place = busy(harness)
+	local Beat, Checks = place.module("Beat"), place.module("Checks")
+	local STATES = {
+		nova_dash = {
+			Status = "suspicious",
+			Slots = {
+				"Was sent again, and stopped without an answer 2 times",
+				"Answers",
+				"It worked here at first and then stopped each time, so it isn't sent any more.",
+				"Answers",
+			},
+		},
+		patchwork_lee = {
+			Status = "quiet",
+			Slots = {
+				"Last answered 4 minutes ago",
+				"Last answered 4 minutes ago",
+				"It never worked on this device.",
+				"Last answered 4 minutes ago",
+			},
+		},
+	}
+	Beat.GetState = function(player)
+		return STATES[player.Name]
+			or { Status = "healthy", Slots = { "Answers", "Answers", "Answers", "Answers" } }
+	end
+	-- As if the live tests had passed.
+	for id in Checks.All do
+		Checks.LiveTested[id] = true
+	end
+	quiet(place)
+	place.world:run(700, 0.5)
+	place.module("Notices").Forget(41)
+	place.find("nova_dash", "C1", {})
+	place.find("nova_dash", "Blocked", { 2 })
+	place.world:run(20, 0.5)
+	place.find("nova_dash", "Forged", {})
+	place.find("nova_dash", "Console", { 3 })
+	place.world:run(20, 0.5)
+	place.find("nova_dash", "Forged", {})
+	for _ = 1, 60 do
+		place.world:run(0.5)
+		if place.client:gui().KeystoneToasts:FindFirstChild("Details", true) then
+			break
+		end
+	end
+	place.world:run(1)
+	capture(place.client, "notice")
+	open(place)
+	quiet(place)
+	show(place, { Kind = "overview" })
+	place.world:run(6)
+	capture(place.client, "overview")
+	show(place, { Kind = "person", Id = 41 })
+	capture(place.client, "person")
+	scroll(place, "DetailPane", 900)
+	capture(place.client, "blocked")
+	show(place, { Kind = "person", Id = 44 })
+	scroll(place, "DetailPane", 900)
+	capture(place.client, "quiet")
+	show(place, nil)
+	press(place, "Checks")
+	show(place, { Kind = "check", Id = "C1" })
+	capture(place.client, "check")
+end
+add("devices", DESKTOP, nil, devices)
+add("phonedevices", PORTRAIT, "touch", devices)
 --- What moves while somebody watches.
 add("motion", DESKTOP, nil, function(harness, _, film)
 	local place = busy(harness)

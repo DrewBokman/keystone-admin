@@ -10,7 +10,7 @@ local luau = require("@lune/luau")
 local Harness = require("./Harness")
 local Instances = require("./Harness/Instances")
 
-local CFrame, Enum = Harness.types.CFrame, Harness.types.Enum
+local CFrame, Enum, Vector3 = Harness.types.CFrame, Harness.types.Enum, Harness.types.Vector3
 local test = Harness.test
 
 local OWNER, HELPER, PEOPLE = 1, 4, 40
@@ -286,6 +286,88 @@ end)
 
 --- Parts that xray puts back per frame here.
 local PARTS_PER_FRAME = 2000
+
+--- What the scripts on the server do per frame for the anti-cheat while a full server does something: the difference to
+--- the same without it. Each says where somebody is after so many seconds.
+local function countAntiCheat(where: (index: number, seconds: number) -> any): { [string]: number }
+	local FRAMES = 180
+	local function count(isOn: boolean): { [string]: number }
+		local world = Harness.new({
+			creatorId = OWNER,
+			configure = function(config)
+				config.AntiCheat.Enabled = isOn
+			end,
+		})
+		world:bootServer()
+		local people = {}
+		for index = 1, PEOPLE do
+			people[index] = world:addPlayer({ Name = `Person_{index}`, UserId = 100 + index })
+		end
+		world:run(1)
+		local function place(seconds: number)
+			for index, player in people do
+				world:moveCharacter(player, where(index, seconds))
+			end
+		end
+		place(0)
+		-- Until spawning is over.
+		world:run(6)
+		local side = world.server
+		local reads, heard, calls = side.reads, side.heard, table.clone(side.calls)
+		for frame = 1, FRAMES do
+			place(frame / 60)
+			world:step()
+		end
+		local result =
+			{ reads = (side.reads - reads) / FRAMES, heard = (side.heard - heard) / FRAMES, calls = 0 }
+		for name, times in side.calls do
+			local more = (times - (calls[name] or 0)) / FRAMES
+			result[name] = more
+			result.calls += more
+		end
+		world:assertNoErrors()
+		return result
+	end
+	local with, without = count(true), count(false)
+	for name, value in with do
+		with[name] = value - (without[name] or 0)
+	end
+	return with
+end
+
+local function atMost(counts: { [string]: number }, name: string, most: number)
+	local value = counts[name] or 0
+	assert(
+		value <= most,
+		`{name}: {math.round(value * 100) / 100} per frame, and no more than {most} are needed`
+	)
+end
+
+local function standAt(index: number): any
+	return Vector3.new((index % 8 - 4) * 9, 3, index // 8 * 12 - 30)
+end
+
+test("the anti-cheat does little for 40 people who stand", function()
+	local counts = countAntiCheat(standAt)
+	-- Each is looked at every 0.15 seconds, which makes 4.4 per frame. Only one in seven needs a ray to the floor.
+	atMost(counts, "Raycast", 1)
+	atMost(counts, "GetPartBoundsInBox", 0)
+	atMost(counts, "IsA", 2)
+	atMost(counts, "calls", 20)
+	atMost(counts, "reads", 110)
+	atMost(counts, "heard", 2)
+end)
+
+test("the anti-cheat needs no new rays for every step of 40 people who walk", function()
+	local counts = countAntiCheat(function(index, seconds)
+		return standAt(index) + Vector3.new(0, 0, 16 * seconds)
+	end)
+	assert(counts.Raycast >= 1, "nobody was looked at")
+	atMost(counts, "Raycast", 3.5)
+	atMost(counts, "GetPartBoundsInBox", 0)
+	atMost(counts, "calls", 22)
+	atMost(counts, "reads", 110)
+end)
 
 --- Seconds of each frame in which xray is taken back on a map with so many parts. They are plain tables, since the
 --- harness needs more time for a part than the script does. The script sees a clock that ends each of its

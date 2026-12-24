@@ -13,6 +13,30 @@ local throw = Context.throw
 
 local Sandbox = {}
 
+local HARNESS = debug.info(1, "s"):gsub("[^/]+$", "")
+
+--- debug.info as in Roblox, where everything that the harness stands in for is written in C.
+local function debugInfo(target, options, ...)
+	if type(target) == "number" then
+		return debug.info(target + 1, options)
+	end
+	target = Instances.hookOf(Context.side, target) or target
+	if type(target) ~= "function" or not debug.info(target, "s"):find(HARNESS, 1, true) then
+		return debug.info(target, options, ...)
+	end
+	local values = { s = "[C]", l = -1, n = debug.info(target, "n"), f = target }
+	local results = {}
+	for option in options:gmatch(".") do
+		if option == "a" then
+			table.insert(results, 0)
+			table.insert(results, true)
+		else
+			table.insert(results, values[option])
+		end
+	end
+	return table.unpack(results)
+end
+
 local bytecode = {}
 
 local function compile(source)
@@ -199,7 +223,7 @@ local function baseGlobals(world, side)
 				end
 				return (if first then `{first}\n` else "") .. Context.traceback()
 			end,
-			info = debug.info,
+			info = debugInfo,
 			profilebegin = function() end,
 			profileend = function() end,
 			setmemorycategory = function()

@@ -64,6 +64,11 @@ export type Document = {
 	--- Armed with ;acmode, whatever was learned.
 	ByHand: { [CheckId]: boolean },
 	Vehicles: Vehicles,
+	--- Whether the scripts on players' devices are used.
+	Client: boolean,
+	--- Stays of players in one version of the place, and how many of them had a device that was silent for minutes
+	--- while they played.
+	Sessions: { Version: number, Total: number, Silent: number },
 }
 
 local Learning = {}
@@ -82,6 +87,9 @@ local FEW = 3
 local MANY = 0.25
 --- A share says nothing among fewer teachers than this.
 local MIN_TEACHERS = 20
+
+--- Above this many stays of players, all count half.
+local MAX_SESSIONS = 2000
 
 --- Above this many teachers, old lessons count half, so that a place can change its mind.
 local MAX_TEACHERS = 400
@@ -148,12 +156,28 @@ local function newEntry(): Entry
 	}
 end
 
+--- What is known about a check that nobody taught anything about yet. Shared, since movement asks for it all the time.
+local NOTHING: Entry = newEntry()
+for _, field in NOTHING :: any do
+	if type(field) == "table" then
+		table.freeze(field)
+	end
+end
+table.freeze(NOTHING :: any)
+
 function Learning.newLesson(): Lesson
 	return { Teachers = 0, Seconds = 0, Counts = {}, Shared = {} }
 end
 
 function Learning.new(): Document
-	return { Checks = {}, Modes = {}, ByHand = {}, Vehicles = { Drivers = Marks.new(), Tops = {} } }
+	return {
+		Checks = {},
+		Modes = {},
+		ByHand = {},
+		Vehicles = { Drivers = Marks.new(), Tops = {} },
+		Client = true,
+		Sessions = { Version = 0, Total = 0, Silent = 0 },
+	}
 end
 
 local function readNumber(value: any): number
@@ -233,12 +257,26 @@ function Learning.Read(saved: any): Document
 	end
 	local vehicles = readTable(source.Vehicles)
 	document.Vehicles = { Drivers = Marks.Read(vehicles.Drivers), Tops = readMarks(vehicles.Tops) }
+	document.Client = source.Client ~= false
+	local sessions = readTable(source.Sessions)
+	document.Sessions = {
+		Version = readNumber(sessions.Version),
+		Total = readNumber(sessions.Total),
+		Silent = readNumber(sessions.Silent),
+	}
 	return document
 end
 
---- What is known about a check. Empty when nothing is.
+--- What is known about a check. Empty when nothing is. Only for reading, see change.
 function Learning.Get(document: Document, check: CheckId): Entry
-	return document.Checks[check] or newEntry()
+	return document.Checks[check] or NOTHING
+end
+
+--- The same for writing to it.
+local function change(document: Document, check: CheckId): Entry
+	local entry = document.Checks[check] or newEntry()
+	document.Checks[check] = entry
+	return entry
 end
 
 --- The fastest speed that belongs to the game, as a bin. Slower ones do as well, since nobody is at full speed at
@@ -389,8 +427,7 @@ end
 
 --- Adds what teachers did in a version of the place, and arms the check when that is enough.
 function Learning.Teach(document: Document, check: CheckId, lesson: Lesson, version: number)
-	local entry = Learning.Get(document, check)
-	document.Checks[check] = entry
+	local entry = change(document, check)
 	entry.Teachers += lesson.Teachers
 	entry.Seconds += lesson.Seconds
 	addCounts(entry.Counts, lesson.Counts)
@@ -438,6 +475,24 @@ function Learning.Teach(document: Document, check: CheckId, lesson: Lesson, vers
 	end
 end
 
+--- Counts the stay of a player in a version of the place. A new version starts over, since it may be what keeps devices
+--- from answering. In between, old stays count less and less, so that one silent device doesn't matter for ever.
+function Learning.NoteSession(document: Document, version: number, wasSilent: boolean)
+	local sessions = document.Sessions
+	if version < sessions.Version then
+		return
+	elseif version > sessions.Version then
+		sessions = { Version = version, Total = 0, Silent = 0 }
+		document.Sessions = sessions
+	end
+	sessions.Total += 1
+	sessions.Silent += if wasSilent then 1 else 0
+	if sessions.Total >= MAX_SESSIONS then
+		sessions.Total //= 2
+		sessions.Silent //= 2
+	end
+end
+
 --- The bin that the owner should be asked about first, or nil. The one that most teachers share.
 function Learning.GetQuestion(document: Document, check: CheckId): string?
 	local entry = Learning.Get(document, check)
@@ -466,8 +521,7 @@ end
 
 --- Notes what the owner said about a bin. Cheating arms the check.
 function Learning.Answer(document: Document, check: CheckId, bin: string, answer: Answer)
-	local entry = Learning.Get(document, check)
-	document.Checks[check] = entry
+	local entry = change(document, check)
 	for _, near in Learning.GetNeighbours(bin) do
 		entry.Open[near] = nil
 		entry.Habits[near] = nil

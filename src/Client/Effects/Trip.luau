@@ -3,6 +3,8 @@
 
 local Players = game:GetService("Players")
 
+local EffectRunner = require(script.Parent.Parent.EffectRunner)
+
 --- Push while falling, forwards in studs per second and head first in radians per second.
 local PUSH = 12
 local TUMBLE = 7
@@ -16,7 +18,7 @@ return function(_params: { [string]: any }): () -> ()
 	end
 
 	-- Flight lets go while someone falls, but only from the next frame on.
-	if Players.LocalPlayer:GetAttribute("Keystone_Stun") ~= true then
+	if not EffectRunner.Has("Stun") then
 		humanoid.PlatformStand = false
 	end
 	humanoid:ChangeState(Enum.HumanoidStateType.FallingDown)

@@ -1,7 +1,8 @@
 --!strict
 --[[
-	Everyone in the server, as the completion modules want it, and kept up to date.
+	Everyone in the server, as the completion modules want it, and kept up to date between People.Start and People.Stop.
 
+		People.Start()
 		local completion = Autocomplete.Complete({ World = People.World:get(), ... })
 
 	Roles come from the server, and only staff ask for them.
@@ -19,8 +20,8 @@ local State = require(Client.Core.State)
 
 local People = {}
 
---- Lives as long as the client.
-local always = Scope.new()
+--- Has every connection while it is kept up to date.
+local running: Scope.Scope? = nil
 
 --- Role IDs by user ID, as far as they are known.
 local roles: { [number]: string } = {}
@@ -102,40 +103,61 @@ local function askForRoles()
 	end
 end
 
-local isStaff = State.computed(always, { Session.Catalog }, function(catalog)
-	return catalog.Role.Level > 0 and catalog.Queries.people == true
-end)
-always:Add(isStaff:observe(function(staff)
-	if staff then
-		task.spawn(askForRoles)
-	end
-end))
-
 local watched: { [Player]: Scope.Scope } = {}
-local function watch(player: Player)
-	local scope = always:Child()
-	scope:Connect(player:GetPropertyChangedSignal("Team"), refresh)
-	scope:Connect(player:GetPropertyChangedSignal("DisplayName"), refresh)
-	watched[player] = scope
+
+local function watch(scope: Scope.Scope, player: Player)
+	local own = scope:Child()
+	own:Connect(player:GetPropertyChangedSignal("Team"), refresh)
+	own:Connect(player:GetPropertyChangedSignal("DisplayName"), refresh)
+	watched[player] = own
 end
 
-for _, player in Players:GetPlayers() do
-	watch(player)
-end
-always:Connect(Players.PlayerAdded, function(player: Player)
-	watch(player)
-	refresh()
-end)
-always:Connect(Players.PlayerRemoving, function(player: Player)
-	if watched[player] then
-		watched[player]:Destroy()
-		watched[player] = nil
+--- Keeps everything up to date from now on. Does nothing while it does that already.
+function People.Start()
+	if running then
+		return
 	end
-	roles[player.UserId] = nil
-	leaving[player] = true
+	local scope = Scope.new()
+	running = scope
+
+	local isStaff = State.computed(scope, { Session.Catalog }, function(catalog)
+		return catalog.Role.Level > 0 and catalog.Queries.people == true
+	end)
+	scope:Add(isStaff:observe(function(staff)
+		if staff then
+			task.spawn(askForRoles)
+		end
+	end))
+
+	for _, player in Players:GetPlayers() do
+		watch(scope, player)
+	end
+	scope:Connect(Players.PlayerAdded, function(player: Player)
+		watch(scope, player)
+		refresh()
+	end)
+	scope:Connect(Players.PlayerRemoving, function(player: Player)
+		if watched[player] then
+			watched[player]:Destroy()
+			watched[player] = nil
+		end
+		roles[player.UserId] = nil
+		leaving[player] = true
+		refresh()
+	end)
+	scope:Connect(Teams.ChildAdded, refresh)
+	scope:Connect(Teams.ChildRemoved, refresh)
 	refresh()
-end)
-always:Connect(Teams.ChildAdded, refresh)
-always:Connect(Teams.ChildRemoved, refresh)
+end
+
+--- Listens to nothing any more, and forgets roles, which can change meanwhile.
+function People.Stop()
+	if running then
+		running:Destroy()
+		running = nil
+		table.clear(watched)
+		table.clear(roles)
+	end
+end
 
 return People

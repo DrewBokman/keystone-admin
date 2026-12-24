@@ -44,6 +44,9 @@ local SLOW_INTERVAL = 0.3
 local BUDGET = 0.0004
 local BUDGET_WINDOW = 2
 
+--- Seconds between two looks for what a character nearly never gets or loses while it lives.
+local RARE_INTERVAL = 1
+
 --- A frame that takes this many times as long as usual, and at least so many seconds, is the server's fault.
 --- So is what arrives shortly after it.
 local SLOW_FRAME = 3
@@ -101,18 +104,23 @@ type Watch = {
 	IsPaused: boolean,
 	Active: number,
 	ActiveAt: number,
+	--- When they moved in the last sample. It counts once the next one doesn't show that a script did it.
+	MovedAt: number?,
 }
 
 type Body = {
 	Character: Model,
 	Root: BasePart,
+	Parts: Characters.Parts,
 	Changed: RBXScriptConnection?,
 	State: Model.State,
 	Feet: Floors.Feet,
 	Walls: Walls.Track,
 	History: History.History,
 	Movers: Movers.Track,
+	--- What moves them instead of the humanoid, and when that was looked for last.
 	Controller: ControllerManager?,
+	ControllerAt: number,
 	--- When they last were somewhere else at once, without a reason that the server knows.
 	JumpedAt: number,
 	Position: Vector3,
@@ -123,6 +131,18 @@ type Body = {
 	Vehicle: { Way: number, Seconds: number },
 }
 
+--- What is the same for everyone. It is read once in every frame in which somebody is looked at.
+type Shared = {
+	Gravity: number,
+	Factor: number,
+	NormalSpeed: number,
+	NormalJump: number,
+	HasPads: boolean,
+	ChecksWalls: boolean,
+	--- Only worked out once somebody drives.
+	VehicleSpeed: number?,
+}
+
 local Movement = {}
 
 --- Call these BEFORE the change. Modules that Movement needs itself, such as Characters, use Allowances directly.
@@ -131,6 +151,9 @@ Movement.Allow = Allowances.Allow
 Movement.Revoke = Allowances.Revoke
 
 local watches: { [Player]: Watch } = {}
+--- The same in the order in which they have their turn, and whose turn was last.
+local order: { Watch } = {}
+local turn = 0
 local bodies: { [Player]: Contacts.Body } = {}
 local interval = INTERVAL
 --- Until when every position is taken as it is, because the server itself was slow.
@@ -139,6 +162,34 @@ local slowUntil = -math.huge
 --- what players do, so that it means nothing.
 local hearsTeleports: boolean? = nil
 local isSimulated = false
+local shared: Shared =
+	{ Gravity = 0, Factor = 1, NormalSpeed = 0, NormalJump = 0, HasPads = false, ChecksWalls = false }
+
+--- Filled anew for every sample, since nobody keeps them.
+local sample: Model.Sample = {
+	At = 0,
+	X = 0,
+	Y = 0,
+	Z = 0,
+	CarriedX = 0,
+	CarriedY = 0,
+	CarriedZ = 0,
+	FloorSpeed = 0,
+	WalkSpeed = 0,
+	JumpSpeed = 0,
+	JumpHeight = 0,
+	Gravity = 0,
+	Factor = 1,
+	NormalSpeed = 0,
+	Ping = 0,
+	Limits = { Speed = 0, Rise = 0, FreeAir = false, Walls = false, Any = false },
+	Skip = false,
+	HasPads = false,
+	KnowsTeleports = false,
+	IsLoose = false,
+}
+local wayGone: Walls.Way =
+	{ From = Vector3.zero, To = Vector3.zero, Reach = 0, JumpHeight = 0, IsUnsure = false, At = 0 }
 
 --- Seconds for a device to follow when the server has put it somewhere.
 local function followSeconds(player: Player): number
@@ -227,7 +278,7 @@ local function createLook(player: Player, feet: Floors.Feet): Model.Look
 	return {
 		GetHold = function()
 			local parts = Characters.Get(player)
-			return if parts then Floors.GetHold(feet, parts.Humanoid, parts.Root) else nil
+			return if parts then Floors.GetHold(feet, parts.Humanoid, parts.Root, os.clock()) else nil
 		end,
 		GetPush = function()
 			local push = Contacts.Find(bodies, player, os.clock())
@@ -269,6 +320,7 @@ local function createBody(watch: Watch, parts: Characters.Parts, now: number): B
 	local body: Body = {
 		Character = parts.Character,
 		Root = root,
+		Parts = parts,
 		State = Model.new(now, position.X, position.Y, position.Z, true),
 		Feet = feet,
 		Walls = Walls.new(parts.Character, root),
@@ -278,6 +330,7 @@ local function createBody(watch: Watch, parts: Characters.Parts, now: number): B
 		Written = nil :: Vector3?,
 		Movers = Movers.new(parts.Character, root),
 		Controller = nil :: ControllerManager?,
+		ControllerAt = -math.huge,
 		JumpedAt = -math.huge,
 		Vehicle = { Way = 0, Seconds = 0 },
 	}
@@ -364,13 +417,18 @@ local function getSeatSpeed(player: Player, body: Body, parts: Characters.Parts)
 	end
 	-- Raises for what is welded to something anchored.
 	local ok, owner = pcall(carrier.GetNetworkOwner, carrier)
-	return if ok and owner == player then Calibration.GetVehicleSpeed() else math.huge
+	if not ok or owner ~= player then
+		return math.huge
+	end
+	local speed = shared.VehicleSpeed or Calibration.GetVehicleSpeed()
+	shared.VehicleSpeed = speed
+	return speed
 end
 
 --- What someone may do now: what Keystone lets them, and what the experience's scripts push them to.
 local function getLimits(player: Player, push: Movers.Reading, now: number): Allowances.Merged
 	local limits = Allowances.Get(player, now)
-	local isFloating = push.FreeAir or Workspace.Gravity < WEIGHTLESS
+	local isFloating = push.FreeAir or shared.Gravity < WEIGHTLESS
 	if push.Speed <= limits.Speed and (limits.FreeAir or not isFloating) then
 		return limits
 	end
@@ -404,11 +462,55 @@ local function isExcused(watch: Watch, now: number, dt: number): boolean
 	return true
 end
 
---- Takes one sample of a player and judges it.
+local function readShared()
+	local normal = Calibration.GetNormal()
+	shared.Gravity = Workspace.Gravity
+	shared.Factor = Calibration.GetFactor()
+	shared.NormalSpeed, shared.NormalJump = normal.Speed or 0, normal.JumpHeight or 0
+	shared.HasPads = Calibration.IsNormal("Rise")
+	shared.ChecksWalls = Calibration.GetMode("Walls") ~= "off"
+	shared.VehicleSpeed = nil
+end
+
+--- The parts of a player's character, as from Characters.Get. Those from last time are only looked up again when they
+--- aren't in their place any more.
+local function getParts(player: Player, body: Body?): Characters.Parts?
+	if body then
+		local parts, character = body.Parts, body.Character
+		if
+			player.Character == character
+			and character.Parent
+			and parts.Root.Parent == character
+			and parts.Humanoid.Parent == character
+		then
+			return if parts.Humanoid.Health > 0 then parts else nil
+		end
+	end
+	return Characters.Get(player)
+end
+
+--- What moves a character instead of its humanoid, if anything does.
+local function getController(body: Body, now: number): ControllerManager?
+	local controller = body.Controller
+	if controller and controller.Parent == body.Character then
+		return controller
+	elseif controller or now - body.ControllerAt >= RARE_INTERVAL then
+		body.ControllerAt = now
+		body.Controller = body.Character:FindFirstChildOfClass("ControllerManager")
+		return body.Controller
+	end
+	return nil
+end
+
+local function isWallTeacher(player: Player): boolean
+	return Calibration.IsTeacher(player, "Walls")
+end
+
+--- Takes one sample of a player and judges it. After readShared.
 local function look(watch: Watch, now: number)
 	local player = watch.Player
-	local parts = Characters.Get(player)
 	local old = watch.Body
+	local parts = getParts(player, old)
 	if not parts or (old and (old.Character ~= parts.Character or old.Root ~= parts.Root)) then
 		forgetBody(watch)
 		old = nil
@@ -418,14 +520,15 @@ local function look(watch: Watch, now: number)
 	end
 	local root, humanoid = parts.Root, parts.Humanoid
 	local position = root.Position
-	if not old and not Model.IsValid(position.X, position.Y, position.Z) then
+	local isValid = Model.IsValid(position.X, position.Y, position.Z)
+	if not old and not isValid then
 		return
 	end
 	local body = old or createBody(watch, parts, now)
+	body.Parts = parts
 	local state = body.State
 	local dt = now - state.At
-	Contacts.Read(bodies[player], root, now)
-	local isValid = Model.IsValid(position.X, position.Y, position.Z)
+	Contacts.Read(bodies[player], root, position, now)
 	if isValid then
 		History.Add(body.History, now, position)
 	end
@@ -436,21 +539,43 @@ local function look(watch: Watch, now: number)
 	-- Held, or in a scene that the experience plays.
 	local isFixed = Setback.IsHeld(watch.Setback) or root.Anchored
 	local excused = isExcused(watch, now, dt)
+	-- By a script of the server or a command, which also happens to somebody whose device is asleep. The signal for it can
+	-- come after the sample that shows it.
+	local isMoved = (body.Written ~= nil and hearsTeleports ~= false) or Allowances.IsMoving(player, now)
+	if watch.MovedAt and not isMoved then
+		watch.ActiveAt = watch.MovedAt
+	end
+	watch.MovedAt = nil
 	if isValid then
 		noteTeleports(watch, body, position, now)
 	end
-	local footing = Floors.Read(body.Feet, humanoid, root, now)
+	local controller = getController(body, now)
+	local walkSpeed = math.max(humanoid.WalkSpeed, if controller then controller.BaseMoveSpeed else 0)
 	local seatSpeed = getSeatSpeed(player, body, parts)
-	local push = Movers.Read(body.Movers, now)
+	local push = Movers.Read(body.Movers, now, shared.Gravity)
 	local limits = getLimits(player, push, now)
-	local normal = Calibration.GetNormal()
+	local floor: number?, carried, floorSpeed, isLoose = nil, Vector3.zero, 0, false
+	if seatSpeed then
+		-- Only their speed is looked at.
+		Floors.Leave(body.Feet, position, now)
+	else
+		floor, carried, floorSpeed, isLoose =
+			Floors.Read(body.Feet, humanoid, root, position, now, walkSpeed, limits.FreeAir)
+	end
 
 	local offset = position - body.Position
-	local way = Vector3.new(offset.X - footing.Carried.X, 0, offset.Z - footing.Carried.Z).Magnitude
+	local way = Vector3.new(offset.X, 0, offset.Z).Magnitude
 	if isValid and seatSpeed then
-		noteVehicle(watch, body, Vector3.new(offset.X, 0, offset.Z).Magnitude, dt)
-	elseif isValid and not isFixed and way >= ACTIVE_STEP then
-		watch.ActiveAt = now
+		noteVehicle(watch, body, way, dt)
+	elseif
+		isValid
+		and not isFixed
+		-- Not what a floor did. It carries those who only stand on it, and it moves away below the character of a device
+		-- that sleeps, which stays where it is.
+		and way >= ACTIVE_STEP
+		and Vector3.new(offset.X - carried.X, 0, offset.Z - carried.Z).Magnitude >= ACTIVE_STEP
+	then
+		watch.MovedAt = if isMoved then nil else now
 		watch.Active += dt
 		if watch.Active >= ACTIVE_REPORT then
 			Calibration.NoteActive(player, watch.Active)
@@ -458,40 +583,27 @@ local function look(watch: Watch, now: number)
 		end
 	end
 
-	local gravity = math.max(1, Workspace.Gravity - push.Lift)
+	local gravity = math.max(1, shared.Gravity - push.Lift)
 	local jumpSpeed = if humanoid.UseJumpPower
 		then humanoid.JumpPower
 		else math.sqrt(2 * gravity * math.max(0, humanoid.JumpHeight))
-	local controller = body.Controller
-	if not controller or controller.Parent ~= body.Character then
-		controller = body.Character:FindFirstChildOfClass("ControllerManager")
-		body.Controller = controller
-	end
 	local still = state.Still
-	local sample: Model.Sample = {
-		At = now,
-		X = position.X,
-		Y = position.Y,
-		Z = position.Z,
-		Floor = footing.Floor,
-		CarriedX = footing.Carried.X,
-		CarriedY = footing.Carried.Y,
-		CarriedZ = footing.Carried.Z,
-		FloorSpeed = footing.Speed,
-		WalkSpeed = math.max(humanoid.WalkSpeed, if controller then controller.BaseMoveSpeed else 0),
-		JumpSpeed = jumpSpeed,
-		JumpHeight = math.max(jumpSpeed * jumpSpeed / (2 * gravity), normal.JumpHeight or 0),
-		Gravity = gravity,
-		Factor = Calibration.GetFactor(),
-		NormalSpeed = normal.Speed or 0,
-		Ping = player:GetNetworkPing(),
-		Limits = limits,
-		SeatSpeed = seatSpeed,
-		Skip = excused or isFixed or isSimulated,
-		HasPads = Calibration.IsNormal("Rise"),
-		KnowsTeleports = hearsTeleports == true,
-		IsLoose = footing.IsLoose,
-	}
+	sample.At = now
+	sample.X, sample.Y, sample.Z = position.X, position.Y, position.Z
+	sample.Floor, sample.FloorSpeed, sample.IsLoose = floor, floorSpeed, isLoose
+	sample.CarriedX, sample.CarriedY, sample.CarriedZ = carried.X, carried.Y, carried.Z
+	sample.WalkSpeed = walkSpeed
+	sample.JumpSpeed = jumpSpeed
+	sample.JumpHeight = math.max(jumpSpeed * jumpSpeed / (2 * gravity), shared.NormalJump)
+	sample.Gravity = gravity
+	sample.Factor, sample.NormalSpeed, sample.HasPads = shared.Factor, shared.NormalSpeed, shared.HasPads
+	sample.Ping = player:GetNetworkPing()
+	sample.Limits = limits
+	sample.SeatSpeed = seatSpeed
+	sample.Skip = excused or isFixed or isSimulated
+	sample.KnowsTeleports = hearsTeleports == true
+	-- What is done about a finding may not change these.
+	local isSkipped, jumpHeight = sample.Skip, sample.JumpHeight
 	local from = body.Position
 	if isValid then
 		body.Position = position
@@ -522,7 +634,8 @@ local function look(watch: Watch, now: number)
 		})
 	end
 	if
-		not sample.Skip
+		shared.ChecksWalls
+		and not isSkipped
 		and not seatSpeed
 		and not limits.Walls
 		and not wasArriving
@@ -531,23 +644,17 @@ local function look(watch: Watch, now: number)
 		and state.Limit < math.huge
 		and now >= state.SpawnUntil
 		and now >= state.StruckUntil
-		and Calibration.GetMode("Walls") ~= "off"
 	then
 		local seconds = dt + still
-		Walls.Check(body.Walls, player, {
-			From = from,
-			To = position,
-			Reach = state.Limit * (seconds + state.Burst) + 2,
-			JumpHeight = sample.JumpHeight,
-			-- What was held back by a pause arrives at once, and what comes later is as usual.
-			IsUnsure = now - state.PausedAt <= state.Burst,
-			At = now,
-		}, function()
-			return Calibration.IsTeacher(player, "Walls")
-		end)
+		wayGone.From, wayGone.To, wayGone.At = from, position, now
+		wayGone.Reach = state.Limit * (seconds + state.Burst) + 2
+		wayGone.JumpHeight = jumpHeight
+		-- What was held back by a pause arrives at once, and what comes later is as usual.
+		wayGone.IsUnsure = now - state.PausedAt <= state.Burst
+		Walls.Check(body.Walls, player, wayGone, isWallTeacher)
 	end
 
-	if not sample.Skip and not seatSpeed and not limits.Any and Model.IsCalm(state) then
+	if not isSkipped and not seatSpeed and not limits.Any and Model.IsCalm(state) then
 		Setback.Note(watch.Setback, parts, Floors.GetPart(body.Feet), now)
 	end
 end
@@ -592,7 +699,12 @@ function Movement.HasBlinked(player: Player): boolean
 		and (body.Root.Position - body.Position).Magnitude > Model.GetJump(state, span)
 end
 
---- Whether a player is on foot and changing position, so that somebody is playing.
+--- Whether the server can tell what its scripts do to somebody's character from what their device does.
+function Movement.HearsScripts(): boolean
+	return hearsTeleports ~= false
+end
+
+--- Whether a player is on foot and changing position by themselves, so that somebody is playing.
 function Movement.IsActive(player: Player): boolean
 	local watch = watches[player]
 	return watch ~= nil and watch.Body ~= nil and os.clock() - watch.ActiveAt <= ACTIVE_SECONDS
@@ -650,7 +762,7 @@ function Movement.Start()
 			return
 		end
 		local now = os.clock()
-		watches[player] = {
+		local watch: Watch = {
 			Player = player,
 			-- So that not everyone is looked at in the same frame.
 			Next = now + random:NextNumber() * INTERVAL,
@@ -661,6 +773,8 @@ function Movement.Start()
 			Active = 0,
 			ActiveAt = -math.huge,
 		}
+		watches[player] = watch
+		table.insert(order, watch)
 	end
 	Players.PlayerAdded:Connect(onPlayer)
 	for _, player in Players:GetPlayers() do
@@ -671,12 +785,14 @@ function Movement.Start()
 		if watch then
 			forgetBody(watch)
 			watches[player] = nil
+			table.remove(order, table.find(order, watch))
 		end
 		looks[player] = nil
 	end)
 
 	local frames: { number } = {}
 	local usual = 1 / 60
+	local previous = 0
 	local spent, windowFrames, windowStart = 0, 0, os.clock()
 	RunService.Heartbeat:Connect(function(delta: number)
 		local now = os.clock()
@@ -690,11 +806,28 @@ function Movement.Start()
 			table.clear(frames)
 		end
 
-		for _, watch in watches do
-			if now >= watch.Next then
+		-- No more than so many at once. After a pause everyone is due in the same frame, and without this they would be from
+		-- then on. Whoever has to wait is the first in the next frame. When several frames in a row are long the server
+		-- is slow, and everyone needs their turn as often as before.
+		local left = math.ceil(#order * math.min(delta, math.max(2 * usual, previous)) / interval) + 1
+		previous = delta
+		local isRead = false
+		for _ = 1, #order do
+			-- Somebody may have left since the last step.
+			turn = if turn < #order then turn + 1 else 1
+			local watch = order[turn]
+			if watch and now >= watch.Next then
+				if not isRead then
+					isRead = true
+					readShared()
+				end
 				-- First, so that an error with one player doesn't keep the others from their turn.
 				watch.Next = math.max(watch.Next + interval, now + interval / 2)
 				look(watch, now)
+				left -= 1
+				if left <= 0 then
+					break
+				end
 			end
 		end
 

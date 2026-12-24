@@ -32,6 +32,9 @@ local SPRINT_FACTOR = 1.2
 --- Made by Roblox, for its old chat.
 local OLD_CHAT = "DefaultChatSystemChatEvents"
 
+--- The families of what devices say. They share a line, since there are many.
+local DEVICE: { [string]: boolean } = { Client = true, Console = true, Liveness = true }
+
 local ORDER: { [string]: number } = { problem = 1, note = 2, ok = 3 }
 
 --- What needs a guard and is used by players. By what it is called in the report.
@@ -159,10 +162,26 @@ function Doctor.Report(): { Finding }
 		)
 	end
 
+	if Settings.AntiCheat.Client then
+		if not Calibration.IsClientOn() then
+			add(
+				"note",
+				"The scripts on players' devices are turned off in this game. Turn them on with ;acmode client on."
+			)
+		elseif Checks.LiveTested.Silence and not Calibration.IsSilenceRare() then
+			add(
+				"note",
+				"A device that doesn't answer is only told to staff. It leads to a kick once 200 longer visits have "
+					.. "shown that this almost never happens here by itself."
+			)
+		end
+	end
+
 	local learning: { string } = {}
 	local untested: { string } = {}
+	local areDevicesUntested = false
 	for id, check in Checks.All do
-		if check.Later or check.MaxMode == "watch" then
+		if check.MaxMode == "watch" then
 			continue
 		end
 		local status = Calibration.GetStatus(id)
@@ -177,7 +196,11 @@ function Doctor.Report(): { Finding }
 			add("problem", `{check.Name}: {status.Question}`, `question {id}`)
 		end
 		if Checks.GetLimit(id) ~= check.MaxMode then
-			table.insert(untested, check.Name)
+			if DEVICE[check.Family] then
+				areDevicesUntested = true
+			else
+				table.insert(untested, check.Name)
+			end
 		elseif status.Reason then
 			add("note", `{check.Name}: {status.Reason}`)
 		elseif status.Mode ~= "off" and not status.Armed then
@@ -193,6 +216,14 @@ function Doctor.Report(): { Finding }
 	end
 	if #untested > 0 then
 		add("note", `Held back until they have been tried in Roblox with two devices: {listNames(untested)}.`)
+	end
+
+	if areDevicesUntested and Settings.AntiCheat.Client then
+		add(
+			"note",
+			"What the scripts on players' devices find is only noted, or told to staff, until it has been tried in Roblox. "
+				.. "How to do that is under Live tests in docs/ANTICHEAT.md."
+		)
 	end
 
 	table.sort(findings, function(a: Finding, b: Finding)

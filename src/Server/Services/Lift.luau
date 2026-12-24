@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Readings = require(script.Parent.Readings)
 
@@ -93,7 +94,7 @@ end
 --- it is enabled.
 local function createPusher(parts: Parts, name: string): (Attachment, LinearVelocity)
 	local attachment = Instance.new("Attachment")
-	attachment.Name = `Keystone{name}`
+	attachment.Name = Disguise.Get(`Keystone{name}`)
 	local pusher = Instance.new("LinearVelocity")
 	pusher.Enabled = false
 	pusher.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
@@ -160,7 +161,7 @@ function Lift.Launch(player: Player, launch: Launch): boolean
 		local start = parts.Root.CFrame
 		local attachment, pusher = createPusher(parts, "Launch")
 		local shield = Instance.new("ForceField")
-		shield.Name = "KeystoneLaunch"
+		shield.Name = Disguise.Get("KeystoneLaunch")
 		shield.Visible = false
 		shield.Parent = parts.Character
 		local dress = if launch.Dress then launch.Dress(parts) else nil
@@ -275,7 +276,7 @@ end
 function Lift.MoonGravity(player: Player)
 	Effects.Start(player, "MoonGravity", function(parts)
 		local attachment = Instance.new("Attachment")
-		attachment.Name = "KeystoneMoonGravity"
+		attachment.Name = Disguise.Get("KeystoneMoonGravity")
 		local force = Instance.new("VectorForce")
 		force.ApplyAtCenterOfMass = true
 		force.RelativeTo = Enum.ActuatorRelativeTo.World

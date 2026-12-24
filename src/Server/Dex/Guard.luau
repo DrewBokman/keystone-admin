@@ -2,8 +2,8 @@
 --[[
 	What Dex refuses to change, whoever asks:
 
-	  * Keystone itself: its folder on the server, its replicated folder, everyone's copy of Dex and its commands
-	    in TextChatService
+	  * Keystone itself: its folder on the server, its replicated folder, what it sent to single players, such as
+	    their copy of Dex, and its commands in TextChatService
 	  * players the caller can't manage, with everything inside them and their characters
 	  * what people talk through, for callers who are muted themselves
 	  * a few properties of players that tell who they are
@@ -15,6 +15,8 @@
 local Players = game:GetService("Players")
 
 local Keystone = script.Parent.Parent.Parent
+local Delivery = require(Keystone.Server.Delivery)
+local Disguise = require(Keystone.Shared.Disguise)
 local Moderation = require(Keystone.Server.Services.Moderation)
 local Network = require(Keystone.Server.Network)
 local Permissions = require(Keystone.Server.Permissions)
@@ -74,6 +76,9 @@ local function getOwnRoots(): { Instance }
 	end
 	for copy in copies do
 		table.insert(roots, copy)
+	end
+	for _, container in Delivery.GetAll() do
+		table.insert(roots, container)
 	end
 	return roots
 end
@@ -140,7 +145,8 @@ end
 function Guard.Remove(caller: Player, instance: Instance)
 	Guard.Change(caller, instance)
 	for _, root in getOwnRoots() do
-		if root:IsDescendantOf(instance) then
+		-- What was sent to a player isn't needed any more once it arrived, so it may leave with a PlayerGui.
+		if root:IsDescendantOf(instance) and not Delivery.IsOwn(root) then
 			Guard.Refuse(`{instance.Name} contains a part of Keystone, so Dex can't do that to it.`)
 		end
 	end
@@ -206,7 +212,7 @@ end
 --- Checks that the caller may change an attribute.
 function Guard.SetAttribute(caller: Player, instance: Instance, name: string)
 	Guard.Change(caller, instance)
-	if string.find(name, OWN_ATTRIBUTE) then
+	if string.find(name, OWN_ATTRIBUTE) or Disguise.IsOwn(name) then
 		Guard.Refuse(`{name} is set by Keystone, so Dex can't change it.`)
 	end
 end

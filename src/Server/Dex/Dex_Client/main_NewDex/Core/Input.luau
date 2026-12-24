@@ -1,7 +1,7 @@
 --!nonstrict
 local UserInputService = game:GetService("UserInputService")
 
-local Keystone = require(script.Parent.Keystone)
+local Keystone = require(script.Parent.Host)
 
 local Input = {}
 

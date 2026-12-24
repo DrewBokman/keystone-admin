@@ -19,6 +19,7 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent
 local Device = require(Client.Core.Device)
+local Disguise = require(Client.Parent.Shared.Disguise)
 local Motion = require(Client.Theme.Motion)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
@@ -317,7 +318,7 @@ return function(params: { [string]: any }): () -> ()
 	local function updateMusic()
 		local _, distance = getNearest()
 		local share = math.clamp((MUSIC_FAR - distance) / (MUSIC_FAR - MUSIC_NEAR), 0, 1)
-		if SoundService:FindFirstChild("KeystoneMusic") then
+		if SoundService:FindFirstChild(Disguise.Get("KeystoneMusic")) then
 			share = 0
 		end
 		if music then

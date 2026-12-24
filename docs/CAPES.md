@@ -4,7 +4,7 @@
 length, and stays out of the back and the legs. There is nothing to install. If the old add-on `SmartCape` is still in a
 folder `Addons`, delete it. Keystone doesn't start it, so capes are never moved twice.
 
-Everyone decides how capes look on their own screen, with `;capes` or on the Settings page of the panel. It changes all
+Everyone decides how capes look on their own screen, with `;capes`. Staff can do it on the Settings page of the panel too. It changes all
 capes there at once, nobody else sees a difference, and Keystone remembers it.
 
 | | |

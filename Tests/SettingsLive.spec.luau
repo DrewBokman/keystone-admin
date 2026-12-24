@@ -71,6 +71,17 @@ test("the prefix changes in chat, with what Roblox needs for it, and in the inte
 	world:assertNoErrors()
 end)
 
+--- Whether somebody's role has a command. Players without a role aren't sent a list of them.
+local function mayUse(world, player, name)
+	local role = module(world, "Permissions").GetRole(player)
+	for _, command in module(world, "Registry").GetAvailable(role) do
+		if command.Name == name then
+			return true
+		end
+	end
+	return false
+end
+
 test("what is about the look reaches everyone, and choices of a theme come and go", function()
 	local world, grace = SettingsServer.withCreator()
 	local bob = join(world, "Bob", 10)
@@ -86,12 +97,14 @@ test("what is about the look reaches everyone, and choices of a theme come and g
 	local catalog = pushed(world, "Bob")
 	assert(catalog.Interface.Accent == "#FF0000" and catalog.Interface.PanelKey == "F6")
 	assert(catalog.Interface.CommandBarKey == "Quote" and catalog.Interface.Theme == "Graphite")
-	assert(not knows(catalog, "theme"))
+	assert(not mayUse(world, bob, "theme"))
 	local ok, message = run(world, bob, "theme paper")
 	assert(not ok and string.find(message, "There is no command", 1, true), message)
 	save(world, grace, { { "Interface.AllowThemeChoice", true }, { "Interface.Accent", nil } })
 	catalog = pushed(world, "Bob")
-	assert(catalog.Interface.Theme == "Paper" and knows(catalog, "theme") and catalog.Interface.Accent == nil)
+	assert(
+		catalog.Interface.Theme == "Paper" and mayUse(world, bob, "theme") and catalog.Interface.Accent == nil
+	)
 end)
 
 test("the key for flight changes in mid-flight", function()
@@ -128,10 +141,10 @@ test("sounds change for everyone at once, and without any nobody can choose how 
 	for _, change in { { "Sounds.Enabled", false }, { "Sounds.Volume", 0 } } do
 		save(world, grace, { change })
 		catalog = pushed(world, "Bob")
-		assert(catalog.Interface.Sounds.Volume == 0 and not knows(catalog, "sounds"), change[1])
+		assert(catalog.Interface.Sounds.Volume == 0 and not mayUse(world, bob, "sounds"), change[1])
 		save(world, grace, { { change[1], Reset = true, In = "100" } })
 		catalog = pushed(world, "Bob")
-		assert(catalog.Interface.Sounds.Level == "quiet" and knows(catalog, "sounds"), change[1])
+		assert(catalog.Interface.Sounds.Level == "quiet" and mayUse(world, bob, "sounds"), change[1])
 		assert(math.abs(catalog.Interface.Sounds.Volume - 0.4) < 1e-6, `{catalog.Interface.Sounds.Volume}`)
 	end
 	world:assertNoErrors()
@@ -219,13 +232,13 @@ test("roles, their people and what they may do change at once", function()
 		"all"
 	)
 	assert(Permissions.GetRole(bob).Id == "helper" and Permissions.GetRole(adam).Id == "player")
-	assert(knows(pushed(world, "Bob"), "warn") and not knows(pushed(world, "Adam"), "warn"))
+	assert(mayUse(world, bob, "warn") and not mayUse(world, adam, "warn"))
 
 	-- What a role may do changes for those who keep it, also through what they inherit.
 	save(world, grace, { { "Roles.player.Permissions", { "general.*", "movement.fly" } } }, "all")
-	assert(knows(pushed(world, "Bob"), "fly") and knows(pushed(world, "Adam"), "fly"))
+	assert(mayUse(world, bob, "fly") and mayUse(world, adam, "fly"))
 	save(world, grace, { { "Roles.helper.Permissions", { "-movement.*" } } }, "all")
-	assert(not knows(pushed(world, "Bob"), "fly") and not knows(pushed(world, "Bob"), "warn"))
+	assert(not mayUse(world, bob, "fly") and not mayUse(world, bob, "warn"))
 
 	-- What nobody asked Roblox about before takes a moment.
 	save(world, grace, { { "Roles.moderator.Members.GamePasses", { 99 } } }, "all")
@@ -486,6 +499,7 @@ test("every setting can be changed once and put back, and nothing is left of it"
 		["ToolFolders"] = { "ServerStorage" },
 		["Dex.IgnoredRemotes"] = { "Noise" },
 		["AntiCheat.Exempt.Users"] = { 77 },
+		["AntiCheat.ConsoleSignatures"] = { "some cheat's message" },
 		["AntiCheat.Exempt.Roles"] = { "helper" },
 	}
 	local values = {}

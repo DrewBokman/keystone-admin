@@ -22,6 +22,7 @@ local Workspace = game:GetService("Workspace")
 local Server = script.Parent.Parent
 local Bus = require(Server.Bus)
 local Characters = require(Server.Characters)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Duration = require(Server.Parent.Shared.Duration)
 local Effects = require(Server.Effects)
 local Filter = require(Server.Filter)
@@ -621,7 +622,7 @@ end
 local function buildCell(slot: number): Folder
 	local center = cellCenter(slot)
 	local cell = Instance.new("Folder")
-	cell.Name = "KeystoneCell"
+	cell.Name = Disguise.Get("KeystoneCell")
 
 	local function wall(size: Vector3, offset: Vector3, transparency: number)
 		local part = Instance.new("Part")
@@ -757,9 +758,7 @@ local function enforceLock(player: Player)
 	-- Read again, because the lock can change while the role loads.
 	local required = lockedTo
 	if required and role.Level < required.Level then
-		player:Kick(
-			`This server is locked. Only {required.Name} and higher can join it right now. Try another server.`
-		)
+		player:Kick("This server is locked right now. Try another one.")
 	end
 end
 

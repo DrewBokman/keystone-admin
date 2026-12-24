@@ -163,10 +163,11 @@ test("kinds of requests that don't exist are refused, whatever they are called",
 		{ "", "Run", "HELLO", "hello ", "admin", "__index", "__metatable", "table", "\0run", {}, 5, false }
 	table.insert(kinds, { "run" })
 	for _, kind in kinds do
+		world:run(1)
 		local response = request(world, players.Olivia, kind, "kick bob")
-		assert(not response.Ok and response.Message == "Unknown request.", tostring(kind))
+		assert(not response.Ok and response.Message == "Not available.", tostring(kind))
 	end
-	assert(request(world, players.Olivia).Message == "Unknown request.")
+	assert(request(world, players.Olivia).Message == "Not available.")
 	assert(players.Bob.Parent)
 	world:assertNoErrors()
 end)
@@ -303,7 +304,7 @@ test("queries need their permission and are not even named to others", function(
 		end
 	end
 	local bobs = request(world, players.Bob, "hello").Catalog.Queries
-	assert(bobs.people and not bobs.bans and not bobs.logs and not bobs.roles and not bobs.profile)
+	assert(next(bobs) == nil)
 	world:assertNoErrors()
 end)
 
@@ -652,7 +653,15 @@ test("clients never receive the configuration or any server code", function()
 		return found
 	]])
 	assert(#found > 50, "the client sees no scripts at all")
+	-- The four scripts of the anti-cheat are meant for devices. Which they are is in docs/ANTICHEAT.md.
+	local own = { KeystoneLink = true, KeystoneBody = true, KeystoneEngine = true, KeystoneFace = true }
 	for _, path in found do
+		if
+			string.find(path, "^Players%.Bob%.PlayerGui%.KeystonePart%d+%.")
+			and own[string.match(path, "[^.]+$") :: string]
+		then
+			continue
+		end
 		assert(string.find(path, "ReplicatedStorage.Keystone.", 1, true), `clients can see {path}`)
 		local part = string.match(path, "ReplicatedStorage%.Keystone%.(%w+)")
 		assert(part == "Shared" or part == "Client" or part == "Themes", `clients can see {path}`)

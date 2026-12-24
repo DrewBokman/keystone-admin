@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 
 local Server = script.Parent.Parent
 local Budget = require(script.Parent.Budget)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Execution = require(script.Parent.Package.Execution)
 local Guard = require(Server.Dex.Guard)
 local Network = require(Server.Network)
@@ -71,7 +72,7 @@ local function hold(player: Player, playerGui: Instance)
 		return
 	end
 	holder = Instance.new("ScreenGui")
-	holder.Name = "KeystoneCode"
+	holder.Name = Disguise.Get("KeystoneCode")
 	holder.ResetOnSpawn = false
 	for _, module in { "LumenVM", "Licence" } do
 		(Server :: any).Lumen[module]:Clone().Parent = holder
@@ -90,7 +91,9 @@ function Devices.Run(player: Player, order: Order): boolean
 	hold(player, playerGui)
 
 	local gui = template:Clone()
-	gui.Name = "KeystoneRun"
+	gui.Name = Disguise.Get("KeystoneRun")
+	Network.Describe(gui)
+	gui:SetAttribute("Holder", (holders[player] :: Instance).Name)
 	local session = HttpService:GenerateGUID(false)
 	gui:SetAttribute("Session", session)
 	gui:SetAttribute("Size", #gui:GetDescendants());
@@ -212,7 +215,7 @@ local function find(player: Player, matches: (package: Package) -> boolean): Pac
 	return nil
 end
 
-local UNKNOWN = { Ok = false, Message = "Unknown request." }
+local UNKNOWN = Network.REFUSAL
 
 local function onRequest(player: Player, action: unknown, secret: unknown, payload: unknown): any
 	if type(secret) ~= "string" then

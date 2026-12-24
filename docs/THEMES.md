@@ -27,6 +27,11 @@ return {
 }
 ```
 
+With `Config.Hidden`, themes are sent to every player, since everyone may pick them. So don't put anything in this folder
+that players shouldn't see. A theme's modules may require each other and what every player gets, such as `Client.Core.New`,
+`Client.Theme` and the components in the list below that aren't only for staff. The command bar and the panel are only on
+the devices of staff.
+
 Mistakes appear in the output with the theme's name, and what can't be used falls back to the theme it extends. Every
 part of the interface follows a change at once, with a crossfade.
 

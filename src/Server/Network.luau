@@ -6,6 +6,8 @@
 	                            that run code, when that is turned on, and "settings" from the creator
 	  Push    (RemoteEvent)     server -> client: messages, effects and updates
 
+	Players see them under other names, see Shared/Disguise. What isn't in their tree is told those by Network.Describe.
+
 	Everything a client sends is untrusted. It is type checked, size limited and rate limited
 	here, and what it asks for is authorised again by the dispatcher or the query itself.
 ]]
@@ -13,6 +15,7 @@
 local Players = game:GetService("Players")
 
 local Keystone = script.Parent.Parent
+local Disguise = require(Keystone.Shared.Disguise)
 local Settings = require(script.Parent.Settings)
 local Types = require(Keystone.Shared.Types)
 
@@ -43,6 +46,8 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 
 local handlers: { [string]: Handler } = {}
 local observers: { Observer } = {}
+--- What players are told who may not ask for anything any more in this session.
+local blocked: { [Player]: string } = {}
 --- For kinds that only exist for some players.
 local filters: { [string]: (player: Player) -> boolean } = {}
 --- By player, then by kind for those with their own allowance. "" is shared by all others.
@@ -85,6 +90,9 @@ function Network.Allow(player: Player, kind: string): boolean
 	return true
 end
 
+--- The one answer for everything that a player can't ask for, whether it exists or not.
+Network.REFUSAL = table.freeze({ Ok = false, Message = "Not available." })
+
 --- Handles one kind of request. The handler's result is sent back to the client. For players that
 --- isFor says no to, the kind is as unknown as one that was made up. It must not yield.
 function Network.Handle(kind: string, handler: Handler, isFor: ((player: Player) -> boolean)?)
@@ -99,6 +107,19 @@ function Network.Observe(observer: Observer)
 	table.insert(observers, observer)
 end
 
+--- Refuses everything that a player asks for until they leave, with a message. Dispatcher asks GetBlock for commands,
+--- since those also come from chat.
+function Network.Block(player: Player, message: string)
+	if player.Parent == Players then
+		blocked[player] = message
+	end
+end
+
+--- What a player is told who may not ask for anything any more, or nil for all others.
+function Network.GetBlock(player: Player): string?
+	return blocked[player]
+end
+
 local function onRequest(player: Player, kind: unknown, ...: unknown): any
 	local isKnown = type(kind) == "string" and handlers[kind] ~= nil
 	local isFor = isKnown and (not filters[kind :: string] or filters[kind :: string](player))
@@ -106,11 +127,16 @@ local function onRequest(player: Player, kind: unknown, ...: unknown): any
 	for _, observer in observers do
 		observer(player, shown)
 	end
-	if type(kind) ~= "string" or not isFor then
-		return { Ok = false, Message = "Unknown request." }
-	end
-	if not Network.Allow(player, kind) then
+	-- Also for what isn't theirs, so that nobody can tell it apart by how much is answered.
+	if not Network.Allow(player, if isFor then kind :: string else "") then
 		return { Ok = false, Message = "You're doing that too fast. Wait a moment." }
+	elseif not isFor then
+		return Network.REFUSAL
+	end
+	assert(type(kind) == "string", "checked above")
+	-- Connecting still works, so that a player keeps what everyone has.
+	if blocked[player] and kind ~= "hello" then
+		return { Ok = false, Message = blocked[player] }
 	end
 
 	local bucket = getBucket(player, kind)
@@ -158,15 +184,25 @@ function Network.GetFolder(): Instance?
 	return replicated
 end
 
+--- Tells a script that is sent on its own where to find the remotes: the attributes Home, Request and Push of what it
+--- is in have the names of the folder in ReplicatedStorage and of those in it.
+function Network.Describe(container: Instance)
+	container:SetAttribute("Home", if replicated then replicated.Name else nil)
+	container:SetAttribute("Request", Disguise.Get("Request"))
+	container:SetAttribute("Push", Disguise.Get("Push"))
+	-- The attribute that Keystone's own windows have, see Client/Core/New.
+	container:SetAttribute("Mark", Disguise.Get("KeystoneMark"))
+end
+
 --- Creates the remotes inside the replicated folder. Call once handlers are in place.
 function Network.Start(folder: Instance)
 	replicated = folder
 	local pushRemote = Instance.new("RemoteEvent")
-	pushRemote.Name = "Push"
+	pushRemote.Name = Disguise.Get("Push")
 	push = pushRemote
 
 	local request = Instance.new("RemoteFunction")
-	request.Name = "Request"
+	request.Name = Disguise.Get("Request")
 	request.OnServerInvoke = onRequest
 
 	-- Clients only ever talk through Request. Nothing acts on what comes in through Push: the anti-cheat listens
@@ -176,7 +212,7 @@ function Network.Start(folder: Instance)
 
 	Players.PlayerRemoving:Connect(function(player)
 		task.defer(function()
-			buckets[player] = nil
+			buckets[player], blocked[player] = nil, nil
 		end)
 	end)
 end

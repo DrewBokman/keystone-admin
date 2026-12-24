@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Ground = require(script.Parent.Ground)
 local Harm = require(script.Parent.Harm)
@@ -177,7 +178,7 @@ Whirl.TICK = 0.1
 
 local WIND, WHIRL = "Wind", "Whirl"
 --- What holds the constraints, in the root part. Client/Effects/Wind reads the attribute.
-local WIND_NAME, WHIRL_NAME = "KeystoneWind", "KeystoneWhirl"
+local WIND_NAME, WHIRL_NAME = Disguise.Get("KeystoneWind"), Disguise.Get("KeystoneWhirl")
 local PULL = "Pull"
 
 --- The wind on the ground moves people from this strength on.

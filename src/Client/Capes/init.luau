@@ -18,7 +18,9 @@
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
-local CapeStyle = require(script.Parent.Stores.CapeStyle)
+local Client = script.Parent
+local CapeStyle = require(Client.Stores.CapeStyle)
+local Disguise = require(Client.Parent.Shared.Disguise)
 local Simple = require(script.Simple)
 local Smooth = require(script.Smooth)
 
@@ -27,7 +29,7 @@ type Style = {
 	Remove: (folder: Instance) -> { CFrame }?,
 }
 
-local TAG = "KeystoneCape"
+local TAG = Disguise.Get("KeystoneCape")
 local STYLES: { [string]: Style } = { smooth = Smooth, simple = Simple }
 
 local Capes = {}

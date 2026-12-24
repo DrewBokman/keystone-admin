@@ -3,29 +3,33 @@
 	Keystone. Put the folder containing this script in ServerScriptService and set up your
 	staff in Config.luau.
 
-	Only copies of Shared, Client and Themes are replicated. Config, Server and API stay here.
+	Players only get copies of modules in Shared, Client and Themes, and with Config.Hidden only those they need, see
+	Server/Delivery. Config, Server and API stay here.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Keystone = script.Parent
+local Delivery = require(Keystone.Server.Delivery)
+local Disguise = require(Keystone.Shared.Disguise)
 local Main = require(Keystone.Server.Main)
 
+--- Says that Keystone runs here, where only the server can read it.
+local RUNNING = "KeystoneIsRunning"
 if ReplicatedStorage:FindFirstChild("Keystone") then
 	error("[Keystone] ReplicatedStorage already has something called Keystone. Is it installed twice?")
+elseif ServerStorage:GetAttribute(RUNNING) then
+	error("[Keystone] Keystone already runs in this server. Is it installed twice?")
 end
+ServerStorage:SetAttribute(RUNNING, true)
 
 local replicated = Instance.new("Folder")
-replicated.Name = "Keystone"
+replicated.Name = Disguise.Get("Keystone")
 
 Main.Start(replicated)
 
-for _, tree in { Keystone.Shared, Keystone.Themes, Keystone.Client } :: { Instance } do
-	local copy = tree:Clone()
-	-- Lets the client wait until all of it has arrived, see Client/Main.client.luau.
-	copy:SetAttribute("Size", #copy:GetDescendants())
-	copy.Parent = replicated
-end
+Delivery.Fill(replicated)
 
 -- Add-ons are ModuleScripts in a folder called Addons. There are none unless someone puts them there.
 -- Each may add to what players get. One that fails or waits doesn't keep the rest from them. See

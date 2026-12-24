@@ -8,13 +8,13 @@
 ]]
 
 local Lighting = game:GetService("Lighting")
-local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Cloud = require(script.Parent.Cloud)
+local EffectRunner = require(Client.EffectRunner)
 local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
@@ -69,11 +69,6 @@ local CLOUDS: { Bend } = {
 	},
 }
 
---- Whether an effect of Keystone is on for this player.
-local function hasEffect(name: string): boolean
-	return Players.LocalPlayer:GetAttribute(`Keystone_{name}`) == true
-end
-
 --- Bends properties of something that isn't ours. Returns what sets the amount, and what ends it.
 local function bend(instance: Instance, bends: { Bend }): ((amount: number) -> (), () -> ())
 	local target = instance :: any
@@ -115,7 +110,7 @@ end
 --- none. Fullbright holds the same property, so this keeps out of its way.
 local function haze(scope: Scope.Scope, stage: Stage.Stage): Update
 	local bent: { [Instance]: { Set: (amount: number) -> (), Finish: () -> () } } = {}
-	local ended = hasEffect("Fullbright")
+	local ended = EffectRunner.Has("Fullbright")
 
 	local function watch(instance: Instance?, bends: { Bend })
 		if instance and not bent[instance] and not ended then
@@ -139,8 +134,12 @@ local function haze(scope: Scope.Scope, stage: Stage.Stage): Update
 			watch(child, AIR)
 		end
 	end)
-	-- The attribute changes before Fullbright starts, so it finds the real values.
-	scope:Connect(Players.LocalPlayer:GetAttributeChangedSignal("Keystone_Fullbright"), finish)
+	-- Before Fullbright starts, so that it finds the real values.
+	scope:Connect(EffectRunner.Changing, function(name: string)
+		if name == "Fullbright" then
+			finish()
+		end
+	end)
 	scope:Add(finish)
 
 	return function(t)
@@ -168,7 +167,7 @@ local function shaking(scope: Scope.Scope, stage: Stage.Stage): Update
 	RunService:BindToRenderStep(UNDO, Enum.RenderPriority.Camera.Value - 10, undo)
 	RunService:BindToRenderStep(SHAKE, Enum.RenderPriority.Camera.Value + 10, function()
 		local camera = Workspace.CurrentCamera
-		if not camera or time < 0 or stage.Reduced or hasEffect("Freecam") then
+		if not camera or time < 0 or stage.Reduced or EffectRunner.Has("Freecam") then
 			return
 		end
 		local strength = Timeline.shake(time, (camera.CFrame.Position - stage.Origin).Magnitude, R)

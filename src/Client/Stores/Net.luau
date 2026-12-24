@@ -2,14 +2,22 @@
 --- Talks to Server/Network.luau.
 
 local Keystone = script.Parent.Parent.Parent
+local Disguise = require(Keystone.Shared.Disguise)
+local Parts = require(script.Parent.Parts)
 local Types = require(Keystone.Shared.Types)
 
 local Net = {}
 
-local request = Keystone:WaitForChild("Request") :: RemoteFunction
-local push = Keystone:WaitForChild("Push") :: RemoteEvent
+local request = Keystone:WaitForChild(Disguise.Get("Request")) :: RemoteFunction
+local push = Keystone:WaitForChild(Disguise.Get("Push")) :: RemoteEvent
+
+--- Messages that need no module which may still be on its way. They come right away, because staff's part can take a
+--- minute on a slow connection. All others wait for it, in the order they came.
+local EARLY: { [string]: boolean } = { toast = true, announce = true, listing = true, poll = true }
 
 local handlers: { [string]: (payload: any) -> () } = {}
+--- What waits for modules that are still on their way, in the order it came. Starts is the effect that it starts.
+local waiting: { { Run: () -> (), Starts: string? } } = {}
 
 local function send(kind: string, payload: any?): any
 	local ok, result = pcall(function()
@@ -21,13 +29,26 @@ local function send(kind: string, payload: any?): any
 	return result
 end
 
---- Connects to the server. Returns nil and a reason when that fails. Yields.
-function Net.Hello(): ({ Catalog: Types.Catalog, Effects: { Types.EffectUpdate } }?, string?)
-	local response = send("hello")
+export type Hello = {
+	Catalog: Types.Catalog,
+	Effects: { Types.EffectUpdate },
+	--- Containers of modules that this player should have, see Stores/Parts.
+	Parts: { string },
+}
+
+--- Connects to the server. With the name of a container that didn't arrive, and whether something on this device removed
+--- it, it is sent again. Returns nil and a reason when that fails. Yields.
+function Net.Hello(lost: string?, isRemoved: boolean?): (Hello?, string?)
+	local response = send("hello", if lost then { Lost = lost, IsRemoved = isRemoved } else nil)
 	if not response.Ok then
 		return nil, response.Message
 	end
 	return response, nil
+end
+
+--- Tells the server that staff's part runs here, or it would warn that it doesn't.
+function Net.TellStarted()
+	task.spawn(send, "hello", { IsStarted = true })
 end
 
 --- Sends a line of commands to run. Returns one result per command that was tried. Yields.
@@ -58,13 +79,65 @@ function Net.On(kind: string, handler: (payload: any) -> ())
 	handlers[kind] = handler
 end
 
+--- Stops handling one kind of message.
+function Net.Off(kind: string)
+	handlers[kind] = nil
+end
+
+local function runWaiting()
+	while waiting[1] and not Parts.IsBusy() do
+		task.spawn((table.remove(waiting, 1) :: any).Run)
+	end
+end
+
+--- Calls a function once all modules that were announced before are there. Everything goes in the order it came in.
+function Net.WhenReady(action: () -> ())
+	table.insert(waiting, { Run = action })
+	runWaiting()
+end
+
+--- Handles a message as if it had just arrived: at once, or when the modules are there that it may need.
+function Net.Deliver(kind: string, payload: any)
+	local isEffect = kind == "effect" and type(payload) == "table"
+	if isEffect and not payload.Enabled then
+		-- What ends an effect needs nothing new and can't wait: a part that got lost can take minutes, and somebody would
+		-- go on flying who isn't allowed to any more. It also ends one that hasn't started yet.
+		for index = #waiting, 1, -1 do
+			if waiting[index].Starts == payload.Name then
+				table.remove(waiting, index)
+			end
+		end
+	end
+	local handler = handlers[kind]
+	if handler and (EARLY[kind] or (isEffect and not payload.Enabled)) then
+		handler(payload)
+		return
+	end
+	table.insert(waiting, {
+		Run = function()
+			local late = handlers[kind]
+			if late then
+				late(payload)
+			end
+		end,
+		Starts = if isEffect then payload.Name else nil,
+	})
+	runWaiting()
+end
+
 --- Starts delivering messages. Call once every handler is in place. Earlier ones were queued.
 function Net.Listen()
+	Parts.Idle:Connect(runWaiting)
 	push.OnClientEvent:Connect(function(kind: string, payload: any)
-		local handler = handlers[kind]
-		if handler then
-			handler(payload)
+		if kind == "parts" then
+			local update = payload :: Types.PartsUpdate
+			Parts.Expect(update.Names or {})
+			if update.Drop then
+				Parts.Drop(update.Drop)
+			end
+			return
 		end
+		Net.Deliver(kind, payload)
 	end)
 end
 

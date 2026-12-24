@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent
 local Device = require(Client.Core.Device)
+local Disguise = require(Client.Parent.Shared.Disguise)
 local Scope = require(Client.Core.Scope)
 local State = require(Client.Core.State)
 local Theme = require(Client.Theme)
@@ -35,7 +36,7 @@ local function update()
 	end
 	local blur = effect or Instance.new("BlurEffect")
 	effect = blur
-	blur.Name = "KeystoneBlur"
+	blur.Name = Disguise.Get("KeystoneBlur")
 	blur.Size = size
 	blur.Parent = camera
 end

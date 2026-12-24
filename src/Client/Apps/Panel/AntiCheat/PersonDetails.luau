@@ -11,6 +11,7 @@ local Context = require(script.Parent.Parent.Context)
 local Counter = require(Client.Components.Counter)
 local Each = require(Client.Core.Each)
 local Header = require(script.Parent.Parent.Header)
+local Icon = require(Client.Components.Icon)
 local Label = require(Client.Components.Label)
 local Legend = require(Client.Components.Legend)
 local Meter = require(Client.Components.Meter)
@@ -35,6 +36,7 @@ local Words = require(script.Parent.Parent.Words)
 
 type Scope = Scope.Scope
 type Details = Views.Details
+type Script = { Name: string, Text: string }
 
 --- What can be done with somebody here, as far as the viewer may use them: first what helps to be sure, then what
 --- helps those who did nothing wrong.
@@ -51,6 +53,13 @@ local LOW = 30
 local FULL = 100
 --- Points from which a kind of signs says something by itself.
 local CLEAR = 10
+
+--- How what is known about a device looks, by its tone.
+local DEVICE_LOOKS: { [string]: { Icon: Icon.Name, Color: string } } = {
+	good = { Icon = "Check", Color = "Success" },
+	neutral = { Icon = "Info", Color = "Secondary" },
+	warning = { Icon = "Alert", Color = "Warning" },
+}
 
 --- What it all means, in a sentence. It never says more than what was found does.
 local function describe(details: Details): string
@@ -569,7 +578,54 @@ return function(scope: Scope, context: Context.Context, userId: number, parent: 
 		})
 		Timeline(own, { Details = current :: any, Now = context.Now, Parent = found, Order = 2 })
 
-		local about = Parts.Section(own, column, 4, "About")
+		--- One item or none, by how it looks.
+		local devices = State.computed(own, { current }, function(data: Details): { Views.Device }
+			return if data.Device then { data.Device } else {}
+		end)
+		local device = Parts.Section(own, column, 4, "Their device", {
+			Visible = State.computed(own, { devices }, function(list)
+				return #list > 0
+			end),
+		})
+		Each(own, devices, function(item: Views.Device)
+			return item.Tone
+		end, function(entry)
+			local look = DEVICE_LOOKS[entry.Item:get().Tone]
+			Pieces.Point(
+				entry.Scope,
+				device,
+				1,
+				look.Icon,
+				look.Color,
+				State.computed(entry.Scope, { entry.Item }, function(item: Views.Device): string
+					return item.Text
+				end)
+			)
+			return nil
+		end)
+		Each(
+			own,
+			State.computed(own, { devices }, function(list: { Views.Device }): { Script }
+				return if list[1] then list[1].Scripts else {}
+			end),
+			function(item: Script)
+				return item.Name
+			end,
+			function(entry)
+				Parts.Fact(
+					entry.Scope,
+					device,
+					(entry.Index:get() :: number) + 1,
+					entry.Item:get().Name,
+					State.computed(entry.Scope, { entry.Item }, function(item: Script): string
+						return item.Text
+					end)
+				)
+				return nil
+			end
+		)
+
+		local about = Parts.Section(own, column, 5, "About")
 		Parts.Fact(
 			own,
 			about,
@@ -581,20 +637,6 @@ return function(scope: Scope, context: Context.Context, userId: number, parent: 
 					else ""
 			end)
 		)
-		Parts.Fact(
-			own,
-			about,
-			2,
-			"Device",
-			State.computed(own, { current }, function(data: Details)
-				return data.Device or ""
-			end),
-			{
-				Visible = State.computed(own, { current }, function(data: Details)
-					return data.Device ~= nil
-				end),
-			}
-		)
 		Button(own, {
 			Label = "Open their player page",
 			OnActivated = function()
@@ -605,7 +647,7 @@ return function(scope: Scope, context: Context.Context, userId: number, parent: 
 			end,
 			Props = {
 				Name = "Player",
-				LayoutOrder = 3,
+				LayoutOrder = 2,
 				Visible = State.computed(own, { Session.Catalog }, function(catalog)
 					return Pages.IsAllowed("players", catalog)
 				end),

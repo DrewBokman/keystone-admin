@@ -128,8 +128,7 @@ local following: { [Player]: boolean } = {}
 	join: { UserId, Role }.
 ]]
 Queries.Define("people", {
-	-- What the role command tells about one person.
-	Permission = "general.role",
+	Permission = "roles.view",
 	Read = function(player)
 		if player.Parent == Players then
 			following[player] = true
@@ -146,7 +145,7 @@ Queries.Define("people", {
 
 Permissions.RoleChanged:Connect(function(player, role)
 	for follower in following do
-		if Permissions.Has(follower, "general.role") then
+		if Permissions.CanSeeRoles(follower) then
 			Network.Push(follower, "role", { UserId = player.UserId, Role = role.Id })
 		end
 	end
@@ -278,7 +277,7 @@ return {
 		Name = "roles",
 		Aliases = { "ranks" },
 		Category = "Roles",
-		Permission = "general.roles",
+		Permission = "roles.view",
 		Description = "Lists the roles and who has them in this server.",
 		Run = function(context: Context)
 			local rows = {}
@@ -301,11 +300,14 @@ return {
 		Name = "role",
 		Category = "Roles",
 		Permission = "general.role",
-		Description = "Shows which role a player has.",
+		Description = "Shows which role you have, or another player.",
 		Args = {
 			{ Name = "player", Type = "player", Default = "me", Scope = "any" },
 		},
-		Run = function(_: Context, player: Player)
+		Run = function(context: Context, player: Player)
+			if player ~= context.Executor and not Permissions.CanSeeRoles(context.Executor) then
+				context:Fail("You can only look up your own role.")
+			end
 			local role = Permissions.AwaitRole(player)
 			local assignment = savedAssignment(player.UserId)
 			local ending = ""

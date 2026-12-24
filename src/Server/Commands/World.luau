@@ -13,6 +13,7 @@ local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Format = require(Server.Format)
 local Registry = require(Server.Registry)
@@ -309,7 +310,7 @@ return {
 			musicRequest += 1
 			local request = musicRequest
 			local sound = Instance.new("Sound")
-			sound.Name = "KeystoneMusic"
+			sound.Name = Disguise.Get("KeystoneMusic")
 			sound.SoundId = `rbxassetid://{soundId}`
 			sound.Looped = true
 			sound.Volume = musicVolume / 100

@@ -23,7 +23,7 @@ for rank, mode in Checks.Modes do
 end
 
 --- One of the checks on players' devices. All of them can be got around, so none goes further than a notice.
-local function onDevice(name: string, weight: number): Check
+local function onDevice(name: string, weight: number, explain: string): Check
 	return {
 		Name = name,
 		Family = "Client",
@@ -32,8 +32,7 @@ local function onDevice(name: string, weight: number): Check
 		Mode = "notice",
 		MaxMode = "notice",
 		UntilTested = "watch",
-		Explain = "their device gave a wrong answer to a check",
-		Later = true,
+		Explain = explain,
 	}
 end
 
@@ -226,18 +225,17 @@ Checks.All = {
 
 	--- Its incidents bring their own Points when more than one script is blocked.
 	Blocked = {
-		Name = "Blocked",
+		Name = "Blocked Keystone",
 		Family = "Liveness",
 		Weight = 6,
 		ArmedFromStart = false,
 		Mode = "notice",
 		MaxMode = "notice",
 		UntilTested = "watch",
-		Explain = "%d parts of Keystone are blocked on their device",
-		Later = true,
+		Explain = "%d of Keystone's scripts are blocked on their device",
 	},
 	Forged = {
-		Name = "Forged",
+		Name = "Forged answer",
 		Family = "Liveness",
 		Weight = 12,
 		ArmedFromStart = false,
@@ -245,10 +243,9 @@ Checks.All = {
 		MaxMode = "notice",
 		UntilTested = "watch",
 		Explain = "an answer of their device was changed",
-		Later = true,
 	},
 	Twice = {
-		Name = "Twice",
+		Name = "Answered twice",
 		Family = "Liveness",
 		Weight = 12,
 		ArmedFromStart = false,
@@ -256,46 +253,55 @@ Checks.All = {
 		MaxMode = "notice",
 		UntilTested = "watch",
 		Explain = "their device answered one question in two ways",
-		Later = true,
 	},
+	--- Its scripts found on their own that they are being tampered with.
+	Panic = {
+		Name = "Tampering",
+		Family = "Liveness",
+		Weight = 12,
+		ArmedFromStart = false,
+		Mode = "notice",
+		MaxMode = "notice",
+		UntilTested = "watch",
+		Explain = "Keystone's scripts on their device say that they are being tampered with",
+	},
+	--- Also what follows a panic. More than a notice also needs Calibration.IsSilenceRare.
 	Silence = {
-		Name = "Silence",
+		Name = "Silent device",
 		Family = "Liveness",
 		Weight = 0,
-		ArmedFromStart = false,
+		ArmedFromStart = true,
 		Mode = "kick",
 		MaxMode = "kick",
 		UntilTested = "notice",
 		Explain = "their device hasn't answered for %d minutes",
-		Later = true,
 	},
 
-	C1 = onDevice("Function shape", 5),
-	C2 = onDevice("Proxy trap", 5),
-	C3 = onDevice("Own calls arrive", 6),
-	C4 = onDevice("Own events arrive", 6),
-	C5 = onDevice("Two routes", 4),
-	C6 = onDevice("Two VMs", 4),
-	C7 = onDevice("Wrong call", 3),
-	C8 = onDevice("Own functions", 5),
-	C9 = onDevice("Position", 3),
-	C10 = onDevice("Trap instance", 5),
-	C11 = onDevice("Hitboxes", 6),
+	C1 = onDevice("Replaced functions", 5, "a function of Roblox was replaced on their device"),
+	C2 = onDevice("Listened in", 5, "something on their device looks at what is passed to Roblox"),
+	C3 = onDevice("Messages held back", 6, "their device keeps messages to the server back, or adds some"),
+	C4 = onDevice("Messages dropped", 6, "messages of the server don't reach a script on their device"),
+	C5 = onDevice("Two ways, two answers", 4, "a function of Roblox gave two different answers"),
+	C6 = onDevice("Two scripts, two answers", 4, "a function looks different to two scripts on their device"),
+	C7 = onDevice("Swallowed errors", 3, "a function of Roblox didn't fail where it has to"),
+	C8 = onDevice("Changed Keystone", 5, "one of Keystone's scripts on their device was changed"),
+	C9 = onDevice("Wrong position", 3, "their device says that they are somewhere else"),
+	C10 = onDevice("Outdated value", 5, "their device doesn't have what the server just changed"),
+	C11 = onDevice("Enlarged players", 6, "others have a different size on their device"),
 	--- Only when the server measured too much speed within a minute. Sprint scripts do the same otherwise.
-	C12 = onDevice("Own stats", 3),
-	C13 = onDevice("Effect runs", 4),
-	C14 = onDevice("Privilege", 8),
+	C12 = onDevice("Changed speed or jump", 3, "WalkSpeed, jump or gravity are different on their device"),
+	C13 = onDevice("Effect not running", 4, "an effect of Keystone doesn't run on their device"),
+	C14 = onDevice("Too many rights", 8, "a script could read what Roblox keeps from it"),
 
 	Console = {
-		Name = "Console",
+		Name = "Known error message",
 		Family = "Console",
 		Weight = 2,
 		ArmedFromStart = false,
 		Mode = "watch",
 		MaxMode = "notice",
 		UntilTested = "watch",
-		Explain = "printed the known message number %d",
-		Later = true,
+		Explain = "an error that only code from outside of the game causes, number %d",
 	},
 } :: { [CheckId]: Check }
 
@@ -306,7 +312,7 @@ for id in Checks.All do
 	Checks.LiveTested[id] = false
 end
 
---- The check that somebody means, whatever the case of the letters. Those that nothing looks at yet included.
+--- The check that somebody means, whatever the case of the letters.
 function Checks.Find(name: string): CheckId?
 	local wanted = string.lower(name)
 	for id in Checks.All do

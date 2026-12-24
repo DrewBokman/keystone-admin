@@ -339,7 +339,58 @@ return function(scope: Scope, context: Context.Context, parent: Frame)
 	})
 	Pieces.Buttons(scope, teach, 3, { openChecks("See how far each is") })
 
-	alerts(scope, Parts.Section(scope, column, 5), 1, overview)
+	local devices = State.computed(scope, { overview }, function(data: Views.Overview?)
+		return if data then data.Devices else nil
+	end)
+	--- Something about the devices, for as long as there is anything.
+	local function ofDevices(get: (data: Views.Devices) -> any, default: any): State.State<any>
+		return State.computed(scope, { devices }, function(data: Views.Devices?)
+			return if data then get(data) else default
+		end)
+	end
+	local asking = Parts.Section(scope, column, 5, "Players' devices", {
+		Visible = ofDevices(function()
+			return true
+		end, false),
+	})
+	Pieces.Text(
+		scope,
+		asking,
+		1,
+		State.computed(scope, { devices }, function(data: Views.Devices?): string
+			return if data then data.Text else ""
+		end)
+	)
+	Pieces.Text(
+		scope,
+		asking,
+		2,
+		"Small scripts there show that Keystone still runs. What they find is a hint, and never enough for a kick by "
+			.. "score.",
+		"Secondary"
+	)
+	local switch: TextButton
+	switch = Button(scope, {
+		Label = ofDevices(function(data)
+			return if data.IsOn then "Turn them off here" else "Turn them on here"
+		end, ""),
+		OnActivated = function()
+			local current = devices:get()
+			if current then
+				Pieces.Run(`acmode client {if current.IsOn then "off" else "on"}`, Measure.center(switch))
+			end
+		end,
+		Props = {
+			Name = "Client",
+			LayoutOrder = 3,
+			Visible = ofDevices(function(data)
+				return data.CanSwitch
+			end, false),
+			Parent = asking,
+		},
+	}) :: TextButton
+
+	alerts(scope, Parts.Section(scope, column, 6), 1, overview)
 
 	local notes = read(function(data)
 		return data.Notes
@@ -350,7 +401,7 @@ return function(scope: Scope, context: Context.Context, parent: Frame)
 	local canConfigure = read(function(data)
 		return data.CanConfigure
 	end, false)
-	local report = Parts.Section(scope, column, 6, "Setup report", {
+	local report = Parts.Section(scope, column, 7, "Setup report", {
 		Visible = State.computed(scope, { canConfigure, notes }, function(can, list)
 			return can or #list > 0
 		end),

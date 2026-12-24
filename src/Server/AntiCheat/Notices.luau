@@ -203,6 +203,15 @@ function Notices.TellNow(player: Player, text: string)
 	show(player, Notices.GetName(player), `{upperFirst(text)}.`, false)
 end
 
+--- Tells the same people something that isn't about one player.
+function Notices.TellAll(text: string)
+	for _, player in Players:GetPlayers() do
+		if Notices.HasAlerts(player) then
+			Network.Toast(player, text, "warning", TITLE)
+		end
+	end
+end
+
 --- Tells them that a player goes on although they were put back and held as often as anyone is. Without it, giving up
 --- would look like it had stopped.
 function Notices.TellSpent(player: Player)

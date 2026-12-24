@@ -1,6 +1,7 @@
 {
 	"name": "Keystone",
 	"emitLegacyScripts": false,
+	"syncRules": [{ "pattern": "*.local.luau", "use": "legacyClientScript", "suffix": ".local.luau" }],
 	"globIgnorePaths": ["**/Lumen/**", "**/Lumen"],
 	"tree": { "$path": "src" }
 }

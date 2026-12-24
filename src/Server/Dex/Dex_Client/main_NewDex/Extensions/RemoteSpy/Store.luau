@@ -18,7 +18,7 @@ local Dex = script:FindFirstAncestor("main_NewDex")
 local Batch = require(Dex.Core.Batch)
 local Calls = require(script.Parent.Calls)
 local Format = require(script.Parent.Format)
-local Keystone = require(Dex.Core.Keystone)
+local Keystone = require(Dex.Core.Host)
 local Server = require(Dex.Stores.Server)
 local State = require(Dex.Core.State)
 

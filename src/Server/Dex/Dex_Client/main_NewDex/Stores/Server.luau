@@ -10,7 +10,7 @@
 	never uses that.
 ]]
 
-local Keystone = require(script.Parent.Parent.Core.Keystone)
+local Keystone = require(script.Parent.Parent.Core.Host)
 local RemoteInstance = require(script.Parent.RemoteInstance)
 
 local SESSION_ATTRIBUTE = "Session" -- Set by the server on the copy of Dex it gives

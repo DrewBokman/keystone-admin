@@ -274,6 +274,14 @@ add("interface", "Look", {
 	Keywords = "color highlight main",
 })
 add("interface", "Look", {
+	Path = "Interface.SignAnnouncements",
+	Label = "Announcements and polls say who they are from",
+	Explain = "Off, everyone reads that they are from Staff.",
+	Rule = { Kind = "boolean" },
+	Default = false,
+	Keywords = "name anonymous hidden sign announce poll",
+})
+add("interface", "Look", {
 	Path = "Interface.Blur",
 	Label = "Blur behind windows",
 	Explain = "Roblox has this in beta, so check that it works in your game before you turn it on for everyone.",
@@ -482,6 +490,28 @@ add("anticheat", "In general", {
 	end,
 	Keywords = "exploiter hacker cheater automatic autoban",
 })
+add("anticheat", "On players' devices", {
+	Path = "AntiCheat.Client",
+	Label = "Checks on players' devices",
+	Explain = "Four small scripts that show the server that Keystone still runs there.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Risk = whenTurned(false, "Nobody is told any more when a cheat stops Keystone on a device."),
+	Keywords = "client heartbeat integrity exploiter hacker cheater",
+})
+add("anticheat", "On players' devices", {
+	Path = "AntiCheat.ConsoleSignatures",
+	Label = "Error messages of cheats",
+	Explain = "Looked for in the console of each device, besides those that Keystone knows. Parts of a message are enough.",
+	Rule = { Kind = "list", Max = 12, Of = { Kind = "text", Min = 8, Max = 200 } },
+	Default = {},
+	Caution = function(value)
+		return if #value > 0
+			then "Honest players are reported if a script of your game causes one of them."
+			else nil
+	end,
+	Keywords = "console output signature exploiter hacker cheater",
+})
 add("anticheat", "Never checked", {
 	Path = "AntiCheat.Exempt.Users",
 	Label = "People",
@@ -579,12 +609,6 @@ end
 
 Schema.Maps["AntiCheat.Checks"] = {
 	Unknown = "there is no such check. ;acstatus lists them",
-	WhyNot = function(name)
-		local id = Checks.Find(name)
-		return if id and Checks.All[id].Later
-			then "this check isn't built yet, so the setting does nothing"
-			else nil
-	end,
 	Risk = compareChecks,
 }
 do
@@ -625,7 +649,7 @@ do
 	local function addAll(section: string, families: { string }?)
 		local ids: { string } = {}
 		for id, check in Checks.All do
-			if not check.Later and not known[id] and (not families or table.find(families, check.Family)) then
+			if not known[id] and (not families or table.find(families, check.Family)) then
 				known[id] = true
 				table.insert(ids, id)
 			end
@@ -940,6 +964,15 @@ end
 
 ------------------------------------------------------------------------------------ only in the file
 
+add("file", nil, {
+	Path = "Hidden",
+	Label = "Hide Keystone from players",
+	Explain = "Players only get the parts that they need, under names that say nothing.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Lock = "It is needed before anything that is saved can be read.",
+	Keywords = "secret names replicated storage client",
+})
 add("file", nil, {
 	Path = "InGameSettings.Enabled",
 	Label = "This page",

@@ -46,8 +46,12 @@ local function newSide(world, kind, player)
 		notifications = {},
 		core = {},
 		coreGui = {},
-		-- How often its scripts set a property, also to what it was already.
+		-- How often its scripts set a property, also to what it was already, and read one.
 		writes = 0,
+		reads = 0,
+		-- How often they called each method of an instance, by its name, and how often something they listen to fired.
+		calls = {},
+		heard = 0,
 	}
 end
 

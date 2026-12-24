@@ -8,6 +8,7 @@ local Allowances = require(Server.AntiCheat.Movement.Allowances)
 local Arguments = require(Server.Arguments)
 local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Format = require(Server.Format)
 local Hold = require(Server.Hold)
@@ -208,7 +209,7 @@ end
 
 local function applyForceField(parts: Parts): () -> ()
 	local field = Instance.new("ForceField")
-	field.Name = "KeystoneForceField"
+	field.Name = Disguise.Get("KeystoneForceField")
 	field.Parent = parts.Character
 	return function()
 		field:Destroy()

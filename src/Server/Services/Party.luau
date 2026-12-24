@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Readings = require(script.Parent.Readings)
 local Settings = require(Server.Settings)
@@ -208,7 +209,7 @@ end
 function Party.DressRocket(parts: Parts): Instance
 	local scale = parts.Root.Size.Y / 2
 	local rocket = Instance.new("Model")
-	rocket.Name = "KeystoneRocket"
+	rocket.Name = Disguise.Get("KeystoneRocket")
 	local middle = parts.Root.CFrame * CFrame.new(0, 0, 1.6 * scale)
 
 	local function add(name: string, shape: Enum.PartType, color: Color3, size: Vector3, offset: CFrame): Part
@@ -276,13 +277,13 @@ function Party.ShowWords(player: Player, text: string)
 	end
 	local head = parts.Character:FindFirstChild("Head")
 	local anchor = if head and head:IsA("BasePart") then head else parts.Root
-	local earlier = parts.Character:FindFirstChild("KeystoneWords")
+	local earlier = parts.Character:FindFirstChild(Disguise.Get("KeystoneWords"))
 	if earlier then
 		earlier:Destroy()
 	end
 
 	local board = Instance.new("BillboardGui")
-	board.Name = "KeystoneWords"
+	board.Name = Disguise.Get("KeystoneWords")
 	board.Adornee = anchor
 	board.MaxDistance = WORDS_DISTANCE
 	board.Size = UDim2.fromOffset(260, 120)

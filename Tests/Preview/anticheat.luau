@@ -130,8 +130,8 @@ return function(Harness: any, given: Options?): any
 				:require(world.root.proxy.Server.Store)
 				.Update(`anticheat/{world.game.PlaceId}`, function()
 					local document = Learning.new()
-					for id, check in Checks.All do
-						if not check.Later and options.Learned ~= false then
+					for id in Checks.All do
+						if options.Learned ~= false then
 							Learning.Teach(
 								document,
 								id,

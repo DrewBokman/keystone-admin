@@ -2,14 +2,16 @@
 --[[
 	Finds and stops cheating, as far as the server can see it. docs/ANTICHEAT.md explains it to owners.
 
-	Movement, Guard, Traffic, Decoys and Tools find things and hand each one to Score.Add as an incident. Score
+	Movement, Guard, Traffic, Decoys, Tools and Beat find things and hand each one to Score.Add as an incident. Score
 	turns those into points. Calibration knows for every check whether it may act in this place yet, which most
 	have to earn. Actions tells staff or kicks.
 
-	Everything here is about what the server measured. What a client says is a hint at most.
+	Everything but Beat is about what the server measured. Beat asks scripts on players' devices, and what a device says
+	is a hint at most.
 
 	Modules that need each other can't be loaded, so they only use what is further right:
-	  Commands, API -> Movement, Guard, Traffic, Decoys, Tools, Doctor -> Actions, Notices -> Score -> Calibration
+	  Commands, API -> Beat -> Movement, Guard, Traffic, Decoys, Tools, Doctor -> Actions, Notices -> Score
+	  -> Calibration
 	What the rest of the server needs from here, to announce what it does to players, is in Movement/Allowances.
 ]]
 
@@ -38,6 +40,7 @@ local function start()
 			script.Traffic,
 			script.Decoys,
 			script.Tools,
+			script.Beat,
 		} :: { ModuleScript }
 	do
 		-- Commands have to work without the anti-cheat, and one part without another.

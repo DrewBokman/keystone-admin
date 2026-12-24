@@ -53,20 +53,22 @@ test("every action there is needs a session and the permission", function()
 	end
 	assert(#names > 14)
 	table.insert(names, "batch")
+	-- Slowly: whoever may not use Dex has no larger allowance for it either.
 	local function tryAll(player, expected)
 		for _, name in names do
 			local reply = dex(world, player, name, part, "Name", "x")
 			assert(not reply.Ok and not reply.Local and reply.Result == nil, `{name} was answered`)
 			assert(string.find(reply.Message, expected, 1, true), `{name}: {reply.Message}`)
-			world:run(0.05)
+			world:run(0.5)
 		end
 		for _, name in CONTEXT do
 			local reply = dex(world, player, "servercontext", name, 1)
 			assert(not reply.Ok and reply.Result == nil, `{name} was answered`)
-			world:run(0.05)
+			world:run(0.5)
 		end
 	end
-	tryAll(guest, "Dex isn't open")
+	-- They aren't even told that there is a Dex.
+	tryAll(guest, "Not available")
 	-- The permission is asked for again each time, even if nothing said that it changed
 	for _, name in names do
 		if not Dex.IsOpen(builder) then

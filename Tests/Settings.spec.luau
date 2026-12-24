@@ -118,13 +118,13 @@ local function compareWithSchema(world, config)
 end
 
 test("every setting of Config.luau has an entry with the same default, and the other way round", function()
-	local world = SettingsServer.new()
+	local world = SettingsServer.new({ hidden = true })
 	compareWithSchema(world, world:require(world.game.ServerScriptService.Keystone.Config))
 	world:assertNoErrors()
 end)
 
 test("a setting without an entry, or with another default, is noticed", function()
-	local world = SettingsServer.new()
+	local world = SettingsServer.new({ hidden = true })
 	local config = world:require(world.game.ServerScriptService.Keystone.Config)
 	local function complains(expected)
 		local ok, problem = pcall(compareWithSchema, world, config)

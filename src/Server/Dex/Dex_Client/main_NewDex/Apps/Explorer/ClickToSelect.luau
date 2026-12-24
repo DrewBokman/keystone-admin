@@ -3,7 +3,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Keystone = require(script.Parent.Parent.Parent.Core.Keystone)
+local Keystone = require(script.Parent.Parent.Parent.Core.Host)
 
 local RANGE = 5000 -- Studs a tap looks into the world
 

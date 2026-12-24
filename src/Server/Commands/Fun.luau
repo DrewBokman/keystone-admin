@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
 local CharacterActions = require(Server.Services.CharacterActions)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Registry = require(Server.Registry)
 local Sounds = require(Server.Services.Sounds)
@@ -49,7 +50,7 @@ local function attach(
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Start(player, effect, function(parts)
 					local instance = create()
-					instance.Name = `Keystone{effect}`
+					instance.Name = Disguise.Get(`Keystone{effect}`)
 					instance.Parent = parts.Root
 					return function()
 						instance:Destroy()
@@ -171,7 +172,7 @@ local definitions: { Registry.Definition } = {
 				Effects.Start(player, "Spin", function(parts)
 					local humanoid = parts.Humanoid
 					local attachment = Instance.new("Attachment")
-					attachment.Name = "KeystoneSpin"
+					attachment.Name = Disguise.Get("KeystoneSpin")
 					-- A constraint replicates, so the player's own device does the turning.
 					local spin = Instance.new("AngularVelocity")
 					spin.AngularVelocity = Vector3.new(0, speed * 2 * math.pi, 0)
@@ -206,7 +207,7 @@ local definitions: { Registry.Definition } = {
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Start(player, "Light", function(parts)
 					local light = Instance.new("PointLight")
-					light.Name = "KeystoneLight"
+					light.Name = Disguise.Get("KeystoneLight")
 					light.Color = color
 					light.Range = 24
 					light.Brightness = 2

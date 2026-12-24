@@ -23,15 +23,16 @@ local Interaction = require(Client.Components.Interaction)
 local Label = require(Client.Components.Label)
 local Measure = require(Client.Core.Measure)
 local Motion = require(Client.Theme.Motion)
+local Net = require(Client.Stores.Net)
 local New = require(Client.Core.New)
 local PollStore = require(Client.Stores.Poll)
-local Runner = require(Client.Stores.Runner)
 local Scope = require(Client.Core.Scope)
 local Scroller = require(Client.Components.Scroller)
 local Shape = require(Client.Components.Shape)
 local State = require(Client.Core.State)
 local TextHeight = require(Client.Core.TextHeight)
 local Theme = require(Client.Theme)
+local ToastStore = require(Client.Stores.Toasts)
 local Types = require(Client.Parent.Shared.Types)
 
 export type Options = {
@@ -184,9 +185,9 @@ local function show(
 			return
 		end
 		-- The mark shows that it worked, so only problems are worth a toast.
-		local results = Runner.Send(`vote {index}`)
+		local results = Net.Run(`vote {index}`)
 		if results and results[1] and not results[1].Ok then
-			Runner.Report(results)
+			ToastStore.Report(results)
 		end
 	end
 

@@ -1,5 +1,6 @@
 {
 	"name": "Keystone",
 	"emitLegacyScripts": false,
+	"syncRules": [{ "pattern": "*.local.luau", "use": "legacyClientScript", "suffix": ".local.luau" }],
 	"tree": { "$path": "src" }
 }

@@ -40,7 +40,7 @@ test("only the owner can use Dex by default", function()
 		end
 		assert(not findGui(world, player), `{player.Name} got Dex`)
 		for _, action in { "Destroy", "SetProperty", "GetServerLogHistory", "ServerContext", "Close", 5, "" } do
-			refused(world, player, "Dex isn't open", action, target, "Name", "x")
+			refused(world, player, "Not available", action, target, "Name", "x")
 		end
 		assert(player.Parent, `{player.Name} was kicked`)
 	end
@@ -106,9 +106,9 @@ test("losing the role ends the session", function()
 	done(world, guest, "Copy", part)
 
 	assert(run(world, owner, "removerole Guest"))
-	refused(world, guest, "Dex isn't open", "Destroy", part)
-	refused(world, guest, "Dex isn't open", "ServerContext", "children", id)
-	refused(world, guest, "Dex isn't open", "Paste", world:service("Workspace"))
+	refused(world, guest, "Not available", "Destroy", part)
+	refused(world, guest, "Not available", "ServerContext", "children", id)
+	refused(world, guest, "Not available", "Paste", world:service("Workspace"))
 	world:run(2)
 	assert(part.Parent and guest.Parent and not findGui(world, guest))
 	world:assertNoErrors()
@@ -124,7 +124,7 @@ test("the permission is checked on every request", function()
 		return permission ~= "developer.dex" and has(player, permission)
 	end
 	refused(world, builder, "can't use Dex anymore", "GetServerLogHistory")
-	refused(world, builder, "Dex isn't open", "GetServerLogHistory")
+	refused(world, builder, "Not available", "GetServerLogHistory")
 	world:run(2)
 	assert(not findGui(world, builder) and builder.Parent)
 	world:assertNoErrors()

@@ -147,10 +147,10 @@ local readScore: (player: Player, without: CheckId) -> number = function(_: Play
 	return 0
 end
 
---- Whether a check has to learn. The others are armed from the start, or may never act.
+--- Whether a check has to learn. The others are armed from the start, or may not act: never, or not before they were
+--- tried in Roblox. Until then what they find may be our own mistake, and nobody could say whether it is part of the game.
 local function learns(check: CheckId): boolean
-	local entry = Checks.All[check]
-	return not entry.ArmedFromStart and not entry.Later and entry.MaxMode ~= "watch"
+	return not Checks.All[check].ArmedFromStart and Checks.IsAtLeast(Checks.GetLimit(check), "notice")
 end
 
 --- The mode a check has here now: from ;acmode, else from the settings, else its own, and never stricter than what it
@@ -619,6 +619,49 @@ function Calibration.GetUnasked(): { CheckId }
 	end
 	table.sort(checks)
 	return checks
+end
+
+-- Players' devices
+
+--- Stays that say something about how often devices are silent here, and the part of them that may have been.
+local MIN_SESSIONS = 200
+local MAX_SILENT = 0.001
+
+--- Whether the scripts on players' devices are used in this place. Only ;acmode client off says no.
+function Calibration.IsClientOn(): boolean
+	return document.Client
+end
+
+--- Turns the scripts on players' devices on or off in this place, for every server. Returns whether it could be saved.
+--- Yields.
+function Calibration.SetClient(isOn: boolean): boolean
+	return change(function(target)
+		target.Client = isOn
+	end)
+end
+
+--- Counts the stay of a player whose device answered, and whether it was silent for minutes while they played.
+function Calibration.NoteSession(wasSilent: boolean)
+	local function edit(target: Learning.Document)
+		Learning.NoteSession(target, game.PlaceVersion, wasSilent)
+	end
+	edit(document)
+	table.insert(edits, edit)
+end
+
+--- Whether devices answered in earlier servers of this version of the place.
+function Calibration.HasSessions(): boolean
+	return document.Sessions.Version == game.PlaceVersion
+		and document.Sessions.Total > document.Sessions.Silent
+end
+
+--- Whether enough people have played this version of the place, and so few devices were silent, that it means something
+--- when one is.
+function Calibration.IsSilenceRare(): boolean
+	local stays = document.Sessions
+	return stays.Version == game.PlaceVersion
+		and stays.Total >= MIN_SESSIONS
+		and stays.Silent < stays.Total * MAX_SILENT
 end
 
 -- Learning

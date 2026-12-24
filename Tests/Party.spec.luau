@@ -1751,7 +1751,7 @@ test("a poll counts one vote per person, and only staff see how it stands", func
 	local seen = lastPoll(world, people.bob)
 	expect(seen.Question, "Which map?", "the question")
 	expect(table.concat(seen.Options, ","), "Desert,Big forest,Sea", "the options")
-	expect(seen.From, "Adam", "who asks")
+	expect(seen.From, "Staff", "who asks")
 	assert(not seen.Counts and not seen.IsOver)
 	refuse(world, people.owner, "poll Another?", "There is a poll already")
 

@@ -25,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent
 local Device = require(Client.Core.Device)
+local EffectRunner = require(Client.EffectRunner)
 local Kinds = require(script.Kinds)
 local Layer = require(script.Layer)
 local Motion = require(Client.Theme.Motion)
@@ -557,10 +558,10 @@ return function(params: { [string]: any }): () -> ()
 
 	-- Fullbright promises to show everything.
 	local function showLayer()
-		layer.Enabled = player:GetAttribute("Keystone_Fullbright") ~= true
+		layer.Enabled = not EffectRunner.Has("Fullbright")
 		clouds.Enabled = layer.Enabled
 	end
-	remains:Connect(player:GetAttributeChangedSignal("Keystone_Fullbright"), showLayer)
+	remains:Connect(player:GetAttributeChangedSignal(EffectRunner.GetAttribute("Fullbright")), showLayer)
 	showLayer()
 
 	if kind.Glow and kind.GlowPause then

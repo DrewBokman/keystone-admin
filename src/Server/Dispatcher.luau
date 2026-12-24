@@ -232,6 +232,10 @@ function Dispatcher.Execute(executor: Player, input: unknown, fromChat: boolean?
 	if type(input) ~= "string" then
 		return { { Ok = false, Message = "That is not a command." } }
 	end
+	local block = Network.GetBlock(executor)
+	if block then
+		return { { Ok = false, Message = block } }
+	end
 	local maxLength = Settings.Limits.MaxInputLength
 	local isLong = #input > maxLength
 	if isLong then

@@ -15,18 +15,15 @@ for _, name in { "Shared", "Themes", "Client" } do
 	end
 end
 
-local AntiCheat = require(Client.Stores.AntiCheat)
 local Capes = require(Client.Capes)
-local Code = require(Client.Stores.Code)
-local CommandBar = require(Client.Apps.CommandBar)
 local EffectRunner = require(Client.EffectRunner)
-local GameSettings = require(Client.Stores.GameSettings)
 local Interface = require(Client.Shell.Interface)
 local Net = require(Client.Stores.Net)
-local Panel = require(Client.Apps.Panel)
-local People = require(Client.Stores.People)
+local Parts = require(Client.Stores.Parts)
 local Session = require(Client.Stores.Session)
 local Sounds = require(Client.Sounds)
+local Types = require(Client.Parent.Shared.Types)
+local Warn = require(Client.Core.Warn)
 
 --- Seconds between attempts to connect.
 local RETRY_SECONDS = 5
@@ -38,26 +35,54 @@ local function connect()
 		if hello then
 			return hello
 		end
-		warn(`[Keystone] Could not connect: {problem}`)
+		Warn(`Could not connect: {problem}`)
 		task.wait(RETRY_SECONDS)
 	end
 end
 
+--- The staff's part of the interface while the player has a role or may change the settings. The server sends it before the catalog that says so
+--- and takes it away after the one that doesn't.
+local staff: any = nil
+--- Whether the server knows that it runs.
+local isTold = false
+
+local function follow(catalog: Types.Catalog)
+	Session.SetCatalog(catalog)
+	if catalog.Role.Level > 0 or catalog.CanConfigure then
+		local module = Client:FindFirstChild("Staff")
+		if module then
+			staff = (require :: any)(module)
+			staff.Start()
+			if not isTold then
+				isTold = true
+				Net.TellStarted()
+			end
+		end
+	elseif staff then
+		staff.Stop()
+		isTold = false
+	end
+end
+
 local hello = connect()
+Parts.OnLost = function(name: string, isRemoved: boolean): { string }?
+	local again = Net.Hello(name, isRemoved)
+	return if again then again.Parts else nil
+end
 Session.SetCatalog(hello.Catalog)
 Capes.Start()
 Sounds.Start()
-Interface.Start({ CommandBar = CommandBar, Panel = Panel })
+Interface.Start()
 
-Net.On("catalog", Session.SetCatalog)
-Net.On("role", People.SetRole)
-Net.On("code", Code.Receive)
-Net.On("anticheat", AntiCheat.Receive)
-Net.On("settings", GameSettings.Receive)
+Net.On("catalog", follow)
 Net.On("effect", EffectRunner.Apply)
 Net.On("effectData", EffectRunner.Receive)
 Net.On("sound", Sounds.Receive)
+Parts.Expect(hello.Parts)
+Net.WhenReady(function()
+	follow(hello.Catalog)
+end)
 for _, effect in hello.Effects do
-	EffectRunner.Apply(effect)
+	Net.Deliver("effect", effect)
 end
 Net.Listen()

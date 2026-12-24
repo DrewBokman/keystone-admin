@@ -2,7 +2,7 @@
 local UserInputService = game:GetService("UserInputService")
 
 local Dex = script:FindFirstAncestor("main_NewDex") :: any
-local Shared = (game:GetService("ReplicatedStorage") :: any).Keystone.Shared
+local Shared = (script.Parent.Parent :: any).Shared
 
 local Caret = require(Shared.CodeEditor.Caret)
 local Colors = require(script.Parent.Parent.Colors)

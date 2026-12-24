@@ -27,6 +27,8 @@
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Disguise = require(script.Parent.Disguise)
+
 --- Frames per second that speeds are counted in: the ones below are in studs per frame.
 local FRAMES = 60
 --- Gap kept from walls and floors, and how close casts may get to one.
@@ -59,8 +61,8 @@ local SETTLE_SECONDS = 0.5
 --- Studs beyond the usual distance to the target from which another script must have moved the character.
 local JUMP = 10
 
-local CONTEXT_NAME = "KeystoneFlightInput"
-local RIG_NAME = "KeystoneFlight"
+local CONTEXT_NAME = Disguise.Get("KeystoneFlightInput")
+local RIG_NAME = Disguise.Get("KeystoneFlight")
 --- Seconds a client waits for each part of the rig.
 local WAIT_SECONDS = 10
 
@@ -69,25 +71,25 @@ local SPEED = "Speed"
 local NOCLIP = "Noclip"
 
 -- Attributes of the root part. MOVED counts teleports and stays when flight ends.
-local MOVED = "Keystone_Moved"
-local ON = "Keystone_FlightOn"
-local ACTIVE = "Keystone_FlightActive"
-local PACE = "Keystone_FlightPace"
-local TARGET = "Keystone_FlightTarget"
-local TOGGLE_HELD = "Keystone_FlightToggleHeld"
-local TOUCH_HELD = "Keystone_FlightTouchHeld"
-local LANDING = "Keystone_FlightLanding"
-local SEEN = "Keystone_FlightSeenMove"
-local SETTLING = "Keystone_FlightSettling"
+local MOVED = Disguise.Get("Keystone_Moved")
+local ON = Disguise.Get("Keystone_FlightOn")
+local ACTIVE = Disguise.Get("Keystone_FlightActive")
+local PACE = Disguise.Get("Keystone_FlightPace")
+local TARGET = Disguise.Get("Keystone_FlightTarget")
+local TOGGLE_HELD = Disguise.Get("Keystone_FlightToggleHeld")
+local TOUCH_HELD = Disguise.Get("Keystone_FlightTouchHeld")
+local LANDING = Disguise.Get("Keystone_FlightLanding")
+local SEEN = Disguise.Get("Keystone_FlightSeenMove")
+local SETTLING = Disguise.Get("Keystone_FlightSettling")
 local STATE = { ON, ACTIVE, PACE, TARGET, TOGGLE_HELD, TOUCH_HELD, LANDING, SEEN, SETTLING }
 
 --- Marks body parts whose collisions flight has turned off.
-local NOCLIPPED = "Keystone_FlightNoclipped"
+local NOCLIPPED = Disguise.Get("Keystone_FlightNoclipped")
 
 -- Effects that matter to flight, as attributes of the player
-local STUNNED = "Keystone_Stun"
-local TRIPPED = "Keystone_Trip"
-local WALKS_THROUGH = "Keystone_Noclip"
+local STUNNED = Disguise.Get("Keystone_Stun")
+local TRIPPED = Disguise.Get("Keystone_Trip")
+local WALKS_THROUGH = Disguise.Get("Keystone_Noclip")
 
 type Binding = { [string]: any }
 
@@ -735,7 +737,10 @@ function Flight.Apply(self: Flight)
 		return
 	end
 	self.Flying, self.Stunned = flying, stunned
-	humanoid.PlatformStand = flying or stunned
+	-- Someone who trips lets go by themselves and is falling already. Writing the same value could end that.
+	if humanoid.PlatformStand ~= (flying or stunned) then
+		humanoid.PlatformStand = flying or stunned
+	end
 end
 
 --- Ends the flight on this side and leaves the character as if there had been none. A stun stays.

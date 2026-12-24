@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent
 local Counter = require(Client.Components.Counter)
+local Disguise = require(Client.Parent.Shared.Disguise)
 local Fade = require(Client.Components.Fade)
 local Label = require(Client.Components.Label)
 local Measure = require(Client.Core.Measure)
@@ -32,7 +33,7 @@ export type Options = {
 	Room: Room.Room,
 }
 
-local ATTRIBUTE = "Keystone_Countdown"
+local ATTRIBUTE = Disguise.Get("Keystone_Countdown")
 local HEIGHT = 36
 --- Space to whatever is next to it.
 local GAP = 8

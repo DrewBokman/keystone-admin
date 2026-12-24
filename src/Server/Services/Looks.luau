@@ -195,14 +195,18 @@ local function whenVisible(player: Player, action: () -> ())
 	end
 
 	waiting[player] = { action }
-	local changed: RBXScriptConnection
-	changed = player:GetAttributeChangedSignal("Keystone_Invisible"):Connect(function()
-		if not Effects.Has(player, "Invisible") then
-			changed:Disconnect()
-			runWaiting(player)
-		end
-	end)
 end
+
+Effects.Changed:Connect(function(player, name)
+	if name == "Invisible" and waiting[player] then
+		-- Starting it again ends it first, which is no moment to show anything.
+		task.defer(function()
+			if not Effects.Has(player, "Invisible") then
+				runWaiting(player)
+			end
+		end)
+	end
+end)
 
 --- Makes parts and decals at least this transparent for as long as a layer lasts.
 function Looks.Fade(player: Player, layer: Layer, instances: { Instance }, transparency: number)

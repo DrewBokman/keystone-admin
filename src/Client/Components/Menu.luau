@@ -27,6 +27,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Client = script.Parent.Parent
 local Device = require(Client.Core.Device)
+local Disguise = require(Client.Parent.Shared.Disguise)
 local Fade = require(script.Parent.Fade)
 local Icon = require(script.Parent.Icon)
 local Input = require(Client.Core.Input)
@@ -172,7 +173,7 @@ end
 
 return function(scope: Scope.Scope, options: Options)
 	created += 1
-	local dismissAction = `KeystoneMenu{created}`
+	local dismissAction = Disguise.Get(`KeystoneMenu{created}`)
 	local open, anchor, box = options.Open, options.Anchor, options.Box
 	local opener = options.Opener or anchor
 	local items = State.from(options.Items) :: State.State<{ Item }>

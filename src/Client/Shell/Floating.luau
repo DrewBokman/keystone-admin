@@ -25,6 +25,7 @@ local GuiService = game:GetService("GuiService")
 
 local Client = script.Parent.Parent
 local Device = require(Client.Core.Device)
+local Disguise = require(Client.Parent.Shared.Disguise)
 local Edges = require(script.Parent.Edges)
 local Fade = require(Client.Components.Fade)
 local Input = require(Client.Core.Input)
@@ -131,7 +132,7 @@ local created = 0
 return function(scope: Scope.Scope, options: Options): Floating
 	created += 1
 	local id = created
-	local dismissAction = `KeystoneDismiss{id}`
+	local dismissAction = Disguise.Get(`KeystoneDismiss{id}`)
 	local layer = options.Layer
 	local open = options.Open
 	local from = options.From or State.value(nil :: Vector2?) :: State.State<Vector2?>

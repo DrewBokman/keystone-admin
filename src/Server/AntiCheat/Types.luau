@@ -36,8 +36,6 @@ export type Check = {
 	UntilTested: Mode?,
 	--- What happened, in Keystone's words. Each %d is one of the incident's Numbers, in order.
 	Explain: string,
-	--- Nothing looks at this yet. It is left out of what staff see, and settings for it do nothing.
-	Later: boolean?,
 }
 
 export type Incident = {
@@ -98,16 +96,30 @@ export type CheckStatus = {
 --- "suspended" with the ID of the check after a space. Missing for what nothing else shows.
 export type Finding = { Kind: "ok" | "note" | "problem", Text: string, Id: string? }
 
---- One of the scripts on a player's device that answer for it: 1 is Link, 2 Body, 3 Engine and 4 Face.
+--- One of the scripts on a player's device that answer for it: 1 is Link, 2 Body, 3 Engine and 4 Face. They are in
+--- src/Fragments.
 export type Slot = number
 
-export type BeatStatus = "off" | "starting" | "healthy" | "degraded" | "suspicious" | "silent" | "panic"
+--- "unstarted" when nothing answered for 10 minutes after joining, and "quiet" when nothing does while the player isn't
+--- active, such as on a phone in the background.
+export type BeatStatus =
+	"off"
+	| "starting"
+	| "unstarted"
+	| "healthy"
+	| "quiet"
+	| "degraded"
+	| "suspicious"
+	| "silent"
+	| "panic"
 
 export type BeatState = {
 	--- "off" when nothing runs on the player's device.
 	Status: BeatStatus,
 	--- What each script did last, in Keystone's words.
 	Slots: { [Slot]: string },
+	--- What else staff should know, or nil.
+	Note: string?,
 }
 
 return {}

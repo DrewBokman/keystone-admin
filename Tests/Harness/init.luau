@@ -59,6 +59,8 @@ Harness.typeof = Datatypes.typeof
 ---   src            folder to mount instead of "src"; relative paths start at the repository root
 ---   addons         { [name] = folder } to mount in an Addons folder of it, relative to the repository root
 ---   configure      function(config) called with what Config.luau returned, before scripts see it
+---   hidden         leaves Config.Hidden on, as it is for games. Specs run without it by default, so that they can look
+---                  at things by name. KEYSTONE_HIDDEN=1 in the environment turns it on for all of them
 ---   viewport       Vector2, default 1280 x 720
 ---   platform       "desktop", "touch" or "gamepad": the default for clients
 ---   isStudio, creatorId, creatorType, gameId, placeId, privateServerId, privateServerOwnerId, maxPlayers
@@ -76,15 +78,38 @@ Harness.typeof = Datatypes.typeof
 ---   guessDefaults  properties the harness knows nothing about read as zero or the first enum item instead of
 ---                  failing, for code that reads every property there is
 function Harness.new(options)
-	return World.new(options)
+	local all = table.clone(options or {})
+	local configure = all.configure
+	all.configure = function(config)
+		if not all.hidden and process.env.KEYSTONE_HIDDEN ~= "1" then
+			config.Hidden = false
+		end
+		if configure then
+			configure(config)
+		end
+	end
+	return World.new(all)
+end
+
+--- The folder in ReplicatedStorage that everyone gets, whatever it is called.
+function Harness.tree(world)
+	for _, child in world:service("ReplicatedStorage"):GetChildren() do
+		if child:IsA("Folder") and child:FindFirstChild("Client") and child:FindFirstChild("Shared") then
+			return child
+		end
+	end
+	error("tree: the server has not made it, or hasn't been booted")
 end
 
 --- What clients talk to Keystone through: { Folder, Request, Push }. Use this rather than a path, so that
 --- a spec doesn't depend on where the remotes are.
 function Harness.remotes(world)
-	local folder = world:service("ReplicatedStorage"):FindFirstChild(world.root.props.Name)
-	assert(folder, "remotes: the server has not made any, or hasn't been booted")
-	return { Folder = folder, Request = folder.Request, Push = folder.Push }
+	local folder = Harness.tree(world)
+	return {
+		Folder = folder,
+		Request = folder:FindFirstChildOfClass("RemoteFunction"),
+		Push = folder:FindFirstChildOfClass("RemoteEvent"),
+	}
 end
 
 ------------------------------------------------------------------------------------------- test runner

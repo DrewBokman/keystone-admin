@@ -2,7 +2,7 @@
 local UserInputService = game:GetService("UserInputService")
 
 local Dex = script:FindFirstAncestor("main_NewDex") :: any
-local Shared = (game:GetService("ReplicatedStorage") :: any).Keystone.Shared
+local Shared = (script.Parent :: any).Shared
 
 local CodeField = require(script.Parent.Components.CodeField)
 local Completion = require(Shared.Luau.Completion)

@@ -2,6 +2,7 @@
 --- Wording shared by command replies.
 
 local Describe = require(script.Parent.Parent.Shared.Describe)
+local Settings = require(script.Parent.Settings)
 
 local Format = {}
 
@@ -21,6 +22,11 @@ Format.Number = Describe.Number
 --- "1 warning", "2 warnings".
 function Format.Count(count: number, noun: string): string
 	return `{count} {noun}{if count == 1 then "" else "s"}`
+end
+
+--- Who a message to everyone is from, for players to read.
+function Format.Sender(player: Player): string
+	return if Settings.Interface.SignAnnouncements then player.DisplayName else "Staff"
 end
 
 return Format

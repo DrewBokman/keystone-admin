@@ -203,7 +203,7 @@ end
 local function resolveEntry(executor: Player, entry: string): ({ Player }?, string?, boolean)
 	local lowered = string.lower(entry)
 	local word = WORDS[lowered]
-	if word then
+	if word and (Permissions.CanSeeRoles(executor) or (lowered ~= "staff" and lowered ~= "nonstaff")) then
 		return word(executor), nil, lowered == "me"
 	end
 
@@ -248,7 +248,7 @@ local function resolveEntry(executor: Player, entry: string): ({ Player }?, stri
 		end),
 			nil,
 			false
-	elseif key == "role" then
+	elseif key == "role" and Permissions.CanSeeRoles(executor) then
 		local role = Permissions.FindRole(value or "")
 		if not role then
 			return nil, `There is no role called "{value}".`, false
@@ -264,7 +264,8 @@ end
 
 export type Resolution = {
 	Players: { Player },
-	--- How many players a group selector matched that the executor may not act on.
+	--- How many players a group selector matched that the executor may not act on. 0 for those who may not know
+	--- that there are any.
 	Skipped: number,
 }
 
@@ -320,6 +321,9 @@ function Targets.Resolve(executor: Player, text: string, scope: "manage" | "any"
 		end
 		if scope == "manage" and not Permissions.CanManage(executor, player) then
 			if named[player] then
+				if not Permissions.CanSeeRoles(executor) then
+					return nil, `You can't do that to {player.DisplayName}.`
+				end
 				local role = Permissions.GetRole(player)
 				return nil, `You can't do that to {player.DisplayName}: {role.Name} is not below your role.`
 			end
@@ -330,10 +334,13 @@ function Targets.Resolve(executor: Player, text: string, scope: "manage" | "any"
 	end
 
 	if #resolution.Players == 0 then
-		if resolution.Skipped > 0 then
+		if resolution.Skipped > 0 and Permissions.CanSeeRoles(executor) then
 			return nil, "Everyone that matches has the same role as you or a higher one."
 		end
 		return nil, `Nobody matches "{text}".`
+	end
+	if not Permissions.CanSeeRoles(executor) then
+		resolution.Skipped = 0
 	end
 	return resolution, nil
 end

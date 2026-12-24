@@ -12,10 +12,13 @@
 	A last argument has more properties, which win over the first ones. Components pass on what
 	they were given as Props that way. Handlers in both On and Changed tables are all connected.
 
+	Names that start with Keystone are what others could look for, so Shared/Disguise decides what they really are.
+
 	Children are added first and Parent is set last. Frames start without a background or border,
 	and buttons without Roblox's own press effect.
 ]]
 
+local Disguise = require(script.Parent.Parent.Parent.Shared.Disguise)
 local Scope = require(script.Parent.Scope)
 local State = require(script.Parent.State)
 
@@ -58,6 +61,11 @@ local DEFAULTS: { [string]: Properties } = {
 	},
 }
 
+--- What names that Shared/Disguise is asked for start with.
+local OWN = "Keystone"
+--- Attribute of what has such a name, for Dex, which runs on its own. See Network.Describe.
+local MARK = Disguise.Get("KeystoneMark")
+
 local function apply(scope: Scope.Scope, instance: any, properties: Properties)
 	for property, value in properties do
 		if property == "Parent" or property == "On" or property == "Changed" then
@@ -66,6 +74,9 @@ local function apply(scope: Scope.Scope, instance: any, properties: Properties)
 			scope:Add(value:observe(function(current)
 				instance[property] = current
 			end))
+		elseif property == "Name" and string.sub(value, 1, #OWN) == OWN then
+			instance.Name = Disguise.Get(value)
+			instance:SetAttribute(MARK, true)
 		else
 			instance[property] = value
 		end

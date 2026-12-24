@@ -44,6 +44,9 @@ only do so for words such as `all`.
 that, give the permission to a role, or its whole category, as in `"moderation.*"`. `Config.Commands` can
 also turn a command off, move it to another permission or give it a cooldown.
 
+One permission belongs to no command alone: `roles.view` lets someone see who has which role, also in the panel. Without it
+people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobody.
+
 `;help <command>` shows what each argument takes.
 ]]
 

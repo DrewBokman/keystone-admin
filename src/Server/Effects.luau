@@ -8,9 +8,11 @@
 	An effect has a half on the server (Apply), a half on the player's device (Params, and a module
 	in Client/Effects), or both. Characters are simulated by their own player's device. Noclip and
 	similar movement therefore runs there, but only the server can start it: clients have no way
-	to ask for an effect, and each active one is an attribute on the Player ("Keystone_Fly") that
-	an anti-cheat can check on the server. Attributes can be read by everyone, so effects that others
-	shouldn't know of, such as watching players, are started as hidden and have none.
+	to ask for an effect. Other scripts on the server ask API.HasEffect.
+
+	The player's own device also knows which ones are active, as attributes of the Player ("Keystone_Fly") that
+	it sets for itself, see Client/EffectRunner. Attributes set here would tell everyone. That only happens with
+	Config.Hidden off, and never for effects that are started as hidden, such as watching players.
 
 	Whatever lets a player move in ways that they couldn't otherwise has to say so when it is started, as
 	Allows. Keystone's own anti-cheat would take it for cheating. It knows before the player's device does.
@@ -21,8 +23,12 @@ local Players = game:GetService("Players")
 local Allowances = require(script.Parent.AntiCheat.Movement.Allowances)
 local AntiCheatTypes = require(script.Parent.AntiCheat.Types)
 local Characters = require(script.Parent.Characters)
+local Delivery = require(script.Parent.Delivery)
+local Disguise = require(script.Parent.Parent.Shared.Disguise)
+local Flight = require(script.Parent.Parent.Shared.Flight)
 local Network = require(script.Parent.Network)
 local Signal = require(script.Parent.Parent.Shared.Signal)
+local Types = require(script.Parent.Parent.Shared.Types)
 
 type Cleanup = () -> ()
 --- Applies the effect to a freshly spawned or current character. May return a cleanup function.
@@ -42,7 +48,7 @@ type Active = {
 	Params: { [string]: any }?,
 	Cleanup: Cleanup?,
 	KeepOnRespawn: boolean,
-	--- Whether it has no attribute, because nobody else should know of it.
+	--- Whether nobody else should know of it, not even who has the effect when somebody asks for all of them.
 	Hidden: boolean?,
 	Allows: Allows?,
 }
@@ -73,8 +79,30 @@ Effects.Changed = Signal.new() :: Signal.Signal<Player, string, boolean>
 
 local active: { [Player]: { [string]: Active } } = {}
 
-local function attributeName(name: string): string
-	return `Keystone_{name}`
+--- Those that the simulation on the server has to know as well when it flies along, which it can only from an
+--- attribute. See Shared/Flight.
+local SIMULATED: { [string]: boolean } = { Noclip = true, Stun = true, Trip = true }
+
+--- Sets or clears the attribute of an effect, where it has one that others can read.
+local function mark(player: Player, name: string, effect: Active, isOn: boolean)
+	local isSimulated = SIMULATED[name] and Flight.IsServerAuthority()
+	if not effect.Hidden and (not Disguise.IsOn() or isSimulated) then
+		player:SetAttribute(Disguise.Get(`Keystone_{name}`), if isOn then true else nil)
+	end
+end
+
+--- Tells the player's own device. An effect without parameters has nothing to run there. It only sets the attribute
+--- that isn't set here.
+local function tell(player: Player, name: string, effect: Active, isOn: boolean)
+	if effect.Params then
+		Network.Push(player, "effect", {
+			Name = name,
+			Enabled = isOn,
+			Params = if isOn then effect.Params else {},
+		})
+	elseif Disguise.IsOn() and not effect.Hidden then
+		Network.Push(player, "effect", { Name = name, Enabled = isOn })
+	end
 end
 
 --- What the anti-cheat knows an effect's allowance as.
@@ -114,15 +142,11 @@ function Effects.Stop(player: Player, name: string): boolean
 	end
 	effects[name] = nil
 	cleanUp(effect)
-	if not effect.Hidden then
-		player:SetAttribute(attributeName(name), nil)
-	end
+	mark(player, name, effect, false)
 	if effect.Allows then
 		Allowances.Revoke(player, allowanceKey(name), effect.Allows.Tail)
 	end
-	if effect.Params then
-		Network.Push(player, "effect", { Name = name, Enabled = false, Params = {} })
-	end
+	tell(player, name, effect, false)
 	if not effect.Hidden then
 		Effects.Changed:Fire(player, name, false)
 	end
@@ -142,13 +166,12 @@ local function start(player: Player, name: string, effect: Active): boolean
 	if effect.Allows then
 		Allowances.Allow(player, allowanceKey(name), effect.Allows.Limits, name)
 	end
-	if not effect.Hidden then
-		player:SetAttribute(attributeName(name), true)
-	end
+	mark(player, name, effect, true)
 	apply(player, effect)
 	if effect.Params then
-		Network.Push(player, "effect", { Name = name, Enabled = true, Params = effect.Params })
+		Delivery.GiveEffect(player, name)
 	end
+	tell(player, name, effect, true)
 	if not effect.Hidden then
 		Effects.Changed:Fire(player, name, true)
 	end
@@ -172,7 +195,7 @@ function Effects.Start(
 end
 
 --- Starts an effect that runs on the player's device, implemented in Client/Effects/<name>.luau.
---- The client keeps it through respawns until it is told to stop. A hidden one has no attribute. Allows is
+--- The client keeps it through respawns until it is told to stop. Nobody else is told of a hidden one. Allows is
 --- for those that move people.
 function Effects.StartOnClient(
 	player: Player,
@@ -215,11 +238,22 @@ function Effects.SetAllows(player: Player, name: string, allows: Allows): boolea
 	return true
 end
 
---- Client effects to resume, for a client that has just connected.
-function Effects.GetClientEffects(player: Player): { { Name: string, Enabled: boolean, Params: any } }
+--- Names of the effects a player has, without hidden ones, in no particular order.
+function Effects.GetNames(player: Player): { string }
+	local names = {}
+	for name, effect in active[player] or {} do
+		if not effect.Hidden then
+			table.insert(names, name)
+		end
+	end
+	return names
+end
+
+--- What a client that has just connected has to know and to resume.
+function Effects.GetClientEffects(player: Player): { Types.EffectUpdate }
 	local list = {}
 	for name, effect in active[player] or {} do
-		if effect.Params then
+		if effect.Params or (Disguise.IsOn() and not effect.Hidden) then
 			table.insert(list, { Name = name, Enabled = true, Params = effect.Params })
 		end
 	end

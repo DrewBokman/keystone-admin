@@ -362,6 +362,28 @@ function Client:console(message, kind)
 	return self
 end
 
+--- Puts a device to sleep, like a phone in the background: no script in it that waits goes on, and what the server sends
+--- waits as well. Things that run in every frame still do.
+function Client:sleep()
+	self.side.held = self.side.held or {}
+end
+
+--- Wakes it up. Everything that was sent meanwhile arrives at once.
+function Client:wake()
+	local held = self.side.held or {}
+	self.side.held = nil
+	table.move(held, 1, #held, #self.world.network + 1, self.world.network)
+end
+
+--- Puts a function in front of something of Roblox on this device, in place: also those who had it already get the new
+--- one. target is the name of a method, whose replacement gets the original first, or a function such as pcall. That
+--- one only looks replaced, and still does what it did. Nil as the replacement takes it away again.
+function Client:hook(target, replacement)
+	self.side.hooks = self.side.hooks or {}
+	self.side.hooks[target] = replacement
+	return self
+end
+
 --- Everything needed to paint this client's screen. See Snapshot.luau.
 function Client:snapshotGui()
 	return Snapshot.capture(self.world, self.side)

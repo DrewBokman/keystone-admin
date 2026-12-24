@@ -3,6 +3,7 @@
 
 local Keystone = script.Parent.Parent.Parent
 local CapePart = require(Keystone.Shared.CapePart)
+local Warn = require(Keystone.Client.Core.Warn)
 
 --- Seconds after a failure before this device tries again.
 local RETRY = 60
@@ -30,9 +31,7 @@ function Mesh.Get(): MeshPart?
 		part, isLoading, nextTry = loaded, false, os.clock() + RETRY
 		if not loaded and not isTold then
 			isTold = true
-			warn(
-				`[Keystone] This device can't show the mesh of capes, so they are three strips here: {problem}`
-			)
+			Warn(`This device can't show the mesh of capes, so they are three strips here: {problem}`)
 		end
 	end)
 	return part

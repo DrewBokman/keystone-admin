@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Ground = require(Server.Services.Ground)
 local Harm = require(Server.Services.Harm)
@@ -110,7 +111,7 @@ local function push(player: Player, parts: Characters.Parts, out: Vector3, stren
 	local velocity = outwards + Vector3.new(0, PUSH_UP * strength, 0)
 	Effects.Start(player, BLAST, function(body)
 		local attachment = Instance.new("Attachment")
-		attachment.Name = "KeystoneBlast"
+		attachment.Name = Disguise.Get("KeystoneBlast")
 		local pusher = Instance.new("LinearVelocity")
 		pusher.RelativeTo = Enum.ActuatorRelativeTo.World
 		pusher.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector

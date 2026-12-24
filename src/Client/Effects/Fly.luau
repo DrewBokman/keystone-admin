@@ -20,12 +20,14 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent
 local Device = require(Client.Core.Device)
+local Disguise = require(Client.Parent.Shared.Disguise)
 local Flight = require(Client.Parent.Shared.Flight)
 local LocalCharacter = require(Client.LocalCharacter)
 local MoveInput = require(Client.MoveInput)
 local Toasts = require(Client.Stores.Toasts)
+local Warn = require(Client.Core.Warn)
 
-local TOGGLE_ACTION = "KeystoneFlightToggle"
+local TOGGLE_ACTION = Disguise.Get("KeystoneFlightToggle")
 local TOGGLE_TITLE = "Flight"
 --- Buttons go in the lower right corner, next to the one for jumping. The usual places overlap that one.
 local TOGGLE_POSITION = UDim2.fromScale(0.64, 0.1)
@@ -153,7 +155,7 @@ return function(params: { [string]: any }): () -> ()
 			if stopped then
 				return
 			elseif not rig or not context then
-				warn("[Keystone] Can't fly, because a part of the flight didn't arrive.")
+				Warn("Can't fly, because a part of the flight didn't arrive.")
 				return
 			end
 			local current =

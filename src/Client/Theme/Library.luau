@@ -11,6 +11,7 @@
 
 local Client = script.Parent.Parent
 local Theme = require(script.Parent)
+local Warn = require(script.Parent.Parent.Core.Warn)
 
 --- The one every other theme is filled up with.
 local DEFAULT = "Graphite"
@@ -29,7 +30,7 @@ local folder: Instance = Client.Parent.Themes
 local loaded: { [string]: Theme.Resolved } = {}
 
 local function problem(id: string, message: string)
-	warn(`[Keystone] Theme "{id}": {message}`)
+	Warn(`Theme "{id}": {message}`)
 end
 
 --- Why a token can't have a value, or nil.

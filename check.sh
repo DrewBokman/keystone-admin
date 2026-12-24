@@ -10,6 +10,8 @@ rojo sourcemap default.project.json -o sourcemap.json
 luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json --base-luaurc=.luaurc --ignore="src/Server/Lumen/**" src
 lune run scripts/cape-mesh.luau check
 lune run scripts/commands.luau check
+lune run scripts/parts.luau check
+lune run scripts/fragments.luau check
 # Several at a time, each printed when it is done. Fails if any of them did.
 printf '%s\n' Tests/*.spec.luau Tests/NewDex/*.spec.luau | xargs -P "$(getconf _NPROCESSORS_ONLN)" -I {} sh -c '
 	output=$(lune run "$1" 2>&1) && status=0 || status=1

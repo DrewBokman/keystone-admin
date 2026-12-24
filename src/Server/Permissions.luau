@@ -352,6 +352,12 @@ function Permissions.Has(player: Player, permission: string): boolean
 	return Permissions.RoleHas(Permissions.GetRole(player), permission)
 end
 
+--- Whether a player may know who has which role. Everyone else only knows their own, and gets answers that don't
+--- say why somebody is out of their reach.
+function Permissions.CanSeeRoles(player: Player): boolean
+	return Permissions.Has(player, "roles.view")
+end
+
 --- Whether a player may act on another: always on themselves, otherwise only on lower levels.
 function Permissions.CanManage(executor: Player, target: Player): boolean
 	if executor == target then
@@ -374,6 +380,9 @@ function Permissions.CanManageUser(executor: Player, userId: number): (boolean, 
 		return false, "Their role could not be checked right now. Try again in a moment."
 	end
 	if Permissions.GetRole(executor).Level <= role.Level then
+		if not Permissions.CanSeeRoles(executor) then
+			return false, "You can't do that to them."
+		end
 		return false, `They are {role.Name}, which is not below your role.`
 	end
 	return true, nil

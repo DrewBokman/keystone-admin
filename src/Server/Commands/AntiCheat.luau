@@ -27,6 +27,8 @@ type Row = { Label: string, Detail: string? }
 local MAX_USER_ID = 2 ^ 53
 
 local ON, DEFAULT = "on", "default"
+--- Instead of a check in ;acmode: the scripts on players' devices.
+local CLIENT = "client"
 local FEATURE, CHEAT = "feature", "cheat"
 --- What each of the setup report's findings starts with.
 local KINDS: { [string]: string } = { problem = "To do", note = "Note", ok = "Fine" }
@@ -96,6 +98,10 @@ local CHECK = {
 	Description = "Use acstatus to see what they are",
 }
 
+--- What ;acmode takes: every check, and CLIENT.
+local MODE_NAMES = Staff.GetCheckIds()
+table.insert(MODE_NAMES, CLIENT)
+
 --- What to add to a reply when a change only holds in this server.
 local function describeSaved(isSaved: boolean): string
 	return if isSaved then "" else " It could not be saved, so this only applies to this server."
@@ -126,6 +132,9 @@ return {
 			needsAntiCheat(context)
 			local overview = Staff.GetOverview(context.Executor)
 			local rows: { Row } = {}
+			if overview.Devices then
+				table.insert(rows, { Label = "Players' devices [client]", Detail = overview.Devices.Text })
+			end
 			for _, check in overview.Checks do
 				local parts = { check.State }
 				if check.Detail then
@@ -199,6 +208,14 @@ return {
 					Label = `Removed with {details.LastRemoval.Code}`,
 					Detail = `{Duration.Format(math.max(1, os.time() - details.LastRemoval.At))} ago`,
 				})
+			end
+			if details.Device then
+				table.insert(rows, { Label = "Their device", Detail = details.Device.Text })
+				local parts = {}
+				for _, part in details.Device.Scripts do
+					table.insert(parts, `{part.Name}: {part.Text}`)
+				end
+				table.insert(rows, { Label = "Scripts there", Detail = table.concat(parts, " · ") })
 			end
 			for _, line in details.Allowed do
 				table.insert(rows, { Label = "Allowed now", Detail = line })
@@ -293,9 +310,14 @@ return {
 		Category = "Anti-cheat",
 		Permission = Staff.CONFIGURE,
 		Description = 'Sets how far a check may go in this place. "on" lets it act without learning first, and '
-			.. '"default" undoes both.',
+			.. '"default" undoes both. "client" stands for the scripts on players\' devices, which can be on or off.',
 		Args = {
-			CHECK,
+			{
+				Name = "check",
+				Type = "option",
+				Options = MODE_NAMES,
+				Description = "Use acstatus to see what they are",
+			},
 			{
 				Name = "mode",
 				Type = "option",
@@ -304,6 +326,20 @@ return {
 		},
 		Run = function(context: Context, name: string, choice: string): string?
 			needsAntiCheat(context)
+			if name == CLIENT then
+				if not Settings.AntiCheat.Client then
+					context:Fail("They are turned off in Config.luau.")
+				elseif choice ~= ON and choice ~= "off" and choice ~= DEFAULT then
+					context:Fail('They can only be "on" or "off".')
+				end
+				local isOn = choice ~= "off"
+				local isSaved = Calibration.SetClient(isOn)
+				return (
+					if isOn
+						then "Players' devices are asked again."
+						else "Players' devices aren't asked any more. What the server sees is still checked."
+				) .. describeSaved(isSaved)
+			end
 			local id = toCheck(name)
 			local info = Checks.All[id]
 			if choice == ON then

@@ -1247,6 +1247,9 @@ local function newServer(people)
 	function Permissions.Has()
 		return true
 	end
+	function Permissions.CanSeeRoles()
+		return true
+	end
 	function Permissions.CanManage(executor, target)
 		return executor == target or Permissions.GetRole(executor).Level > Permissions.GetRole(target).Level
 	end
@@ -1279,7 +1282,11 @@ local function newServer(people)
 				return true
 			end,
 		},
-		["src/Server/Network"] = {},
+		["src/Server/Network"] = {
+			GetBlock = function()
+				return nil
+			end,
+		},
 		["src/Server/Settings"] = {
 			Interface = catalog.Interface,
 			Limits = { MaxInputLength = 600, MaxChain = 1000 },

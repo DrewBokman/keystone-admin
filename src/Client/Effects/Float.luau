@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent
+local Disguise = require(Client.Parent.Shared.Disguise)
 local LocalCharacter = require(Client.LocalCharacter)
 local MoveInput = require(Client.MoveInput)
 
@@ -34,7 +35,7 @@ return function(_params: { [string]: any }): () -> ()
 
 		-- Only this device has it, which is enough because it also simulates the character.
 		local platform = Instance.new("Part")
-		platform.Name = "KeystoneFloat"
+		platform.Name = Disguise.Get("KeystoneFloat")
 		platform.Anchored = true
 		platform.Transparency = 1
 		platform.Size = PLATFORM_SIZE

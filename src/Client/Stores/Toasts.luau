@@ -85,6 +85,15 @@ function Toasts.Show(toast: Types.Toast, from: Vector2?, options: Options?)
 	Toasts.List:set(list)
 end
 
+--- Shows what commands answered, growing out of the given place on the screen.
+function Toasts.Report(results: { Types.CommandResult }, from: Vector2?)
+	for _, result in results do
+		if result.Message then
+			Toasts.Show({ Kind = if result.Ok then "success" else "error", Text = result.Message }, from)
+		end
+	end
+end
+
 local function keep(matches: (entry: Entry) -> boolean)
 	local list = {}
 	for _, entry in Toasts.List:get() do

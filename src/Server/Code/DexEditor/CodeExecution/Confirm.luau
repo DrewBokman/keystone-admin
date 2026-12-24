@@ -1,6 +1,6 @@
 --!nonstrict
 local Dex = script:FindFirstAncestor("main_NewDex") :: any
-local Shared = (game:GetService("ReplicatedStorage") :: any).Keystone.Shared
+local Shared = (script.Parent :: any).Shared
 
 local Dialog = require(Dex.Components.Dialog)
 local Text = require(Shared.CodeEditor.Text)

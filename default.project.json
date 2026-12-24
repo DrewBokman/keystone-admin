@@ -1,6 +1,7 @@
 {
 	"name": "Keystone Test Place",
 	"emitLegacyScripts": false,
+	"syncRules": [{ "pattern": "*.local.luau", "use": "legacyClientScript", "suffix": ".local.luau" }],
 	"tree": {
 		"$className": "DataModel",
 		"ServerScriptService": {

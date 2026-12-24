@@ -9,8 +9,11 @@ The client code is in `src/Client`. A folder only uses the ones above it, and `T
 | `Components` | Buttons, fields, lists and other parts. Each is a function `Component(scope, options)`. |
 | `Stores` | What is known and open: windows, toasts, people, history. They never make instances. |
 | `Sounds` | Plays what is in `Shared/SoundList.luau`. The shell and effects use it, components never do. |
-| `Shell` | The windows every app shares, `Floating` for making one, and `Interface`, which starts it all. |
+| `Shell` | The windows every app shares, `Floating` for making one, and `Interface`, which starts what everyone has. |
 | `Apps` | The command bar and the panel. They don't know of each other. |
+
+`Staff.luau` starts the command bar, the panel, the buttons in the top bar and questions. Only people with a role are sent
+those, see [ARCHITECTURE.md](ARCHITECTURE.md#what-a-player-is-sent). So nothing in `Interface` may require them.
 
 Data goes one way. Stores hold states, components show them, and a press calls a store. The client never changes
 anything on the server itself: every action is a command, `Runner.Run("kick bob")`.

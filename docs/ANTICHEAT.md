@@ -1,8 +1,8 @@
 # The anti-cheat
 
-Keystone watches how players move and what they send, all of it on the server. It is on without any setup, and at first
-it only watches. This page explains what it does, what you should do for your own scripts, and what to do when it is
-wrong.
+Keystone watches how players move and what they send, on the server. Four small scripts on each player's device show that
+Keystone still runs there. It is on without any setup, and at first it only watches. This page explains what it does, what
+you should do for your own scripts, and what to do when it is wrong.
 
 **It has not run in Roblox yet.** Everything here was tried in a simulated Roblox without physics. Go through the
 [live tests](#live-tests) in a private place before you rely on it.
@@ -15,6 +15,7 @@ It can:
   walls and throwing other players around, and put those players back
 - refuse requests, hits, prompts and touches that break rules you give it, whether or not anyone is cheating
 - notice people who call every remote they can find
+- notice when its own scripts on a player's device are blocked or changed, and some signs of cheat software there
 
 It can't find:
 
@@ -24,6 +25,9 @@ It can't find:
 - anything about your own remotes, items and money, unless you use [Guard](#your-own-remotes-hits-and-prompts)
 - immortality, when your game works out damage on the player's device
 - cheaters in a small game before the checks have learned what is normal there
+
+Whoever controls a device can make it say anything, so good cheat software can fool everything that runs there. What
+Keystone's scripts on devices find is a hint for staff. The server decides, and what the server sees itself counts.
 
 No anti-cheat stops everyone. This one would rather miss somebody than punish the wrong person.
 
@@ -52,7 +56,7 @@ sent to a remote with a Guard, calls to Keystone's own remotes that nothing in y
 
 When many long-standing players run at the same higher speed, up to 1.6 times the usual one, Keystone takes it for a
 sprint. Everything else that trusted players do again and again, and speed that only a few have, it can't judge. Then it
-asks everyone with the permission `anticheat.configure`:
+asks everyone with the permission `anticheat.configure`. It only asks about checks that may do more than watch:
 
 > 3 trusted players moved at about 24 studs/s; allowed is 18. Feature of your game, or cheating?
 
@@ -78,12 +82,95 @@ for an hour doesn't add up for ever.
 4. **Kick for a decoy, code K-11.** Keystone has two remotes that nothing uses. Whoever calls one is calling everything they
    find, and is kicked 20 to 60 seconds later. Not in Studio, not people who may use Dex, and not when three players did,
    since then it is one of your scripts. Whoever leaves before the kick gets it when they come back within an hour.
-5. **A ban** only if you set `Config.AntiCheat.Ban`: 7 days for a second K-10 within 30 days.
+5. **Kick for silence, code K-12.** Somebody plays for 5 minutes, but nothing on their device has answered in that time,
+   although it did before and everything was sent again twice. Until [live test 17](#live-tests) has passed this is only told
+   to staff, and after it there are more conditions. See [below](#when-somebody-is-kicked-for-silence).
+6. **A ban** only if you set `Config.AntiCheat.Ban`: 7 days for a second K-10 within 30 days.
 
 After a kick only its code and date are saved with the player's data, for 30 days. `;eraseuser` removes them as well.
 
 Staff are checked like everyone else. What Keystone's own commands do to people is allowed while it lasts, so `;fly`,
 `;bring` or `;launch` don't count against anyone.
+
+## Players' devices
+
+Keystone sends every player four small scripts. Each has a channel and a key of its own and works without the others:
+
+| Script | What it looks at |
+| --- | --- |
+| Link | Functions of Roblox that were replaced, and whether effects such as `;fly` run |
+| Body | Where the character is, its speed, the size of others, and error messages in the console |
+| Engine | Functions of Roblox, from a part of the device that is separate from the other scripts |
+| Face | Whether messages arrive. It comes a minute after the others |
+
+Every 12 to 28 seconds the server asks all of them. They answer one after the other, in an order that the server draws
+each time, and each builds on the answer of the one before. So blocking one that worked shows, and answers can't be
+changed, made up or used twice without the keys. All four have to be blocked or fooled at once, for as long as somebody plays.
+
+**When one stops**, it is sent again. That happens by itself, for example when your game clears PlayerGui, and counts
+against nobody. When a script has worked on a device, and then two new copies in a row start and stop without a single
+answer, that gives points. One that never worked there gives none: the device may not be able to run it. But when Link or
+Body never worked, and another script on the same device does, the player's page says so. Staff are told once if at least
+three others in the server have no such trouble. Engine alone isn't mentioned, since it needs more from a device.
+
+**When all of them stop** while the player walks around for 5 minutes, that is silence, and staff are told. A phone in the
+background, also on a floor that moves, somebody who only stands there or drives, somebody whom a script moves, and a
+device on which nothing ever answered are never silent. If things are used from a device that hasn't answered for 10
+minutes, or it moves a seat that Roblox lets it simulate, staff are told, and it costs no points.
+
+**When a device only answers now and then**, less than 6 times out of 10 in 20 minutes, or always too late, staff are told
+once. It gives no points, because a very bad connection does the same. Answers that come late are still looked at.
+
+**When several players have the same trouble**, it is more likely the game: a script that keeps clearing PlayerGui, or phones
+on which something doesn't run. Then nobody is named. Everyone who gets alerts is told how many there are, every half an
+hour at most, and it is on the page of each. The same goes for a device that only answers now and then while fewer than
+three others in the server answer well.
+
+**When a script notices that it is being tampered with** in two different ways, it says so, throws its key away and stops.
+Nothing else happens on the device. Staff see it, and 5 minutes later it is the same as silence, with the same text and
+code. A new copy that says so as soon as it starts counts the same, so holding the message back doesn't help. Once
+[live test 18](#live-tests) has passed, staff whose device says this can't use commands until they rejoin.
+
+**In Studio** all of this runs, but nothing is held against anyone.
+
+### When somebody is kicked for silence
+
+A script of your own game can keep Keystone's scripts from running, and then it isn't the player's fault.
+So K-12 needs all of this, and otherwise staff are told and decide:
+
+- Live test 17 has passed, and 18 as well if it began with a script that said it is being tampered with.
+- 200 visits of 10 minutes and more to **this version** of your place have shown that fewer than 1 in 1000 devices fall
+  silent by themselves. Publishing a new version starts that over. The visit of a cheat whose device was silent counts as
+  well, since nobody can tell them apart. So after one of those it takes 1000 visits. Devices that answered only now and
+  then count too, unless a single player had that.
+- At least three other devices in the server are answering at the same time.
+- Nobody else's device was ever silent in this server.
+- It isn't Studio, and nobody has turned `Silence` down with `;acmode`.
+
+When several devices fall silent together, everyone who gets alerts is told once that it is more likely the game, and nobody
+is kicked for it in that server any more.
+
+This means that in a small server, or with a friend who does the same, blocking everything only leads to a message to staff.
+That is on purpose.
+
+### What is sent, and what isn't
+
+The scripts answer with numbers: which of the functions they look at seem replaced, the position of the character, a speed,
+a size, how many messages arrived, and which of the known error messages was in the console. **No text from the console, no
+list of what somebody runs, and nothing about the device or the person is sent or saved.** They change nothing on the device
+and look at nothing outside of the game. Their source is in `src/Fragments`, for everyone to read.
+
+What is saved for the place is one count of visits of 10 minutes and more, and how many of them were silent or answered only
+now and then, without names. It starts over with every version that you publish.
+
+### Turning it off
+
+`Config.AntiCheat.Client = false` turns the scripts off, and `;acmode client off` does so in one place without a new version.
+`;acmode c1 off` turns off a single check. Everything that the server sees itself goes on.
+
+`Config.AntiCheat.ConsoleSignatures` adds error messages to look for, such as the name of a function that only cheat
+software has. Each needs at least 8 characters, and there can be 12 with the eight that Keystone looks for by itself. Take
+nothing that a script of your game could cause.
 
 ## Your own remotes, hits and prompts
 
@@ -238,11 +325,20 @@ large ones.
 ## The page in the panel
 
 **Anti-cheat** in the panel shows at the top whether somebody needs a look. Pressing that opens them, and once more the next
-one. The button beside it opens the overview: today's numbers, questions, checks that are paused, and the setup report.
+one. The button beside it opens the overview: today's numbers, questions, checks that are paused, how many devices answer,
+and the setup report.
 
 A player's page starts with the score, a sentence about what it means, and the latest finding. The buttons to watch them
 come first, those to remove them last. Everything found is below, with its numbers. **Clear score** sets the points to 0
-and lets go of them. What was found stays, marked as cleared, and says who did it.
+and lets go of them. What was found stays, marked as cleared, and says who did it. **Their device** says what each of the four
+scripts does: "Answers", "Last answered 4 minutes ago", "Stopped answering, so it was sent again", "Was removed or turned off
+on their device", or why it isn't there. Four things are said there that count against nobody:
+
+- **Nothing on their device has ever answered.** It may not be able to run the scripts, or it blocks them from the start.
+- **Some of the scripts never worked there, although others do.** Nobody knows why Roblox would do that to one device
+  alone, so keep an eye on them.
+- **It hasn't answered for a while, and they aren't walking around.** That is a phone in the background most of the time.
+- **It says of nearly everything that it can't tell.** It may be an unusual device, or somebody who answers by hand.
 
 The same in the command bar: `;acstatus`, `;why` and `;doctor`.
 
@@ -252,6 +348,7 @@ The same in the command bar: `;acstatus`, `;why` and `;doctor`.
 
 - **Score** and what it is made of, such as "Movement 24 of 60"
 - **Staff are told** and **Kick by score**: what is still missing for each
+- **Their device** and **Scripts there**: whether Keystone's scripts on it answer
 - **Allowed now**: what a command or script lets them do at the moment
 - the last findings with numbers, such as "31 studs/s where 18 is possible", how many points each gave and has left, and
   what was done. If it didn't count, it says why: the check is still learning, or the player was thrown by something
@@ -267,8 +364,9 @@ Players are never told which check it was. They only see one of these:
 | --- | --- | --- |
 | K-10 | Kicked by score, from two kinds of signs | Look at `;why` in the same server within 30 minutes, or at the log |
 | K-11 | Called a remote that nothing uses | Hardly possible by accident. Ask whether they run other software with the game |
+| K-12 | Played for 5 minutes while nothing on their device answered | Ask whether they run other software with the game. If not, try another network or device |
 
-Both can rejoin at once. A player who was put back twice sees "You were moved back.", and whoever is held in place sees
+All of them can rejoin at once. A player who was put back twice sees "You were moved back.", and whoever is held in place sees
 that they were stopped because of how they moved.
 
 If it was a false alarm:
@@ -324,6 +422,36 @@ measured, and the second what is possible or, for `Reach` and `Rate`, allowed.
 | `Decoy` | Calling a remote that nothing uses | Scripts that call every remote. Ignored once three players did |
 | `Report` | What your scripts reported | Up to your scripts |
 
+These are about [players' devices](#players-devices). None of them counts for a kick by score, and until live test 13 has
+passed they only watch. Where the last column says so, the answers of all players in a server are compared. Then a check
+says nothing before 20 players have answered, and nothing when two or more give the same odd answer: that is a new version
+of Roblox rather than cheating. Each of these is reported once in a visit.
+
+| Check | Finds | What honest players can do to set it off |
+| --- | --- | --- |
+| `Blocked` | One or more scripts that stop each time they are sent | A LocalScript of your game that removes what it doesn't know from PlayerGui |
+| `Forged` | An answer that was changed or made without the key | Nothing known |
+| `Twice` | Two answers to one question, or a script that started for the third time | A script of your game that keeps moving things around in PlayerGui |
+| `Panic` | Two different kinds of tampering at once | A new version of Roblox that changes both on the same day. What was odd from the start doesn't count |
+| `Silence` | No answer for 5 minutes from somebody who plays | A connection that only lets movement through |
+| `C1` | Functions of Roblox that were replaced | Tools that change them. Compared with others |
+| `C2` | Something that listens to calls of Roblox's functions | The same. Compared with others |
+| `C3`, `C4` | Messages that are held back or thrown away | A connection that loses messages for over 10 seconds, twice in a row |
+| `C5` | Two ways to ask Roblox the same with two answers | Nothing known |
+| `C6` | Functions that look different to two scripts | Nothing known |
+| `C7` | Roblox doesn't fail where it has to | Tools that catch errors. Compared with others |
+| `C8` | One of Keystone's scripts was changed | Nothing known. Compared with others |
+| `C9` | The character is somewhere else than on the server | A very bad connection, twice in a row. Not asked after a teleport |
+| `C10` | A changed value that the server set | A connection that is 10 seconds behind, twice in a row |
+| `C11` | Other players have another size | LocalScripts of your game that change sizes. Turn it off then |
+| `C12` | Another speed or jump on the device, only of somebody who moved oddly | LocalScripts that make players sprint. Use `SetNormal` |
+| `C13` | An effect such as `;fly` that ran on the device and doesn't any more | An effect that failed on this device |
+| `C14` | Scripts may read what Roblox keeps to itself | Nothing known outside of Studio. Compared with others |
+| `Console` | An error message that no script of your game can cause, such as one about `getrawmetatable` | Code in your game that uses the same names. Ignored when two players have it, and when it is about the name of a player who is here |
+
+`Console` only looks at errors that no script of the game is behind. What was printed isn't looked at, since nobody can tell
+who printed it.
+
 `Config.AntiCheat.KickForMovement` lets movement alone lead to a kick, at 60 points. Leave it off in games where anything on
 players' devices moves them.
 
@@ -355,10 +483,16 @@ the checks act without learning first.
 | 6 | Play three real games of yours for an hour each with friends, with vehicles, launch pads and sprinting if they have them | Nobody who played honestly has over 10 points | Leave the checks to learn by themselves, and don't use `;acmode <check> on` |
 | 7 | Use every command that moves people on the second account: `;fly`, `;noclip`, `;float`, `;infinitejump`, `;launch`, `;rocket`, `;bounce`, `;moongravity`, `;conga`, `;swap`, `;size`, `;speed`, `;trip`, `;slippery`, `;nuke`, `;tornado`, and end each one in the air or in motion | Nothing in `;why` that counts | `;allow <player>` before you use the one that failed |
 | 8 | Use a prompt, a click detector and a sword with Guard at the edge of their range, on the phone and with a slow connection | Nothing is refused that should have worked | Give `Range` a few studs more |
-| 9 | Add a LocalScript for the second account that calls `game.ReplicatedStorage.Keystone.Relay:FireServer()` after 30 seconds. It doesn't count in Studio | It is kicked after 20 to 60 seconds with K-11, and nobody else is | `;acmode decoy watch` |
+| 9 | Add a LocalScript for the second account that calls `game.ReplicatedStorage.Keystone.Relay:FireServer()` after 30 seconds, and set `Config.Hidden = false` for this test, so that it has that name. It doesn't count in Studio | It is kicked after 20 to 60 seconds with K-11, and nobody else is | `;acmode decoy watch` |
 | 10 | Add a LocalScript for the second account that sets `game.Players.LocalPlayer.GameplayPaused = true`, and print the same property on the server | It stays `false` on the server | Pauses excuse nobody for more than 30 seconds in 10 minutes |
 | 11 | Take a character that spins very fast on the second account, for example with a LocalScript that sets `AssemblyAngularVelocity`, and touch two other players. Then have three people jump around and push each other for 10 minutes | `;why` shows "Throwing others" for the first and nothing for the others | `Fling` only watches |
 | 12 | Swim in terrain water, stand on the edge of a wall, climb over a ledge, and push off from one | Nothing in `;why` | `;allow <player>`, or `;acmode hover watch` |
+| 13 | Play for 20 minutes with a computer, a phone and, if you can, a console. Respawn, use `;fly` and `;speed` on them, and look at **Their device** and `;why` | All four scripts say "Answers", and `;why` shows nothing of the lower table | Nothing that devices say gives points |
+| 14 | Put the game on the phone in the background for 10 minutes, come back and walk around. Then the same with the screen locked, and both once for 30 seconds only | "Answers" again within a minute, and nothing in `;why`, above all no "Forged answer" | Silence is only told to staff |
+| 15 | Add a server script that calls `PlayerGui:ClearAllChildren()` for the second account on each respawn, and respawn ten times. Take it out again, and add a LocalScript that destroys everything in `PlayerGui` **once**, 2 minutes after joining | The scripts come back each time: **Their device** says "Answers" for all four again within 2 minutes. Nothing counts | `;acmode client off` in such a game |
+| 16 | Join on a slow connection, such as a phone with poor reception, five times. Give the account a role for one of them | "Answers" within two minutes, and nothing counts. The command bar comes, however long it takes | `Silence` is only told to staff |
+| 17 | Add a LocalScript for the second account that destroys everything that comes into `PlayerGui` and has a RemoteEvent in it from 2 minutes after joining on, and walk around for 8 minutes. Then let a third player do the same at the same time | Staff are told once, after 5 to 8 minutes, and nobody else is named. With two of them, one message says that it is more likely the game | `Silence` is only told to staff |
+| 18 | In the private place, change `isNative` and `isBlind` in the script `Fragments.Link` so that they return `false` from 2 minutes after the start on, and join with the second account | `;why` shows "Tampering" once, and the game goes on for them without an error | Staff keep their commands after it |
 
 Test 1 decides what `Teleport` may do. Once it has passed, set it in `src/Server/AntiCheat/Checks.luau`, below
 `Checks.LiveTested`:
@@ -367,6 +501,7 @@ Test 1 decides what `Teleport` may do. Once it has passed, set it in `src/Server
 Checks.LiveTested.Teleport = true
 ```
 
-Test 11 does the same for `Fling`, with `Checks.LiveTested.Fling = true`.
+Test 11 does the same for `Fling`, with `Checks.LiveTested.Fling = true`. Tests 13 to 16 together do it for `Blocked`,
+`Forged`, `Twice` and those from `C1` to `C14` and `Console`, test 17 after those for `Silence`, and test 18 for `Panic`.
 
 Repeat 1, 2, 3 and 5 after 11 January 2027. From then on games can't opt out of Roblox's new way of sending movement.

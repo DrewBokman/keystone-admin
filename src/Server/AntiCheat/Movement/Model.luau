@@ -1,4 +1,5 @@
 --!strict
+--!native
 --[[
 	Decides from where a player was, one sample after the other, whether an honest device could have done that.
 
@@ -613,8 +614,98 @@ local function getBounceTime(state: State, y: number, jumpSpeed: number, gravity
 	return fall + (jumpSpeed - speedThere) / gravity
 end
 
+-- What follows are parts of Step. They take what they need instead of sharing its variables, because functions made
+-- inside of it would be new ones with every sample of every player.
+
+--- Adds a finding to the list, which is only made for the first one. Soft ones only count.
+local function hand(found: { Found }?, state: State, at: number, entry: Found, isSoft: boolean?): { Found }
+	if isSoft or at < state.LooseUntil then
+		entry.Strength, entry.Gross, entry.IsSoft = SOFT, false, true
+	end
+	local list: { Found } = found or {}
+	table.insert(list, entry)
+	return list
+end
+
+local function add(
+	found: { Found }?,
+	state: State,
+	at: number,
+	check: string,
+	strength: number,
+	numbers: { number },
+	since: number,
+	gross: boolean,
+	isSoft: boolean?
+): { Found }
+	return hand(
+		found,
+		state,
+		at,
+		{ Check = check, Strength = strength, Numbers = numbers, At = since, Gross = gross },
+		isSoft
+	)
+end
+
+--- Whether enough time has passed since the last finding of a kind that only counts.
+local function isDue(state: State, at: number, check: string): boolean
+	if at < (state.QuietUntil[check] or 0) then
+		return false
+	end
+	state.QuietUntil[check] = at + QUIET
+	return true
+end
+
+--- Whether something else holds them up, which then is where they come from.
+local function isHeldUp(state: State, at: number, y: number, look: Look?): boolean
+	local hold = if look then look.GetHold() else nil
+	if hold == "held" then
+		resetHeight(state, at, y)
+		state.IsHeld = true
+		return true
+	elseif hold == "wall" and state.WallHops < WALL_HOPS then
+		local hops = state.WallHops
+		resetHeight(state, at, y)
+		state.WallHops = hops + 1
+		return true
+	end
+	return false
+end
+
+local function addRise(
+	found: { Found }?,
+	state: State,
+	at: number,
+	look: Look?,
+	allowed: number,
+	since: number,
+	isSoft: boolean?
+): { Found }?
+	if isStruck(state, at, look) then
+		return found
+	end
+	return add(found, state, at, "Rise", 1, { state.Peak - state.Support, allowed }, since, true, isSoft)
+end
+
+--- Somebody who went up and comes down like a ball. That is what being thrown looks like, up to a point.
+local function countThrow(
+	found: { Found }?,
+	state: State,
+	sample: Sample,
+	look: Look?,
+	allowed: number,
+	since: number
+): { Found }?
+	local throws = count(state.Throws, sample.At)
+	if sample.HasPads or throws <= FREE_THROWS then
+		state.Dismissed.Thrown += 1
+		return found
+	end
+	return addRise(found, state, sample.At, look, allowed, since, throws <= MANY)
+end
+
 --- Judges one more sample. look may be left out, as long as nothing needs to be excused. The findings are in no
---- order, and the list isn't kept.
+--- order. Neither the sample nor their list is kept, so the caller can use the same table for every sample.
 function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 	local at, dt = sample.At, sample.At - state.At
 	if dt <= 0 then
@@ -715,35 +806,7 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 		return NOTHING
 	end
 
-	local found: { Found } = NOTHING
-	local function hand(entry: Found, isSoft: boolean?)
-		if found == NOTHING then
-			found = {}
-		end
-		if isSoft or at < state.LooseUntil then
-			entry.Strength, entry.Gross, entry.IsSoft = SOFT, false, true
-		end
-		table.insert(found, entry)
-	end
-	local function add(
-		check: string,
-		strength: number,
-		numbers: { number },
-		since: number,
-		gross: boolean,
-		isSoft: boolean?
-	)
-		hand({ Check = check, Strength = strength, Numbers = numbers, At = since, Gross = gross }, isSoft)
-	end
-	--- Whether enough time has passed since the last finding of a kind that only counts.
-	local function isDue(check: string): boolean
-		if at < (state.QuietUntil[check] or 0) then
-			return false
-		end
-		state.QuietUntil[check] = at + QUIET
-		return true
-	end
-
+	local found: { Found }? = nil
 	local isSame = stepX * stepX + stepZ * stepZ + (sample.Y - state.Y) ^ 2 < 1e-6
 
 	---------------------------------------------------------------------------------------- speed
@@ -763,11 +826,11 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 		else
 			if wasLong then
 				-- A long pause looks the same, whoever made it.
-				if isDue("Blink") then
-					add("Blink", 0.5, { way }, at, false)
+				if isDue(state, at, "Blink") then
+					found = add(found, state, at, "Blink", 0.5, { way }, at, false)
 				end
 			else
-				add("Teleport", 1, { way }, at, false)
+				found = add(found, state, at, "Teleport", 1, { way }, at, false)
 			end
 			if hasFreeJump(state, sample) then
 				state.IsExcused = true
@@ -815,7 +878,7 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 			if isFree then
 				state.Dismissed.Thrown += 1
 			elseif not isStruck(state, at, look) then
-				hand(verdict, kind == "throw" and throws <= MANY)
+				found = hand(found, state, at, verdict, kind == "throw" and throws <= MANY)
 			end
 			Model.DropCase(state)
 			state.Tokens = cap
@@ -868,7 +931,8 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 				-- A teleport up some floors looks the same.
 				and not hasFreeJump(state, sample)
 			then
-				add("Step", if Model.IsUnsure(state) then 0.5 else 1, { climbed, reach }, at, false)
+				local strength = if Model.IsUnsure(state) then 0.5 else 1
+				found = add(found, state, at, "Step", strength, { climbed, reach }, at, false)
 			end
 		end
 
@@ -876,8 +940,9 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 		local falling = math.max(at - state.PeakAt, span) + 0.6 * burst
 		local fallen = math.max(0.5 * mostGravity * falling * falling, CLIMB * limit * span) + 4
 		if down > 0 and y < math.max(state.Peak, state.Y) - fallen then
-			if isDue("Drop") then
-				add("Drop", 0.5, { math.max(state.Peak, state.Y) - y, fallen }, at, false)
+			if isDue(state, at, "Drop") then
+				local drop = math.max(state.Peak, state.Y) - y
+				found = add(found, state, at, "Drop", 0.5, { drop, fallen }, at, false)
 			end
 			state.Peak, state.PeakAt = y, at
 		end
@@ -904,42 +969,12 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 			state.IsFalling = false
 		end
 
-		--- Whether something else holds them up, which then is where they come from.
-		local function isHeldUp(): boolean
-			local hold = if look then look.GetHold() else nil
-			if hold == "held" then
-				resetHeight(state, at, y)
-				state.IsHeld = true
-				return true
-			elseif hold == "wall" and state.WallHops < WALL_HOPS then
-				local hops = state.WallHops
-				resetHeight(state, at, y)
-				state.WallHops = hops + 1
-				return true
-			end
-			return false
-		end
 		local allowed = math.max(highest, limits.Rise)
-		local function addRise(since: number, isSoft: boolean?)
-			if not isStruck(state, at, look) then
-				add("Rise", 1, { state.Peak - state.Support, allowed }, since, true, isSoft)
-			end
-		end
-		--- Somebody who went up and comes down like a ball. That is what being thrown looks like, up to a point.
-		local function countThrow(since: number)
-			local throws = count(state.Throws, at)
-			if sample.HasPads or throws <= FREE_THROWS then
-				state.Dismissed.Thrown += 1
-			else
-				addRise(since, throws <= MANY)
-			end
-		end
-
 		if isOnFloor or bounced then
 			local points = state.Points
 			if points then
 				-- Down again before it could be told what it was.
-				countThrow(points.At[1])
+				found = countThrow(found, state, sample, look, allowed, points.At[1])
 			end
 			local hover = math.max(0, state.Hover - 2 * dt)
 			resetHeight(state, at, y)
@@ -947,7 +982,7 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 			state.Support = if isOnFloor and floor then floor else state.Floor or math.min(y, state.Ground)
 			state.Ground = state.Support
 			state.Peak = math.max(y, state.Support)
-		elseif not (state.IsHeld and isHeldUp()) then
+		elseif not (state.IsHeld and isHeldUp(state, at, y, look)) then
 			state.IsHeld = false
 			if y > state.Peak then
 				state.Peak, state.PeakAt = y, at
@@ -958,7 +993,7 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 				table.insert(points.At, at)
 				table.insert(points.Y, y)
 			elseif not points and not state.IsThrown and y - state.Support > allowed + RISE_STUDS then
-				if not isHeldUp() then
+				if not isHeldUp(state, at, y, look) then
 					points = { At = { state.At, at }, Y = { state.Y, y } }
 					state.Points = points
 				end
@@ -971,11 +1006,11 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 					then share > ENOUGH_FROM and share < ENOUGH_TO
 					else share > FEW_FROM and share < FEW_TO
 				if isBall then
-					countThrow(points.At[1])
+					found = countThrow(found, state, sample, look, allowed, points.At[1])
 					state.IsThrown = true
 					state.Points = nil
-				elseif isEnough and not isHeldUp() then
-					addRise(points.At[1])
+				elseif isEnough and not isHeldUp(state, at, y, look) then
+					found = addRise(found, state, at, look, allowed, points.At[1])
 					state.Points = nil
 					state.Support, state.Peak, state.PeakAt = y, y, at
 				end
@@ -989,7 +1024,8 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 					state.Frozen = 0
 					local hold = if look then look.GetHold() else nil
 					if not hold and not isStruck(state, at, look) then
-						add("Hover", 0.5, { y - (floor or state.Ground) }, at - FROZEN, true)
+						local above = y - (floor or state.Ground)
+						found = add(found, state, at, "Hover", 0.5, { above }, at - FROZEN, true)
 					end
 				end
 			else
@@ -998,9 +1034,10 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 				if y > state.Peak - 0.5 * gravity * fall * fall + 2 then
 					state.Hover += dt
 				end
-				if state.Hover > HOVER and not isHeldUp() then
+				if state.Hover > HOVER and not isHeldUp(state, at, y, look) then
 					if not isStruck(state, at, look) then
-						add("Hover", 1, { y - (floor or state.Ground) }, at - HOVER, true)
+						local above = y - (floor or state.Ground)
+						found = add(found, state, at, "Hover", 1, { above }, at - HOVER, true)
 					end
 					state.Hover = 0
 				end
@@ -1017,7 +1054,7 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 	end
 	state.At, state.X, state.Y, state.Z = at, sample.X, sample.Y, sample.Z
 	state.Floor = floor
-	return found
+	return found or NOTHING
 end
 
 return Model

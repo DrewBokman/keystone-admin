@@ -5,8 +5,6 @@
 	Moderation.HideInvisibleStaff can turn this off.
 ]]
 
-local Players = game:GetService("Players")
-
 local Server = script.Parent.Parent
 local Effects = require(Server.Effects)
 local Permissions = require(Server.Permissions)
@@ -32,15 +30,11 @@ function Visibility.CanFind(viewer: Player, target: Player): boolean
 		and Permissions.GetRole(viewer).Level >= Permissions.GetRole(target).Level
 end
 
-local function onPlayer(player: Player)
-	player:GetAttributeChangedSignal("Keystone_Invisible"):Connect(function()
+Effects.Changed:Connect(function(_, name)
+	if name == "Invisible" then
 		Visibility.Changed:Fire()
-	end)
-end
-Players.PlayerAdded:Connect(onPlayer)
-for _, player in Players:GetPlayers() do
-	onPlayer(player)
-end
+	end
+end)
 Permissions.RoleChanged:Connect(function()
 	Visibility.Changed:Fire()
 end)

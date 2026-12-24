@@ -67,10 +67,35 @@ export type Overview = {
 	IncidentsToday: number,
 	NoticesToday: number,
 	RemovedToday: number,
+	--- The scripts on players' devices. Nil when Config turns them off.
+	Devices: Devices?,
 	--- Worth knowing about how the whole is set up.
 	Notes: { string },
 	--- Problems first. Nil for those who may not configure it, and while the first report is being made.
 	Setup: { Finding }?,
+}
+
+--- How many players' devices answer.
+export type Devices = {
+	--- False when ;acmode client turned it off in this place.
+	IsOn: boolean,
+	--- Whether the reader may turn it on and off.
+	CanSwitch: boolean,
+	--- Devices that are asked, those that answer, and those that just began.
+	Total: number,
+	Answering: number,
+	Starting: number,
+	--- In a sentence: "12 of 14 devices answer. 1 hasn't started yet."
+	Text: string,
+}
+
+--- What is known about one player's device.
+export type Device = {
+	Tone: "good" | "neutral" | "warning",
+	--- In a sentence or two.
+	Text: string,
+	--- What each of the scripts there does.
+	Scripts: { { Name: string, Text: string } },
 }
 
 export type Trend = "up" | "steady" | "down"
@@ -192,7 +217,7 @@ export type Details = {
 	--- The last time the anti-cheat removed them, if that was within 30 days. Date in Unix time.
 	LastRemoval: { Code: string, At: number }?,
 	--- What is known about their device, or nil while nothing is asked there.
-	Device: string?,
+	Device: Device?,
 }
 
 --- The "anticheat" message, for those who follow one of these. Each is all of what its query returns, so it takes

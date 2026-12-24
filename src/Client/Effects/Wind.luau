@@ -9,10 +9,12 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local Scope = require(script.Parent.Parent.Core.Scope)
+local Client = script.Parent.Parent
+local Disguise = require(Client.Parent.Shared.Disguise)
+local Scope = require(Client.Core.Scope)
 
 --- What Server/Services/Whirl calls them.
-local WIND_NAME, PULL = "KeystoneWind", "Pull"
+local WIND_NAME, PULL = Disguise.Get("KeystoneWind"), "Pull"
 --- What is left of the walking speed.
 local WALKING = 0.9
 

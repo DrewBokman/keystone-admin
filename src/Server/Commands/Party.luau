@@ -12,6 +12,7 @@ local Server = script.Parent.Parent
 local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
 local Conga = require(Server.Services.Conga)
+local Disguise = require(Server.Parent.Shared.Disguise)
 local Duration = require(Server.Parent.Shared.Duration)
 local Effects = require(Server.Effects)
 local Filter = require(Server.Filter)
@@ -130,7 +131,7 @@ end
 local function applyStars(parts: Characters.Parts): () -> ()
 	local head = parts.Character:FindFirstChild("Head")
 	local attachment = Instance.new("Attachment")
-	attachment.Name = "KeystoneDizzy"
+	attachment.Name = Disguise.Get("KeystoneDizzy")
 	attachment.Position = Vector3.new(0, 1.2, 0)
 	local stars = Instance.new("ParticleEmitter")
 	stars.Color = ColorSequence.new(Color3.fromRGB(245, 215, 90))
@@ -566,7 +567,7 @@ local definitions: { Registry.Definition } = {
 				options = { "Yes", "No" }
 			end
 			-- Someone else may have been faster while the text was being checked.
-			if not Poll.Start(context.Executor.DisplayName, question, options, POLL_SECONDS) then
+			if not Poll.Start(Format.Sender(context.Executor), question, options, POLL_SECONDS) then
 				Filter.TakeBack(context.Executor)
 				context:Fail("There is a poll already. Use endpoll to end it.")
 			end

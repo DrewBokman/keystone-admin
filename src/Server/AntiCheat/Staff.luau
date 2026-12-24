@@ -24,6 +24,7 @@ local Notices = require(script.Parent.Notices)
 local Permissions = require(Server.Permissions)
 local Score = require(script.Parent.Score)
 local Settings = require(Server.Settings)
+local Types = require(script.Parent.Types)
 local Views = require(Server.Parent.Shared.AntiCheatTypes)
 
 type Record = Score.Record
@@ -54,16 +55,17 @@ local SAVED_SECONDS = 120
 local LOOK_SECONDS = 1
 local FADE_SECONDS = 5
 
+--- In the order of their colours, of which there are six. The rest share a grey one.
 local FAMILIES: { Views.Family } = {
 	{ Id = "Movement", Name = "Movement", Cap = 0 },
 	{ Id = "Hits", Name = "Hits", Cap = 0 },
 	{ Id = "Tools", Name = "Tools", Cap = 0 },
 	{ Id = "Traffic", Name = "Requests", Cap = 0 },
-	{ Id = "Decoys", Name = "Decoys", Cap = 0 },
-	{ Id = "Developer", Name = "Your scripts", Cap = 0 },
 	{ Id = "Liveness", Name = "Answers", Cap = 0 },
 	{ Id = "Client", Name = "Device", Cap = 0 },
 	{ Id = "Console", Name = "Console", Cap = 0 },
+	{ Id = "Decoys", Name = "Decoys", Cap = 0 },
+	{ Id = "Developer", Name = "Your scripts", Cap = 0 },
 }
 
 --- What each check looks for.
@@ -87,6 +89,26 @@ local ABOUT: { [string]: string } = {
 	Tools = "Holds several tools at once",
 	Decoy = "Calls something that nothing in the game uses",
 	Report = "Was reported by one of the game's own scripts",
+	Blocked = "Keeps some of Keystone's scripts on their device from running",
+	Forged = "Has a device that sends answers which Keystone's scripts didn't give",
+	Twice = "Has a device that answers the same question in two ways",
+	Panic = "Has a device on which Keystone's scripts notice that they are being tampered with",
+	Silence = "Plays, while their device hasn't answered for minutes",
+	C1 = "Has a device where functions of Roblox were replaced",
+	C2 = "Has a device where something listens to what scripts tell Roblox",
+	C3 = "Has a device that holds messages to the server back",
+	C4 = "Has a device that throws messages of the server away",
+	C5 = "Has a device where the same question to Roblox has two answers",
+	C6 = "Has a device where functions of Roblox look different to two scripts",
+	C7 = "Has a device where Roblox doesn't fail when it has to",
+	C8 = "Has a device where one of Keystone's scripts was changed",
+	C9 = "Is somewhere else on their device than on the server",
+	C10 = "Has a device that doesn't take over what the server changes",
+	C11 = "Has a device where other players have another size, which makes them easier to hit",
+	C12 = "Moved too fast, and has another speed or jump on their device than the server gave them",
+	C13 = "Has a device that doesn't run an effect they were given",
+	C14 = "Has a device where scripts may do more than Roblox lets them",
+	Console = "Has a device with an error message that only code from outside of the game causes",
 }
 
 --- What the first number of an incident is in. The others have none that means anything to people.
@@ -156,9 +178,7 @@ end
 local function getFamilies(): { Views.Family }
 	local used: { [string]: boolean } = {}
 	for _, check in Checks.All do
-		if not check.Later then
-			used[check.Family] = true
-		end
+		used[check.Family] = true
 	end
 	local families: { Views.Family } = {}
 	for _, family in FAMILIES do
@@ -201,17 +221,15 @@ function Staff.GetModes(id: string): { string }
 	return modes
 end
 
---- The checks that something looks at, sorted by family and name.
+--- Every check, sorted by family and name.
 function Staff.GetCheckIds(): { string }
 	local order: { [string]: number } = {}
 	for index, family in FAMILIES do
 		order[family.Id] = index
 	end
 	local ids: { string } = {}
-	for id, check in Checks.All do
-		if not check.Later then
-			table.insert(ids, id)
-		end
+	for id in Checks.All do
+		table.insert(ids, id)
 	end
 	table.sort(ids, function(a, b)
 		local first, second = order[Checks.All[a].Family], order[Checks.All[b].Family]
@@ -332,6 +350,109 @@ function Staff.CheckSetup(): { Views.Finding }
 	return findings
 end
 
+--- What it means when a player's device is in a state, for staff.
+local DEVICES: { [string]: { Tone: any, Text: string } } = {
+	starting = {
+		Tone = "neutral",
+		Text = "Nothing has answered yet. That is normal for a minute after joining.",
+	},
+	unstarted = {
+		Tone = "neutral",
+		Text = "Nothing on their device has ever answered. A device that can't run Keystone's scripts does that, and so "
+			.. "does one that blocks them from the start.",
+	},
+	healthy = {
+		Tone = "good",
+		Text = "Their device answers, and nothing in it looks wrong. That doesn't rule out cheating.",
+	},
+	quiet = {
+		Tone = "neutral",
+		Text = "Their device hasn't answered for a while, and they aren't walking around. That is normal for a phone in "
+			.. "the background.",
+	},
+	degraded = {
+		Tone = "neutral",
+		Text = "Some of Keystone's scripts on their device don't answer, or did so only after they were sent again. A bad "
+			.. "connection or the game itself can be why.",
+	},
+	suspicious = {
+		Tone = "warning",
+		Text = "Keystone's scripts on their device are being blocked, or their answers changed. Watch them to be sure.",
+	},
+	silent = {
+		Tone = "warning",
+		Text = "Their device hasn't answered for minutes, although they are playing. Watch them to be sure.",
+	},
+	panic = {
+		Tone = "warning",
+		Text = "Keystone's scripts on their device said that they are being tampered with, and stopped. Watch them to be "
+			.. "sure.",
+	},
+}
+--- What the scripts are called for staff, by slot.
+local SCRIPTS = { "Link", "Body", "Engine", "Face" }
+
+local function describeDevice(state: Types.BeatState): Views.Device
+	local info = DEVICES[state.Status]
+	local scripts = {}
+	for slot, name in SCRIPTS do
+		table.insert(scripts, { Name = name, Text = state.Slots[slot] or "" })
+	end
+	return {
+		Tone = if state.Note then "warning" else info.Tone,
+		Text = if state.Note then `{info.Text} {state.Note}` else info.Text,
+		Scripts = scripts,
+	}
+end
+
+--- How many devices answer, or nil when Config turns it off.
+local function describeDevices(canSwitch: boolean): Views.Devices?
+	if not Settings.AntiCheat.Client then
+		return nil
+	end
+	local devices: Views.Devices = {
+		IsOn = Calibration.IsClientOn(),
+		CanSwitch = canSwitch,
+		Total = 0,
+		Answering = 0,
+		Starting = 0,
+		Text = "Turned off in this game. Only what the server sees is checked.",
+	}
+	local quiet, unstarted = 0, 0
+	for _, player in if devices.IsOn then Players:GetPlayers() else {} do
+		local status = Beat.GetState(player).Status
+		devices.Total += if status ~= "off" then 1 else 0
+		devices.Answering += if status == "healthy" or status == "degraded" then 1 else 0
+		devices.Starting += if status == "starting" then 1 else 0
+		quiet += if status == "quiet" then 1 else 0
+		unstarted += if status == "unstarted" then 1 else 0
+	end
+	if devices.IsOn then
+		local rest = devices.Total - devices.Answering - devices.Starting - quiet - unstarted
+		local parts = { `{devices.Answering} of {devices.Total} devices answer.` }
+		if devices.Starting > 0 then
+			table.insert(
+				parts,
+				`{devices.Starting} {if devices.Starting == 1 then "hasn't" else "haven't"} started yet.`
+			)
+		end
+		if quiet > 0 then
+			table.insert(
+				parts,
+				`{quiet} {if quiet == 1 then "is" else "are"} quiet, as phones in the background are.`
+			)
+		end
+		if unstarted > 0 then
+			table.insert(parts, `{unstarted} never answered.`)
+		end
+		if rest > 0 then
+			table.insert(parts, `{rest} {if rest == 1 then "needs" else "need"} a look.`)
+		end
+		devices.Text = table.concat(parts, " ")
+	end
+	return devices
+end
+
 --- Where everything stands, as one member of staff may see it.
 function Staff.GetOverview(reader: Player): Views.Overview
 	local isOn = Settings.AntiCheat.Enabled
@@ -349,6 +470,7 @@ function Staff.GetOverview(reader: Player): Views.Overview
 		IncidentsToday = 0,
 		NoticesToday = Notices.CountToday(),
 		RemovedToday = Actions.CountToday(),
+		Devices = nil,
 		Notes = {},
 		Setup = nil,
 	}
@@ -364,6 +486,7 @@ function Staff.GetOverview(reader: Player): Views.Overview
 		overview.Suspended += if check.IsSuspended then 1 else 0
 		overview.IncidentsToday += check.Incidents
 	end
+	overview.Devices = describeDevices(canConfigure)
 	if not Actions.IsPossible() then
 		table.insert(
 			overview.Notes,
@@ -626,7 +749,9 @@ function Staff.GetDetails(reader: Player, userId: number): Views.Details
 		end
 		details.Allowed = Movement.Describe(player)
 		local device = Beat.GetState(player)
-		details.Device = if device.Status ~= "off" then device.Status :: string else nil
+		if device.Status ~= "off" then
+			details.Device = describeDevice(device)
+		end
 	end
 	local allowance = allowances[userId]
 	if allowance and getAllowedUntil(userId) then

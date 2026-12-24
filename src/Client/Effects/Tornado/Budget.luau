@@ -6,10 +6,12 @@
 
 local Workspace = game:GetService("Workspace")
 
+local Client = script.Parent.Parent.Parent
+local Disguise = require(Client.Parent.Shared.Disguise)
 local Stage = require(script.Parent.Stage)
 
 --- What else can fill the screen with particles, and what is left for the tornado meanwhile.
-local OTHERS = { "KeystoneNuke", "KeystoneWeather" }
+local OTHERS = { Disguise.Get("KeystoneNuke"), Disguise.Get("KeystoneWeather") }
 local BESIDE = 0.6
 --- What is left on a device that is too slow.
 local STRAINED = 0.55

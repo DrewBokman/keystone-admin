@@ -500,9 +500,12 @@ end
 --------------------------------------------------------------------------------------------- methods
 
 --- Wraps an implementation with the checks the engine does on self and the arguments.
+--- The name of each method that scripts can get.
+local methodNames = setmetatable({}, { __mode = "k" })
+
 local function wrapMethod(class, member, implementation)
 	local name, params = member.name, member.params
-	return function(...)
+	local function original(...)
 		local self = (...)
 		local record = records[self]
 		if not record or not record.class.members[name] then
@@ -538,6 +541,24 @@ local function wrapMethod(class, member, implementation)
 			table.unpack(arguments, 1, math.max(arguments.n, #params))
 		)
 	end
+	local function method(...)
+		local side = Context.side
+		if side then
+			side.calls[name] = (side.calls[name] or 0) + 1
+		end
+		local hook = side and side.hooks and side.hooks[name]
+		if hook then
+			return hook(original, ...)
+		end
+		return original(...)
+	end
+	methodNames[method] = name
+	return method
+end
+
+--- What takes the place of a method on a side, or nil. See Client:hook.
+function Instances.hookOf(side, method)
+	return side and side.hooks and (side.hooks[method] or side.hooks[methodNames[method]])
 end
 
 local wrappers = {}
@@ -616,6 +637,9 @@ local function index(self, key)
 	if member then
 		checkSimulation(record, member)
 		if member.kind == "property" then
+			if Context.side then
+				Context.side.reads += 1
+			end
 			return getProperty(record, member)
 		elseif member.read ~= "-" then
 			capabilityError(key, member.read)

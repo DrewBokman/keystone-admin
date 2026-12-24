@@ -11,6 +11,7 @@ local Chat = require(script.Parent.Chat)
 local Code = require(script.Parent.Code)
 local Configure = require(script.Parent.Configure)
 local Creators = require(script.Parent.Creators)
+local Delivery = require(script.Parent.Delivery)
 local Dispatcher = require(script.Parent.Dispatcher)
 local Effects = require(script.Parent.Effects)
 local Log = require(script.Parent.Log)
@@ -46,13 +47,24 @@ local function describeRole(role: Permissions.Role): Types.CatalogRole
 	return { Id = role.Id, Name = role.Name, Level = role.Level, Color = role.Color }
 end
 
+--- Whether somebody with this role gets the command bar and the panel. Everyone else uses chat.
+local function isStaff(role: Permissions.Role): boolean
+	return role.Level > 0
+end
+
+--- Whether somebody needs the panel: staff, and whoever may change the settings even without a role.
+local function needsPanel(player: Player, role: Permissions.Role): boolean
+	return isStaff(role) or Creators.Get(player) == "yes"
+end
+
+--- Without a role there is no command bar that could complete anything.
 local function getShare(role: Permissions.Role): Share
 	local known = shares[role.Id]
 	if known then
 		return known
 	end
 	local share: Share = { Commands = {}, ListTypes = {} }
-	for _, command in Registry.GetAvailable(role) do
+	for _, command in if isStaff(role) then Registry.GetAvailable(role) else {} do
 		table.insert(share.Commands, Registry.Describe(command))
 		for _, arg in command.Args do
 			local argType = Arguments.Get(arg.Type)
@@ -65,7 +77,8 @@ local function getShare(role: Permissions.Role): Share
 	return share
 end
 
---- Everything a player's interface may know about, limited to what their role can use.
+--- Everything a player's interface may know about, limited to what their role can use. Without a role that is only
+--- how it should look.
 local function buildCatalog(player: Player): Types.Catalog
 	local role = Permissions.GetRole(player)
 	local share = getShare(role)
@@ -79,7 +92,7 @@ local function buildCatalog(player: Player): Types.Catalog
 	end
 
 	local roles: { Types.CatalogRole } = {}
-	for _, entry in Permissions.GetRoles() do
+	for _, entry in if Permissions.RoleHas(role, "roles.view") then Permissions.GetRoles() else { role } do
 		table.insert(roles, describeRole(entry))
 	end
 
@@ -87,7 +100,7 @@ local function buildCatalog(player: Player): Types.Catalog
 		Role = describeRole(role),
 		Roles = roles,
 		Commands = share.Commands,
-		Queries = Queries.GetAvailable(role),
+		Queries = if isStaff(role) then Queries.GetAvailable(role) else {},
 		-- Missing for everyone else, so nobody can tell from it that there is such a page.
 		CanConfigure = if Creators.Get(player) == "yes" then true else nil,
 		Lists = lists,
@@ -107,6 +120,18 @@ local function buildCatalog(player: Player): Types.Catalog
 			Sounds = Sounds.Describe(player),
 		},
 	}
+end
+
+--- Sends a player what they may know now, and what goes with it or no longer does.
+local function update(player: Player)
+	local hasBar = needsPanel(player, Permissions.GetRole(player))
+	if hasBar then
+		Delivery.Give(player, "staff")
+	end
+	Network.Push(player, "catalog", buildCatalog(player))
+	if not hasBar then
+		Delivery.Take(player, "staff")
+	end
 end
 
 local catalogsQueued = false
@@ -131,7 +156,7 @@ local function refreshCatalogs()
 				isMeant = isMeant or shown[name] == true
 			end
 			if isMeant then
-				Network.Push(player, "catalog", buildCatalog(player))
+				update(player)
 			end
 		end
 	end)
@@ -183,20 +208,36 @@ function Main.Start(replicated: Folder)
 	Dispatcher.Start()
 	Chat.Start()
 
-	Network.Handle("hello", function(player)
-		Permissions.AwaitRole(player)
+	-- A device also asks this again when a container of modules didn't arrive, with its name as Lost and whether it was
+	-- removed there. With IsStarted it says that staff's part runs.
+	Network.Handle("hello", function(player, payload)
+		local role = Permissions.AwaitRole(player)
 		if player.Parent ~= Players then
 			return nil
 		end
 		connected[player] = true
-		return { Ok = true, Catalog = buildCatalog(player), Effects = Effects.GetClientEffects(player) }
+		if type(payload) == "table" and payload.IsStarted == true then
+			Delivery.NoteStarted(player)
+			return { Ok = true }
+		elseif type(payload) == "table" and type(payload.Lost) == "string" then
+			Delivery.Resend(player, payload.Lost, payload.IsRemoved)
+		end
+		if needsPanel(player, role) then
+			Delivery.Give(player, "staff")
+		end
+		return {
+			Ok = true,
+			Catalog = buildCatalog(player),
+			Effects = Effects.GetClientEffects(player),
+			Parts = Delivery.GetNames(player),
+		}
 	end)
 	Network.Handle("run", function(player, input)
 		return { Ok = true, Results = Dispatcher.Execute(player, input) }
 	end)
 	Network.Handle("query", function(player, payload)
 		if type(payload) ~= "table" or type(payload.Name) ~= "string" then
-			return { Ok = false, Message = "Unknown request." }
+			return Network.REFUSAL
 		end
 		Permissions.AwaitRole(player)
 		local params = if type(payload.Params) == "table" then payload.Params else {}

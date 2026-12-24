@@ -13,7 +13,7 @@ Commit: `9b3849912f74339699477501a3cae5c7d274ac31`
 All files are `--!nonstrict`, end in `.luau` and have Keystone's formatting. The script does that. The rest, by file in
 `Dex_Client/main_NewDex`:
 
-- **`Core/Keystone`** is not part of New Dex. It is the only place that knows how Keystone names its remotes and
+- **`Core/Host`** is not part of New Dex. It is the only place that knows how Keystone names its remotes and
   windows.
 - **`Stores/Server`**: everything goes through Keystone's `Request` and `Push`, and waits its turn below the server's
   allowance. What is sent for each instance of a selection at the same moment becomes one request, `Batch`. `Server.try`

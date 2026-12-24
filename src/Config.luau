@@ -1,9 +1,9 @@
 --[[
 	Keystone configuration.
 
-	This file stays on the server. Players are never sent anything from it except the
-	Interface section and the names, levels and colours of roles. Only the creator's
-	Settings page in the game shows them the rest.
+	This file stays on the server. Players are never sent anything from it except the Interface section and
+	their own role. Only roles with "roles.view" are sent the names, levels and colours of the others, and only
+	the creator's Settings page in the game shows the rest.
 
 	What the creator saves on that page wins over this file, see Config.InGameSettings.
 ]]
@@ -79,6 +79,7 @@ Config.Roles = {
 		Inherits = "player",
 		Permissions = {
 			"camera.*",
+			"roles.view",
 			"logs.logs",
 			"logs.joinlogs",
 			"moderation.warn",
@@ -160,10 +161,25 @@ Config.Interface = {
 	AllowThemeChoice = true,
 	--- Replaces the accent colour of every theme when set.
 	-- Accent = "#5EC2B7",
+	--- Shows everyone who wrote an announcement or started a poll. Otherwise they are from "Staff".
+	SignAnnouncements = false,
 	--- Blurs what is behind windows: true, false or "studio" for Studio only. Roblox has the
 	--- object for it, UIBlur, in beta, so check that it works in your experience before using true.
 	Blur = "studio",
 }
+
+--[[
+	Sends players only what they need, and gives everything they can see names that say nothing.
+
+	Only people with a role get the command bar, the panel and what belongs to them. Effects are sent to whoever has
+	them. The names are different in every server. This makes Keystone harder to look into. What protects it is
+	that the server checks every request, which it does either way. The names of all commands can still be read
+	while ChatCommands below is on.
+
+	false puts everything into ReplicatedStorage under names you can read, also what only staff use. That is easier
+	to follow in Studio while you change Keystone itself.
+]]
+Config.Hidden = true
 
 --[[
 	Run commands typed in chat with the prefix.
@@ -223,6 +239,12 @@ Config.AntiCheat = {
 	KickForMovement = false,
 	--- Ban for 7 days when somebody is kicked by score twice in 30 days. Nothing else ever bans.
 	Ban = false,
+	--- Sends every player four small scripts that show the server that Keystone still runs on their device. What they
+	--- look at and what they send is in docs/ANTICHEAT.md. ;acmode client off does the same without a new version.
+	Client = true,
+	--- More error messages known from cheats, for those scripts to look for. Only the number of a match is sent. Use
+	--- parts that no script of your game could cause.
+	ConsoleSignatures = {},
 	--- Never checked, by user ID and by the Id of a role. Staff don't need this: what Keystone lets them do is
 	--- already allowed.
 	Exempt = { Users = {}, Roles = {} },

@@ -22,6 +22,7 @@ local Client = script.Parent.Parent
 local Autocomplete = require(Client.Parent.Shared.Autocomplete)
 local Choices = require(script.Choices)
 local Device = require(Client.Core.Device)
+local Disguise = require(Client.Parent.Shared.Disguise)
 local Edits = require(script.Edits)
 local Field = require(script.Field)
 local Floating = require(Client.Shell.Floating)
@@ -80,8 +81,11 @@ local SWEEP_END = 1.4
 local SPINNER_SECONDS = 0.25
 
 --- Layers that can be used while the bar is open. A press anywhere else closes it.
-local KEEPS_OPEN: { [string]: boolean } =
-	{ KeystoneLauncher = true, KeystoneToasts = true, KeystoneConfirm = true }
+local KEEPS_OPEN: { [string]: boolean } = {
+	[Disguise.Get("KeystoneLauncher")] = true,
+	[Disguise.Get("KeystoneToasts")] = true,
+	[Disguise.Get("KeystoneConfirm")] = true,
+}
 
 type Suggestion = Autocomplete.Suggestion
 

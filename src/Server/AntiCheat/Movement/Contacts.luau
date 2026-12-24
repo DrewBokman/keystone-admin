@@ -65,12 +65,12 @@ function Contacts.new(character: Model, position: Vector3): Body
 	}
 end
 
---- Takes note of how a body moves now. Once per sample.
-function Contacts.Read(body: Body, root: BasePart, now: number)
+--- Takes note of how a body moves now, with where its root is. Once per sample.
+function Contacts.Read(body: Body, root: BasePart, position: Vector3, now: number)
 	local spin = root.AssemblyAngularVelocity.Magnitude
 	body.Spin = spin
 	local trail = body.Trail
-	table.insert(trail, { At = now, Position = root.Position })
+	table.insert(trail, { At = now, Position = position })
 	-- One from before that time stays, since somebody who is thrown is far away at the next sample.
 	while trail[2] and now - trail[2].At > MEMORY do
 		table.remove(trail, 1)

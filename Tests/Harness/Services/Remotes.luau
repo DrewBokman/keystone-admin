@@ -68,7 +68,8 @@ local function send(record, side, eventName, arguments, reliable)
 		)
 		return
 	end
-	table.insert(record.world.network, function()
+	-- For a device that is asleep it waits, see Client:sleep.
+	table.insert(side.held or record.world.network, function()
 		deliver(record, side, eventName, arguments, reliable)
 	end)
 end

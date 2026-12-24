@@ -7,6 +7,7 @@
 ]]
 
 local Server = script.Parent.Parent
+local Delivery = require(Server.Delivery)
 local Dex = require(Server.Dex)
 local Dispatcher = require(Server.Dispatcher)
 local Guard = require(Server.Dex.Guard)
@@ -17,6 +18,16 @@ local Syntax = require(script.Parent.Syntax)
 local Types = require(Server.Parent.Shared.Types)
 
 local Actions = Dex.Actions
+
+--- Modules that CodeExecution requires from Shared.
+local MODULES = {
+	"Shared/CodeEditor",
+	"Shared/CodeEditor/Popup",
+	"Shared/Luau/Assist",
+	"Shared/Luau/Completion",
+	"Shared/Luau/Format",
+	"Shared/Luau/Highlighter",
+}
 
 local function needText(value: unknown): string
 	if type(value) ~= "string" then
@@ -107,6 +118,8 @@ end
 table.insert(Dex.Extenders, function(player: Player, extensions: Instance)
 	if Rights.MayRunAny(player) then
 		local extension = (script :: any).CodeExecution:Clone()
+		-- What it uses of Keystone's own modules, which not everyone who may run code has.
+		Delivery.Copy(MODULES, extension)
 		extension.Parent = extensions
 	end
 end)

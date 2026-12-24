@@ -67,8 +67,8 @@ local CONTRACTS = {
 	["AntiCheat.Tools"] = { "Start" },
 	["AntiCheat.Doctor"] = { "Report" },
 	["AntiCheat.Beat"] = { "Start", "Attach", "GetState", "Trusted" },
-	["Delivery"] = { "Give", "Take", "Replace", "GetContainers", "IsOwn" },
-	Disguise = { "Get" },
+	["Delivery"] = { "Give", "Take", "Replace", "Withdraw", "GetContainers", "IsOwn" },
+	["Network"] = { "Block", "GetBlock", "Describe" },
 }
 
 --- The settings that a configuration leads to, and what was said about it.
@@ -115,9 +115,11 @@ test("every check is complete, and none may go further than its limit", function
 		-- What a client says never leads to more than a notice. Silence waits for its live test.
 		if check.Family == "Client" or check.Family == "Console" then
 			same(check.MaxMode, "notice", id)
+		elseif check.Family == "Liveness" then
+			same(check.MaxMode, if id == "Silence" then "kick" else "notice", id)
 		end
 	end
-	same(count, 38)
+	same(count, 39)
 	same(Checks.Find("nothing"), nil)
 end)
 
@@ -173,18 +175,42 @@ test("what moves players can announce it without needing itself", function()
 	end
 end)
 
-test("the parts for players' devices do nothing yet and are in nobody's way", function()
+test("nothing that a device says can count for a kick by score", function()
 	local place = Place.new()
+	place:arm()
+	local Checks, Score = place:module("AntiCheat.Checks"), place:module("AntiCheat.Score")
+	for id in Checks.LiveTested do
+		Checks.LiveTested[id] = true
+	end
 	local bob = place:join("Bob")
-	local Beat, Delivery = place:module("AntiCheat.Beat"), place:module("Delivery")
-	Beat.Start()
-	same(Beat.GetState(bob).Status, "off")
-	same(Beat.Trusted(bob), true)
-	Delivery.Give(bob, "base")
-	same(Delivery.Replace(bob, 1), nil)
-	same(#Delivery.GetContainers(bob), 0)
-	same(Delivery.IsOwn(place.world.game.Workspace), false)
-	same(place:module("Disguise").Get("Fly"), "Fly")
+	for id, check in Checks.All do
+		if check.Family == "Client" or check.Family == "Console" or check.Family == "Liveness" then
+			for _ = 1, 10 do
+				Score.Add({ Player = bob, Check = id, Strength = 1, Numbers = {}, At = 0 })
+				place.world:run(1)
+			end
+		end
+	end
+	place.world:run(10)
+	assert(Score.Get(bob).Total > 0, "nothing counted at all")
+	assert(bob.Parent, "somebody was removed for what a device said")
+	same(#place.world.kicks, 0)
+end)
+
+test("somebody whose requests are refused is told so, and nobody else is", function()
+	local place = Place.new({ creatorId = 1 })
+	local ann, bob = place:join("Ann", { UserId = 1 }), place:join("Bob", { UserId = 5 })
+	local Network = place:module("Network")
+	local remote = Harness.remotes(place.world).Request
+	Network.Block(ann, "Rejoin to use commands.")
+	same(Network.GetBlock(ann), "Rejoin to use commands.")
+	same(Network.GetBlock(bob), nil)
+	local refused = place.world:invokeRemote(ann, remote, "run", "ping")
+	same(refused.Ok, false)
+	same(refused.Message, "Rejoin to use commands.")
+	place.world:removePlayer(ann)
+	ann = place:join("Ann", { UserId = 1 })
+	same(Network.GetBlock(ann), nil, "it outlasted rejoining")
 	place.world:assertNoErrors()
 end)
 
@@ -227,7 +253,9 @@ test("mistakes in the configuration are named, and the careful value is used", f
 		next(complains({ Checks = { Speed = "ban" } }, 'AntiCheat.Checks.Speed: must be one of "off"').Checks)
 	)
 	same(next(complains({ Checks = { Speed = true } }, "must be one of").Checks))
-	same(next(complains({ Checks = { C1 = "off" } }, "isn't built yet").Checks))
+	complains({ Checks = { C1 = "notice" } }, 'C1: stays at "watch" for now')
+	same(complains({ Client = "yes" }, "AntiCheat.Client: expected boolean").Client, true)
+	same(#complains({ ConsoleSignatures = { "ab" } }, "AntiCheat.ConsoleSignatures").ConsoleSignatures, 0)
 	same(complains({ Checks = { Tools = "kick" } }, 'can be "correct" at most').Checks.Tools, "correct")
 	complains({ Checks = { Teleport = "correct" } }, 'stays at "watch" for now')
 	complains({ Checks = "kick" }, "AntiCheat.Checks: expected table")

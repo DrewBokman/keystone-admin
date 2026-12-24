@@ -17,8 +17,29 @@ local Settings = require(Server.Settings)
 local Sounds = require(Server.Services.Sounds)
 local Themes = require(Server.Services.Themes)
 local Travel = require(Server.Services.Travel)
+local Types = require(Server.Parent.Shared.Types)
 
 type Context = Registry.Context
+
+local function isStaff(player: Player): boolean
+	return Permissions.GetRole(player).Level > 0
+end
+
+--- Opens the panel on a page. Without a role there is none, but a list of what one can type.
+local function openPanel(player: Player, request: Types.OpenRequest)
+	if isStaff(player) then
+		Network.Push(player, "open", request)
+		return
+	end
+	local rows: { { Label: string, Detail: string? } } = {}
+	for _, command in Registry.GetAvailable(Permissions.GetRole(player)) do
+		table.insert(rows, {
+			Label = Settings.Interface.Prefix .. Parser.Usage(command.Name, command.Args),
+			Detail = command.Description,
+		})
+	end
+	Network.ShowList(player, { Title = "Commands", Rows = rows })
+end
 
 local function showCommand(player: Player, command: Registry.Command)
 	local rows: { { Label: string, Detail: string? } } = {
@@ -31,7 +52,9 @@ local function showCommand(player: Player, command: Registry.Command)
 		local values = if arg.Type == "theme" then Settings.Interface.Themes else nil
 		table.insert(rows, { Label = arg.Name, Detail = Describe.Argument(arg, values) })
 	end
-	table.insert(rows, { Label = "Permission", Detail = command.Permission })
+	if isStaff(player) then
+		table.insert(rows, { Label = "Permission", Detail = command.Permission })
+	end
 	Network.ShowList(player, { Title = Parser.Usage(command.Name, command.Args), Rows = rows })
 end
 
@@ -53,7 +76,7 @@ local commands: { Registry.Definition } = {
 		},
 		Run = function(context: Context, name: string?)
 			if not name then
-				Network.Push(context.Executor, "open", { Page = "commands" })
+				openPanel(context.Executor, { Page = "commands" })
 				return nil
 			end
 			-- People often copy the prefix along with the name.
@@ -68,9 +91,9 @@ local commands: { Registry.Definition } = {
 	{
 		Name = "panel",
 		Category = "General",
-		Description = "Opens the panel.",
+		Description = "Opens the panel, or a list of what you can type.",
 		Run = function(context: Context)
-			Network.Push(context.Executor, "open", {})
+			openPanel(context.Executor, {})
 			return nil
 		end,
 	},
@@ -114,9 +137,11 @@ local commands: { Registry.Definition } = {
 			local rows: { { Label: string, Detail: string? } } = {
 				{ Label = "Username", Detail = `@{player.Name}` },
 				{ Label = "User ID", Detail = tostring(player.UserId) },
-				{ Label = "Role", Detail = Permissions.GetRole(player).Name },
 				{ Label = "Team", Detail = if player.Team then player.Team.Name else "None" },
 			}
+			if player == context.Executor or Permissions.CanSeeRoles(context.Executor) then
+				table.insert(rows, 3, { Label = "Role", Detail = Permissions.GetRole(player).Name })
+			end
 			-- Only staff have a use for it.
 			if Permissions.GetRole(context.Executor) ~= Permissions.GetDefaultRole() then
 				table.insert(rows, 3, {

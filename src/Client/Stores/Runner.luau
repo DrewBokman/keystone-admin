@@ -188,13 +188,7 @@ function Runner.Send(
 end
 
 --- Shows each reply as a toast, which grows out of the given place on the screen.
-function Runner.Report(results: { Types.CommandResult }, from: Vector2?)
-	for _, result in results do
-		if result.Message then
-			Toasts.Show({ Kind = if result.Ok then "success" else "error", Text = result.Message }, from)
-		end
-	end
-end
+Runner.Report = Toasts.Report
 
 --- Runs a line of commands and shows the replies. The same as Send and then Report.
 function Runner.Run(input: string, from: Vector2?, question: Question?): { Types.CommandResult }?

@@ -6,6 +6,7 @@
 
 local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
+local Effects = require(Server.Effects)
 local Format = require(Server.Format)
 local Moderation = require(Server.Services.Moderation)
 local Paths = require(Server.Services.Paths)
@@ -127,13 +128,10 @@ end
 --- Names of the effects Keystone has given someone, without those that are nobody's business.
 local function listEffects(player: Player): { string }
 	local names: { string } = {}
-	for attribute, value in player:GetAttributes() do
-		local name = string.match(attribute, "^Keystone_(.+)$")
-		if name and value == true then
-			-- "InfiniteJump" is shown as "Infinite jump".
-			local spaced = string.gsub(name, "(%l)(%u)", "%1 %2")
-			table.insert(names, string.sub(spaced, 1, 1) .. string.lower(string.sub(spaced, 2)))
-		end
+	for _, name in Effects.GetNames(player) do
+		-- "InfiniteJump" is shown as "Infinite jump".
+		local spaced = string.gsub(name, "(%l)(%u)", "%1 %2")
+		table.insert(names, string.sub(spaced, 1, 1) .. string.lower(string.sub(spaced, 2)))
 	end
 	table.sort(names)
 	return names

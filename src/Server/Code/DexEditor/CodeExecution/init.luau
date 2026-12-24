@@ -2,7 +2,7 @@
 -- Dex calls this after it makes its windows. The server only adds it for people who may run code.
 
 local Dex = script:FindFirstAncestor("main_NewDex") :: any
-local Shared = (game:GetService("ReplicatedStorage") :: any).Keystone.Shared
+local Shared = (script :: any).Shared
 
 local Assist = require(Shared.Luau.Assist)
 local CommandBar = require(script.CommandBar)

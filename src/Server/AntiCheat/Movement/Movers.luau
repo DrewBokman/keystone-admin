@@ -20,18 +20,20 @@ local WEIGHTLESS = 0.95
 --- Studs per second squared of a force to the side that makes any speed possible.
 local PULL = 5
 
-local CLASSES = {
+--- What can move somebody, and whether that is a constraint. The others act on the part that they are in.
+local CLASSES: { [string]: boolean } = {
 	LinearVelocity = true,
 	AlignPosition = true,
 	VectorForce = true,
-	BodyVelocity = true,
-	BodyPosition = true,
-	BodyForce = true,
+	BodyVelocity = false,
+	BodyPosition = false,
+	BodyForce = false,
 }
 
 export type Track = {
 	Root: BasePart,
-	Movers: { [Instance]: boolean },
+	--- Each with its class.
+	Movers: { [Instance]: string },
 	--- The fastest that something pushed lately, whether it went up, and until when that counts.
 	Speed: number,
 	IsUp: boolean,
@@ -47,18 +49,19 @@ local Movers = {}
 local NONE: Reading = table.freeze({ Speed = 0, FreeAir = false, Lift = 0 }) :: any
 
 --- The part that a mover acts on, or nil. For a constraint that is the one of its first attachment.
-local function getPart(mover: any): BasePart?
-	local holder = if mover:IsA("Constraint")
-		then mover.Attachment0 and mover.Attachment0.Parent
-		else mover.Parent
+local function getPart(mover: any, class: string): BasePart?
+	local holder = mover.Parent
+	if CLASSES[class] then
+		local attachment = mover.Attachment0
+		holder = attachment and attachment.Parent
+	end
 	return if holder and holder:IsA("BasePart") then holder else nil
 end
 
 --- What one mover does now: the speed that it aims for, whether that goes up, and the force of it.
-local function measure(mover: any, weight: number): (number, boolean, Vector3?)
-	local class: string = mover.ClassName
+local function measure(mover: any, class: string, weight: number): (number, boolean, Vector3?)
 	local least = WEAK * weight
-	if string.sub(class, 1, 4) ~= "Body" and not mover.Enabled then
+	if CLASSES[class] and not mover.Enabled then
 		return 0, false, nil
 	elseif class == "LinearVelocity" then
 		if mover.ForceLimitsEnabled and mover.MaxForce < least then
@@ -84,29 +87,32 @@ local function measure(mover: any, weight: number): (number, boolean, Vector3?)
 		end
 		return mover.MaxVelocity, true, nil
 	elseif class == "BodyPosition" then
-		return if mover.MaxForce.Magnitude < least then 0 else math.huge, mover.MaxForce.Y >= least, nil
+		local force = mover.MaxForce
+		return if force.Magnitude < least then 0 else math.huge, force.Y >= least, nil
 	end
 	-- Forces add up, so these are left to the caller.
 	return 0, false, mover.Force
 end
 
---- Takes note of what is pushing now.
-local function note(track: Track, now: number, only: Instance?): (Vector3, number)
+--- Takes note of what is pushing now, out of these movers. Returns the force of all of them, and the mass that it moves.
+local function note(
+	track: Track,
+	now: number,
+	gravity: number,
+	movers: { [Instance]: string }
+): (Vector3, number)
 	local root = track.Root
-	if not root:IsDescendantOf(Workspace) then
-		-- The whole character is going away.
-		return Vector3.zero, 1
-	end
 	local mass = math.max(root.AssemblyMass, 0.001)
-	local weight = mass * Workspace.Gravity
+	local weight = mass * gravity
+	local assembly = root.AssemblyRootPart
 	local force = Vector3.zero
-	for mover in if only then { [only] = true } else track.Movers do
-		local part = getPart(mover)
+	for mover, class in movers do
+		local part = getPart(mover, class)
 		-- Something that only hangs on the character moves itself.
-		if not part or part.AssemblyRootPart ~= root.AssemblyRootPart then
+		if not part or part.AssemblyRootPart ~= assembly then
 			continue
 		end
-		local speed, isUp, push = measure(mover, weight)
+		local speed, isUp, push = measure(mover, class, weight)
 		if push then
 			force += push
 		elseif speed > 0 then
@@ -132,8 +138,9 @@ function Movers.new(character: Model, root: BasePart): Track
 		Connections = {},
 	}
 	local function add(instance: Instance)
-		if CLASSES[instance.ClassName] then
-			track.Movers[instance] = true
+		local class = instance.ClassName
+		if CLASSES[class] ~= nil then
+			track.Movers[instance] = class
 		end
 	end
 	for _, instance in character:GetDescendants() do
@@ -143,9 +150,12 @@ function Movers.new(character: Model, root: BasePart): Track
 	table.insert(
 		track.Connections,
 		character.DescendantRemoving:Connect(function(instance)
-			if track.Movers[instance] then
-				-- A short one can come and go between two samples.
-				note(track, os.clock(), instance)
+			local class = track.Movers[instance]
+			if class then
+				-- A short one can come and go between two samples. Not when the whole character is going away.
+				if track.Root:IsDescendantOf(Workspace) then
+					note(track, os.clock(), Workspace.Gravity, { [instance] = class })
+				end
 				track.Movers[instance] = nil
 			end
 		end)
@@ -154,12 +164,11 @@ function Movers.new(character: Model, root: BasePart): Track
 end
 
 --- What pushes, or pushed a moment ago, explains now. Don't change what it returns.
-function Movers.Read(track: Track, now: number): Reading
+function Movers.Read(track: Track, now: number, gravity: number): Reading
 	if not next(track.Movers) and now > track.Until then
 		return NONE
 	end
-	local force, mass = note(track, now)
-	local gravity = Workspace.Gravity
+	local force, mass = note(track, now, gravity, track.Movers)
 	local pull = Vector3.new(force.X, 0, force.Z).Magnitude / mass
 	local lift = math.max(0, force.Y / mass)
 	local isPushed = now <= track.Until

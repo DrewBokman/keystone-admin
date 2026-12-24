@@ -177,9 +177,12 @@ end
 
 --- Whether a player is announced to be put somewhere and hasn't arrived.
 function Allowances.IsMoving(player: Player, now: number): boolean
-	for _, move in moves[player] or {} do
-		if move.Until > now then
-			return true
+	local list = moves[player]
+	if list then
+		for _, move in list do
+			if move.Until > now then
+				return true
+			end
 		end
 	end
 	return false

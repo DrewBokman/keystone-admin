@@ -38,6 +38,7 @@ local function start(options)
 	options = options or {}
 	local world = Harness.new({
 		creatorId = OWNER,
+		hidden = options.hidden,
 		configure = function(config)
 			for _, role in config.Roles do
 				if role.Id == "admin" then
@@ -82,7 +83,7 @@ end
 
 --- Sends a line as a player. Returns whether it worked, and the message.
 local function run(world, player, text)
-	local request = world.game.ReplicatedStorage.Keystone.Request
+	local request = Harness.remotes(world).Request
 	local response = world:invokeRemote(player, request, "run", text)
 	assert(response.Ok, response.Message)
 	local last = response.Results[#response.Results]
@@ -677,8 +678,10 @@ test("time, fog, ambient and restorelighting work while it runs, and keep what t
 end)
 
 test("fullbright and a nuke don't get in each other's way", function()
-	for _, first in { "nuke", "fullbright" } do
-		local world, people = start()
+	-- With hiding, only the device itself knows what is on, and nothing about it arrives before the effect does.
+	for name, hidden in { ["nuke"] = false, ["fullbright"] = false, ["nuke, hidden"] = true } do
+		local first = string.match(name, "^%a+")
+		local world, people = start({ hidden = hidden })
 		local client = world:bootClient(people.mod)
 		world:run(1)
 		local lighting = world.game.Lighting

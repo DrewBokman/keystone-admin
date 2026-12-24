@@ -58,6 +58,11 @@ local LOW_SCREEN = 500
 local TIGHT_ROOM = 260
 local MAX_ROWS = 8
 local READBACK_HEIGHT = 40
+--- Seconds until a held arrow key moves on, and between two moves, which get faster after the first few.
+local HOLD_SECONDS = 0.35
+local SLOW_INTERVAL = 0.08
+local FAST_INTERVAL = 0.04
+local SLOW_MOVES = 10
 local SIGNATURE_HEIGHT = 32
 local HINTS_HEIGHT = 36
 --- Under what the line says, when nothing else follows it.
@@ -711,6 +716,24 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 		end
 	end
 
+	--- Ends when the held key is let go.
+	local holding = scope:Child()
+
+	--- Moves once, and on and on while the key stays down.
+	local function move(key: Enum.KeyCode, step: number)
+		line.Move(step)
+		field.HoldCaret()
+		holding:Add(task.delay(HOLD_SECONDS, function()
+			local moves = 0
+			while open:get() and field.Focused:get() and UserInputService:IsKeyDown(key) do
+				line.Move(step, true)
+				field.HoldCaret()
+				moves += 1
+				task.wait(if moves < SLOW_MOVES then SLOW_INTERVAL else FAST_INTERVAL)
+			end
+		end))
+	end
+
 	local keyHandlers: { [Enum.KeyCode]: () -> () } = {
 		[Enum.KeyCode.Tab] = function()
 			line.Accept()
@@ -718,12 +741,10 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 			field.HoldCaret()
 		end,
 		[Enum.KeyCode.Up] = function()
-			line.Move(-1)
-			field.HoldCaret()
+			move(Enum.KeyCode.Up, -1)
 		end,
 		[Enum.KeyCode.Down] = function()
-			line.Move(1)
-			field.HoldCaret()
+			move(Enum.KeyCode.Down, 1)
 		end,
 		[Enum.KeyCode.Right] = acceptGhost,
 	}
@@ -747,7 +768,14 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 		return false
 	end
 
+	scope:Connect(UserInputService.InputEnded, function(input: InputObject)
+		if input.KeyCode == Enum.KeyCode.Up or input.KeyCode == Enum.KeyCode.Down then
+			holding:Clear()
+		end
+	end)
 	scope:Connect(UserInputService.InputBegan, function(input: InputObject)
+		-- Any other key ends it as well, so that nothing moves under what is typed.
+		holding:Clear()
 		if not open:get() or Questions.Current:get() then
 			return
 		elseif Input.isPrimary(input) then

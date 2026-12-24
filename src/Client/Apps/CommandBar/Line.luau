@@ -9,7 +9,8 @@
 	            Enter finish the word that was started, and it never picks something for a word
 	            that wasn't. A row chosen with the arrow keys is always accepted first.
 	Up, Down    Move through the rows. Up from the line itself goes through earlier lines instead,
-	            and Down returns to what was typed before that.
+	            and Down returns to what was typed before that. Held, they go on, but only among the rows
+	            or only among the earlier lines, wherever they began.
 
 	Selected is the row that Enter would accept, so what is marked is always what will happen.
 ]]
@@ -53,8 +54,8 @@ export type Line = {
 	MoveCaret: (caret: number) -> (),
 	--- Accepts a suggestion, or the one that Tab stands for. Returns whether that changed anything.
 	Accept: (index: number?) -> boolean,
-	--- Up is -1 and Down is 1.
-	Move: (step: number) -> (),
+	--- Up is -1 and Down is 1. Held says that the key is still down from the move before.
+	Move: (step: number, held: boolean?) -> (),
 	--- What Enter does. "run" leaves it to the caller to run the line.
 	Enter: () -> "run" | "completed" | "refused",
 	PutWord: (word: string) -> (),
@@ -128,6 +129,8 @@ return function(scope: Scope.Scope, open: State.State<boolean>): Line
 
 	--- While going through earlier lines: which one is shown, and what was typed before.
 	local recalled: { Index: number, Text: string, Draft: string }? = nil
+	--- Whether the last move was among those, rather than the rows.
+	local movedLines = false
 	--- A line that was closed without running it.
 	local abandoned: string? = nil
 	--- The text right after someone was added to a list by completing.
@@ -265,10 +268,15 @@ return function(scope: Scope.Scope, open: State.State<boolean>): Line
 			end
 		end,
 		Accept = accept,
-		Move = function(step)
+		Move = function(step, held)
 			local index = chosen:get()
 			local isRecalled = recalled ~= nil and recalled.Text == content:get().Text
-			if not index and (step < 0 or isRecalled) then
+			local isLines = not index and (step < 0 or isRecalled)
+			if held and isLines ~= movedLines then
+				return
+			end
+			movedLines = isLines
+			if isLines then
 				recall(step)
 				return
 			end

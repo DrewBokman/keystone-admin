@@ -251,9 +251,11 @@ also turn a command off, move it to another permission or give it a cooldown.
 | `;spin <players> [speed]` | Makes players spin. |  | `fun.spin` | Admin |
 | `;stopfireworks` | Ends the fireworks, which fade within a moment. | `unfireworks` | `fun.stopfireworks` | Admin |
 | `;stopnuke` | Ends a nuke at once and cleans up after it. | `unnuke` | `fun.stopnuke` | Admin |
+| `;stoptornado` | Ends a tornado at once and cleans up after it. | `untornado` | `fun.stoptornado` | Admin |
 | `;swap <first> [second]` | Makes two players trade places. |  | `fun.swap` | Admin |
 | `;tiny [players]` | Makes players less than half as big. |  | `fun.tiny` | Admin |
 | `;title <players> <text>` | Shows a text above players, filtered by Roblox. |  | `fun.title` | Admin |
+| `;tornado [strength] [target] [deadly]` | Sends a tornado over the map. People are only thrown around, unless deadly is on. Asks first. | `twister` | `fun.tornado` | Admin |
 | `;trail [players] [color]` | Leaves a coloured trail behind players. |  | `fun.trail` | Admin |
 | `;unballoon [players]` | Removes balloon. |  | `fun.unballoon` | Admin |
 | `;unbounce [players]` | Stops players from bouncing. |  | `fun.unbounce` | Admin |

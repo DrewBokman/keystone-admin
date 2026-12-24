@@ -144,6 +144,15 @@ local catalog = {
 			{ Name = "song", Type = "option", Options = { "Calm", "Calm Night", "Party" } },
 			{ Name = "times", Type = "integer", Optional = true, Min = 1 },
 		}),
+		command("wind", "World", "Lets the wind blow.", {
+			{
+				Name = "strength",
+				Type = "option",
+				Options = { "weak", "strong" },
+				Also = { ["1"] = "weak", ["2"] = "strong", breeze = "weak" },
+				Words = { weak = "moves leaves" },
+			},
+		}),
 		command("ambient", "World", "Sets the colour of light in shade.", {
 			{ Name = "color", Type = "color" },
 		}),
@@ -593,6 +602,16 @@ test("options and lists", function()
 	equal(accept("give bob bla", 'The "Blade"'), 'give bob "The \\"Blade\\""|')
 	equal(accept("give bob hi", "Say “hi”"), 'give bob "Say \\“hi\\”"|')
 	equal(accept("explain fl", "fly"), "explain fly|")
+end)
+
+test("options with other spellings and words", function()
+	listEqual(labels("wind "), { "weak", "strong" })
+	equal(find("wind ", "weak").Detail, "moves leaves")
+	listEqual(labels("wind bre"), { "weak" })
+	equal(accept("wind 2", "strong"), "wind strong|")
+	equal(complete("wind 1").Problem, nil)
+	equal(complete("wind breeze").Problem, nil)
+	assert(complete("wind 3").Problem, "3 is no strength")
 end)
 
 test("an empty list says so", function()

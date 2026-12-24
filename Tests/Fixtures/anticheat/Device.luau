@@ -77,8 +77,15 @@ local function readServer(self, humanoid, root)
 			pusher = force.LineVelocity
 		end
 	end
-	local blast = root:FindFirstChild("KeystoneBlast")
-	local blow = blast and blast:FindFirstChildOfClass("LinearVelocity")
+	-- One of them at a time, and the wind only pushes along the ground.
+	local blow = nil
+	for _, name in { "KeystoneBlast", "KeystoneWhirl" } do
+		local blast = root:FindFirstChild(name)
+		local force = blast and blast:FindFirstChildOfClass("LinearVelocity")
+		blow = if force and force.Enabled then force else blow
+	end
+	local wind = root:FindFirstChild("KeystoneWind")
+	local gust = wind and wind:FindFirstChildOfClass("LinearVelocity")
 	local flightSpeed = nil
 	for _, child in root:GetChildren() do
 		flightSpeed = flightSpeed or child:GetAttribute("Speed")
@@ -97,7 +104,8 @@ local function readServer(self, humanoid, root)
 		isStill = humanoid.PlatformStand and not effects.Fly,
 		isAnchored = root.Anchored,
 		pusher = pusher,
-		blast = if blow and blow.Enabled then blow.VectorVelocity else nil,
+		blast = if blow then blow.VectorVelocity else nil,
+		wind = if gust and gust.Enabled then wind:GetAttribute("Pull") else nil,
 		flightSpeed = flightSpeed,
 		effects = effects,
 	}
@@ -189,7 +197,12 @@ local function move(self, known, dt)
 	if known.blast then
 		self.push = known.blast * Vector3.new(1, 0, 1)
 	end
-	local step = (way * known.walk + self.push) * dt
+	local walked = way * known.walk
+	if known.wind then
+		-- As Client/Effects/Wind does.
+		walked = 0.9 * walked + known.wind
+	end
+	local step = (walked + self.push) * dt
 	-- Nothing slows them down in the air.
 	self.push *= math.max(0, 1 - (if self.rise ~= 0 then 0.5 else 4) * dt)
 	if self.push.Magnitude < 1 then

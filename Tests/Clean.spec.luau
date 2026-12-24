@@ -24,7 +24,7 @@ local SETTLE = 40
 local function configure(config)
 	config.Limits.CommandBurst = 100000
 	config.Moderation.WarningsBeforeKick = 0
-	for _, name in { "roll", "coinflip", "choose", "eightball", "nuke" } do
+	for _, name in { "roll", "coinflip", "choose", "eightball", "nuke", "tornado" } do
 		config.Commands[name] = { Cooldown = 0 }
 	end
 end

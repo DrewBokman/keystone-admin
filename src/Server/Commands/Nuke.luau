@@ -13,9 +13,10 @@ local Workspace = game:GetService("Workspace")
 local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
 local Effects = require(Server.Effects)
+local Ground = require(Server.Services.Ground)
+local Harm = require(Server.Services.Harm)
 local Lift = require(Server.Services.Lift)
 local Permissions = require(Server.Permissions)
-local Readings = require(Server.Services.Readings)
 local Registry = require(Server.Registry)
 local Timeline = require(Server.Parent.Shared.NukeTimeline)
 
@@ -39,13 +40,6 @@ local COOLDOWN = 180
 
 --- How far in front of someone it lands, in radii of the fireball: the first of these with ground.
 local AHEAD = { 5, 4, 3, 2 }
---- Studs above someone from which ground is looked for, so that it lands on roofs and hills but not on a sky that
---- is built over the map, and how far down.
-local LOOK_ABOVE = 60
-local LOOK_DOWN = 600
---- Parts that can't be seen are no ground. This many are passed through.
-local UNSEEN = 0.95
-local MAX_UNSEEN = 12
 
 --- The effect that people have while the blast pushes them, so with the attribute "Keystone_Blast", and for how
 --- many seconds.
@@ -60,37 +54,14 @@ local BLAST_ALLOWS: Effects.Allows = { Limits = { Speed = PUSH_OUT + PUSH_UP, Fr
 local LEAST_PUSH = 0.08
 --- How hard they are pushed, in studs per second squared.
 local PUSH_FORCE = 900
---- Seconds that someone is carried by the hardest push. All the way there has to be ground, at most this many studs
---- below them, and this many places are looked at.
+--- Seconds that someone is carried by the hardest push. All the way there has to be ground.
 local FLIGHT = 1
-local SAFE_DROP = 20
-local LOOKS = 4
 
 local current: Nuke? = nil
 
---- The ground that can be seen at a place, or nil.
-local function findGround(spot: Vector3): Vector3?
-	local from = spot + Vector3.new(0, LOOK_ABOVE, 0)
-	local bottom = from.Y - LOOK_DOWN
-	for _ = 1, MAX_UNSEEN do
-		local hit = Workspace:Raycast(from, Vector3.new(0, bottom - from.Y, 0), Readings.SolidParams())
-		if not hit then
-			return nil
-		end
-		if hit.Instance:IsA("Terrain") or (hit.Instance :: BasePart).Transparency < UNSEEN then
-			return hit.Position
-		end
-		from = hit.Position - Vector3.new(0, 0.1, 0)
-		if from.Y <= bottom then
-			return nil
-		end
-	end
-	return nil
-end
-
 --- Under someone, or at the height of their feet when they are over nothing.
 local function groundUnder(parts: Characters.Parts): Vector3
-	return findGround(parts.Root.Position) or parts.Root.Position - Vector3.new(0, 3, 0)
+	return Ground.Find(parts.Root.Position) or parts.Root.Position - Vector3.new(0, 3, 0)
 end
 
 local function groundAhead(parts: Characters.Parts, R: number): Vector3
@@ -98,48 +69,12 @@ local function groundAhead(parts: Characters.Parts, R: number): Vector3
 	-- Someone who lies on their back looks at the sky.
 	look = if look.Magnitude > 0.1 then look.Unit else -Vector3.zAxis
 	for _, distance in AHEAD do
-		local ground = findGround(parts.Root.Position + look * distance * R)
+		local ground = Ground.Find(parts.Root.Position + look * distance * R)
 		if ground then
 			return ground
 		end
 	end
 	return groundUnder(parts)
-end
-
---- Whether someone who flies that far from a place has ground below them all the way. Walls stop them.
-local function isSafe(from: Vector3, flight: Vector3): boolean
-	local params = Readings.SolidParams()
-	local wall = if flight.Magnitude > 1 then Workspace:Raycast(from, flight, params) else nil
-	if wall then
-		flight = flight.Unit * math.max(wall.Distance - 1, 0)
-	end
-	for index = 0, LOOKS do
-		local below = from + flight * (index / LOOKS)
-		if not Workspace:Raycast(below, Vector3.new(0, -SAFE_DROP, 0), params) then
-			return false
-		end
-	end
-	return true
-end
-
---- Whether damage doesn't reach someone: god mode, of Keystone or not, and force fields, also those after a
---- spawn or during a launch.
-local function isProtected(player: Player, parts: Characters.Parts): boolean
-	return Effects.Has(player, "God")
-		or parts.Humanoid.MaxHealth == math.huge
-		or parts.Character:FindFirstChildWhichIsA("ForceField") ~= nil
-end
-
---- Whether a nuke may defeat someone: only those who rank below whoever started it.
-local function mayDefeat(nuke: Nuke, player: Player): boolean
-	if player == nuke.Owner or not Permissions.IsKnown(player) then
-		return false
-	end
-	local level = nuke.Level
-	if nuke.Owner.Parent == Players then
-		level = math.min(level, Permissions.GetRole(nuke.Owner).Level)
-	end
-	return Permissions.GetRole(player).Level < level
 end
 
 --[[
@@ -151,15 +86,20 @@ end
 	The push is a constraint, because the player's own device simulates the character.
 ]]
 local function push(player: Player, parts: Characters.Parts, out: Vector3, strength: number)
-	-- Nobody is thrown together with a vehicle.
-	if parts.Humanoid.SeatPart or parts.Root.Anchored or not Lift.IsFree(player) then
+	-- Nobody is thrown together with a vehicle, or out of a tornado that holds them.
+	if
+		parts.Humanoid.SeatPart
+		or parts.Root.Anchored
+		or not Lift.IsFree(player)
+		or Effects.Has(player, "Whirl")
+	then
 		return
 	end
 	-- Nor off the map or into a gap: there they get less of it, or only a lift. Someone in the air gets nothing.
 	local outwards: Vector3? = nil
 	for _, share in { 1, 0.5, 0 } do
 		local try = out * PUSH_OUT * strength * share
-		if isSafe(parts.Root.Position, try * FLIGHT) then
+		if Ground.IsSafe(parts.Root.Position, try * FLIGHT) then
 			outwards = try
 			break
 		end
@@ -195,8 +135,8 @@ local function reach(nuke: Nuke, player: Player, parts: Characters.Parts, offset
 	if
 		nuke.Deadly
 		and distance <= Timeline.DEFEAT * R
-		and mayDefeat(nuke, player)
-		and not isProtected(player, parts)
+		and Harm.MayDefeat(nuke.Owner, nuke.Level, player)
+		and not Harm.IsProtected(player, parts)
 	then
 		parts.Humanoid.Health = 0
 		return

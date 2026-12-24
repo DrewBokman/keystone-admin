@@ -97,7 +97,9 @@ local function valuesFor(
 		local values = arg.Options
 			or (if arg.Type == "boolean" then { "on", "off" } else catalog.Lists[arg.Type])
 		for _, value in values or {} do
-			table.insert(items, { Id = value, Label = (string.gsub(value, "^%l", string.upper)) })
+			local label = string.gsub(value, "^%l", string.upper)
+			local words = arg.Words and arg.Words[value]
+			table.insert(items, { Id = value, Label = if words then `{label}: {words}` else label })
 		end
 	end
 	return if #items > 0 then items else nil

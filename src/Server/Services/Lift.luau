@@ -85,7 +85,7 @@ function Lift.IsFree(player: Player): boolean
 end
 
 --- Gravity as a player feels it.
-local function gravityOf(player: Player): number
+function Lift.GravityOf(player: Player): number
 	return Workspace.Gravity * if Effects.Has(player, "MoonGravity") then MOON else 1
 end
 
@@ -175,7 +175,7 @@ function Lift.Launch(player: Player, launch: Launch): boolean
 			pusher.LineVelocity = launch.Speed
 		end
 		local function pushDown()
-			pusher.MaxForce = parts.Root.AssemblyMass * math.max(gravityOf(player) * 2, MIN_BRAKE)
+			pusher.MaxForce = parts.Root.AssemblyMass * math.max(Lift.GravityOf(player) * 2, MIN_BRAKE)
 			pusher.LineVelocity = -FALL_SPEED
 		end
 		pushUp()
@@ -245,7 +245,7 @@ function Lift.Bounce(player: Player)
 				if running and canBounce() then
 					pusher.MaxForce = parts.Root.AssemblyMass * PUSH
 					-- What it takes to get that high once the push is over.
-					pusher.LineVelocity = math.sqrt(2 * gravityOf(player) * BOUNCE_HEIGHT)
+					pusher.LineVelocity = math.sqrt(2 * Lift.GravityOf(player) * BOUNCE_HEIGHT)
 					pusher.Enabled = true
 					task.wait(BOUNCE_PUSH)
 					pusher.Enabled = false

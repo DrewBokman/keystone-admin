@@ -118,6 +118,17 @@ is decided when they start, so many can be planned ahead. Everything has to work
 be turned off, replaced, or taken out of the Creator Store. `Tests/Sounds.spec.luau` checks when and where they play; how
 they sound has to be heard in Studio.
 
+**A show for everyone**, such as `;nuke` or `;tornado`. The server decides everything that matters and sends one
+message with a place, a server time and a seed. `Client/Effects/<Name>` works out every frame from the shared clock, so
+all devices show the same and whoever joins late sees the right moment. What both sides have to know, such as when a
+tornado is where, is in `Shared/<Name>Timeline.luau`. Tell late players from `Players.PlayerAdded`. `Services/Ground`
+finds ground and says whether someone can be thrown somewhere, and `Services/Harm` who may be hurt. `Services/Whirl` is
+what a tornado does to people. Leave the light, haze and clouds of the game alone, as the tornado does. The nuke bends
+some of them, and two shows that did so at once would take each other's values for the game's own.
+
+**An option with other spellings.** `Also` in an argument of type `option` maps what people may type as well to one of the
+options, and `Words` says a few words about each, which completion and the panel show.
+
 **Something that is saved about people.** Save the user ID of staff and never the name. Give `Store.Update` the user ID
 when the key belongs to one person. Text that was saved goes through `Filter.Saved` before it is shown again. Then teach
 `eraseuser` in `Server/Commands/Data.luau` to delete it.

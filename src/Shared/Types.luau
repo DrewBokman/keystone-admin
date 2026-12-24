@@ -37,6 +37,10 @@ export type ArgSpec = {
 	Default: string?,
 	--- Allowed values for the "option" type.
 	Options: { string }?,
+	--- Other ways to write an option, in lower case, and which one is meant. For the "option" type.
+	Also: { [string]: string }?,
+	--- What an option is, in a few words that are shown next to it.
+	Words: { [string]: string }?,
 	Min: number?,
 	Max: number?,
 	MaxLength: number?,

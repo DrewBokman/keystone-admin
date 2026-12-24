@@ -120,6 +120,9 @@ Arguments.Define("option", {
 	Parse = function(_, text, spec)
 		local options = spec.Options or {}
 		local lowered = string.lower(text)
+		if spec.Also and spec.Also[lowered] then
+			return true, spec.Also[lowered]
+		end
 		local partial: { string } = {}
 		for _, option in options do
 			if string.lower(option) == lowered then

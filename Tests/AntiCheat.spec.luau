@@ -54,7 +54,7 @@ local function open(options)
 	options.configure = function(config)
 		config.Limits.CommandBurst = 100000
 		config.Moderation.WarningsBeforeKick = 0
-		for _, name in { "roll", "coinflip", "choose", "eightball", "broadcast" } do
+		for _, name in { "roll", "coinflip", "choose", "eightball", "broadcast", "tornado" } do
 			config.Commands[name] = { Cooldown = 0 }
 		end
 		if configure then
@@ -226,6 +226,8 @@ local PRANKS = {
 	"rocket WHO",
 	"bounce WHO",
 	"nuke WHO",
+	"tornado e1 WHO",
+	"tornado e3 WHO",
 	"unbounce WHO",
 	"moongravity WHO",
 	"unmoongravity WHO",
@@ -431,15 +433,13 @@ end)
 test("nobody is blamed for where the blast of a nuke throws them", function()
 	local place = open()
 	local owner = join(place, "Olga", OWNER, NETS.good, true)
-	local bob, device = join(place, "Bob", BOB, NETS.far)
-	local ann, other = join(place, "Ann", ANN, NETS.bad)
+	local bob = join(place, "Bob", BOB, NETS.far)
+	local ann = join(place, "Ann", ANN, NETS.bad)
 	local Characters = place:module("Characters")
 	live(place, 6)
-	place.world:moveCharacter(bob, Vector3.new(10, 3, 200))
-	place.world:moveCharacter(ann, Vector3.new(-40, 3, 230))
-	device.position, other.position = Vector3.new(10, 3, 200), Vector3.new(-40, 3, 230)
-	place.incidents = {}
 	Characters.Teleport(owner, CFrame.new(0, 3, 200))
+	Characters.Teleport(bob, CFrame.new(10, 3, 200))
+	Characters.Teleport(ann, CFrame.new(-40, 3, 230))
 	live(place, 1)
 	local ok, message = run(place, owner, "nuke me large")
 	assert(ok, message)
@@ -460,6 +460,77 @@ test("nobody is blamed for where the blast of a nuke throws them", function()
 	live(place, 8)
 	needClean(place, "after the end")
 end)
+
+for _, strength in { "e1", "e3", "e5" } do
+	test(`nobody is blamed for where an {strength} tornado throws them`, function()
+		math.randomseed(11)
+		local place = open()
+		local owner = join(place, "Olga", OWNER, NETS.good)
+		local Characters = place:module("Characters")
+		local Force = place:module("Services.Whirl").FORCES[tonumber(string.sub(strength, 2))]
+		-- The anti-cheat also sees by itself what pushes a character. What the tornado declares has to be enough alone.
+		place:module("AntiCheat.Movement.Movers").Read = function()
+			return { Speed = 0, FreeAir = false, Lift = 0 }
+		end
+		local people = {}
+		for index, net in { "good", "far", "bad" } do
+			people[index] = join(place, `Person{index}`, 40 + index, NETS[net])
+		end
+		-- One of them walks about all the time.
+		place.devices[4].isBusy = true
+		live(place, 6)
+		Characters.Teleport(owner, CFrame.new(0, 3, 400))
+		for index, player in people do
+			Characters.Teleport(player, CFrame.new(3 * index, 3, 400))
+		end
+		live(place, 6)
+		place.incidents = {}
+		local ok, message = run(place, owner, `tornado {strength} me`)
+		assert(ok, message)
+		local held, blown, furthest, highest, thrown = {}, {}, {}, {}, {}
+		place:module("Effects").Changed:Connect(function(player, name, isOn)
+			if name == "Whirl" and isOn then
+				held[player] = held[player] or Characters.Get(player).Root.Position
+			elseif name == "Whirl" then
+				thrown[player] = true
+			elseif name == "Wind" and isOn then
+				blown[player] = true
+			end
+		end)
+		local function go(seconds)
+			for _ = 1, seconds * 2 do
+				live(place, 0.5)
+				for player, from in held do
+					local parts = Characters.Get(player)
+					if parts then
+						local way = parts.Root.Position - from
+						furthest[player] =
+							math.max(furthest[player] or 0, (way * Vector3.new(1, 0, 1)).Magnitude)
+						highest[player] = math.max(highest[player] or 0, way.Y)
+					end
+				end
+			end
+		end
+		-- It gets to where they were, and holds someone at least once more after that.
+		go(9 + 5 + Force.Reach / 10 + 6)
+		needClean(place, "in the middle of it")
+		assert(next(blown), "nobody felt the wind")
+		assert(next(thrown), "nobody was thrown")
+		live(place, 2)
+		go(1)
+		for player in thrown do
+			assert(furthest[player] > 0.5 * Force.Out, `{player.Name} only went {furthest[player]} studs`)
+			assert(highest[player] > 0.5 * Force.Height, `{player.Name} only got {highest[player]} studs up`)
+		end
+		-- And when it ends in the middle of a hold.
+		run(place, owner, "stoptornado")
+		live(place, 10)
+		needClean(place, "after the end")
+		for _, player in place.world.game.Players:GetPlayers() do
+			assert(player.Character.Humanoid.Health == 100, `{player.Name} was hurt`)
+		end
+	end)
+end
 
 test("nobody is blamed for floating without gravity", function()
 	local place = open()

@@ -249,6 +249,28 @@ local function readChoices(catalog: Types.Catalog, list: { string }, isRoles: bo
 	return choices
 end
 
+--- Prepares what an argument can be, with its other spellings and a few words about each. Kept like lists.
+local function readOptions(spec: ArgSpec): { Choice }
+	local options = spec.Options or {}
+	local choices = choicesOf[options]
+	if choices then
+		return choices
+	end
+	local spellings: { [string]: { string } } = {}
+	for other, option in spec.Also or {} do
+		spellings[option] = spellings[option] or {}
+		table.insert(spellings[option], other)
+	end
+	choices = {}
+	for _, option in options do
+		local choice = newChoice(option, spellings[option])
+		choice.Detail = spec.Words and spec.Words[option]
+		table.insert(choices, choice)
+	end
+	choicesOf[options] = choices
+	return choices
+end
+
 local function suggestCommands(place: Place): { Suggestion }
 	local word = place.Word
 	local suggestions = Commands.Suggest(place.Catalog, typedText(place), {})
@@ -271,7 +293,7 @@ function Values.Suggest(place: Place, spec: ArgSpec): { Suggestion }
 	elseif kind == "boolean" then
 		return suggestChoices(place, spec, "option", BOOLEANS)
 	elseif kind == "option" then
-		return suggestChoices(place, spec, "option", readChoices(place.Catalog, spec.Options or {}, false))
+		return suggestChoices(place, spec, "option", readOptions(spec))
 	elseif kind == "duration" then
 		return suggestDurations(place, spec)
 	elseif kind == "command" then
@@ -350,6 +372,9 @@ end
 --- The option that is meant: the whole of one, or a beginning that fits only one.
 local function checkOption(spec: ArgSpec, text: string): Check
 	local lowered = string.lower(text)
+	if spec.Also and spec.Also[lowered] then
+		return { Text = spec.Also[lowered] }
+	end
 	local partial: { string } = {}
 	for _, option in spec.Options or {} do
 		if string.lower(option) == lowered then

@@ -193,6 +193,8 @@ local LINES = {
 	"stopfireworks",
 	"nuke bob small",
 	"stopnuke",
+	"tornado e2 bob",
+	"stoptornado",
 	"clone bob",
 	"unclone bob",
 	"hearts bob",

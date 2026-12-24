@@ -61,6 +61,8 @@ local MOVING: { [string]: boolean } = {
 	Noclip = true,
 	Slippery = true,
 	Trip = true,
+	Whirl = true,
+	Wind = true,
 }
 
 local Effects = {}

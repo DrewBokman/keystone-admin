@@ -937,6 +937,13 @@ Instances.define("methods", "Trail", {
 	Clear = function() end,
 })
 
+-- Nothing can read it in Roblox. Specs find it in the record.
+Instances.define("methods", "Beam", {
+	SetTextureOffset = function(record, _, offset)
+		record.textureOffset = offset or 0
+	end,
+})
+
 -- Particle bursts leave nothing to observe.
 Instances.define("methods", "ParticleEmitter", {
 	Emit = function() end,

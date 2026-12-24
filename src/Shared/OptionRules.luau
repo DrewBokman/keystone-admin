@@ -195,6 +195,8 @@ local READERS: { [string]: Reader } = {
 			return nil, { `can be at most {rule.Max} characters long` }
 		elseif (rule.Min or 0) > 0 and not string.find(value, "%S") then
 			return nil, { "can't be empty" }
+		elseif length < (rule.Min or 0) then
+			return nil, { `needs at least {rule.Min} characters` }
 		end
 		local first = string.lower(string.match(value, "^%s*([^%.]*)") :: string)
 		for _, name in rule.Except or {} do

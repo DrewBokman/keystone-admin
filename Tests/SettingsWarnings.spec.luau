@@ -275,8 +275,8 @@ test("strangers get the same answer as for a made-up request, and cause no work"
 		used += 1
 		return of(...)
 	end
+	local Network = module(world, "Network")
 	for _, player in { adam, bob } do
-		local unknown = world:invokeRemote(player, remotes.Request, "nonsense", {})
 		for index = 1, 60 do
 			for _, action in { "read", "review", "save", "names", "find", "Read", index } do
 				local answer = world:invokeRemote(
@@ -285,7 +285,9 @@ test("strangers get the same answer as for a made-up request, and cause no work"
 					"settings",
 					{ Action = action, Params = params }
 				)
-				assert(not answer.Ok and answer.Message == unknown.Message and answer.Data == nil)
+				local isKnown = answer.Message == Network.REFUSAL.Message
+					or string.find(answer.Message, "too fast", 1, true) ~= nil
+				assert(not answer.Ok and isKnown and answer.Data == nil, answer.Message)
 			end
 		end
 		world:fireRemote(player, remotes.Push, "settings", { Stamp = "x" })

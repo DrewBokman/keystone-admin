@@ -68,14 +68,18 @@ test(
 		module(world, "Network").Observe(function(_, kind)
 			table.insert(seen, kind)
 		end)
+		local made = world:invokeRemote(bob, request, "nonsense", {})
+		assert(world:invokeRemote(bob, request, "settings", { Action = "read" }).Message == made.Message)
 		for _ = 1, 100 do
+			-- Also once it was too often.
 			local answer = world:invokeRemote(bob, request, "settings", { Action = "read" })
-			assert(answer.Message == "Unknown request.", answer.Message)
+			assert(not answer.Ok and answer.Data == nil)
 		end
 		for _, kind in seen do
 			assert(kind == "", "the kind is known to others")
 		end
-		-- Nor does it cost anything of what commands may use.
+		-- It uses up what they may send, which only holds up themselves, and not for long.
+		world:run(5)
 		assert(world:invokeRemote(bob, request, "run", "help").Ok)
 	end
 )

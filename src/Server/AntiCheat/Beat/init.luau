@@ -83,6 +83,8 @@ type Watch = {
 	--- What staff were told already, and what is only on the player's page.
 	Told: { [string]: boolean },
 	Noted: { [string]: boolean },
+	--- When a script last stopped answering on this device.
+	StoppedAt: number?,
 	--- Whether the device was ever silent, or evasive, while its player was active.
 	WasSilent: boolean,
 	WasEvading: boolean,
@@ -136,6 +138,8 @@ local LATE_SECONDS, GOOD_SHARE = 120, 0.8
 local AGAIN_SECONDS = 1800
 --- How often a script may say that it starts again. Moving its container could make Roblox do that.
 local MAX_RESTARTS = 2
+--- Scripts that stopped on other devices within this time may have done so for the same reason.
+local SHARED_SECONDS = 180
 --- How long a script that was blocked shows.
 local SUSPECT_SECONDS = 600
 --- The shortest stay that says something about how often devices are silent here.
@@ -275,6 +279,19 @@ local function onPanic(watch: Watch)
 	end
 end
 
+--- Whether scripts stop on so many devices here that the game is the likely reason, such as one that empties PlayerGui
+--- every minute. That happens to everyone alike, while a cheat only does it on its own device.
+local function isShared(watch: Watch, now: number): boolean
+	local same, others = 0, 0
+	for _, other in watches do
+		if other ~= watch and other.State.AnsweredAt then
+			others += 1
+			same += if other.StoppedAt and now - other.StoppedAt < SHARED_SECONDS then 1 else 0
+		end
+	end
+	return same > 0 and same * 2 >= others
+end
+
 --- Does what a round led to. A copy that is forgotten here is sent anew by deliver, once Part.SendAt has come.
 local function follow(watch: Watch, outcome: Liveness.Outcome)
 	for _, slot in outcome.Replace do
@@ -284,8 +301,23 @@ local function follow(watch: Watch, outcome: Liveness.Outcome)
 		watch.Copies[slot] = nil
 		Delivery.Withdraw(watch.Player, slot)
 	end
-	if outcome.Blocked > 0 then
-		watch.State.SuspectAt = os.clock()
+	local now = os.clock()
+	if #outcome.Replace > 0 then
+		watch.StoppedAt = now
+	end
+	if outcome.Blocked == 0 then
+		return
+	elseif isShared(watch, now) then
+		if not watch.Noted.Blocked then
+			watch.Noted.Blocked = true
+			Notices.Note(
+				watch.Player,
+				"Blocked",
+				"Scripts on their device stop again and again, as they do on others here. It counts for nothing."
+			)
+		end
+	else
+		watch.State.SuspectAt = now
 		report(watch.Player, "Blocked", { outcome.Blocked }, outcome.Points)
 	end
 end

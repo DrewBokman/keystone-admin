@@ -43,13 +43,16 @@ local LOOKS = {
 -- Not part of the interface: these light the world, or draw something in it. A field for colours has all of them
 local EXEMPT = {
 	["Components/ColorField"] = true,
+	["Effects/Disaster/Kit"] = true,
 	["Effects/Disco"] = true,
 	["Effects/Fireworks/Look"] = true,
 	["Effects/Fullbright"] = true,
 	["Effects/Lightning/Look"] = true,
+	["Effects/Meteors/Look"] = true,
 	["Effects/Nuke/Look"] = true,
 	["Effects/Replay/Look"] = true,
 	["Effects/Tornado/Look"] = true,
+	["Effects/Volcano/Look"] = true,
 	["Effects/Weather/init"] = true,
 	["Effects/Weather/Kinds"] = true,
 	["Effects/Weather/Picture"] = true,

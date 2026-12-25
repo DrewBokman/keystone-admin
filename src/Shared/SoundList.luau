@@ -17,7 +17,16 @@ export type Entry = {
 	Name: string,
 	--- For people: when it is heard.
 	Use: string,
-	Group: "Interface" | "Commands" | "Tools" | "Nuke" | "Weather" | "Fireworks" | "Tornado" | "Music",
+	Group: "Interface"
+		| "Commands"
+		| "Tools"
+		| "Nuke"
+		| "Weather"
+		| "Fireworks"
+		| "Tornado"
+		| "Meteors"
+		| "Volcano"
+		| "Music",
 	--- With several, each time another one plays.
 	Files: { { Id: number, Title: string } },
 	--- 1 is as loud as the file. What plays it can make it quieter or louder.
@@ -590,6 +599,159 @@ local List: { Entry } = {
 		Near = 30,
 		Far = 250,
 		Vary = 0.1,
+	},
+
+	-- Meteors. The delays are those of meteors themselves, as with thunder.
+	{
+		Name = "MeteorRush",
+		Use = "A rock rushes down close by",
+		Group = "Meteors",
+		Files = { { Id = 9120704346, Title = "Whoosh Deep Booming Blast Reversed At Tail 1 (SFX)" } },
+		Volume = 0.3,
+		Near = 60,
+		Far = 300,
+		Vary = 0.08,
+		Most = 2,
+	},
+	{
+		Name = "MeteorHit",
+		Use = "A small rock lands",
+		Group = "Meteors",
+		Files = {
+			{ Id = 9114086424, Title = "Dirt Explosion 2 (SFX)" },
+			{ Id = 9114087096, Title = "Dirt Explosion 3 (SFX)" },
+		},
+		Volume = 0.7,
+		Vary = 0.08,
+		Most = 3,
+	},
+	{
+		Name = "MeteorHitBig",
+		Use = "A large rock lands",
+		Group = "Meteors",
+		Files = { { Id = 9114224675, Title = "Earthquake Explosion 5 (SFX)" } },
+		Volume = 0.8,
+		Vary = 0.08,
+		Most = 2,
+	},
+	{
+		Name = "MeteorHitFar",
+		Use = "A rock lands far away",
+		Group = "Meteors",
+		Files = {
+			{ Id = 9125401684, Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)" },
+			{ Id = 9125401226, Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)" },
+		},
+		Volume = 0.5,
+		Vary = 0.08,
+		Most = 2,
+	},
+	{
+		Name = "MeteorBurst",
+		Use = "A fireball bursts in the sky",
+		Group = "Meteors",
+		Files = { { Id = 9120769456, Title = "Wind Whoosh Sonic Boom Low End Impact 2 (SFX)" } },
+		Volume = 0.5,
+		From = 0.9,
+	},
+	{
+		Name = "MeteorRoar",
+		Use = "The giant comes down",
+		Group = "Meteors",
+		Files = { { Id = 9120610106, Title = "Water Wake Constant 1 (SFX)" } },
+		Volume = 0.8,
+		Overlap = 1,
+	},
+	{
+		Name = "MeteorGiant",
+		Use = "The giant lands",
+		Group = "Meteors",
+		Files = { { Id = 9117876720, Title = "Power Explosions Big Heavy Searing Boom 1 (SFX)" } },
+		Volume = 0.7,
+		From = 0.15,
+		IsImportant = true,
+	},
+	{
+		Name = "MeteorRubble",
+		Use = "Stones rain down after the giant",
+		Group = "Meteors",
+		Files = { { Id = 9114034724, Title = "Debris Rain 1 (SFX)" } },
+		Volume = 0.35,
+	},
+
+	-- The volcano
+	{
+		Name = "VolcanoRumble",
+		Use = "The ground shakes",
+		Group = "Volcano",
+		Files = { { Id = 9112775181, Title = "Earthquake Rumble 2 (SFX)" } },
+		Volume = 0.7,
+		Overlap = 1,
+	},
+	{
+		Name = "VolcanoRoar",
+		Use = "It erupts",
+		Group = "Volcano",
+		Files = { { Id = 9112823552, Title = "Lava Rumble 1 (SFX)" } },
+		Volume = 0.5,
+		Overlap = 1,
+	},
+	{
+		Name = "VolcanoBlast",
+		Use = "The first blast, for those who are near",
+		Group = "Volcano",
+		Files = { { Id = 9117876720, Title = "Power Explosions Big Heavy Searing Boom 1 (SFX)" } },
+		Volume = 0.6,
+		From = 0.15,
+		IsImportant = true,
+	},
+	{
+		Name = "VolcanoBurst",
+		Use = "A burst throws out lava",
+		Group = "Volcano",
+		Files = {
+			{ Id = 9114554564, Title = "Gas Fire Explosion 2 (SFX)" },
+			{ Id = 9114554567, Title = "Gas Fire Explosion 3 (SFX)" },
+		},
+		Volume = 0.45,
+		Vary = 0.1,
+		Most = 2,
+	},
+	{
+		Name = "VolcanoBlastFar",
+		Use = "A blast or a burst, from far away",
+		Group = "Volcano",
+		Files = {
+			{ Id = 9125401684, Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)" },
+			{ Id = 9125401226, Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)" },
+		},
+		Volume = 0.6,
+		Vary = 0.08,
+		Most = 2,
+	},
+	{
+		Name = "VolcanoBomb",
+		Use = "A lump of lava lands close by",
+		Group = "Volcano",
+		Files = {
+			{ Id = 9114086424, Title = "Dirt Explosion 2 (SFX)" },
+			{ Id = 9114087096, Title = "Dirt Explosion 3 (SFX)" },
+		},
+		Volume = 0.4,
+		Near = 25,
+		Far = 220,
+		Vary = 0.1,
+		Most = 2,
+	},
+	{
+		Name = "VolcanoStones",
+		Use = "The mountain grows and sinks",
+		Group = "Volcano",
+		Files = { { Id = 9114034724, Title = "Debris Rain 1 (SFX)" } },
+		Volume = 0.3,
+		Near = 80,
+		Far = 500,
+		Most = 2,
 	},
 
 	-- Music, only when Config.Sounds.PartyMusic is on

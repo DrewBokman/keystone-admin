@@ -26,6 +26,12 @@ local function partsOf(record)
 	return parts
 end
 
+--- Rounding makes rotations a little too long or short. Without this, moving a model doubles that every time, until its
+--- position isn't a number any more. Roblox keeps them clean as well.
+local function straight(frame)
+	return if math.abs(frame.RightVector.Magnitude - 1) > 1e-6 then frame:Orthonormalize() else frame
+end
+
 local function setCFrame(record, value)
 	local old = read(record, "CFrame")
 	store(record, "CFrame", value)
@@ -39,7 +45,7 @@ local function setCFrame(record, value)
 		local delta = value * old:Inverse()
 		for _, part in partsOf(parent) do
 			if part ~= record then
-				store(part, "CFrame", delta * read(part, "CFrame"))
+				store(part, "CFrame", straight(delta * read(part, "CFrame")))
 			end
 		end
 	end
@@ -339,11 +345,11 @@ local function pivotTo(record, target)
 	-- Otherwise tiny errors double with every call.
 	local delta = (target * pivotOf(record):Inverse()):Orthonormalize()
 	if Api.isA(record.class, "BasePart") then
-		store(record, "CFrame", delta * read(record, "CFrame"))
+		store(record, "CFrame", straight(delta * read(record, "CFrame")))
 		return
 	end
 	for _, part in partsOf(record) do
-		store(part, "CFrame", delta * read(part, "CFrame"))
+		store(part, "CFrame", straight(delta * read(part, "CFrame")))
 	end
 	if not primaryPart(record) then
 		store(record, "WorldPivot", target)
@@ -988,9 +994,11 @@ Instances.define("methods", "Beam", {
 	end,
 })
 
--- Particle bursts leave nothing to observe.
+-- Bursts leave nothing that a script could read. Specs find their sum in the record.
 Instances.define("methods", "ParticleEmitter", {
-	Emit = function() end,
+	Emit = function(record, _, count)
+		record.emitted = (record.emitted or 0) + (count or 16)
+	end,
 	Clear = function() end,
 })
 

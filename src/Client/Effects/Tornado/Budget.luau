@@ -11,7 +11,12 @@ local Disguise = require(Client.Parent.Shared.Disguise)
 local Stage = require(script.Parent.Stage)
 
 --- What else can fill the screen with particles, and what is left for the tornado meanwhile.
-local OTHERS = { Disguise.Get("KeystoneNuke"), Disguise.Get("KeystoneWeather") }
+local OTHERS = {
+	Disguise.Get("KeystoneNuke"),
+	Disguise.Get("KeystoneWeather"),
+	Disguise.Get("KeystoneMeteors"),
+	Disguise.Get("KeystoneVolcano"),
+}
 local BESIDE = 0.6
 --- What is left on a device that is too slow.
 local STRAINED = 0.55
@@ -45,7 +50,7 @@ function Budget.want(
 	stage.Wanted += fill(camera, count, size, place, radius)
 end
 
---- Looks whether a nuke or weather is there as well. Not needed in every frame.
+--- Looks whether another large show is there as well. Not needed in every frame.
 function Budget.lookAround(stage: Stage.Stage)
 	stage.IsAlone = true
 	for _, name in OTHERS do

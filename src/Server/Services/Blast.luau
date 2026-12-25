@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Throws people away from something that went off, for the nuke and the rocket launcher.
+	Throws people away from something that went off, for the nuke, meteors, the volcano and the rocket launcher.
 
 	THIS PUSHES PLAYERS, and an anti-cheat has to know it: for a moment they have the effect "Blast", with the attribute
 	Keystone_Blast, and get the speed that they are pushed with. They keep flying for a while after it. Keystone's own is
@@ -8,6 +8,8 @@
 
 	The push is a constraint, because the player's own device simulates the character.
 ]]
+
+local Players = game:GetService("Players")
 
 local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
@@ -24,6 +26,11 @@ local PUSH_FORCE = 900
 --- Seconds that someone is carried by the hardest push. All the way there has to be ground.
 local FLIGHT = 1
 
+--- Studs per second outwards and up, for someone in the middle of a disaster's blast. It falls to nothing where that ends.
+local PUSH_OUT, PUSH_UP = 62, 34
+--- The weakest of those that is worth it.
+local LEAST_PUSH = 0.08
+
 local Blast = {
 	--- Seconds that the push takes.
 	SECONDS = 0.3,
@@ -31,6 +38,17 @@ local Blast = {
 
 --- The latest push of each player.
 local pushes: { [Player]: {} } = {}
+
+--- How the blast of a disaster pushes whoever is at an offset from its middle: to the side, and up. Strength is what is left
+--- of it there, from 0 to 1. Nil when it isn't worth it.
+function Blast.At(offset: Vector3, strength: number): (Vector3?, number)
+	if strength < LEAST_PUSH then
+		return nil, 0
+	end
+	local out = offset * Vector3.new(1, 0, 1)
+	local way = if out.Magnitude > 0.5 then out.Unit else Vector3.xAxis
+	return way * PUSH_OUT * strength, PUSH_UP * strength
+end
 
 --- Pushes somebody at so many studs per second to the side and up. Returns false when they aren't. Nobody is thrown together
 --- with a vehicle, or out of something that holds them, nor off the map or into a gap. Drop is how far below them the ground
@@ -88,6 +106,13 @@ end
 function Blast.Stop(player: Player)
 	pushes[player] = nil
 	Effects.Stop(player, EFFECT)
+end
+
+--- Ends every push at once.
+function Blast.StopAll()
+	for _, player in Players:GetPlayers() do
+		Blast.Stop(player)
+	end
 end
 
 return Blast

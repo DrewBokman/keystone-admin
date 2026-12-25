@@ -291,13 +291,27 @@ is decided when they start, so many can be planned ahead. Everything has to work
 be turned off, replaced, or taken out of the Creator Store. `Tests/Sounds.spec.luau` checks when and where they play; how
 they sound has to be heard in Studio.
 
-**A show for everyone**, such as `;nuke` or `;tornado`. The server decides everything that matters and sends one
+**A show for everyone**, such as `;nuke`, `;tornado`, `;meteors` or `;volcano`. The server decides everything that matters and sends one
 message with a place, a server time and a seed. `Client/Effects/<Name>` works out every frame from the shared clock, so
 all devices show the same and whoever joins late sees the right moment. What both sides have to know, such as when a
 tornado is where, is in `Shared/<Name>Timeline.luau`. Tell late players from `Players.PlayerAdded`. `Services/Ground`
-finds ground and says whether someone can be thrown somewhere, and `Services/Harm` who may be hurt. `Services/Whirl` is
-what a tornado does to people. Leave the light, haze and clouds of the game alone, as the tornado does. The nuke bends
+finds ground and says whether someone can be thrown somewhere, and `Services/Harm` who may be hurt. `Services/Blast`
+pushes people away from an explosion, and `Services/Whirl` is what a tornado does to them. `Client/Effects/Disaster` has
+textures, fire by its heat, parts that nothing can feel, and the shaking of the camera. Leave the light, haze and clouds of the game alone, as the tornado does. The nuke bends
 some of them, and two shows that did so at once would take each other's values for the game's own.
+
+**The mountain of `;volcano`** follows from `Shared/VolcanoShape.luau` and a seed. No part of it is on the server. Its slope
+is solid only on each player's own device, which simulates their character, so everyone stands on what they see and nothing
+has to be sent while it grows. `Services/Mountain` works out from the same shape where people are on it, tells Keystone's
+anti-cheat that they may be up there, puts whoever got inside on top, and lets lava burn. NPCs and things that the server
+simulates don't notice the mountain. It looks for level ground without spawns and houses, and takes a smaller volcano when
+there is no room.
+
+**Smoke behind something that flies** must not look like a row of balls. An emitter on the thing itself leaves its puffs at even
+distances. Those of meteors and lava bombs come out of a long, unseen part behind it instead, called `Wake`, at random places
+in it. Puffs are wider than the way from one to the next, faint, and the fewer a device draws the larger they are.
+`Tests/Meteors.spec.luau` and `Tests/Volcano.spec.luau` measure that. Everything that lights up at once in these shows asks
+`Flashes.Claim` first, and has a dim way to happen without it.
 
 The lightning of `;storm` goes on without an end, so `Shared/LightningTimeline.luau` plans it a minute at a time, each
 from the seed and the number of that minute. Whoever joins after hours needs only that one. The storm is around the

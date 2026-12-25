@@ -19,24 +19,31 @@ local LOOKS = 4
 
 local Ground = {}
 
---- The ground that can be seen at a place, or nil.
-function Ground.Find(spot: Vector3): Vector3?
-	local from = spot + Vector3.new(0, LOOK_ABOVE, 0)
-	local bottom = from.Y - LOOK_DOWN
+--- The first thing on a way that can be seen and that people can't walk through, or nil.
+function Ground.Cast(from: Vector3, way: Vector3): RaycastResult?
+	local to = from + way
+	local params = Readings.SolidParams()
 	for _ = 1, MAX_UNSEEN do
-		local hit = Workspace:Raycast(from, Vector3.new(0, bottom - from.Y, 0), Readings.SolidParams())
+		local left = to - from
+		if left.Magnitude < 0.1 or left:Dot(way) <= 0 then
+			return nil
+		end
+		local hit = Workspace:Raycast(from, left, params)
 		if not hit then
 			return nil
 		end
 		if hit.Instance:IsA("Terrain") or (hit.Instance :: BasePart).Transparency < UNSEEN then
-			return hit.Position
+			return hit
 		end
-		from = hit.Position - Vector3.new(0, 0.1, 0)
-		if from.Y <= bottom then
-			return nil
-		end
+		from = hit.Position + way.Unit * 0.1
 	end
 	return nil
+end
+
+--- The ground that can be seen at a place, or nil.
+function Ground.Find(spot: Vector3): Vector3?
+	local hit = Ground.Cast(spot + Vector3.new(0, LOOK_ABOVE, 0), Vector3.new(0, -LOOK_DOWN, 0))
+	return if hit then hit.Position else nil
 end
 
 --- Whether someone who flies that far from a place has ground below them all the way. Walls stop them.

@@ -54,7 +54,9 @@ local function open(options)
 	options.configure = function(config)
 		config.Limits.CommandBurst = 100000
 		config.Moderation.WarningsBeforeKick = 0
-		for _, name in { "roll", "coinflip", "choose", "eightball", "broadcast", "tornado" } do
+		for _, name in
+			{ "roll", "coinflip", "choose", "eightball", "broadcast", "tornado", "meteors", "volcano" }
+		do
 			config.Commands[name] = { Cooldown = 0 }
 		end
 		if configure then
@@ -231,6 +233,8 @@ local PRANKS = {
 	"nuke WHO",
 	"tornado e1 WHO",
 	"tornado e3 WHO",
+	"meteors 3 WHO",
+	"volcano 1 WHO",
 	"unbounce WHO",
 	"moongravity WHO",
 	"unmoongravity WHO",
@@ -462,6 +466,56 @@ test("nobody is blamed for where the blast of a nuke throws them", function()
 	run(place, owner, "stopnuke")
 	live(place, 8)
 	needClean(place, "after the end")
+end)
+
+test("nobody is blamed for standing on a volcano while it grows, but for the same without one", function()
+	for _, isThere in { true, false } do
+		local place = open()
+		local owner = join(place, "Olga", OWNER)
+		local bob = join(place, "Bob", BOB)
+		live(place, 6)
+		table.clear(place.devices)
+		local shared = place.world.root.proxy.Shared
+		local Timeline = place.world:require(shared.VolcanoTimeline)
+		local kind = Timeline.KINDS[1]
+		local middle, seed = Vector3.new(0, 0, 400), 5
+		if isThere then
+			local Mountain = place:module("Services.Mountain")
+			local find, new = Mountain.Find, Mountain.new
+			Mountain.Find = function()
+				return middle
+			end
+			Mountain.new = function(options)
+				seed = options.Seed
+				return new(options)
+			end
+			local ok, message = run(place, owner, "volcano 1 me no")
+			Mountain.Find, Mountain.new = find, new
+			assert(ok, message)
+		end
+		local shape = place.world:require(shared.VolcanoShape).new(kind, seed, { Sectors = 25, Rings = 6 })
+		local offset = Vector3.new(0.45 * kind.Radius, 0, 0)
+		local surface = shape.At(0, offset.X).Y
+		local at = place.world.game.Workspace:GetServerTimeNow()
+		place:module("Characters").Teleport(bob, CFrame.new(middle + offset + Vector3.new(0, 3, 0)))
+		local highest = 0
+		-- Up with it, a while on top, and a jump down.
+		while true do
+			local t = place.world.game.Workspace:GetServerTimeNow() - at
+			if t > 30 then
+				break
+			end
+			local height = math.max(surface + Timeline.sunk(kind, Timeline.risen(kind, t)), 0)
+			highest = math.max(highest, height)
+			place.world:moveCharacter(bob, middle + offset + Vector3.new(0, 3 + height, 0)):step(FRAME)
+		end
+		assert(highest > 10, `he only got {highest} studs up`)
+		if isThere then
+			needClean(place, "on the volcano")
+		else
+			assert(#place.incidents > 0, "standing in the air is fine without a volcano as well")
+		end
+	end
 end)
 
 test("nobody is blamed for being carried, thrown, frozen or hit by a rocket", function()

@@ -43,13 +43,6 @@ local COOLDOWN = 180
 --- How far in front of someone it lands, in radii of the fireball: the first of these with ground.
 local AHEAD = { 5, 4, 3, 2 }
 
---- Studs per second outwards and up, for someone in the middle, see Services/Blast. It falls to nothing where the blast
---- ends.
-local PUSH_OUT = 62
-local PUSH_UP = 34
---- The weakest push that is worth it.
-local LEAST_PUSH = 0.08
-
 local current: Nuke? = nil
 
 --- Under someone, or at the height of their feet when they are over nothing.
@@ -70,17 +63,6 @@ local function groundAhead(parts: Characters.Parts, R: number): Vector3
 	return groundUnder(parts)
 end
 
---- How somebody is pushed who is so far from the middle: to the side and up, or nil when it isn't worth it.
-local function pushAt(offset: Vector3, R: number): (Vector3?, number)
-	local strength = 1 - offset.Magnitude / (Timeline.PUSH * R)
-	if strength < LEAST_PUSH then
-		return nil, 0
-	end
-	local out = offset * Vector3.new(1, 0, 1)
-	local way = if out.Magnitude > 0.5 then out.Unit else Vector3.xAxis
-	return way * PUSH_OUT * strength, PUSH_UP * strength
-end
-
 --- What the front does to someone when it gets there.
 local function reach(nuke: Nuke, player: Player, parts: Characters.Parts, offset: Vector3)
 	local R: number = nuke.Params.Radius
@@ -93,7 +75,7 @@ local function reach(nuke: Nuke, player: Player, parts: Characters.Parts, offset
 		parts.Humanoid.Health = 0
 		return
 	end
-	local out, up = pushAt(offset, R)
+	local out, up = Blast.At(offset, 1 - offset.Magnitude / (Timeline.PUSH * R))
 	if out then
 		Blast.Push(player, parts, out, up)
 	end
@@ -102,7 +84,7 @@ end
 --- And to a dancing copy of someone. A deadly one lets it fall apart, unless somebody of a higher role made it.
 local function reachCopy(nuke: Nuke, copy: Copies.Copy, offset: Vector3)
 	local R: number = nuke.Params.Radius
-	local out, up = pushAt(offset, R)
+	local out, up = Blast.At(offset, 1 - offset.Magnitude / (Timeline.PUSH * R))
 	local isOver = nuke.Deadly and offset.Magnitude <= Timeline.DEFEAT * R and nuke.Level >= copy.Level
 	Copies.Hurt(copy, if isOver then math.huge else 0, if out then out + Vector3.new(0, up, 0) else nil)
 end
@@ -116,8 +98,8 @@ local function finish()
 	current = nil
 	for _, player in Players:GetPlayers() do
 		Effects.Stop(player, EFFECT)
-		Blast.Stop(player)
 	end
+	Blast.StopAll()
 	if nuke.Thread and nuke.Thread ~= coroutine.running() then
 		task.cancel(nuke.Thread)
 	end

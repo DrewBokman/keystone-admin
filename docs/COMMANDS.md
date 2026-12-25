@@ -256,6 +256,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;light [players] [color]` | Makes players give off light. |  | `fun.light` | Admin |
 | `;lightningtool [players] [damage]` | Gives players a staff that calls lightning to where they click. | `zeus` | `fun.lightningtool` | Admin |
 | `;material <players> <material>` | Makes players look like gold, ice, glass, a ghost and more. |  | `fun.material` | Admin |
+| `;meteors [strength] [target] [deadly]` | Starts a meteor shower. Nobody gets hurt, unless deadly is on. Asks first. | `meteorshower` | `fun.meteors` | Admin |
 | `;moongravity [players]` | Gives players the gravity of the moon. It stays normal for everyone else. |  | `fun.moongravity` | Admin |
 | `;noface [players]` | Takes away players' faces. |  | `fun.noface` | Admin |
 | `;nuke [target] [size] [deadly]` | Drops a huge bomb with a mushroom cloud. People are only pushed, unless deadly is on. Asks first. |  | `fun.nuke` | Admin |
@@ -274,8 +275,10 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;startgame` | Starts the game that people are being asked for, without waiting for the others. |  | `fun.startgame` | Admin |
 | `;stopfireworks` | Ends the fireworks, which fade within a moment. | `unfireworks` | `fun.stopfireworks` | Admin |
 | `;stopgame` | Ends the game that is on, or calls it off. Everybody goes back to where they were. | `endgame` | `fun.stopgame` | Admin |
+| `;stopmeteors` | Ends a meteor shower at once and cleans up after it. | `unmeteors` | `fun.stopmeteors` | Admin |
 | `;stopnuke` | Ends a nuke at once and cleans up after it. | `unnuke` | `fun.stopnuke` | Admin |
 | `;stoptornado` | Ends a tornado at once and cleans up after it. | `untornado` | `fun.stoptornado` | Admin |
+| `;stopvolcano` | Lets a volcano sink back into the ground right away. | `unvolcano` | `fun.stopvolcano` | Admin |
 | `;swap <first> [second]` | Makes two players trade places. |  | `fun.swap` | Admin |
 | `;tag [players] [minutes] [mode] [when]` | Asks players to play tag. In freeze tag friends free each other, and an infection spreads. |  | `fun.tag` | Admin |
 | `;tiny [players]` | Makes players less than half as big. |  | `fun.tiny` | Admin |
@@ -316,6 +319,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;untitle [players]` | Removes title. |  | `fun.untitle` | Admin |
 | `;untrail [players]` | Removes trail. |  | `fun.untrail` | Admin |
 | `;unwidth [players]` | Puts the width of players back to normal. |  | `fun.unwidth` | Admin |
+| `;volcano [strength] [target] [deadly]` | Lets a volcano grow out of the ground and erupt. Its lava hurts, unless deadly is off. Asks first. | `eruption` | `fun.volcano` | Admin |
 | `;width <players> <scale>` | Makes players wider or thinner. 1 is the normal width. |  | `fun.width` | Admin |
 
 ## Server

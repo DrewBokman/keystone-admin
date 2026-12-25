@@ -1,7 +1,7 @@
 # Sounds
 
 Keystone plays sounds for announcements, polls, countdowns, `;explode`, `;rocket`, `;launch`, `;confetti`, `;jail`,
-`;nuke`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
+`;nuke`, `;meteors`, `;volcano`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
 there is nothing to upload or credit. The volumes are a first choice from measurements: listen to them in your own
 experience and change what doesn't fit.
 
@@ -32,8 +32,8 @@ A sound that can't be loaded is left out. Only the nuke then uses what is part o
 loaded ahead are tried once more after half a minute, and the others whenever they are to play. Roblox may write a
 line of its own about each attempt in the console.
 
-At most 12 play at once, besides those that go on, such as rain and music. When there are more, the nuke's bang,
-announcements, notices and warnings stay and others give way. What would be very loud together is held back a little.
+At most 12 play at once, besides those that go on, such as rain and music. When there are more, the bang of a
+nuke, a giant meteor or a volcano, announcements, notices and warnings stay and others give way. What would be very loud together is held back a little.
 
 Music in an experience can lead to claims against videos that people make of it, which is why it is off. With it on,
 only those near the lights hear it, and not while `;music` plays.
@@ -127,6 +127,31 @@ The lightning staff has the thunder of the weather. Carrying something is silent
 | TornadoGrit | Sand and gravel fly | 9114034724 Debris Rain 1 (SFX) |
 | TornadoBoards | Boards and roofs break | 9114493053 Floorboard Crash 2 (SFX)<br>9119189461 Slate Roof 1 (SFX) |
 | TornadoMetal | Sheet metal crashes | 9116546968 Metal Crash 8 (SFX)<br>9116547504 Metal Crash 4 (SFX) |
+
+### Meteors
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| MeteorRush | A rock rushes down close by | 9120704346 Whoosh Deep Booming Blast Reversed At Tail 1 (SFX) |
+| MeteorHit | A small rock lands | 9114086424 Dirt Explosion 2 (SFX)<br>9114087096 Dirt Explosion 3 (SFX) |
+| MeteorHitBig | A large rock lands | 9114224675 Earthquake Explosion 5 (SFX) |
+| MeteorHitFar | A rock lands far away | 9125401684 Boom Impact Deep Distant Thumping Hits Boomi (SFX)<br>9125401226 Boom Impact Deep Distant Thumping Hits Boomi (SFX) |
+| MeteorBurst | A fireball bursts in the sky | 9120769456 Wind Whoosh Sonic Boom Low End Impact 2 (SFX) |
+| MeteorRoar | The giant comes down | 9120610106 Water Wake Constant 1 (SFX) |
+| MeteorGiant | The giant lands | 9117876720 Power Explosions Big Heavy Searing Boom 1 (SFX) |
+| MeteorRubble | Stones rain down after the giant | 9114034724 Debris Rain 1 (SFX) |
+
+### Volcano
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| VolcanoRumble | The ground shakes | 9112775181 Earthquake Rumble 2 (SFX) |
+| VolcanoRoar | It erupts | 9112823552 Lava Rumble 1 (SFX) |
+| VolcanoBlast | The first blast, for those who are near | 9117876720 Power Explosions Big Heavy Searing Boom 1 (SFX) |
+| VolcanoBurst | A burst throws out lava | 9114554564 Gas Fire Explosion 2 (SFX)<br>9114554567 Gas Fire Explosion 3 (SFX) |
+| VolcanoBlastFar | A blast or a burst, from far away | 9125401684 Boom Impact Deep Distant Thumping Hits Boomi (SFX)<br>9125401226 Boom Impact Deep Distant Thumping Hits Boomi (SFX) |
+| VolcanoBomb | A lump of lava lands close by | 9114086424 Dirt Explosion 2 (SFX)<br>9114087096 Dirt Explosion 3 (SFX) |
+| VolcanoStones | The mountain grows and sinks | 9114034724 Debris Rain 1 (SFX) |
 
 ### Music at a disco or party
 

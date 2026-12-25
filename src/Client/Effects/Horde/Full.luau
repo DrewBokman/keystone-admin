@@ -171,6 +171,7 @@ function Full.new(template: Model, look: Wire.Look, parent: Instance, now: numbe
 		Flush = 0,
 		Place = 0,
 		IsAtRest = false,
+		IsAnimated = true,
 		Own = own,
 	}
 end

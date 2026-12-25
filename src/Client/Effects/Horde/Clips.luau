@@ -11,6 +11,7 @@
 
 local Client = script.Parent.Parent.Parent
 local Act = require(script.Parent.Act)
+local Gaits = require(script.Parent.Gaits)
 local Kit = require(script.Parent.Kit)
 local Rig = require(script.Parent.Rig)
 local Walk = require(script.Parent.Walk)
@@ -104,7 +105,7 @@ end
 
 --- Writes a sketch for the joints of a look. They stand for the axes of a body, and those of its joints can lie otherwise.
 local function fromSketch(set: Set, name: string): Clip
-	local sketch = Walk.Sketch(name)
+	local sketch = Gaits.Sketch(name) or Walk.Sketch(name)
 	local scale = set.Look.Foot / 3
 	local frames: { Frame } = {}
 	for index, stance in sketch.Frames do

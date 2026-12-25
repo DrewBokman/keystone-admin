@@ -29,6 +29,7 @@ export type Entry = {
 		| "Earthquake"
 		| "Blackhole"
 		| "Flood"
+		| "Games"
 		| "Tsunami"
 		| "Avalanche"
 		| "Music",
@@ -1008,6 +1009,68 @@ local List: { Entry } = {
 		Group = "Flood",
 		Files = { { Id = 9120583776, Title = "Water Spill Interior Floor 1 (SFX)" } },
 		Volume = 0.5,
+	},
+
+	-- Games and armies
+	{
+		Name = "ZombieGroan",
+		Use = "A zombie groans, in the game of that name",
+		Group = "Games",
+		Files = {
+			{ Id = 9114628818, Title = "Goliath Vocal Deep Growling Voice 22 (SFX)" },
+			{ Id = 9114628620, Title = "Goliath Vocal Deep Growling Voice 21 (SFX)" },
+			{ Id = 9114628321, Title = "Goliath Vocal Deep Growling Voice 17 (SFX)" },
+			{ Id = 9113636490, Title = "Bull Monster Groan 1 (SFX)" },
+		},
+		Volume = 0.4,
+		Near = 12,
+		Far = 110,
+		Speed = 0.95,
+		Vary = 0.12,
+		Most = 3,
+	},
+	{
+		Name = "Heartbeat",
+		Use = "The heart of somebody who has zombies close by",
+		Group = "Games",
+		Files = { { Id = 9119882039, Title = "Synth Whomps 38 (SFX)" } },
+		Volume = 0.5,
+		Speed = 0.9,
+		Most = 2,
+	},
+	{
+		Name = "WarHorn",
+		Use = "Two armies are about to charge",
+		Group = "Games",
+		Files = { { Id = 9114821678, Title = "Horn Blow 21 (SFX)" } },
+		Volume = 0.55,
+		Near = 60,
+		Far = 500,
+		From = 0.4,
+	},
+	{
+		Name = "BattleCry",
+		Use = "An army charges",
+		Group = "Games",
+		Files = {
+			{ Id = 9120974378, Title = "Wrestling Crowd 3 (SFX)" },
+			{ Id = 9120974402, Title = "Wrestling Crowd 4 (SFX)" },
+		},
+		Volume = 0.5,
+		Near = 50,
+		Far = 350,
+		Most = 2,
+	},
+	{
+		Name = "SwordClash",
+		Use = "Swords of two soldiers meet",
+		Group = "Games",
+		Files = { { Id = 9119747138, Title = "Sword Impact 202 (SFX)" } },
+		Volume = 0.22,
+		Near = 15,
+		Far = 160,
+		Vary = 0.15,
+		Most = 4,
 	},
 
 	-- The tsunami. Everything else of it sounds like the flood

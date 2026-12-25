@@ -334,7 +334,7 @@ function HordeSender.new(world, options)
 	end
 
 	--- Copies a character into Bodies as the server will, and returns the index. More: Tag, Scale, IsR6, HasConstraints, NoWaist,
-	--- HasNoModel for one whose model comes later, by calling the second value that this returns, change(model) for own changes.
+	--- Gait, HasNoModel for one whose model comes later, by calling the second value that this returns, change(model) for own changes.
 	function sender.Look(player, more)
 		more = more or {}
 		local index = #looks + 1
@@ -367,6 +367,7 @@ function HordeSender.new(world, options)
 			Foot = more.Foot or 3 * (more.Scale or 1),
 			Tag = more.Tag or "Bot",
 			Set = more.Set or SET,
+			Gait = more.Gait,
 		}
 		looks[index] = look
 		push({ Look = look })

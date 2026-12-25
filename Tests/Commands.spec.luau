@@ -264,6 +264,10 @@ local LINES = {
 	"race me,bob",
 	"startgame",
 	"stopgame",
+	"zombies me,bob 5 1",
+	"stopgame",
+	"army red blue 5",
+	"stoparmy",
 	-- Server
 	"announce Hello everyone",
 	"broadcast Hello everywhere",

@@ -491,7 +491,7 @@ in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of 
 - `Tests/PowerTools.spec.luau` tests all three. The harness has no physics, so how a carried thing swings and how far
   somebody flies has to be tried in Roblox.
 
-**Games**: hide and seek, tag and races. `Services/Games` is what they share: the invitation, the start, the clock, the
+**Games**: hide and seek, tag, races and zombies. `Services/Games` is what they share: the invitation, the start, the clock, the
 rows of the scoreboard, the field, the end and going back. A game is a table of `Rules`, see `Games/Round.luau`, and only
 says who is what and what happens at each step. There is one round at a time in a server.
 
@@ -509,6 +509,12 @@ says who is what and what happens at each step. There is one round at a time in 
   to see belongs there.**
 - People are moved with `Characters.Teleport` and held with the effect `GameHold`, which the anti-cheat knows. It isn't
   told anything else, and watches as always.
+- **Zombies** are bots in a `Troop`, see below. In `Games/Zombies`, `init` has the rules and decides by place who is caught,
+  `Hunt` moves the zombies, `Rise` finds where they come out of the ground, and `Heap` is how they climb on each other when no
+  way leads to somebody. A route only counts when it ends at the person: PathfindingService also gives ways to the nearest
+  place that it knows. Who gets past all of that on a high place is told to move, and turned if they don't.
+- `Services/Undead` gives somebody who was caught the look, as a layer of `Looks`, and `Client/Effects/Shamble` the walk.
+  Nothing of it is in their character for good, so whatever else changes their look meanwhile is still right afterwards.
 - Seekers are blind only on their own screen while the others hide. Somebody who changes their client can look, as they
   could see through walls in any game.
 
@@ -605,6 +611,14 @@ and how it is made differs. `Rig` makes the simpler bodies from the avatar's mod
 - **`Rays`** counts every ray of all that: at most 350 in a frame, and up to 250 more while new bots look for their
   places. New code for bots casts rays through it only, and does without when there are none left. Disasters and tools
   that look at bots cast their own, which aren't in there.
+- **Troops** are bots that something else leads: `Bots.Muster`, then `MakeLook` and `Enlist`, and `Disband` in the end.
+  Whoever leads them gives `Think` and `Step`, which are called in the turn of each bot within the usual budget, and hears when
+  one is gone. They aren't in the list of people that bots look like, have no tag, and don't come back by themselves. Everything
+  else is the same: tools, disasters, `Limits.Bots` and `;clearbots`, after which `IsOver` says that there must be no new ones.
+  A look can have a gait, "undead" or "soldier". `Client/Effects/Horde/Gaits` draws those on every level of detail, and
+  adds no traffic: the same poses only look different.
+- **`Services/Army`** is the other troop, for `;army`. `Field` looks at the ground once, as a grid of heights, and after that
+  soldiers need no rays. Those who fight stand still and swing until something changes, so nothing is sent about them.
 - **`Looks`** has one model for each avatar, which devices draw their bots with. **`Poses`** knows Roblox's own
   animations and those of the avatar, and holds the tag of a real body.
 

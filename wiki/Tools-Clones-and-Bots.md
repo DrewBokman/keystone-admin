@@ -1,6 +1,6 @@
 ![Tools, clones and bots](images/header-tools-clones-and-bots.svg)
 
-Special tools to hand out, dancing clones of players, and bots that walk around by themselves.
+Special tools to hand out, dancing clones of players, bots that walk around by themselves, and armies of them.
 
 You need to be Admin for everything here, as Keystone starts out.
 
@@ -103,6 +103,21 @@ There can be 1000 in a server. You can change that with `Config.Limits.Bots`, or
 
 > [!WARNING]
 > Bots are not players. They have a tag that says so, and they don't count in the list of players. Don't use them to make your game look fuller than it is.
+
+## Armies
+
+```text
+;army red blue
+;army red blue 200
+;army police #FF8800 100 bob
+;stoparmy
+```
+
+Two armies of bots line up at both ends of a free place in front of you. A horn sounds, they charge, and fight with toy swords until one side wins. Then all of them are gone. It takes about half a minute.
+
+First come the two sides: colors, or teams of your game by their name. Then how many soldiers each side has, 50 if you don't say, and next to whom they fight. They need a place that is open and nearly level. If there is none, the command says so.
+
+They touch and hurt nobody. Soldiers count as bots, so two times 500 is the most unless you raise `Config.Limits.Bots`. `;stoparmy` and `;clearbots` end it at once.
 
 ## See also
 

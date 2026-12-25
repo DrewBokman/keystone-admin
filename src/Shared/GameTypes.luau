@@ -1,6 +1,6 @@
 --!strict
 --[[
-	What the server and the devices of those who play agree on about games: hide and seek, tag and races.
+	What the server and the devices of those who play agree on about games: hide and seek, tag, races and zombies.
 
 	A device gets the whole View when it starts and Updates after that. It only shows what is in there. Who was tagged,
 	found or passed a checkpoint is decided on the server alone.
@@ -15,26 +15,30 @@ export type Row = {
 	Name: string,
 	--- One of GameTypes.Roles.
 	Role: string,
-	--- Seconds in tag, people found by a seeker, checkpoints passed in a race.
+	--- Seconds in tag and for the living, people found by a seeker or caught by a zombie, checkpoints passed in a race.
 	Score: number,
 	--- Server time since which the score goes up by one a second, if it does.
 	Since: number?,
 	--- 1 for whoever is ahead. Only races have it all along, the others get it at the end.
 	Place: number?,
-	--- Seconds that a race took, or that somebody stayed hidden.
+	--- Seconds that a race took, or that somebody stayed hidden or alive.
 	Time: number?,
 }
+
+--- Something that somebody did best, for the end: "Longest alive", "Bob" and "2:14".
+export type Honor = { Label: string, Name: string, Value: string }
 
 export type Result = {
 	Title: string,
 	Detail: string,
 	--- User IDs, the best one first. At most three.
 	Winners: { number },
+	Honors: { Honor }?,
 }
 
 export type View = {
 	Id: number,
-	--- "hideandseek", "tag" or "race".
+	--- "hideandseek", "tag", "race" or "zombies".
 	Kind: string,
 	Title: string,
 	--- How it is played: "classic", "freeze" or "infection" for tag.
@@ -67,6 +71,8 @@ export type Update = {
 	Note: string?,
 	--- Places near which somebody hides, for seekers.
 	Hints: { Vector3 }?,
+	--- How near the nearest zombie is to whoever gets this, from 0 for far away to 4 for about to be caught.
+	Danger: number?,
 }
 
 --- What an invitation says.
@@ -99,6 +105,8 @@ GameTypes.Roles = {
 	hider = { Label = "Hiding", Color = "Success" },
 	found = { Label = "Found", Color = "Faint" },
 	racer = { Label = "Racing", Color = "Accent" },
+	alive = { Label = "Alive", Color = "Success" },
+	zombie = { Label = "Zombie", Color = "Danger" },
 	finished = { Label = "Finished", Color = "Success" },
 } :: { [string]: { Label: string, Color: string } }
 

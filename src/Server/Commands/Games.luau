@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 
 local Server = script.Parent.Parent
+local Bots = require(Server.Services.Bots)
 local Characters = require(Server.Characters)
 local Course = require(Server.Services.Games.Course)
 local Format = require(Server.Format)
@@ -56,7 +57,7 @@ local function invite(
 	players: { Player },
 	when: string,
 	seconds: number,
-	extra: { Mode: string?, Laps: number?, Found: string? }
+	extra: { Mode: string?, Laps: number?, Found: string?, Count: number? }
 ): string
 	local asked, taken, problem = Games.Invite({
 		Kind = kind,
@@ -68,6 +69,7 @@ local function invite(
 		Seconds = seconds,
 		Laps = extra.Laps,
 		Found = extra.Found,
+		Count = extra.Count,
 	})
 	if problem then
 		context:Fail(problem, true)
@@ -96,6 +98,9 @@ local function describeCourse(): string
 	end
 	return `The course has {Format.Count(count, "point")}. "race" starts one.`
 end
+
+--- The fewest zombies that are a horde.
+local FEWEST = 5
 
 --- Those that are about whoever runs them.
 local PERSONAL = { "racepoint", "joingame", "leavegame" }
@@ -176,6 +181,51 @@ return Registry.AllowUnattended(
 					context:Fail("Laps need at least three points. Set another one with racepoint.", true)
 				end
 				return invite(context, "race", players, when, RACE_MINUTES * 60, { Laps = laps })
+			end,
+		},
+		{
+			Name = "zombies",
+			Aliases = { "zombie", "horde" },
+			Category = "Fun",
+			Description = "Asks players to run from a horde of zombies. Whoever is caught becomes one, and the last one alive wins.",
+			Cooldown = COOLDOWN,
+			Args = {
+				WHO,
+				{
+					Name = "count",
+					Type = "integer",
+					Min = FEWEST,
+					Max = 3000,
+					Description = "The most zombies that there are at once. They count as bots, and it begins with fewer",
+					Default = "100",
+				},
+				minutes("4"),
+				WHEN,
+			},
+			Undo = { Never = "Use stopgame to end the game." },
+			Run = function(
+				context: Context,
+				players: { Player },
+				count: number,
+				length: number,
+				when: string
+			)
+				local most, room = Settings.Limits.Bots, Bots.Room()
+				if count > most then
+					context:Fail(
+						`There can be at most {Format.Count(most, "bot")} in this server, and zombies are bots.`
+					)
+				elseif room < FEWEST then
+					context:Fail(
+						"There are too many bots in this server for a horde. Make room with clearbots.",
+						true
+					)
+				end
+				local answer =
+					invite(context, "zombies", players, when, length * 60, { Count = math.min(count, room) })
+				return if room < count
+					then `{answer} There is only room for {room} zombies next to the bots that are here.`
+					else answer
 			end,
 		},
 		{

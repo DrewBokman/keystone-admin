@@ -39,7 +39,7 @@ More: [Panel](Panel.md)
 
 <p align="center"><img src="images/volcano.gif" width="49%" alt="A volcano erupting at night in the preview"> <img src="images/freeze-ray.gif" width="49%" alt="Somebody frozen in a block of ice, which bursts, in the preview"></p>
 
-Tornadoes, volcanoes, floods, a tsunami, avalanches, black holes, meteor showers, fireworks, dancing clones, bots, hide and seek, races and capes that move like cloth. See [Disasters and effects](Disasters-and-Effects.md), [Tools, clones and bots](Tools-Clones-and-Bots.md) and [Games](Games.md).
+Tornadoes, volcanoes, floods, a tsunami, avalanches, black holes, meteor showers, fireworks, dancing clones, bots, armies that fight each other, hide and seek, zombies, races and capes that move like cloth. See [Disasters and effects](Disasters-and-Effects.md), [Tools, clones and bots](Tools-Clones-and-Bots.md) and [Games](Games.md).
 
 ## All pages
 
@@ -59,7 +59,7 @@ Tornadoes, volcanoes, floods, a tsunami, avalanches, black holes, meteor showers
 - [Reports and replays](Reports-and-Replays.md): hear from players, and look at what somebody did
 - [Disasters and effects](Disasters-and-Effects.md): nukes, storms, floods, avalanches, black holes and fireworks
 - [Tools, clones and bots](Tools-Clones-and-Bots.md): things to hand out, and company to bring
-- [Games](Games.md): hide and seek, tag and races
+- [Games](Games.md): hide and seek, tag, races and zombies
 - [Films and photos](Films-and-Photos.md): flights of the camera for a trailer, and photo mode
 - [Automation](Automation.md): shortcuts, your own commands and events that run by themselves
 - [Look and feel](Look-and-Feel.md): themes, sounds, capes, phones and less motion

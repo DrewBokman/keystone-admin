@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Games that people in the server play together: hide and seek, tag and races. There is one at a time.
+	Games that people in the server play together: hide and seek, tag, races and zombies. There is one at a time.
 
 		local answer, problem = Games.Invite({ Kind = "tag", Mode = "freeze", Players = players, ... })
 		Games.Join(player)
@@ -37,12 +37,13 @@ local Settings = require(Server.Settings)
 local Tag = require(script.Tag)
 local Track = require(script.Track)
 local Travel = require(script.Parent.Travel)
+local Zombies = require(script.Zombies)
 
 type Round = Round.Round
 type Member = Round.Member
 
 export type Options = {
-	--- "hideandseek", "tag" or "race".
+	--- "hideandseek", "tag", "race" or "zombies".
 	Kind: string,
 	Mode: string?,
 	--- Whoever starts it, or nil when no person did.
@@ -58,6 +59,8 @@ export type Options = {
 	Laps: number?,
 	--- What happens to people who are found: "seek" or "watch".
 	Found: string?,
+	--- The most zombies that there are at once.
+	Count: number?,
 }
 
 type Invitation = {
@@ -74,7 +77,8 @@ type Invitation = {
 	IsStarting: boolean,
 }
 
-local RULES: { [string]: Round.Rules } = { hideandseek = HideAndSeek.Rules, tag = Tag, race = Race }
+local RULES: { [string]: Round.Rules } =
+	{ hideandseek = HideAndSeek.Rules, tag = Tag, race = Race, zombies = Zombies }
 local MODES: { [string]: { Title: string, About: string, Least: number } } = {
 	freeze = {
 		Title = "Freeze tag",
@@ -287,6 +291,21 @@ local function endAllLate()
 	end
 end
 
+--- Ends everything that a game does to somebody.
+local function letGo(current: Round, member: Member)
+	Round.LetGo(member)
+	if current.Rules.LetGo then
+		current.Rules.LetGo(member)
+	end
+end
+
+--- Ends what the rules have put into the world.
+local function finishRules(current: Round)
+	if current.Rules.Over then
+		current.Rules.Over(current)
+	end
+end
+
 --- Takes somebody out. With staysThere they aren't brought back.
 local function remove(player: Player, staysThere: boolean?)
 	local current = round
@@ -301,7 +320,7 @@ local function remove(player: Player, staysThere: boolean?)
 	if index then
 		table.remove(current.View.Rows, index)
 	end
-	Round.LetGo(member)
+	letGo(current, member)
 	Effects.Stop(player, EFFECT)
 	current.Notes.Quit[player.UserId] = true
 	-- With fewer the next step ends it.
@@ -326,9 +345,10 @@ local function close()
 		loop = nil
 	end
 	endAllLate()
+	finishRules(current)
 	local members = Round.All(current)
 	for _, member in members do
-		Round.LetGo(member)
+		letGo(current, member)
 		Effects.Stop(member.Player, EFFECT)
 	end
 	task.spawn(bringBack, members)
@@ -463,8 +483,9 @@ local function step(current: Round, now: number)
 		current.Notes.IsCelebrated = true
 		endAllLate()
 		for _, member in Round.All(current) do
-			Round.LetGo(member)
+			letGo(current, member)
 		end
+		finishRules(current)
 		Round.Begin(current, "over", RESULT_SECONDS)
 		celebrate(current)
 		return
@@ -599,7 +620,12 @@ local function begin(card: Invitation)
 		Rules = card.Rules,
 		Host = host,
 		Members = {},
-		Options = { Found = options.Found, IsForAll = options.IsForAll, Asked = card.Cards },
+		Options = {
+			Found = options.Found,
+			Count = options.Count,
+			IsForAll = options.IsForAll,
+			Asked = card.Cards,
+		},
 		Seconds = options.Seconds,
 		Notes = { Quit = {} },
 		Changed = {},

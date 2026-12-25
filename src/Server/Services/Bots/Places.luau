@@ -329,7 +329,8 @@ function Places.Around(
 	local tight: Vector3? = nil
 	local first = heading or random:NextNumber(0, 2 * math.pi)
 	for index = 1, TRIES do
-		if index > 1 and not Rays.HasAny(TRY) then
+		-- Also before the first one: somebody may look for several places in one thought.
+		if not Rays.HasAny(TRY) then
 			break
 		end
 		-- Farther and farther to the sides, so that it isn't somewhere else in vain.

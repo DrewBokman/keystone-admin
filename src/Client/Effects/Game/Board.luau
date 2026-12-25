@@ -48,7 +48,11 @@ local function sort(view: GameTypes.View, now: number): { GameTypes.Row }
 	local function group(row: GameTypes.Row): number
 		if view.Kind == "race" then
 			return 0
-		elseif row.Role == "hider" or (row.Role == "free" and view.Mode ~= "classic") then
+		elseif
+			row.Role == "hider"
+			or row.Role == "alive"
+			or (row.Role == "free" and view.Mode ~= "classic")
+		then
 			return 1
 		elseif view.Kind == "hideandseek" then
 			return if row.Role == "seeker" then 2 else 3

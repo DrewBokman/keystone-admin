@@ -1,7 +1,11 @@
 --!strict
---- Bots that look like players and walk around by themselves.
+--- Bots that look like players and walk around by themselves, and those that fight each other.
+
+local Teams = game:GetService("Teams")
 
 local Server = script.Parent.Parent
+local Arguments = require(Server.Arguments)
+local Army = require(Server.Services.Army)
 local Bots = require(Server.Services.Bots)
 local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
@@ -12,6 +16,7 @@ local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Settings = require(Server.Settings)
+local Targets = require(Server.Targets)
 
 type Context = Registry.Context
 
@@ -139,7 +144,7 @@ local function listTogether(bots: { Bots.Report }): { Row }
 	type Group = { Count: number, Bot: Bots.Report }
 	local groups: { Group }, byKey: { [string]: Group } = {}, {}
 	for _, bot in bots do
-		local key = `{bot.UserId} {bot.Maker} {bot.Doing}`
+		local key = `{bot.UserId} {bot.Name} {bot.Maker} {bot.Doing}`
 		local group = byKey[key]
 		if not group then
 			group = { Count = 0, Bot = bot }
@@ -161,7 +166,151 @@ local function listTogether(bots: { Bots.Report }): { Row }
 	return rows
 end
 
+--- The fewest on each side that make a battle.
+local FEWEST = 2
+
+-- One side of a battle: a team of the experience by its name, or a color. Gives an Army.Side, whose name is empty for a color without one.
+Arguments.Define("army", {
+	Parse = function(executor, text, spec)
+		local lowered = string.lower(text)
+		local team = Targets.FindTeam(text)
+		local color = assert(Arguments.Get("color"), "there are no colors")
+		local isColor, value = color.Parse(executor, text, spec)
+		-- "red" is the color unless there is a team with just that name.
+		if team and (string.lower(team.Name) == lowered or not isColor) then
+			return true, { Name = team.Name, Color = team.TeamColor.Color } :: Army.Side
+		elseif isColor then
+			local name = if string.match(lowered, "^%a+$")
+				then string.gsub(lowered, "^%l", string.upper)
+				else ""
+			return true, { Name = name, Color = value } :: Army.Side
+		end
+		return false, `{spec.Name} needs a color such as red or #3366FF, or the name of a team, not "{text}".`
+	end,
+	List = function()
+		local color = assert(Arguments.Get("color"), "there are no colors")
+		local names = if color.List then color.List(nil :: any) else {}
+		for _, team in Teams:GetTeams() do
+			if not table.find(names, string.lower(team.Name)) then
+				table.insert(names, team.Name)
+			end
+		end
+		return names
+	end,
+})
+
+for _, signal in { Teams.ChildAdded, Teams.ChildRemoved } do
+	signal:Connect(function()
+		Arguments.ListChanged:Fire("army")
+	end)
+end
+
+--- How different two colors are, from 0 to about 1.7.
+local function differenceOf(a: Color3, b: Color3): number
+	return Vector3.new(a.R - b.R, a.G - b.G, a.B - b.B).Magnitude
+end
+
+local function sendArmies(
+	context: Context,
+	first: Army.Side,
+	second: Army.Side,
+	count: number,
+	target: Player
+): string
+	if differenceOf(first.Color, second.Color) < 0.2 then
+		context:Fail("Nobody could tell the armies apart. Choose two different colors.")
+	end
+	local most = Settings.Limits.Bots // 2
+	if count > most then
+		context:Fail(
+			`Each army can have {Format.Count(most, "soldier")} at most, because soldiers are bots and there is a limit for those.`
+		)
+	end
+	local room = Bots.Room() // 2
+	if room < FEWEST and not Army.IsOn() then
+		context:Fail("There are too many bots in this server for a battle. Make room with clearbots.")
+	end
+	CharacterActions.OnlyVisible(context, { target })
+	local executor = context.Executor
+	local sides = table.clone({ first, second })
+	for index, name in { "The first army", "The second army" } do
+		if sides[index].Name == "" then
+			sides[index] = { Name = name, Color = sides[index].Color }
+		end
+	end
+	local problem, given = Army.Start({
+		Sides = sides,
+		Count = math.min(count, room),
+		Target = target,
+		MakerId = executor.UserId,
+		Maker = executor.DisplayName,
+		Level = Permissions.GetRole(executor).Level,
+	})
+	if problem or not given then
+		context:Fail(problem or "The armies couldn't line up. Try again in a moment.")
+	end
+	local each = given :: number
+	if each < count then
+		context:Reply(
+			`There is only room for {Format.Count(each, "soldier")} on each side here, not {count}.`,
+			"warning"
+		)
+	end
+	local names = `{sides[1].Name} and {sides[2].Name}`
+	return `{names} fight next to {target.DisplayName}, {Format.Count(each, "soldier")} on each side.`
+end
+
 local definitions: { Registry.Definition } = {
+	{
+		Name = "army",
+		Aliases = { "battle", "armies" },
+		Category = "Fun",
+		Description = "Lets two armies of bots charge at each other while everybody watches. They hurt no player.",
+		Args = {
+			{
+				Name = "first",
+				Type = "army",
+				Description = "The color of one army, or a team",
+			},
+			{
+				Name = "second",
+				Type = "army",
+				Description = "The color of the other one",
+			},
+			{
+				Name = "count",
+				Type = "integer",
+				Description = "Soldiers on each side. They count as bots",
+				Default = "50",
+				Min = FEWEST,
+				Max = Bots.AT_ONCE // 2,
+			},
+			{
+				Name = "target",
+				Type = "player",
+				Description = "Next to whom they fight, on the side that they look at",
+				Default = "me",
+			},
+		},
+		Undo = { "Army" },
+		Run = sendArmies,
+	},
+	{
+		Name = "stoparmy",
+		Aliases = { "stoparmies", "stopbattle", "unarmy" },
+		Category = "Fun",
+		Description = "Takes both armies away, whoever is winning.",
+		Undo = { Never = "A battle that was ended can't go on." },
+		Run = function(context: Context)
+			local count, isKept = Army.Stop(context.Executor)
+			if not count then
+				context:Nothing("No armies are fighting.")
+			elseif isKept then
+				context:Fail("The armies stay, because whoever sent them ranks above you.")
+			end
+			return "The armies are gone."
+		end,
+	},
 	{
 		Name = "bot",
 		Category = "Fun",

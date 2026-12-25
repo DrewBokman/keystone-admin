@@ -10,11 +10,13 @@
 		Levels   who is drawn how, by distance and by what the device can take
 		Rig      what an avatar is made of, and the simpler bodies made of the same
 		Clips    what joints do in an animation, for bodies without an Animator. Walk stands in until that is known
+		Gaits    how those move that don't move like people
 		Act      which animation it is, and where in it. Ground is how high the feet are. Both are the same for all levels
 		Full     a body with an Animator
 		Puppet   one without, near, far or a doll
 		Stock    bodies to use again
 		Bits     those that fall apart
+		Dust     dirt that some of them throw up
 
 	One loop does it all, right before the physics, where animations have been worked out and joints can still be turned. All bodies
 	move with one call. A bot that needs another body keeps the one it has until that is there and Roblox has had some time to put
@@ -37,6 +39,7 @@ local Book = require(script.Book)
 local Detail = require(Client.Capes.Detail)
 local Device = require(Client.Core.Device)
 local Disguise = require(Client.Parent.Shared.Disguise)
+local Dust = require(script.Dust)
 local Clips = require(script.Clips)
 local Full = require(script.Full)
 local Ground = require(script.Ground)
@@ -119,6 +122,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	local book = Book.new(params.Epoch)
 	--- Those that have a body, by its level.
 	local shown: { { Entry } } = { {}, {}, {}, {} }
+	local raise, dusty = Dust(scope, folder), { shown[FULL], shown[Rig.NEAR] }
 	--- Those that need another body, the nearest first, how many, and those that are about to take over.
 	local queue: { Entry }, queued = {}, 0
 	local warming: { Warming } = {}
@@ -224,7 +228,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			body.ShownAt = now
 			return
 		end
-		local hasMoved = if body.Level == FULL
+		local hasMoved = if body.IsAnimated
 			then Full.Show(body, entry, now, isAtOnce)
 			else Puppet.Show(body, entry, now, isAtOnce, 1 / details.Kinds[body.Level].Limbs)
 		if entry.IsReal then
@@ -261,7 +265,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	local function wear(entry: Entry, body: Body, now: number)
 		local old = release(entry)
 		if old then
-			if old.Level == FULL then
+			if old.IsAnimated then
 				Full.Leave(old, entry)
 			end
 			putAway(old)
@@ -276,7 +280,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		entry.IsStale = not Stock.Fits(stock, entry.Look, body)
 		-- From how high it stands, since a tall avatar has the same scale as a small one.
 		entry.Scale = if body.Look then body.Look.Foot / 3 else 1
-		if body.Level == FULL then
+		if body.IsAnimated then
 			Full.SetCrowded(body, not state.AreFew)
 		end
 		draw(entry, body, now, true)
@@ -303,7 +307,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	local function warm(entry: Entry, body: Body, now: number)
 		entry.Coming = body
 		table.insert(warming, { Entry = entry, Body = body, Since = now, IsInStep = false })
-		if body.Level == FULL then
+		if body.IsAnimated then
 			Full.Wake(body, true)
 			Full.Follow(body, entry)
 			Full.Show(body, entry, now, true)
@@ -327,7 +331,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 				return false
 			end
 			local body = find(entry, lower, now, points)
-			if body and points and (lower == FULL or not hasSettled(body, now)) then
+			if body and points and (body.IsAnimated or not hasSettled(body, now)) then
 				warm(entry, body, now)
 				return lower == level
 			elseif body then
@@ -360,7 +364,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		local left = 0
 		for _, one in warming do
 			local entry, body = one.Entry, one.Body
-			local isFull = body.Level == FULL
+			local isFull = body.IsAnimated
 			local isWanted = entry.Want > 0
 				and entry.Pose ~= BROKEN
 				and book.ById[entry.Id] == entry
@@ -429,7 +433,9 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		}, details, load.Share, now, queue)
 		if state.AreFew ~= wereFew then
 			for _, entry in shown[FULL] do
-				Full.SetCrowded(entry.Body, wereFew)
+				if entry.Body.IsAnimated then
+					Full.SetCrowded(entry.Body, wereFew)
+				end
 			end
 		end
 		for index, entry in book.List do
@@ -485,7 +491,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			if not body or book.ById[entry.Id] ~= entry or entry.Pose ~= BROKEN then
 				continue
 			end
-			if body.Level == FULL and bits.CanFly() then
+			if body.IsAnimated and bits.CanFly() then
 				local puppet = find(entry, Rig.NEAR, now)
 				if puppet then
 					wear(entry, puppet, now)
@@ -591,6 +597,9 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			debug.profileend()
 		end
 		bits.Step(now)
+		if pace.Step > 1 then
+			raise(dusty, stock.Looks, now)
+		end
 		debug.profilebegin("KeystoneBots move")
 		flush()
 		debug.profileend()

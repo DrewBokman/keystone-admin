@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Shows in the world who is it, infected, frozen or a seeker: an outline and a word over their head. Only those who play see
-	it, and nothing about the character itself changes.
+	Shows in the world who is it, infected, frozen, a seeker or a zombie: an outline and a word over their head. Only those who play
+	see it, and nothing about the character itself changes. Zombies see the living the same way, so that they find the last ones.
 
 	In hide and seek walls cover it, and the names over the heads of those who hide are gone, since Roblox would show them.
 	Nobody is told where somebody hides.
@@ -21,7 +21,8 @@ local State = require(Client.Core.State)
 local Theme = require(Client.Theme)
 
 --- Roles that everybody has to recognise.
-local MARKED: { [string]: boolean } = { it = true, infected = true, frozen = true, seeker = true }
+local MARKED: { [string]: boolean } =
+	{ it = true, infected = true, frozen = true, seeker = true, zombie = true }
 --- Seconds between two looks for new characters.
 local INTERVAL = 0.4
 --- Outlines at a time. Roblox stops drawing them at some point, and the experience may have its own.
@@ -109,12 +110,16 @@ return function(scope: Scope.Scope, view: State.State<GameTypes.View>, userId: n
 		local wanted: { [number]: { Row: GameTypes.Row, Character: Model } } = {}
 		local hidden: { [Humanoid]: boolean } = {}
 		local count = 0
+		local isZombie = false
+		for _, row in now.Rows do
+			isZombie = isZombie or row.UserId == userId and row.Role == "zombie"
+		end
 		for _, row in if now.Phase == "over" then {} else now.Rows do
 			local player = if row.UserId ~= userId then Players:GetPlayerByUserId(row.UserId) else nil
 			local character = player and player.Character
 			if not character then
 				continue
-			elseif MARKED[row.Role] and count < MOST then
+			elseif (MARKED[row.Role] or isZombie and row.Role == "alive") and count < MOST then
 				count += 1
 				wanted[row.UserId] = { Row = row, Character = character }
 			elseif row.Role == "hider" then

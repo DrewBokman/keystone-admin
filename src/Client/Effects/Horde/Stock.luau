@@ -17,9 +17,9 @@ local Wire = require(Client.Parent.Shared.HordeWire)
 type Body = Kit.Body
 
 --- A look and what is there for it.
-type Known = {
+export type Known = {
 	Look: Wire.Look,
-	--- By level, what bodies are copied from, and those that wait. Full ones have a model of their own.
+	--- By level, what bodies are copied from, and those that wait. Full ones with an Animator have a model of their own.
 	Templates: { [number]: Rig.Template },
 	FullModel: Model?,
 	--- What its joints do, as soon as its model is there.
@@ -165,7 +165,8 @@ local function modelOf(stock: Stock, known: Known, now: number): Model?
 	return nil
 end
 
---- What bodies of a level below the full ones are copied from, or nil when the model isn't there yet.
+--- What the bodies of a level are copied from that have no Animator, or nil when the model isn't there yet. The full ones of a look
+--- with a gait of its own are such bodies as well, with shadows.
 local function templateOf(stock: Stock, known: Known, level: number, now: number): Rig.Template?
 	local template = known.Templates[level]
 	if template then
@@ -176,6 +177,13 @@ local function templateOf(stock: Stock, known: Known, level: number, now: number
 		return nil
 	end
 	template = Rig.Prepare(model, known.Look, level)
+	if level == FULL then
+		for _, part in template.Model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CastShadow = true
+			end
+		end
+	end
 	known.Templates[level] = template
 	known.Clips = known.Clips or Clips.Add(stock.Clips, known.Look, model)
 	return template
@@ -238,7 +246,7 @@ function Stock.Make(
 	local known = stock.Looks[index]
 	if not known then
 		return nil, 0
-	elseif level == FULL then
+	elseif level == FULL and not known.Look.Gait then
 		local model = known.FullModel
 		if not model then
 			local source = modelOf(stock, known, now)
@@ -285,7 +293,7 @@ function Stock.Give(stock: Stock, body: Body)
 		destroy(stock, body)
 		return
 	end
-	if level == FULL then
+	if body.IsAnimated then
 		Full.Rest(body)
 	else
 		Puppet.Rest(body)

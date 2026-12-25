@@ -1069,17 +1069,17 @@ add("games", "Games", {
 	Default = 20,
 	Step = 5,
 	When = "Counts from the next game on.",
-	Keywords = "hide seek tag race minigame invite wait join",
+	Keywords = "hide seek tag race zombies minigame invite wait join",
 })
 add("games", "Games", {
 	Path = "Games.Area",
 	Label = "Size of the field",
-	Explain = "How far people can go from where hide and seek or tag starts. Whoever stays outside is brought back.",
+	Explain = "How far people can go from where hide and seek, tag or zombies start. Whoever stays outside is brought back, or becomes a zombie.",
 	Rule = { Kind = "number", Min = 0, Max = 5000, Unit = "studs", Zero = "The whole map" },
 	Default = 200,
 	Step = 20,
 	When = "Counts from the next game on.",
-	Keywords = "hide seek tag minigame area border radius distance",
+	Keywords = "hide seek tag zombies minigame area border radius distance",
 })
 add("games", "Games", {
 	Path = "Games.Fireworks",
@@ -1087,7 +1087,7 @@ add("games", "Games", {
 	Explain = "Everyone in the server sees them. Only for games with three or more players.",
 	Rule = { Kind = "boolean" },
 	Default = true,
-	Keywords = "hide seek tag race minigame win celebration",
+	Keywords = "hide seek tag race zombies minigame win celebration",
 })
 
 add("games", "Photo mode", {

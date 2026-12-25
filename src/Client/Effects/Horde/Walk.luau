@@ -105,7 +105,7 @@ local function shown(share: number): number
 end
 
 --- By what it does: how many seconds that takes, whether it goes on, and where the body is at a share of that.
-type Act = { Seconds: number, IsLooped: boolean, At: (share: number) -> Stance }
+export type Act = { Seconds: number, IsLooped: boolean, At: (share: number) -> Stance }
 local ACTS: { [string]: Act } = {
 	idle = {
 		Seconds = 4,
@@ -246,19 +246,20 @@ local Walk = {}
 
 local made: { [string]: Sketch } = {}
 
+--- Works out all moments of something.
+function Walk.Draw(act: Act): Sketch
+	local frames: { Stance } = {}
+	local count = math.ceil(act.Seconds * RATE)
+	for index = 1, count do
+		frames[index] = act.At((index - 1) / if act.IsLooped then count else math.max(count - 1, 1))
+	end
+	return { Seconds = act.Seconds, IsLooped = act.IsLooped, Frames = frames }
+end
+
 --- What a body does for an animation with that name.
 function Walk.Sketch(name: string): Sketch
-	local act = ACTS[name] or ACTS.idle
-	local sketch = made[name]
-	if not sketch then
-		local frames: { Stance } = {}
-		local count = math.ceil(act.Seconds * RATE)
-		for index = 1, count do
-			frames[index] = act.At((index - 1) / if act.IsLooped then count else math.max(count - 1, 1))
-		end
-		sketch = { Seconds = act.Seconds, IsLooped = act.IsLooped, Frames = frames }
-		made[name] = sketch
-	end
+	local sketch = made[name] or Walk.Draw(ACTS[name] or ACTS.idle)
+	made[name] = sketch
 	return sketch
 end
 

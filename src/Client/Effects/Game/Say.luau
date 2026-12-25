@@ -48,6 +48,8 @@ function Say.Score(view: GameTypes.View, row: GameTypes.Row, now: number): strin
 		return if row.Time then Say.Exact(row.Time) else `{row.Score}/{all}`
 	elseif row.Role == "seeker" then
 		return `{row.Score} found`
+	elseif row.Role == "zombie" then
+		return `{row.Score} caught`
 	elseif view.Mode == "freeze" then
 		return tostring(row.Score)
 	end

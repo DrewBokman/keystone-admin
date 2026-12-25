@@ -21,6 +21,9 @@
 		Poses   their animations, and the body for holding
 		Sender  who gets to know where which of them are
 
+	Other parts of Keystone can lead bots of their own, such as the zombies of a game, see Bots.Muster. Those do what they are told
+	to, are in no list of whom bots look like, and don't come back by themselves. Everything else is the same for them.
+
 	Everything is done in ticks of a tenth of a second, whose work is spread over the frames in between: each kind of it may take
 	so long in a frame, and may use so many rays, and goes on in the next one, see Bots.Budget. It looks at the clock after every few
 	bots, so it can take a little longer than that. With too many of them they think a little later, and those near people look closely
@@ -116,6 +119,28 @@ export type Report = {
 	EndsAt: number,
 }
 
+--- Bots that something else thinks for. Everything of it is called in the turn of a bot, and none of it may yield. What it wants to
+--- remember about one is in bot.Own.
+export type Troop = {
+	--- What one of them is called, such as "a zombie", and what it is doing, for a list.
+	Name: string,
+	Doing: string,
+	--- Whoever they are of, for tools and commands that spare what higher roles made.
+	MakerId: number,
+	Maker: string,
+	Level: number,
+	--- A few times in a second, more often near people, while it is on its feet.
+	Think: (bot: Mind.Bot, now: number) -> (),
+	--- In every tick, before its legs move. What it returns is where the middle of its body is, which way that faces and its pose, and
+	--- then its legs do nothing. Nil lets them walk.
+	Step: ((bot: Mind.Bot, now: number, delta: number) -> (Vector3?, number?, number?))?,
+	--- "arrived" or "stuck" from its legs, "taken" when a tool or an explosion has it, and "gone" when it is gone for good.
+	Hear: (bot: Mind.Bot, news: string) -> (),
+	--- Whether somebody has cleared them. Nobody can add any then.
+	IsOver: boolean,
+	Count: number,
+}
+
 --- Bots that are being made.
 type Job = { Person: Crowd.Person, MakerId: number, Level: number, Left: number, IsOver: boolean }
 
@@ -196,6 +221,7 @@ local Pose = HordeWire.Pose
 local all: { Bot } = {}
 local byId: { [number]: Mind.Bot } = {}
 local jobs: { Job } = {}
+local troops: { Troop } = {}
 --- The one whose bots get their places now. The others wait, so that many at once cost a frame no more than one does.
 local placing: Job? = nil
 --- Bots by whom they look like, for the list of names.
@@ -431,7 +457,9 @@ local function solidify(bot: Bot, isLoose: boolean): (Characters.Parts?, Animati
 	-- Devices take their own body away for it as soon as it is there, so it has to come with all of its parts.
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model.Parent = Workspace
-	Poses.Tag(parts, bot.Name, copy.Scale)
+	if bot.Name ~= "" then
+		Poses.Tag(parts, bot.Name, copy.Scale)
+	end
 	local legs = bot.Legs
 	local name = if isLoose
 		then "fall"
@@ -485,7 +513,7 @@ local function embody(bot: Bot, spot: Vector3, facing: number)
 				dissolve(bot)
 			end,
 		},
-		bot.Name,
+		if bot.Troop then bot.Troop.Name else bot.Name,
 		bot.Level,
 		shown.Scale,
 		shown.Foot,
@@ -536,11 +564,16 @@ local function finish(bot: Bot): boolean
 		Pack.Leave(bot.Leader, bot.Id)
 	end
 	Looks.Release(bot.Look)
-	local id = bot.Person.UserId
-	counts[id] -= 1
-	if counts[id] == 0 then
-		counts[id] = nil
-		Arguments.ListChanged:Fire(Bots.PEOPLE)
+	local id, troop = bot.Person.UserId, bot.Troop :: Troop?
+	if troop then
+		troop.Count -= 1
+		troop.Hear(bot, "gone")
+	else
+		counts[id] -= 1
+		if counts[id] == 0 then
+			counts[id] = nil
+			Arguments.ListChanged:Fire(Bots.PEOPLE)
+		end
 	end
 	if #all == 0 and stepping then
 		stepping:Disconnect()
@@ -557,8 +590,12 @@ local function finish(bot: Bot): boolean
 	return true
 end
 
---- It fell apart, or off the map. It learns from it and comes back.
+--- It fell apart, or off the map. It learns from it and comes back, unless whoever leads it sees to that.
 function lose(bot: Bot)
+	if bot.Troop then
+		finish(bot)
+		return
+	end
 	local copy = bot.Copy
 	if copy then
 		Mind.Avoid(bot, copy.Place, HURT_ROOM, DEAD_SECONDS)
@@ -575,7 +612,7 @@ local function loseToOthers(bot: Bot)
 	while bot.Losses[1] and now - bot.Losses[1] > LOSS_SECONDS do
 		table.remove(bot.Losses, 1)
 	end
-	if #bot.Losses >= LOSSES then
+	if #bot.Losses >= LOSSES or bot.Troop then
 		finish(bot)
 	else
 		disembody(bot)
@@ -608,6 +645,9 @@ local function followTaker(bot: Bot, copy: Copies.Copy, now: number, delta: numb
 	if not bot.IsTaken then
 		bot.IsTaken = true
 		Mind.Forget(bot)
+		if bot.Troop then
+			bot.Troop.Hear(bot, "taken")
+		end
 	end
 	Copies.Step(copy, now, delta)
 	if bot.Copy ~= copy then
@@ -700,7 +740,19 @@ local function move(bot: Bot, now: number, delta: number)
 		Legs.Reset(legs, copy.Place, copy.Facing)
 	end
 
-	if bot.Plan.IsDirect then
+	local troop = bot.Troop :: Troop?
+	if troop and troop.Step then
+		local at, facing, pose = troop.Step(bot, now, delta)
+		if bot.IsOver then
+			return
+		elseif at and facing and pose then
+			legs.Place, legs.Facing, legs.Towards = at, facing, facing
+			Apart.Set(Legs.Grid, bot.Id, at.X, at.Z, at.Y)
+			Copies.Walk(copy, at, facing)
+			show(bot, at, facing, pose, 0, 0, legs.Foot)
+			return
+		end
+	elseif bot.Plan.IsDirect then
 		Mind.Trail(bot, sight)
 	end
 	local news = Legs.Step(legs, now, delta)
@@ -713,6 +765,8 @@ local function move(bot: Bot, now: number, delta: number)
 	then
 		lose(bot)
 		return
+	elseif news and troop then
+		troop.Hear(bot, news)
 	elseif news then
 		Mind.Hear(bot, news)
 	end
@@ -761,6 +815,10 @@ local function think(bot: Bot, now: number)
 	end
 	bot.Health = health
 	if bot.IsTaken or not Copies.Stands(copy) then
+		return
+	end
+	if bot.Troop then
+		bot.Troop.Think(bot, now)
 		return
 	end
 	if Mind.IsTrapped(bot, sight) then
@@ -907,7 +965,7 @@ end
 ------------------------------------------------------------------------------------- how they come
 
 --- Makes the body that all of a look are drawn with. Yields.
-local function buildBody(parts: Characters.Parts): (Characters.Parts?, Poses.Set)
+local function buildBody(parts: Characters.Parts?): (Characters.Parts?, Poses.Set)
 	local set: Poses.Set = {}
 	local body: Characters.Parts? = nil
 	local isDone, isLate = false, false
@@ -1025,14 +1083,20 @@ local function spread(feet: Vector3, scale: number, most: number): () -> (Vector
 	end
 end
 
+--- What something new has to know of whoever made it.
+type Maker = { MakerId: number, Maker: string, Level: number }
+
 local function add(
 	person: Crowd.Person,
-	options: Options,
+	options: Maker,
 	look: Looks.Look,
 	spot: Vector3,
 	center: Vector3,
-	leader: Player?
-)
+	leader: Player?,
+	troop: Troop?,
+	behavior: Mind.Behavior?,
+	seconds: number?
+): Bot
 	lastId += 1
 	local now = os.clock()
 	local toward = Legs.AngleOf(center - spot)
@@ -1046,8 +1110,10 @@ local function add(
 		Level = options.Level,
 		Look = look,
 		Entry = nil :: any,
-		Behavior = options.Behavior,
+		Behavior = behavior or "wander",
 		Leader = leader,
+		Troop = troop,
+		Own = nil,
 		Home = spot,
 		HomeFacing = toward,
 		Nature = Mind.NewNature(lastId),
@@ -1066,7 +1132,7 @@ local function add(
 		SteppedAt = now,
 		ReturnsAt = 0,
 		GoneSince = 0,
-		EndsAt = if options.Seconds then now + options.Seconds else math.huge,
+		EndsAt = if seconds then now + seconds else math.huge,
 		IsOver = false,
 		IsTaken = false,
 		Health = 0,
@@ -1082,12 +1148,17 @@ local function add(
 	if leader then
 		Pack.Join(leader, bot.Id, spot, look.Shown.Scale)
 	end
-	counts[person.UserId] = (counts[person.UserId] or 0) + 1
-	if counts[person.UserId] == 1 then
-		Arguments.ListChanged:Fire(Bots.PEOPLE)
+	if troop then
+		troop.Count += 1
+	else
+		counts[person.UserId] = (counts[person.UserId] or 0) + 1
+		if counts[person.UserId] == 1 then
+			Arguments.ListChanged:Fire(Bots.PEOPLE)
+		end
 	end
 	embody(bot, spot, toward)
 	stepping = stepping or RunService.PreSimulation:Connect(step)
+	return bot
 end
 
 --- Bots that exist or are being made.
@@ -1127,8 +1198,9 @@ local function place(
 	local leader = if options.Behavior == "follow" then player else nil
 	local scale = look.Shown.Scale
 	local made = 0
+	local maker: Maker = { MakerId = options.MakerId, Maker = options.Maker, Level = options.Level }
 	local function put(spot: Vector3)
-		add(person, options, look, spot, center, leader)
+		add(person, maker, look, spot, center, leader, nil, options.Behavior, options.Seconds)
 		made += 1
 		job.Left -= 1
 	end
@@ -1243,13 +1315,13 @@ function Bots.Make(player: Player, options: Options): (number, string?)
 	return made, problem
 end
 
---- Those that somebody made.
+--- Those that somebody made, without those that something else leads, such as an army.
 States.Define("Bots", {
 	Of = "self",
 	Read = function(userId: number)
 		local own: { [Bot]: Bot } = {}
 		for _, bot in all do
-			if bot.MakerId == userId then
+			if bot.MakerId == userId and not bot.Troop then
 				own[bot] = bot
 			end
 		end
@@ -1275,6 +1347,10 @@ function Bots.Clear(executor: Player, chosen: { [number]: boolean }?): (number, 
 			kept += job.Left
 		end
 	end
+	for _, troop in troops do
+		-- Whoever leads them doesn't make new ones then.
+		troop.IsOver = troop.IsOver or not chosen and Crowd.MayClear(executor, troop.MakerId, troop.Level)
+	end
 	for _, bot in table.clone(all) do
 		if bot.IsOver or (chosen and not chosen[bot.Person.UserId]) then
 			continue
@@ -1286,6 +1362,150 @@ function Bots.Clear(executor: Player, chosen: { [number]: boolean }?): (number, 
 	end
 	Looks.Flush()
 	return gone, kept
+end
+
+--------------------------------------------------------------------------------- led by others
+
+--- Those that have a leader aren't like anybody.
+local NOBODY: Crowd.Person = { UserId = 0, Name = "", DisplayName = "" }
+
+--- Makes something that others lead known, so that whoever clears bots clears it as well, also while there are none of it. Until Disband.
+function Bots.Muster(troop: Troop)
+	table.insert(troops, troop)
+end
+
+--- Makes a look for those: that of somebody, or of nobody in particular, with a gait as HordeWire has them and changed by dress before
+--- anybody sees it. Give it back with ReleaseLook. Yields. Nil when Roblox doesn't answer or there are too many looks.
+function Bots.MakeLook(player: Player?, gait: string, dress: (parts: Characters.Parts) -> ()): Looks.Look?
+	local parts = if player then Characters.Get(player) else nil
+	if player and not parts then
+		return nil
+	end
+	Looks.Wake(false)
+	local body, set = buildBody(parts)
+	if not body then
+		return nil
+	end
+	dress(body)
+	return Looks.Add(if player then player.UserId else 0, body, set, "", gait)
+end
+
+--- Ends that. The last bot with it takes it along.
+function Bots.ReleaseLook(look: Looks.Look)
+	Looks.Release(look)
+end
+
+local function makerOf(troop: Troop): Maker
+	return { MakerId = troop.MakerId, Maker = troop.Maker, Level = troop.Level }
+end
+
+--- Puts one more of a troop on the ground at a place, looking at another one, and with a gesture for some seconds from the first moment
+--- on if that is given. Nil when the server has no room for it.
+function Bots.Enlist(
+	troop: Troop,
+	look: Looks.Look,
+	spot: Vector3,
+	toward: Vector3,
+	gesture: string?,
+	seconds: number?
+): Mind.Bot?
+	if troop.IsOver or Bots.Room() < 1 then
+		return nil
+	end
+	if #all == 0 and #jobs == 0 then
+		Looks.Wake(true)
+		Sender.Begin(Looks.Params.Epoch)
+	end
+	local bot = add(NOBODY, makerOf(troop), look, spot, toward, nil, troop)
+	if gesture then
+		Mind.Play(bot, gesture, seconds or 1)
+		bot.Entry.Shown.Pose = (Pose :: any)[gesture]
+	end
+	return bot
+end
+
+--- Takes one of a troop away.
+function Bots.Discharge(bot: Mind.Bot)
+	finish(bot :: Bot)
+end
+
+--- Takes all of a troop away.
+function Bots.Disband(troop: Troop)
+	troop.IsOver = true
+	local index = table.find(troops, troop)
+	if index then
+		table.remove(troops, index)
+	end
+	for _, bot in table.clone(all) do
+		if bot.Troop == troop then
+			finish(bot)
+		end
+	end
+	Looks.Flush()
+end
+
+--- Lets somebody who puts many of a troop somewhere use all the rays that are left of this frame. Returns whether there are enough.
+function Bots.LendRays(): boolean
+	if #all == 0 then
+		Rays.Used = Rays.MOST - APPEAR_RAYS
+	end
+	Rays.Until = Rays.MOST
+	return Rays.HasAny(SEARCH)
+end
+
+--- All of a troop, in no particular order.
+function Bots.Of(troop: Troop): { Mind.Bot }
+	local list: { Mind.Bot } = {}
+	for _, bot in all do
+		if bot.Troop == troop then
+			table.insert(list, bot)
+		end
+	end
+	return list
+end
+
+--- Ends a troop where everybody can see it: those nearest to people fall apart, no more than so many, and the others are gone. None come
+--- after them. Disband still has to follow.
+function Bots.Crumble(troop: Troop, most: number)
+	troop.IsOver = true
+	local list = Bots.Of(troop) :: { Bot }
+	table.sort(list, function(a: Bot, b: Bot): boolean
+		return if a.Away == b.Away then a.Id < b.Id else a.Away < b.Away
+	end)
+	for index, bot in list do
+		if index <= most and bot.Copy and bot.Away < FAR then
+			Copies.Hurt(bot.Copy, math.huge)
+		else
+			finish(bot)
+		end
+	end
+end
+
+--- Bots of a troop around a place, in no particular order, as many as fit into into. Returns how many there are.
+function Bots.Around(troop: Troop, middle: Vector3, reach: number, into: { Mind.Bot }): number
+	local count = 0
+	for index = 1, Apart.Near(Legs.Grid, middle.X, middle.Z, reach, near) do
+		local bot = byId[near[index]]
+		if bot and bot.Troop == troop then
+			count += 1
+			into[count] = bot
+		end
+	end
+	return count
+end
+
+--- Whether one is on its feet, so that it can do something to others: nothing holds or throws it, and it isn't falling apart.
+function Bots.IsUp(bot: Mind.Bot): boolean
+	local copy = (bot :: Bot).Copy
+	return copy ~= nil and not (bot :: Bot).IsTaken and Copies.Stands(copy)
+end
+
+--- Lets one fall apart, as if somebody had defeated it.
+function Bots.Defeat(bot: Mind.Bot)
+	local copy = (bot :: Bot).Copy
+	if copy then
+		Copies.Hurt(copy, math.huge)
+	end
 end
 
 ------------------------------------------------------------------------------------- for the list
@@ -1313,6 +1533,8 @@ function Bots.GetAll(): { Report }
 			doing = "Coming back in a moment"
 		elseif copy.State == "broken" then
 			doing = "Defeated"
+		elseif bot.Troop then
+			doing = bot.Troop.Doing
 		elseif not Copies.Stands(copy) then
 			local parts = Copies.PartsOf(copy)
 			doing = if Copies.IsHeld(copy) and parts and parts.Root.Anchored then "Frozen" else "In the air"
@@ -1322,7 +1544,7 @@ function Bots.GetAll(): { Report }
 			doing = "Staying there"
 		end
 		table.insert(list, {
-			Name = bot.Name,
+			Name = if bot.Troop then (string.gsub(bot.Troop.Name, "^%l", string.upper)) else bot.Name,
 			UserId = bot.Person.UserId,
 			Maker = bot.Maker,
 			Doing = doing,
@@ -1345,7 +1567,7 @@ Crowd.DefinePeople(Bots.PEOPLE, function()
 	local isKnown: { [number]: boolean } = {}
 	for _, list in { all, jobs } :: { any } do
 		for _, entry in list do
-			if not isKnown[entry.Person.UserId] then
+			if not entry.Troop and not isKnown[entry.Person.UserId] then
 				isKnown[entry.Person.UserId] = true
 				table.insert(found, entry.Person)
 			end

@@ -147,11 +147,11 @@ Config.Sounds = {
 	Replace = {},
 }
 
---- Games that people in a server play together: ;hideandseek, ;tag and ;race.
+--- Games that people in a server play together: ;hideandseek, ;tag, ;race and ;zombies.
 Config.Games = {
 	--- Seconds that people have to accept an invitation, from 5 to 120.
 	InviteSeconds = 20,
-	--- Studs around the start that hide and seek and tag are played in, from 40 on. 0 is the whole map.
+	--- Studs around the start that hide and seek, tag and zombies are played in, from 40 on. 0 is the whole map.
 	Area = 200,
 	--- Fireworks for the winner, which everyone in the server sees. Only for games with three or more players.
 	Fireworks = true,

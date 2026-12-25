@@ -377,6 +377,7 @@ local EXAMPLES = {
 	film = "trailer",
 	warp = "home",
 	tool = "sword",
+	army = "red",
 }
 
 test("no command acts on someone who outranks the caller", function()
@@ -429,6 +430,7 @@ test("no command acts on someone who outranks the caller", function()
 		"warnings.user",
 		"whois.player",
 		"why.player",
+		"zombies.players",
 	}
 	local seen = {}
 	local checked = 0
@@ -450,7 +452,9 @@ test("no command acts on someone who outranks the caller", function()
 						then target
 						elseif isPerson then "bob"
 						elseif other.Options then other.Options[1]
-						elseif other.Type == "number" and other.Min then tostring(other.Min)
+						elseif
+							(other.Type == "number" or other.Type == "integer") and other.Min
+						then tostring(other.Min)
 						else assert(EXAMPLES[other.Type], other.Type)
 				end
 				refuse(world, players.Mia, table.concat(words, " "), "below your role")

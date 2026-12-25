@@ -239,6 +239,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 
 | Command | What it does | Other names | Permission | Who |
 | --- | --- | --- | --- | --- |
+| `;army <first> <second> [count] [target]` | Lets two armies of bots charge at each other while everybody watches. They hurt no player. | `battle`, `armies` | `fun.army` | Admin |
 | `;avalanche [strength] [target] [deadly]` | Sends an avalanche down a slope nearby, or over flat ground without one. It sweeps people along and buries them to the chest. Asks first. | `snowslide` | `fun.avalanche` | Admin |
 | `;balloon [players] [color]` | Gives players a balloon on a string. |  | `fun.balloon` | Admin |
 | `;bighead [players]` | Gives players a big head. |  | `fun.bighead` | Admin |
@@ -295,6 +296,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;sparkles [players]` | Makes players sparkle. |  | `fun.sparkles` | Admin |
 | `;spin <players> [speed]` | Makes players spin. |  | `fun.spin` | Admin |
 | `;startgame` | Starts the game that people are being asked for, without waiting for the others. |  | `fun.startgame` | Admin |
+| `;stoparmy` | Takes both armies away, whoever is winning. | `stoparmies`, `stopbattle`, `unarmy` | `fun.stoparmy` | Admin |
 | `;stopavalanche` | Lets the snow of an avalanche vanish right away, and frees whoever is in it. | `unavalanche` | `fun.stopavalanche` | Admin |
 | `;stopblackhole` | Lets a black hole fade right now. Everybody and everything that it took comes back. | `unblackhole`, `stophole` | `fun.stopblackhole` | Admin |
 | `;stopearthquake` | Lets an earthquake calm down right now, and the ground close. | `unearthquake`, `stopquake` | `fun.stopearthquake` | Admin |
@@ -348,6 +350,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;unwidth [players]` | Puts the width of players back to normal. |  | `fun.unwidth` | Admin |
 | `;volcano [strength] [target] [deadly]` | Lets a volcano grow out of the ground and erupt. Its lava hurts, unless deadly is off. Asks first. | `eruption` | `fun.volcano` | Admin |
 | `;width <players> <scale>` | Makes players wider or thinner. 1 is the normal width. |  | `fun.width` | Admin |
+| `;zombies [players] [count] [minutes] [when]` | Asks players to run from a horde of zombies. Whoever is caught becomes one, and the last one alive wins. | `zombie`, `horde` | `fun.zombies` | Admin |
 
 ## Server
 

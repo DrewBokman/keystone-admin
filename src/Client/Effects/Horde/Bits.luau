@@ -180,7 +180,7 @@ return function(release: (body: Body) -> ()): Bits
 			return flying < FLY and not Device.ReducedMotion:get()
 		end,
 		Break = function(body, frame, speed, now)
-			local canFly = body.Level <= Rig.NEAR
+			local canFly = not body.IsAnimated
 				and body.Look ~= nil
 				and flying < FLY
 				and not Device.ReducedMotion:get()

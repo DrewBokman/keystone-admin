@@ -1,6 +1,6 @@
 ![Games](images/header-games.svg)
 
-Start hide and seek, tag or a race for everybody in the server, without building anything.
+Start hide and seek, tag, a race or a horde of zombies for everybody in the server, without building anything.
 
 You need to be Admin to start one. Everybody can play, also people without a role.
 
@@ -12,6 +12,7 @@ You need to be Admin to start one. Everybody can play, also people without a rol
    ;hideandseek
    ;tag
    ;race
+   ;zombies
    ```
 
 2. Everybody gets a small card and can join or ignore it. The game begins after 20 seconds, or as soon as everybody has answered.
@@ -62,6 +63,25 @@ The number is how many minutes it lasts. It needs two players.
 
 Without a number it lasts 3 minutes. `freeze` needs three players, the others two. Tagging hurts nobody.
 
+## Zombies
+
+```text
+;zombies
+;zombies all 300
+;zombies all 100 4 now
+```
+
+After `all` come how many zombies there are at most, then the minutes. Without numbers there are 100 of them for 4 minutes. One player is enough: alone you win when you are still alive at the end.
+
+- Everybody has 10 seconds to run. Then the dead come out of the ground around them, out of sight where that is possible.
+- Zombies run after whoever is near and slowly get faster and more. Your heart beats and the edge of the screen gets dark when they come close.
+- Whoever they touch for a moment becomes a zombie, and hunts the others. So does whoever dies, or stays outside of the field. Nobody loses tools, and everybody looks as before when it is over.
+- The last one alive wins. If time runs out, all who are still alive win.
+- High places don't help for long: zombies climb on each other, or come out of the ground up there. Where even that doesn't work, the game says so, and whoever stays there becomes one of them.
+- The end shows who was alive the longest and who caught the most.
+
+Zombies are [bots](Tools-Clones-and-Bots.md#bots). Everything that works on bots works on them, such as `;explode`, the gravity gun and tornadoes, and they count toward `Config.Limits.Bots`. New ones come for those that fall.
+
 ## Race
 
 <p align="center"><img src="images/race.gif" width="560" alt="A race in the preview: somebody runs through checkpoints, and the result is shown at the end"></p>
@@ -96,7 +116,7 @@ Points have to be at least 25 studs apart. The course is saved for each place of
 | In `Config.Games` | At first | What it does |
 | --- | --- | --- |
 | `InviteSeconds` | `20` | Seconds to answer the card, from 5 to 120 |
-| `Area` | `200` | Studs around the start that hide and seek and tag are played in. 0 is the whole map |
+| `Area` | `200` | Studs around the start that hide and seek, tag and zombies are played in. 0 is the whole map |
 | `Fireworks` | `true` | Fireworks for the winner, in games with three or more players |
 
 ## See also

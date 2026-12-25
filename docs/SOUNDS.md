@@ -1,7 +1,7 @@
 # Sounds
 
 Keystone plays sounds for announcements, polls, countdowns, `;explode`, `;rocket`, `;launch`, `;confetti`, `;jail`,
-`;nuke`, `;meteors`, `;volcano`, `;earthquake`, `;flood`, `;tsunami`, `;avalanche`, `;blackhole`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
+`;nuke`, `;meteors`, `;volcano`, `;earthquake`, `;flood`, `;tsunami`, `;avalanche`, `;blackhole`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, `;army`, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
 there is nothing to upload or credit. The volumes are a first choice from measurements: listen to them in your own
 experience and change what doesn't fit.
 
@@ -213,6 +213,16 @@ The lightning staff has the thunder of the weather. Carrying something is silent
 | AvalancheThud | The snow throws somebody against something | 9114086424 Dirt Explosion 2 (SFX)<br>9114087096 Dirt Explosion 3 (SFX) |
 | AvalancheDig | Somebody digs in the snow | 9125611312 Ice Freeze Large Piece Crackles Liquid Nitro (SFX)<br>9125611419 Ice Freeze Large Piece Crackles Liquid Nitro (SFX) |
 | AvalancheDug | Somebody is out of the snow | 9114086424 Dirt Explosion 2 (SFX) |
+
+### Games and armies
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| ZombieGroan | A zombie groans, in the game of that name | 9114628818 Goliath Vocal Deep Growling Voice 22 (SFX)<br>9114628620 Goliath Vocal Deep Growling Voice 21 (SFX)<br>9114628321 Goliath Vocal Deep Growling Voice 17 (SFX)<br>9113636490 Bull Monster Groan 1 (SFX) |
+| Heartbeat | The heart of somebody who has zombies close by | 9119882039 Synth Whomps 38 (SFX) |
+| WarHorn | Two armies are about to charge | 9114821678 Horn Blow 21 (SFX) |
+| BattleCry | An army charges | 9120974378 Wrestling Crowd 3 (SFX)<br>9120974402 Wrestling Crowd 4 (SFX) |
+| SwordClash | Swords of two soldiers meet | 9119747138 Sword Impact 202 (SFX) |
 
 ### Music at a disco or party
 

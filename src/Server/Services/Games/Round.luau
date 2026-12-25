@@ -95,6 +95,10 @@ export type Rules = {
 	--- When somebody moved further at once than anybody can.
 	Leapt: ((round: Round, member: Member) -> ())?,
 	TimeUp: (round: Round) -> (),
+	--- When it no longer counts, and again when everybody is brought back, whatever ended it. For what belongs to nobody who plays.
+	Over: ((round: Round) -> ())?,
+	--- Whenever a game lets go of somebody, for what these rules alone have done to them.
+	LetGo: ((member: Member) -> ())?,
 }
 
 local EFFECT, HOLD, FAST = "Game", "GameHold", "Speed"
@@ -210,6 +214,14 @@ function Round.Call(member: Member, tone: "good" | "bad" | "plain", text: string
 	push(member.Player, { Call = { Text = text, Detail = detail, Tone = tone } })
 end
 
+--- Tells somebody how near something bad is, from 0 for not at all to 4. Only when that is something else than before.
+function Round.Warn(member: Member, danger: number)
+	if (member.Notes.Danger or 0) ~= danger then
+		member.Notes.Danger = danger
+		push(member.Player, { Danger = danger })
+	end
+end
+
 --- Shows everybody a short line.
 function Round.Note(round: Round, text: string)
 	for player in round.Members do
@@ -249,8 +261,15 @@ function Round.SetRole(round: Round, member: Member, role: string)
 	Round.Touch(round, member)
 end
 
---- Ends what counts, with who won. Everybody can look at that for a moment before they are brought back.
-function Round.Finish(round: Round, title: string, detail: string, winners: { Member })
+--- Ends what counts, with who won. Everybody can look at that for a moment before they are brought back. Honors are what else is
+--- worth a line, such as who held out the longest.
+function Round.Finish(
+	round: Round,
+	title: string,
+	detail: string,
+	winners: { Member },
+	honors: { GameTypes.Honor }?
+)
 	if round.View.Phase == "over" or round.IsClosed then
 		return
 	end
@@ -263,7 +282,11 @@ function Round.Finish(round: Round, title: string, detail: string, winners: { Me
 	for index = 1, math.min(#winners, 3) do
 		ids[index] = winners[index].Player.UserId
 	end
-	Round.Set(round, "Result", { Title = title, Detail = detail, Winners = ids } :: GameTypes.Result)
+	Round.Set(
+		round,
+		"Result",
+		{ Title = title, Detail = detail, Winners = ids, Honors = honors } :: GameTypes.Result
+	)
 	Round.Begin(round, "over", 0)
 end
 

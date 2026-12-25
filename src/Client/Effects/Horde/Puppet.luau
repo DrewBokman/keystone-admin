@@ -2,13 +2,14 @@
 --!native
 --[[
 	A bot that isn't close: the avatar as Rig makes it, without an Animator. Clips says where its joints are in what it does, so it
-	moves as a full one does and is in the same place of its steps.
+	moves as a full one does and is in the same place of its steps. Those with a gait of their own are one also when they are close.
 ]]
 
 local Client = script.Parent.Parent.Parent
 local Act = require(script.Parent.Act)
 local Book = require(script.Parent.Book)
 local Clips = require(script.Parent.Clips)
+local Gaits = require(script.Parent.Gaits)
 local Ground = require(script.Parent.Ground)
 local Kit = require(script.Parent.Kit)
 local Rig = require(script.Parent.Rig)
@@ -95,6 +96,7 @@ function Puppet.new(
 		Flush = 0,
 		Place = 0,
 		IsAtRest = false,
+		IsAnimated = false,
 		Own = own,
 	}
 end
@@ -112,7 +114,7 @@ function Puppet.Show(body: Body, entry: Book.Entry, now: number, isAtOnce: boole
 	local set = own.Set
 	local look = set.Look
 	body.ShownAt = now
-	local isNear = body.Level == Rig.NEAR
+	local isNear = body.Level >= Rig.NEAR
 	local hasMoved = Ground.Step(entry, look.Scale, now, if isNear then LOOKS else nil)
 	local delta = math.min(now - own.StepAt, 0.25)
 	if not isAtOnce and delta < every - BLINK then
@@ -124,7 +126,8 @@ function Puppet.Show(body: Body, entry: Book.Entry, now: number, isAtOnce: boole
 
 	-- Where it is in what it does.
 	local name, speed = Act.Step(entry, look, now)
-	local clip = Clips.Get(own.Clips, set, name)
+	local gait = look.Gait
+	local clip = Clips.Get(own.Clips, set, if gait then Gaits.Pick(gait, name, entry.Id) else name)
 	-- Nobody sees from afar how one breathes. It stays as it is in that moment, each in another one.
 	local isHeld = name == "idle" and not isNear
 	if clip.Seconds > 0 and not isHeld then
@@ -135,9 +138,11 @@ function Puppet.Show(body: Body, entry: Book.Entry, now: number, isAtOnce: boole
 	local gesture, passed = Act.Gesture(entry, look, now)
 	local isGesture = false
 	if gesture then
-		local shown = Clips.Get(own.Clips, set, gesture)
+		local shown = Clips.Get(own.Clips, set, if gait then Gaits.Pick(gait, gesture, entry.Id) else gesture)
 		if shown.IsLooped or passed < shown.Seconds then
-			clip, share, isGesture = shown, passed / shown.Seconds % 1, true
+			-- Soldiers that began together don't strike as one.
+			local ahead = if gait and shown.IsLooped then entry.Id * 0.37 else 0
+			clip, share, isGesture = shown, (passed / shown.Seconds + ahead) % 1, true
 		end
 	end
 	local count = #clip.Frames

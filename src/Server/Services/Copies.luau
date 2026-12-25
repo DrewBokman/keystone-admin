@@ -584,13 +584,26 @@ end
 
 ------------------------------------------------------------------------------------- for others
 
---- Makes a body that looks like somebody and that nothing of the experience can touch or mistake for them. It isn't in the
---- world yet, and its root is anchored. Read gets every script of it before that is destroyed, for what is in there. Yields.
-function Copies.Build(parts: Characters.Parts, read: ((container: Instance) -> ())?): Characters.Parts?
-	local scale = parts.Character:GetScale()
+--- An avatar of nobody in particular, in plain colors.
+local function describeNobody(): HumanoidDescription
+	local description = Instance.new("HumanoidDescription")
+	description.HeadColor = Color3.fromRGB(224, 178, 142)
+	description.LeftArmColor, description.RightArmColor = description.HeadColor, description.HeadColor
+	description.TorsoColor = Color3.fromRGB(96, 104, 120)
+	description.LeftLegColor = Color3.fromRGB(62, 66, 78)
+	description.RightLegColor = description.LeftLegColor
+	return description
+end
+
+--- Makes a body that looks like somebody and that nothing of the experience can touch or mistake for them, or like nobody. It
+--- isn't in the world yet, and its root is anchored. Read gets every script of it before that is destroyed, for what is in there.
+--- Yields.
+function Copies.Build(parts: Characters.Parts?, read: ((container: Instance) -> ())?): Characters.Parts?
+	local scale = if parts then parts.Character:GetScale() else 1
 	local ok, result = pcall(function()
-		local description = parts.Humanoid:GetAppliedDescription()
-		return Players:CreateHumanoidModelFromDescriptionAsync(description, parts.Humanoid.RigType)
+		local description = if parts then parts.Humanoid:GetAppliedDescription() else describeNobody()
+		local rigType = if parts then parts.Humanoid.RigType else Enum.HumanoidRigType.R15
+		return Players:CreateHumanoidModelFromDescriptionAsync(description, rigType)
 	end)
 	if not ok then
 		warn(`[Keystone] Could not copy an avatar: {result}`)

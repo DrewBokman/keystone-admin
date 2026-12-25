@@ -66,7 +66,8 @@ return function(scope: Scope.Scope, layer: Instance): Show
 			font: string,
 			y: number,
 			height: number,
-			grows: number
+			grows: number,
+			at: Enum.TextYAlignment?
 		)
 			local label = Label(own, {
 				Text = text,
@@ -79,6 +80,7 @@ return function(scope: Scope.Scope, layer: Instance): Show
 					Position = UDim2.new(0.5, 0, 0, y),
 					Size = UDim2.new(1 / grows, -24, 0, height),
 					TextXAlignment = Enum.TextXAlignment.Center,
+					TextYAlignment = at or Enum.TextYAlignment.Center,
 					TextWrapped = true,
 					TextTruncate = Enum.TextTruncate.None,
 					TextTransparency = clear,
@@ -104,7 +106,8 @@ return function(scope: Scope.Scope, layer: Instance): Show
 			Parent = layer,
 		}, {
 			line("Text", call.Text, "Display", COLORS[call.Tone] or "Text", "SemiBold", 30, 36, SIZE) :: Instance,
-			line("Detail", call.Detail or "", "Title", "Text", "Medium", 72, 28, 1) :: Instance,
+			-- Room for a second line, which an upright phone needs. The first one stays where it is.
+			line("Detail", call.Detail or "", "Title", "Text", "Medium", 88, 56, 1, Enum.TextYAlignment.Top) :: Instance,
 		})
 		own:Delay(seconds or STAYS, function()
 			opacity:To(0)

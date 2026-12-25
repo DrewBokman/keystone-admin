@@ -1,5 +1,6 @@
 --[[
-	Hide and seek, tag and a race: the invitation, the time and the scoreboard, the large words, a seeker who waits, and the end.
+	Hide and seek, tag, a race and zombies: the invitation, the time and the scoreboard, the large words, a seeker who waits, the dark
+	around somebody who is hunted, and the end.
 ]]
 
 local Harness = require("../../Harness")
@@ -186,8 +187,57 @@ local function race(harness, capture)
 	capture(client, "over")
 end
 
+--- Zombies: running, the dark at each step of danger, being caught, and the list in the end.
+local function zombies(harness, capture, film)
+	local world, client, players = session(harness)
+	world:run(8)
+	command(world, players.Builderman, "zombies all 100 4 now")
+	world:run(0.8)
+	capture(client, "ready")
+	local view = viewOf(world, players.Builderman)
+	spread(world, players, view)
+	wait(world, view)
+	-- What the server would say, one step after another. Nobody is really there.
+	local Server = world.game.ServerScriptService.Keystone.Server
+	local Hunt = world:require(Server.Services.Games.Zombies.Hunt)
+	Hunt.Think = function() end
+	Hunt.Step = function() end
+	local Network = world:require(Server.Network)
+	local before = Network.Push
+	Network.Push = function(player, kind, data)
+		if kind == "effectData" and type(data.Data) == "table" and data.Data.Danger then
+			return
+		end
+		return before(player, kind, data)
+	end
+	world:run(4)
+	for danger = 1, 4 do
+		before(players.Builderman, "effectData", { Name = "Game", Data = { Danger = danger } })
+		world:run(0.9)
+		capture(client, `danger{danger}`, { backdrop = "all" })
+	end
+	film(client, "beat", { seconds = 1, every = 1 / 12 })
+	world:run(30)
+	for _, name in { "alanturing", "GraceHopper" } do
+		players[name].Character.Humanoid.Health = 0
+		world:run(9)
+	end
+	players.Builderman.Character.Humanoid.Health = 0
+	world:run(0.7)
+	capture(client, "caught")
+	world:run(10)
+	rowOf(view, players.alanturing).Score = 2
+	client:click(client:gui().KeystoneGame.Bar)
+	world:run(1)
+	capture(client, "board")
+	client:click(client:gui().KeystoneGame.Bar)
+	players.Ada_Lovelace.Character.Humanoid.Health = 0
+	world:run(2.6)
+	capture(client, "over")
+end
+
 local list = {}
-for name, run in { invite = invite, tag = tag, hide = hide, race = race } do
+for name, run in { invite = invite, tag = tag, hide = hide, race = race, zombies = zombies } do
 	table.insert(list, { name = `games-{name}`, run = run })
 	table.insert(
 		list,

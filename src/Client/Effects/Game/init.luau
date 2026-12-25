@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Everything that somebody sees who plays hide and seek, tag or a race: the time and the scoreboard, large words, who is what,
+	Everything that somebody sees who plays hide and seek, tag, a race or zombies: the time and the scoreboard, large words, who is what,
 	the edge of the field or the course, and the winner.
 
 	Params are a View, see Shared/GameTypes, and the server sends Updates of it. Nothing here decides anything.
@@ -14,6 +14,7 @@ local Bar = require(script.Bar)
 local Blind = require(script.Blind)
 local Board = require(script.Board)
 local Call = require(script.Call)
+local Danger = require(script.Danger)
 local Device = require(Client.Core.Device)
 local Field = require(script.Field)
 local Finish = require(script.Finish)
@@ -142,8 +143,16 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		Field(scope, first.Middle, first.Radius, outside)
 	end
 	local giveHints: ((places: { Vector3 }) -> ())? = nil
+	local warn: ((danger: number) -> ())? = nil
 	if first.Kind == "race" then
 		Racing(scope, layer, view, mine, call)
+	elseif first.Kind == "zombies" then
+		warn = Danger(
+			scope,
+			State.computed(scope, { phase, role }, function(now, own)
+				return now == "play" and own == "alive"
+			end)
+		)
 	elseif first.Kind == "hideandseek" then
 		Blind(
 			scope,
@@ -213,6 +222,9 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		end
 		if update.Hints and giveHints then
 			giveHints(update.Hints)
+		end
+		if update.Danger and warn then
+			warn(update.Danger)
 		end
 	end
 end

@@ -43,6 +43,9 @@ export type Look = {
 	Tag: string,
 	--- Animation ids by what they are for, such as idle, walk and run.
 	Set: { [string]: { string } },
+	--- How they move if not like people: "undead" or "soldier". Devices have that in Client/Effects/Horde/Gaits, and use none of the
+	--- animations.
+	Gait: string?,
 }
 
 --- What the effect Horde starts with.

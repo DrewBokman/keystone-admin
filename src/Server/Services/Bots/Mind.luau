@@ -111,6 +111,9 @@ export type Bot = {
 	CrowdedSince: number?,
 	--- Studs to the nearest person.
 	Away: number,
+	--- For one that others think for, see Bots.Enlist: those, and whatever they remember about it.
+	Troop: any,
+	Own: any,
 }
 
 --- What a thought can see: everybody who stands in the world, and the bots by their number.
@@ -315,8 +318,12 @@ local function isAvoided(bot: Bot, place: Vector3): boolean
 	return Dangers.Find(place, 0) ~= nil
 end
 
---- The same for a straight way between two places. What it stands in already doesn't count, so that it can leave that.
+--- The same for a straight way between two places. What it stands in already doesn't count, so that it can leave that. Those of a
+--- troop fear nothing.
 local function isAvoidedBetween(bot: Bot, from: Vector3, to: Vector3): boolean
+	if bot.Troop then
+		return false
+	end
 	local now = os.clock()
 	local way = to - from
 	local square = math.max(way:Dot(way), 0.01)
@@ -1262,6 +1269,13 @@ function Mind.Gaze(bot: Bot, sight: Sight): (number, number)
 	end
 	return math.clamp(yaw, -HordeWire.MOST_YAW, HordeWire.MOST_YAW),
 		math.clamp(math.atan2(offset.Y, flat), -HordeWire.MOST_PITCH, HordeWire.MOST_PITCH)
+end
+
+--- For whoever thinks for a troop: whether it can walk straight to a place, or nil when nobody can find out right now; asking for a way
+--- there, and taking it; walking straight there while that may move; and a gesture for some seconds.
+Mind.IsStraightTo, Mind.Ask, Mind.Take, Mind.Aim = isStraightTo, ask, take, aim
+function Mind.Play(bot: Bot, name: string, seconds: number)
+	bot.Gesture, bot.GestureUntil = name, os.clock() + seconds
 end
 
 --- Forgets all seats and goals, for when the last bot is gone.

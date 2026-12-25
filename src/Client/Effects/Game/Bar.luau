@@ -55,12 +55,15 @@ local function describe(view: GameTypes.View, mine: GameTypes.Row?): string
 			then `{Say.Place(mine.Place)} of {#view.Rows}`
 			else `{#view.Rows} racing`
 	end
-	local counted = if view.Kind == "hideandseek" then "hider" else "free"
+	local counted = if view.Kind == "hideandseek"
+		then "hider"
+		elseif view.Kind == "zombies" then "alive"
+		else "free"
 	local count = 0
 	for _, row in view.Rows do
 		count += if row.Role == counted then 1 else 0
 	end
-	return `{count} {if counted == "hider" then "hiding" else "free"}`
+	return `{count} {if counted == "hider" then "hiding" else counted}`
 end
 
 --- Whether the time that is left counts. Racers see their own time instead, until the last minute.

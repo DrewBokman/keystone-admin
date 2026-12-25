@@ -7,6 +7,7 @@
 
 local Client = script.Parent.Parent.Parent
 local Book = require(script.Parent.Book)
+local Gaits = require(script.Parent.Gaits)
 local Wire = require(Client.Parent.Shared.HordeWire)
 
 --- Studs per second at which an animation looks right when it is played as it is.
@@ -39,8 +40,11 @@ function Act.IsLooped(name: string): boolean
 	return name ~= "jump" and name ~= "wave" and name ~= "point" and name ~= "cheer" and name ~= "laugh"
 end
 
---- The id of the animation that an avatar has for something, or nil.
+--- The id of the animation that an avatar has for something, or nil. One with a gait of its own uses none.
 function Act.IdOf(look: Wire.Look, name: string): string?
+	if look.Gait then
+		return nil
+	end
 	local ids = look.Set[name] or look.Set[INSTEAD[name] or "idle"]
 	return ids and ids[1]
 end
@@ -52,6 +56,7 @@ function Act.Step(entry: Book.Entry, look: Wire.Look, now: number): (string, num
 	entry.ActAt = now
 	entry.Pace += (entry.Speed - entry.Pace) * if isNew then 1 else math.min(EVENS * delta, 1)
 	local pose, pace = entry.Pose, entry.Pace / look.Scale
+	local own = if look.Gait then Gaits.Pace(look.Gait) else nil
 	local name, speed = "idle", 1
 	if pose == POSE.Sits then
 		name = "sit"
@@ -61,12 +66,20 @@ function Act.Step(entry: Book.Entry, look: Wire.Look, now: number): (string, num
 		name = "fall"
 	elseif pose == POSE.Climbs then
 		name, speed = "climb", pace / CLIMB_SPEED
+		if own then
+			speed = math.max(speed, own.Climbs)
+		end
 	elseif pose == POSE.Thrown or pose == POSE.Lies then
 		name, speed = "fall", if pose == POSE.Thrown then FLAILS else 0
 	elseif pace > STANDS and (pose == POSE.Walks or entry.IsArriving) then
-		local isRunning = pace > (if entry.Act == "run" then WALKS else RUNS)
+		local runs, walks = if own then own.Runs else RUNS, if own then own.Walks else WALKS
+		local isRunning = pace > (if entry.Act == "run" then walks else runs)
 		name = if isRunning then "run" else "walk"
-		speed = pace / if not look.IsR15 then R6_SPEED elseif isRunning then RUN_SPEED else WALK_SPEED
+		if own then
+			speed = pace / if isRunning then own.Run else own.Walk
+		else
+			speed = pace / if not look.IsR15 then R6_SPEED elseif isRunning then RUN_SPEED else WALK_SPEED
+		end
 	end
 	if name ~= entry.Act then
 		local goesOn = (name == "run" or name == "walk") and (entry.Act == "run" or entry.Act == "walk")
@@ -82,7 +95,7 @@ end
 --- The gesture that it makes now, and for how many seconds it has.
 function Act.Gesture(entry: Book.Entry, look: Wire.Look, now: number): (string?, number)
 	local name = GESTURES[entry.Pose]
-	if not name or not look.Set[name] then
+	if not name or not look.Gait and not look.Set[name] then
 		return nil, 0
 	end
 	return name, now - entry.PoseSince

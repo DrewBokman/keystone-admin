@@ -1,5 +1,5 @@
 --[[
-	A server with people who play hide and seek, tag or a race, for the specs about that. The harness has no physics and nobody
+	A server with people who play hide and seek, tag, a race or zombies, for the specs about that. The harness has no physics and nobody
 	walks by themselves, so people are put where they would be, a step at a time.
 ]]
 
@@ -57,7 +57,7 @@ local function start(options)
 		bus = options.bus,
 		configure = function(config)
 			config.Limits.CommandBurst = 1000
-			for _, name in { "tag", "hideandseek", "race" } do
+			for _, name in { "tag", "hideandseek", "race", "zombies", "army" } do
 				config.Commands[name] = { Cooldown = 0 }
 			end
 			for _, role in config.Roles do

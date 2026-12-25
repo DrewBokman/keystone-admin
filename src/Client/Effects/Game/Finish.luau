@@ -22,6 +22,10 @@ local WIDTH, HEIGHT, PLAIN_HEIGHT = 320, 252, 92
 --- Pixels of each step, the best first, where they stand from left to right, and when each comes up.
 local STEPS, ORDER, DELAYS = { 62, 44, 30 }, { 2, 1, 3 }, { 0.65, 0.4, 0.2 }
 local STEP_WIDTH, AVATAR = 84, 40
+--- Pixels of a line about who was the best at something, over the first of them and below the last one, and seconds until they come.
+local HONOR, HONORS_TOP, HONORS_LATE = 24, 9, 0.95
+--- Pixels that the card leaves free on a low screen: the top bar of Roblox, and a little at both ends.
+local SPARE = 76
 local COLORS = { "Warning", "Text", "Secondary" }
 
 return function(
@@ -47,6 +51,8 @@ return function(
 	local isLow = State.computed(scope, { Device.Viewport }, function(size: Vector2)
 		return size.Y < 480
 	end)
+	local honors: { GameTypes.Honor } = if hasPodium then result.Honors or {} else {}
+	local more = if #honors > 0 then #honors * HONOR + HONORS_TOP + 8 else 0
 	local scale = Motion.spring(scope, 0.85, Motion.Heavy)
 	local opacity = Motion.fade(scope, 0)
 	scale:To(1)
@@ -67,11 +73,16 @@ return function(
 			Position = State.computed(scope, { isLow }, function(low)
 				return UDim2.fromScale(0.5, if low then 0.5 else 0.4)
 			end),
-			Size = UDim2.fromOffset(WIDTH, if hasPodium then HEIGHT else PLAIN_HEIGHT),
+			Size = UDim2.fromOffset(WIDTH, if hasPodium then HEIGHT + more else PLAIN_HEIGHT),
 			Parent = fade,
 		},
 	})
-	New(scope, "UIScale", { Scale = scale.Value, Parent = card.Root })
+	New(scope, "UIScale", {
+		Scale = State.computed(scope, { scale.Value, Device.Viewport }, function(value, size: Vector2)
+			return value * math.min((size.Y - SPARE) / (HEIGHT + more), 1)
+		end),
+		Parent = card.Root,
+	})
 
 	local function line(name: string, text: string, size: string, font: string, color: string, y: number)
 		Label(scope, {
@@ -106,7 +117,7 @@ return function(
 		New(scope, "Frame", {
 			Name = `Step{place}`,
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, column * (STEP_WIDTH + 6), 1, -34),
+			Position = UDim2.new(0.5, column * (STEP_WIDTH + 6), 0, HEIGHT - 34),
 			Size = State.computed(scope, { height.Value }, function(pixels)
 				return UDim2.fromOffset(STEP_WIDTH, math.max(math.round(pixels), 0))
 			end),
@@ -167,7 +178,9 @@ return function(
 		})
 	end
 	if own then
-		local score = Say.Score(view, own, 0) .. if view.Mode == "freeze" then " points" else ""
+		local score = if view.Kind == "zombies"
+			then `alive for {Say.Time(own.Time or own.Score)}`
+			else Say.Score(view, own, 0) .. if view.Mode == "freeze" then " points" else ""
 		line(
 			"Own",
 			if own.Place then `You: {Say.Place(own.Place)}, {score}` else `You: {score}`,
@@ -176,5 +189,74 @@ return function(
 			"Text",
 			HEIGHT - 29
 		)
+	end
+	if #honors == 0 then
+		return
+	end
+	New(scope, "Frame", {
+		Name = "Honors",
+		Position = UDim2.fromOffset(16, HEIGHT),
+		Size = UDim2.new(1, -32, 0, 1),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Theme.color("Line"),
+		Parent = card.Body,
+	})
+	for index, honor in honors do
+		-- One after another, once everybody stands on the podium.
+		local late = HONORS_LATE + index * 0.14
+		local there = Motion.fade(scope, 0)
+		there:To(1, Motion.after(late, Motion.Fade))
+		local clear = State.computed(scope, { there.Value }, function(value)
+			return 1 - value
+		end)
+		local function part(
+			name: string,
+			text: string,
+			font: string,
+			color: string,
+			at: UDim2,
+			size: UDim2,
+			right: boolean
+		)
+			return Label(scope, {
+				Text = text,
+				Size = "Small",
+				Font = font,
+				Color = color,
+				Props = {
+					Name = name,
+					Position = at,
+					Size = size,
+					TextTransparency = clear,
+					TextXAlignment = if right then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left,
+				},
+			}) :: Instance
+		end
+		New(scope, "Frame", {
+			Name = `Honor{index}`,
+			Position = UDim2.fromOffset(16, HEIGHT + HONORS_TOP + (index - 1) * HONOR),
+			Size = UDim2.new(1, -32, 0, HONOR),
+			Parent = card.Body,
+		}, {
+			part("Label", honor.Label, "Regular", "Secondary", UDim2.new(), UDim2.new(0, 104, 1, 0), false),
+			part(
+				"Name",
+				honor.Name,
+				"Medium",
+				"Text",
+				UDim2.fromOffset(108, 0),
+				UDim2.new(1, -160, 1, 0),
+				false
+			),
+			part(
+				"Value",
+				honor.Value,
+				"SemiBold",
+				"Text",
+				UDim2.new(1, -48, 0, 0),
+				UDim2.new(0, 48, 1, 0),
+				true
+			),
+		})
 	end
 end

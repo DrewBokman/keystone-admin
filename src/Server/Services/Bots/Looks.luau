@@ -69,8 +69,8 @@ function Looks.Wake(isNew: boolean)
 end
 
 --- What a body is made of, in a line that is the same for the same avatar.
-local function printOf(parts: Characters.Parts, tag: string): string
-	local pieces = { tag, tostring(parts.Character:GetScale()) }
+local function printOf(parts: Characters.Parts, tag: string, gait: string?): string
+	local pieces = { tag, gait or "", tostring(parts.Character:GetScale()) }
 	for _, instance in parts.Character:GetDescendants() do
 		if instance:IsA("MeshPart") then
 			table.insert(
@@ -95,10 +95,11 @@ end
 
 --[[
 	Takes a body that Copies.Build made and uses it as a look for one user, until Release. When bots with the same look are there
-	already it is theirs, and the body is destroyed. Nil when there are too many different ones.
+	already it is theirs, and the body is destroyed. Nil when there are too many different ones. Gait is for those that don't move
+	like people, see HordeWire. The tag can be empty for none.
 ]]
-function Looks.Add(userId: number, parts: Characters.Parts, set: Poses.Set, tag: string): Look?
-	local print = printOf(parts, tag)
+function Looks.Add(userId: number, parts: Characters.Parts, set: Poses.Set, tag: string, gait: string?): Look?
+	local print = printOf(parts, tag, gait)
 	for _, look in all do
 		if look.UserId == userId and look.Print == print then
 			parts.Character:Destroy()
@@ -138,6 +139,7 @@ function Looks.Add(userId: number, parts: Characters.Parts, set: Poses.Set, tag:
 		Foot = Readings.StandingHeight(parts),
 		Tag = tag,
 		Set = Poses.Complete(set, isR15),
+		Gait = gait,
 	}
 	local look: Look = {
 		Shown = shown,

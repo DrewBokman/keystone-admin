@@ -120,6 +120,8 @@ local stepping: RBXScriptConnection? = nil
 local people: { Places.Person } = {}
 local lookedAt, learned = 0, 0
 local random = Random.new()
+--- What went wrong already and was told.
+local told: { [string]: boolean } = {}
 
 ------------------------------------------------------------------------------------- who is there
 
@@ -373,6 +375,15 @@ local function followTaker(bot: Bot, copy: Copies.Copy, legs: Legs.Legs, poses: 
 	legs.Route = {}
 end
 
+--- Tells whoever reads the output what went wrong, each thing once: many bots may have the same trouble.
+local function tell(what: string, problem: unknown)
+	local text = `[Keystone] {what}: {problem}`
+	if not told[text] then
+		told[text] = true
+		warn(text)
+	end
+end
+
 local function move(bot: Bot, sight: Mind.Sight, now: number, delta: number)
 	local copy, legs, poses = bot.Copy, bot.Legs, bot.Poses
 	if bot.Leader and bot.Leader.Parent ~= Players then
@@ -461,7 +472,12 @@ local function move(bot: Bot, sight: Mind.Sight, now: number, delta: number)
 		Mind.Hear(bot, news)
 	end
 	Poses.Move(poses, legs.Mode, legs.Speed, bot.Plan.Kind == "sits")
-	Poses.Turn(poses, now)
+	-- Whatever is wrong with a neck, nobody has to go for that.
+	local ok, problem = pcall(Poses.Turn, poses, now)
+	if not ok then
+		tell("A bot can't turn its head", problem)
+		poses.Neck = nil
+	end
 end
 
 local function step(delta: number)
@@ -478,8 +494,9 @@ local function step(delta: number)
 			-- What scripts of the experience do to one of them mustn't stop the others.
 			local ok, problem = pcall(move, bot, sight, now, delta)
 			if not ok then
-				warn(`[Keystone] A bot had to go: {problem}`)
-				finish(bot)
+				-- It gets a new body, and only goes for good when that happens to it again and again.
+				tell("A bot had to begin anew", problem)
+				loseToOthers(bot)
 			end
 		end
 	end

@@ -7,6 +7,8 @@
 		map.run(map.owner, "bot me 3")
 		map.live(60, function(bots) ... end)
 
+	Avatars have the joints of new experiences, unless newJoints is false.
+
 	The floor is 160 studs wide and ends in nothing. North is -Z:
 
 		a house with a door in the south and a window that is too small   (-40, -40)
@@ -103,6 +105,10 @@ function BotMap.new(options)
 	options = options or {}
 	local configure = options.configure
 	options.creatorId = 1
+	-- As in every new experience.
+	if options.newJoints == nil then
+		options.newJoints = true
+	end
 	options.configure = function(config)
 		config.Limits.CommandBurst = 1000
 		if configure then

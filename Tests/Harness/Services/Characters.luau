@@ -56,11 +56,23 @@ function World:buildCharacter(name, cframe, description)
 			CanCollide = partName == "Head" or partName:find("Torso") ~= nil,
 		}, model)
 		parts[partName] = part
-		Instances.build(self, "Motor6D", {
-			Name = joint,
-			Part0 = parts[jointTo].proxy,
-			Part1 = part.proxy,
-		}, part)
+		if self.options.newJoints then
+			-- What Roblox gives to avatars in new experiences. C0 can't be written there.
+			local first =
+				Instances.build(self, "Attachment", { Name = `{joint}RigAttachment` }, parts[jointTo])
+			local second = Instances.build(self, "Attachment", { Name = `{joint}RigAttachment` }, part)
+			Instances.build(self, "AnimationConstraint", {
+				Name = joint,
+				Attachment0 = first.proxy,
+				Attachment1 = second.proxy,
+			}, part)
+		else
+			Instances.build(self, "Motor6D", {
+				Name = joint,
+				Part0 = parts[jointTo].proxy,
+				Part1 = part.proxy,
+			}, part)
+		end
 	end
 	Instances.build(self, "Decal", { Name = "face", Texture = "rbxasset://textures/face.png" }, parts.Head)
 	Instances.build(self, "Attachment", { Name = "FaceCenterAttachment" }, parts.Head)
@@ -206,6 +218,26 @@ Instances.define("changed", "Humanoid", {
 		assert(world)
 	end,
 })
+--- The names of the older joints, for reading only.
+Instances.define("getters", "AnimationConstraint", {
+	C0 = function(record)
+		local first = read(record, "Attachment0")
+		return if first then first.CFrame else CFrame.identity
+	end,
+	C1 = function(record)
+		local second = read(record, "Attachment1")
+		return if second then second.CFrame else CFrame.identity
+	end,
+	Part0 = function(record)
+		local first = read(record, "Attachment0")
+		return if first then first.Parent else nil
+	end,
+	Part1 = function(record)
+		local second = read(record, "Attachment1")
+		return if second then second.Parent else nil
+	end,
+})
+
 Instances.define("getters", "Humanoid", {
 	RootPart = function(record)
 		local root = rootOf(record)

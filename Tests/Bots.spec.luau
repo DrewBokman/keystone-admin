@@ -610,42 +610,59 @@ test("nobody finds out from a bot where somebody invisible is", function()
 	map.world:assertNoErrors()
 end)
 
-test("its head turns first, then its waist a little, and only then all of it", function()
+for kind, isNew in { ["older joints"] = false, ["newer joints"] = true } do
+	test(`its head turns first, then its waist a little, and only then all of it: {kind}`, function()
+		local map = BotMap.new({ furniture = false, newJoints = isNew })
+		run(map, "bot me 1 stay")
+		map.live(3)
+		local body = only(map)
+		local root = body.HumanoidRootPart
+		local neck, waist = body.Head:FindFirstChild("Neck"), body.UpperTorso:FindFirstChild("Waist")
+		local function yawOf(joint)
+			local look = joint.C0.LookVector
+			return math.atan2(-look.X, -look.Z)
+		end
+		local start = root.Position
+		local widest, farthest, bent = 0, 0, 0
+		for index = 1, 500 do
+			-- Around it twice, near enough to be looked at.
+			local angle = index / 500 * 4 * math.pi
+			map.put(map.owner, start.X + math.sin(angle) * 7, start.Z + math.cos(angle) * 7)
+			map.live(1 / 15)
+			if flat(root.Position - start) > 0.5 then
+				start = root.Position
+			end
+			local head, chest = yawOf(neck), if waist then yawOf(waist) else 0
+			widest, farthest = math.max(widest, math.abs(head)), math.max(farthest, math.abs(chest))
+			bent = math.max(bent, math.abs(neck.C0.LookVector.Y))
+			if math.abs(chest) > 0.01 then
+				assert(math.abs(head) > 1.09, `the waist turns {chest} while the head only turns {head}`)
+				assert(head * chest > 0, "the waist turns against the head")
+			end
+		end
+		assert(widest > 0.6 and widest < 1.11, `the head turned {widest}`)
+		assert(farthest < 0.56, `the waist turned {farthest}`)
+		assert(bent < 0.4, `the head went up or down by {bent}`)
+		if waist then
+			assert(farthest > 0.05, "the waist never helped")
+		end
+		map.world:assertNoErrors()
+	end)
+end
+
+test("nobody disappears by turning their head, and an error costs nobody their body", function()
 	local map = BotMap.new({ furniture = false })
-	run(map, "bot me 1 stay")
-	map.live(3)
-	local body = only(map)
-	local root = body.HumanoidRootPart
-	local neck, waist = body.Head:FindFirstChild("Neck"), body.UpperTorso:FindFirstChild("Waist")
-	local function yawOf(joint)
-		local look = joint.C0.LookVector
-		return math.atan2(-look.X, -look.Z)
-	end
-	local start = root.Position
-	local widest, farthest, bent = 0, 0, 0
-	for index = 1, 500 do
-		-- Around it twice, near enough to be looked at.
-		local angle = index / 500 * 4 * math.pi
-		map.put(map.owner, start.X + math.sin(angle) * 7, start.Z + math.cos(angle) * 7)
-		map.live(1 / 15)
-		if flat(root.Position - start) > 0.5 then
-			start = root.Position
-		end
-		local head, chest = yawOf(neck), if waist then yawOf(waist) else 0
-		widest, farthest = math.max(widest, math.abs(head)), math.max(farthest, math.abs(chest))
-		bent = math.max(bent, math.abs(neck.C0.LookVector.Y))
-		if math.abs(chest) > 0.01 then
-			assert(math.abs(head) > 1.09, `the waist turns {chest} while the head only turns {head}`)
-			assert(head * chest > 0, "the waist turns against the head")
-		end
-	end
-	assert(widest > 0.6 and widest < 1.11, `the head turned {widest}`)
-	assert(farthest < 0.56, `the waist turned {farthest}`)
-	assert(bent < 0.4, `the head went up or down by {bent}`)
-	if waist then
-		assert(farthest > 0.05, "the waist never helped")
-	end
+	run(map, "bot me 8")
+	map.live(40)
+	expect(#map.bodies(), 8, "the number of bodies after a while")
 	map.world:assertNoErrors()
+	local poses = map.world:require(map.world.root.proxy.Server.Services.Bots.Poses)
+	poses.Turn = function()
+		error("no such neck")
+	end
+	map.live(20)
+	expect(#map.bodies(), 8, "the number of bodies with broken necks")
+	expect(#map.world.errors, 1, "how often that is told")
 end)
 
 test("there are only so many, however they are asked for, and only from who may", function()

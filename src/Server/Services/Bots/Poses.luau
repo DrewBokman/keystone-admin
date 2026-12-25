@@ -13,8 +13,8 @@ local Disguise = require(Server.Parent.Shared.Disguise)
 --- IDs of animations by what Roblox's own script calls them.
 export type Set = { [string]: { string } }
 
---- Both kinds of joints have C0.
-type Joint = Motor6D | AnimationConstraint
+--- What is turned to turn a joint: an older one itself, or the attachment that a newer one hangs on.
+type Joint = Motor6D | Attachment
 
 export type Poses = {
 	Set: Set,
@@ -145,17 +145,40 @@ local function jointOf(parts: Characters.Parts, name: string): Joint?
 	for _, holder in { "Head", "UpperTorso", "Torso" } do
 		local part = parts.Character:FindFirstChild(holder)
 		local joint = if part then part:FindFirstChild(name) else nil
-		if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then
+		if joint and joint:IsA("Motor6D") then
 			return joint
+		elseif joint and joint:IsA("AnimationConstraint") and joint.Attachment0 then
+			-- Avatars of newer experiences. Their C0 can only be read, and the attachments of the avatar have to stay as they
+			-- are because animations are fitted to them. So it gets one of its own in the same place.
+			local rest = joint.Attachment0
+			local own = Instance.new("Attachment")
+			own.Name = Disguise.Get("KeystoneCopy")
+			own.CFrame = rest.CFrame
+			own.Parent = rest.Parent
+			joint.Attachment0 = own
+			return own
 		end
 	end
 	return nil
 end
 
+--- How a joint is right now.
+local function restOf(joint: Joint?): CFrame
+	if not joint then
+		return CFrame.identity
+	end
+	return if joint:IsA("Attachment") then joint.CFrame else (joint :: Motor6D).C0
+end
+
 --- Turns a joint around the axes of the body, whichever way the joint itself lies.
-local function turnJoint(joint: any, rest: CFrame, yaw: number, pitch: number)
+local function turnJoint(joint: Joint, rest: CFrame, yaw: number, pitch: number)
 	local turn = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
-	joint.C0 = CFrame.new(rest.Position) * turn * rest.Rotation
+	local turned = CFrame.new(rest.Position) * turn * rest.Rotation
+	if joint:IsA("Attachment") then
+		joint.CFrame = turned
+	else
+		(joint :: Motor6D).C0 = turned
+	end
 end
 
 --- For a body in the world.
@@ -176,9 +199,9 @@ function Poses.new(parts: Characters.Parts, set: Set, name: string): Poses
 		BaseName = "",
 		BaseSpeed = 1,
 		Neck = neck,
-		NeckRest = if neck then (neck :: any).C0 else CFrame.identity,
+		NeckRest = restOf(neck),
 		Waist = waist,
-		WaistRest = if waist then (waist :: any).C0 else CFrame.identity,
+		WaistRest = restOf(waist),
 		Yaw = 0,
 		Pitch = 0,
 		TurnedAt = 0,

@@ -80,6 +80,8 @@ local UNSEEN_RATE, LEAST_RATE = 5, 5
 --- seconds in one frame.
 local MADE, REUSED, MAKING = { 6, 3, 2, 1, 6 }, 4, 0.003
 local ALL = 5
+--- For how many usual frames a long one counts in that at most, or a slow device would need ages until everybody is there.
+local LONG_FRAME = 4
 --- Seconds that a new body waits before anybody sees it, since its clothes come a moment later.
 local SETTLES = 0.25
 --- Seconds of making bodies in which slow frames say nothing about how many bots a device can draw.
@@ -448,10 +450,14 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		end
 	end
 
-	--- Changes some of the bodies that aren't what they should be.
-	local function change(now: number)
+	--- Changes some of the bodies that aren't what they should be, more of them in a frame that took long.
+	local function change(now: number, delta: number)
+		local times = math.clamp(delta * SMOOTH_RATE, 1, LONG_FRAME)
 		local points = table.clone(MADE)
-		local ends = os.clock() + MAKING
+		for index, most in points do
+			points[index] = most * times
+		end
+		local ends = os.clock() + MAKING * times
 		local left = 0
 		for index = 1, queued do
 			local entry = queue[index]
@@ -562,7 +568,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		debug.profilebegin("KeystoneBots bodies")
 		shatter(now)
 		finishWarming(now)
-		change(now)
+		change(now, delta)
 		Clips.Step(stock.Clips, now)
 		debug.profileend()
 

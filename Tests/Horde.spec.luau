@@ -1662,16 +1662,31 @@ end)
 
 ------------------------------------------------------------------------------------------- limits
 
-test("2000 bots on a phone keep to its numbers, and nothing is left in the end", function()
+test("a slow device doesn't need longer until everybody is there", function()
+	local world, owner, _, sender, look = start()
+	for id = 1, 200 do
+		sender.Put(id, { X = (id % 20 - 10) * 4, Z = -(id // 20) * 4, Look = look })
+	end
+	sender.Start(owner)
+	for _ = 1, 24 do
+		sender.Tick()
+		world:step(1 / 15)
+	end
+	expect(#drawn(world), 200, "how many are there after 1.6 s")
+	world:assertNoErrors()
+end)
+
+test("1000 bots on a phone are all there and keep to its numbers, and nothing is left in the end", function()
 	local world, owner, client, sender, look = start({
 		device = { platform = "touch", viewport = Harness.types.Vector2.new(844, 390) },
 	})
 	local before = #world.game.Workspace:GetDescendants()
-	for id = 1, 2000 do
+	for id = 1, 1000 do
 		sender.Put(id, { X = (id % 50 - 25) * 4, Z = -(id // 50) * 4, Look = look })
 	end
 	sender.Start(owner)
-	sender.Run(1)
+	-- Only so many bodies are made in a second.
+	sender.Run(4, nil, nil, 5)
 	local Levels = client:require(Harness.tree(world).Client.Effects.Horde.Levels)
 	local most = Levels.Touch[3].Kinds
 	local highest = 0
@@ -1688,7 +1703,7 @@ test("2000 bots on a phone keep to its numbers, and nothing is left in the end",
 		for level, kind in KINDS do
 			assert(counts[kind] <= most[level].Most, `{counts[kind]} are {kind}`)
 		end
-		assert(counts.all >= 350, `only {counts.all} are drawn`)
+		expect(counts.all, 1000, "how many are drawn")
 		highest = math.max(highest, #folderOf(world):GetChildren())
 	end
 	assert(

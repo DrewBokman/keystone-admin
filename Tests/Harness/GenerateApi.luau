@@ -53,6 +53,13 @@ local function security(value)
 	return assert(SECURITY[value], `unknown security {value}`)
 end
 
+--- The same, for a member that a newer field may keep to plugins and Open Cloud: a list, or one for each of Read and
+--- Write.
+local function locked(value, capabilities, way)
+	local names = if capabilities then capabilities[way] or capabilities else {}
+	return if value == "None" and table.find(names, "PluginOrOpenCloud") then "P" else security(value)
+end
+
 local function typeOf(description)
 	return `{description.Category}:{description.Name}`
 end
@@ -71,7 +78,8 @@ for _, class in dump.Classes do
 		local tags = tagsOf(member)
 		local kind = member.MemberType
 		if kind == "Property" then
-			local read, write = security(member.Security.Read), security(member.Security.Write)
+			local read = locked(member.Security.Read, member.Capabilities, "Read")
+			local write = locked(member.Security.Write, member.Capabilities, "Write")
 			table.insert(
 				lines,
 				`P|{member.Name}|{typeOf(member.ValueType)}|{read}{write}|{tags}|{member.Category or ""}`
@@ -84,12 +92,15 @@ for _, class in dump.Classes do
 			end
 			table.insert(
 				lines,
-				`F|{member.Name}|{security(member.Security)}|{tags}|{table.concat(params, " ")}`
+				`F|{member.Name}|{locked(member.Security, member.Capabilities)}|{tags}|{table.concat(
+					params,
+					" "
+				)}`
 			)
 		elseif kind == "Event" then
-			table.insert(lines, `E|{member.Name}|{security(member.Security)}|{tags}`)
+			table.insert(lines, `E|{member.Name}|{locked(member.Security, member.Capabilities)}|{tags}`)
 		elseif kind == "Callback" then
-			table.insert(lines, `K|{member.Name}|{security(member.Security)}|{tags}`)
+			table.insert(lines, `K|{member.Name}|{locked(member.Security, member.Capabilities)}|{tags}`)
 		end
 	end
 end

@@ -255,10 +255,10 @@ F|GetParents|R||
 F|GetPostTransforms|R||
 F|GetPreTransforms|R||
 F|GetTransforms|R||
-F|Inspect|-||
+F|Inspect|P||
 F|IsValidR15|R||
 F|IsValidR15Plus|R||
-F|LoadFromModel|-||model:Class:Instance
+F|LoadFromModel|P||model:Class:Instance
 C|AnimationStreamTrack|Instance|X
 P|Animation|Class:TrackerStreamAnimation|--|R|Data
 P|FACSDataLod|Enum:FACSDataLod|--|R|Data
@@ -324,7 +324,7 @@ F|LoadStreamAnimation|R||animation:Class:TrackerStreamAnimation
 F|LoadStreamAnimationForSelfieView_deprecated|R||animation:Class:TrackerStreamAnimation player:Class:Player
 F|LoadStreamAnimationV2|R||animation:Class:TrackerStreamAnimation player:Class:Player= shouldLookupPlayer:Primitive:bool= shouldReplicate:Primitive:bool=
 F|RegisterEvaluationParallelCallback|-||callback:DataType:Function
-F|StepAnimations|-||deltaTime:Primitive:float
+F|StepAnimations|P||deltaTime:Primitive:float
 F|StepAnimationsInternal|R||deltaTime:Primitive:float options:Group:Dictionary
 F|SynchronizeWith|R||otherAnimator:Class:Animator
 E|AnimationPlayed|-|
@@ -504,7 +504,7 @@ P|AllowInsertFreeAssets|Primitive:bool|RR||Behavior
 F|CreateEditableImage|-||editableImageOptions:Group:Dictionary?
 F|CreateEditableMesh|-||editableMeshOptions:Group:Dictionary?
 F|DeserializeInstance|R||serializedInstance:Primitive:string
-F|GetComposedDecalLayers|-||decal:Class:Decal
+F|GetComposedDecalLayers|P||decal:Class:Decal
 F|GetOpaqueContentMetadataMap|R||opaqueContent:DataType:Content
 F|CachePartOperationsAsync|R|Y|partOperations:Group:Array
 F|CanEditAssetAsync|R|Y|content:DataType:Content
@@ -1437,15 +1437,15 @@ C|BaseScript|LuaSourceContainer|X
 P|Disabled|Primitive:bool|--||Behavior
 P|Enabled|Primitive:bool|--||Behavior
 P|LinkedSource|DataType:ContentId|--|D|Data
-P|RunContext|Enum:RunContext|--||Behavior
+P|RunContext|Enum:RunContext|-P||Behavior
 C|BaseWrap|Instance|X
-P|CageMeshContent|DataType:Content|--||Appearance
-P|CageMeshId|DataType:ContentId|--||Appearance
-P|CageOrigin|DataType:CFrame|--||Appearance
+P|CageMeshContent|DataType:Content|-P||Appearance
+P|CageMeshId|DataType:ContentId|-P||Appearance
+P|CageOrigin|DataType:CFrame|-P||Appearance
 P|CageOriginWorld|DataType:CFrame|--|R|Data
 P|HSRAssetId|DataType:ContentId|RX||Data
 P|HSRContent|DataType:Content|RX||Data
-P|ImportOrigin|DataType:CFrame|--||Appearance
+P|ImportOrigin|DataType:CFrame|-P||Appearance
 P|ImportOriginWorld|DataType:CFrame|--|R|Data
 F|GetCageOffset|R||
 F|GetFaces|R||cageType:Enum:CageType
@@ -1863,7 +1863,7 @@ P|OverlayTextureId|Primitive:int64|--||Data
 C|Chat|Instance|XS
 P|BubbleChatEnabled|Primitive:bool|--||Behavior
 P|IsAutoMigrated|Primitive:bool|RR||Data
-P|LoadDefaultChat|Primitive:bool|--||Behavior
+P|LoadDefaultChat|Primitive:bool|-P||Behavior
 P|ModerationMode|Primitive:string|RR||Data
 F|Chat|-||partOrCharacter:Class:Instance message:Primitive:string color:Enum:ChatColor=
 F|ChatLocal|R||partOrCharacter:Class:Instance message:Primitive:string color:Enum:ChatColor=
@@ -1914,7 +1914,7 @@ P|Enabled|Primitive:bool|--||Behavior
 P|FontFace|DataType:Font|--||Appearance
 P|HeightScale|Primitive:float|--||Behavior
 P|HorizontalAlignment|Enum:HorizontalAlignment|--||Data
-P|TextChannelDisplayMode|Enum:TextChannelDisplayMode|--||Behavior
+P|TextChannelDisplayMode|Enum:TextChannelDisplayMode|-P||Behavior
 P|TextColor3|DataType:Color3|--||Appearance
 P|TextSize|Primitive:int64|--||Appearance
 P|TextStrokeColor3|DataType:Color3|--||Appearance
@@ -2375,10 +2375,10 @@ E|UniverseMetadataLoaded|R|
 K|OnClose|-|D
 C|DataModelChangeLogService|Instance|XS
 C|DataModelDiff|Object|X
-F|GetAttributeNames|-||identity:DataType:ScopedInstanceIdentity
-F|GetChangeType|-||identity:DataType:ScopedInstanceIdentity
-F|GetIdentities|-||
-F|GetPropertyNames|-||identity:DataType:ScopedInstanceIdentity
+F|GetAttributeNames|P||identity:DataType:ScopedInstanceIdentity
+F|GetChangeType|P||identity:DataType:ScopedInstanceIdentity
+F|GetIdentities|P||
+F|GetPropertyNames|P||identity:DataType:ScopedInstanceIdentity
 C|DataModelMesh|Instance|X
 P|Offset|DataType:Vector3|--||Data
 P|Scale|DataType:Vector3|--||Data
@@ -2543,19 +2543,19 @@ P|AutoLocalize|Primitive:bool|--||Localization
 P|Color3|DataType:Color3|--||Appearance
 P|ColorMap|DataType:ContentId|--||Appearance
 P|ColorMapContent|DataType:Content|--||Appearance
-P|EmissiveMaskContent|DataType:Content|--||Appearance
+P|EmissiveMaskContent|DataType:Content|-P||Appearance
 P|EmissiveStrength|Primitive:float|--||Appearance
 P|EmissiveTint|DataType:Color3|--||Appearance
 P|LocalTransparencyModifier|Primitive:float|--||Appearance
 P|LocalizedTextureContent|DataType:Content|RN||Appearance
-P|MetalnessMap|DataType:ContentId|--||Appearance
-P|MetalnessMapContent|DataType:Content|--||Appearance
-P|NormalMap|DataType:ContentId|--||Appearance
-P|NormalMapContent|DataType:Content|--||Appearance
+P|MetalnessMap|DataType:ContentId|PP||Appearance
+P|MetalnessMapContent|DataType:Content|-P||Appearance
+P|NormalMap|DataType:ContentId|PP||Appearance
+P|NormalMapContent|DataType:Content|-P||Appearance
 P|ResampleMode|Enum:ResamplerMode|--||Appearance
 P|Rotation|Primitive:float|--||Appearance
-P|RoughnessMap|DataType:ContentId|--||Appearance
-P|RoughnessMapContent|DataType:Content|--||Appearance
+P|RoughnessMap|DataType:ContentId|PP||Appearance
+P|RoughnessMapContent|DataType:Content|-P||Appearance
 P|Shiny|Primitive:float|--|D|Appearance
 P|Specular|Primitive:float|--|D|Appearance
 P|Texture|DataType:ContentId|--||Appearance
@@ -2656,7 +2656,7 @@ F|GetJointLabels|R||
 F|GetTposeAdjustment|R||label:Enum:RigLabel
 F|SetFingerControl|-||fingerIndex:Primitive:int control:DataType:Vector3
 F|SetFingerTip|-||fingerIndex:Primitive:int point:DataType:Vector3
-F|SetJoint|-||label:Enum:RigLabel joint:Class:Instance
+F|SetJoint|P||label:Enum:RigLabel joint:Class:Instance
 F|SetTposeAdjustment|R||label:Enum:RigLabel transform:DataType:CFrame
 C|DisplayWakeLock|Instance|X
 C|DistortionSoundEffect|SoundEffect|
@@ -3053,9 +3053,9 @@ P|TongueDown|Primitive:float|--||Tongue
 P|TongueOut|Primitive:float|--||Tongue
 P|TongueUp|Primitive:float|--||Tongue
 P|UpperLipSuck|Primitive:float|--||Mouth
-F|GetStaticFacialPose|-||
+F|GetStaticFacialPose|P||
 F|HasOverrideFACSData|R||
-F|SetStaticFacialPose|-||pose:Class:Instance
+F|SetStaticFacialPose|P||pose:Class:Instance
 E|InternalFacsOverrideChanged|R|
 C|FaceInstance|Instance|X
 P|Face|Enum:NormalId|--||Data
@@ -3318,8 +3318,8 @@ F|BakeToMeshAsync|-|Y|input:Class:Instance options:Group:Dictionary=
 F|FragmentAsync|-|Y|part:Class:BasePart sites:Group:Array options:Group:Dictionary=
 F|HashMeshAsync|R|Y|meshId:DataType:ContentId
 F|IntersectAsync|-|Y|part:Class:Instance parts:Group:Array options:Group:Dictionary=
-F|NegateAsync|-|Y|parts:DataType:Instances
-F|SeparateAsync|-|Y|parts:DataType:Instances
+F|NegateAsync|P|Y|parts:DataType:Instances
+F|SeparateAsync|P|Y|parts:DataType:Instances
 F|SplitApartAsync|-|Y|parts:Group:Array options:Group:Dictionary=
 F|SubtractAsync|-|Y|part:Class:Instance parts:Group:Array options:Group:Dictionary=
 F|SweepPartAsync|-|Y|part:Class:BasePart cframes:Group:Array options:Group:Dictionary=
@@ -3698,7 +3698,7 @@ F|GetAsync|-|Y|url:Group:Variant nocache:Primitive:bool= headers:Group:Variant
 F|JSONDecodeAsync|R|Y|input:Primitive:string
 F|JSONEncodeAsync|R|Y|obj:Group:Variant
 F|PostAsync|-|Y|url:Group:Variant data:Primitive:string content_type:Enum:HttpContentType= compress:Primitive:bool= headers:Group:Variant
-F|RequestAccessTokenScopesAsync|-|Y|requiredScopes:Group:Array
+F|RequestAccessTokenScopesAsync|P|Y|requiredScopes:Group:Array
 F|RequestAsync|-|Y|requestOptions:Group:Dictionary
 C|Humanoid|Instance|
 P|AutoJumpEnabled|Primitive:bool|--|A|Jump Settings
@@ -3922,7 +3922,7 @@ P|NeckRangeMax|DataType:Vector3|--||Range
 P|NeckRangeMin|DataType:Vector3|--||Range
 P|NeckSize|Primitive:float|--||Size
 P|NeckTposeAdjustment|DataType:CFrame|--||Tpose
-P|OriginOffset|DataType:CFrame|--||Data
+P|OriginOffset|DataType:CFrame|PP||Data
 P|RightAnkle|Class:Instance|--||Mapping
 P|RightAnkleRangeMax|DataType:Vector3|--||Range
 P|RightAnkleRangeMin|DataType:Vector3|--||Range
@@ -3980,23 +3980,23 @@ P|WaistSize|Primitive:float|--||Size
 P|WaistTposeAdjustment|DataType:CFrame|--||Tpose
 F|AutoRig|R||character:Class:Instance
 F|GetContainedJointLabels|R||bodyMeshPartName:Primitive:string
-F|GetJoint|-||label:Enum:RigLabel
+F|GetJoint|P||label:Enum:RigLabel
 F|GetJointFromName|-||name:Primitive:string
 F|GetJointLabels|R||
 F|GetJointNames|-||
 F|GetJointRangeMax|R||rigLabel:Enum:RigLabel
 F|GetJointRangeMin|R||rigLabel:Enum:RigLabel
 F|GetJointSize|R||label:Enum:RigLabel
-F|GetR15JointLabels|-||
+F|GetR15JointLabels|P||
 F|GetR15JointNames|-||
 F|GetR6JointLabels|R||
 F|GetR6JointNames|-||
 F|GetTposeAdjustment|R||label:Enum:RigLabel
-F|SetJoint|-||label:Enum:RigLabel joint:Class:Instance
+F|SetJoint|P||label:Enum:RigLabel joint:Class:Instance
 F|SetJointRangeMax|R||rigLabel:Enum:RigLabel rangeMax:DataType:Vector3
 F|SetJointRangeMin|R||rigLabel:Enum:RigLabel rangeMin:DataType:Vector3
 F|SetJointSize|R||label:Enum:RigLabel size:Primitive:float
-F|SetTposeAdjustment|-||label:Enum:RigLabel transform:DataType:CFrame
+F|SetTposeAdjustment|P||label:Enum:RigLabel transform:DataType:CFrame
 F|ShowVolumes|R||show:Primitive:bool
 C|IKControl|Instance|
 P|ChainRoot|Class:Instance|--|A|Behavior
@@ -4273,13 +4273,13 @@ F|GetStatus|P||instance:Class:Instance
 F|GetSyncedInstance|P||filePath:Primitive:string
 F|GetSyncingCollaborators|R||instance:Class:Instance
 F|GetTooltip|R||instance:Class:Instance
-F|ResumeSyncAsync|-|Y|instance:Class:Instance conflictResolution:Enum:SyncConflictResolution=
-F|StartSyncAsync|-|Y|instance:Class:Instance path:Primitive:string conflictResolution:Enum:SyncConflictResolution=
-F|StopSyncAsync|-|Y|instance:Class:Instance
+F|ResumeSyncAsync|P|Y|instance:Class:Instance conflictResolution:Enum:SyncConflictResolution=
+F|StartSyncAsync|P|Y|instance:Class:Instance path:Primitive:string conflictResolution:Enum:SyncConflictResolution=
+F|StopSyncAsync|P|Y|instance:Class:Instance
 E|StatusChanged|P|
 E|SyncingCollaboratorsChanged|R|
 C|InstanceRegistryService|Instance|XS
-F|GetIdentity|-||scopeRoot:Class:Instance instance:Class:Instance
+F|GetIdentity|P||scopeRoot:Class:Instance instance:Class:Instance
 C|IntConstrainedValue|ValueBase|D
 P|ConstrainedValue|Primitive:int64|--||Data
 P|MaxValue|Primitive:int64|--|A|Data
@@ -4342,7 +4342,7 @@ C|LanguageService|Instance|XS
 F|GetCapabilitiesUsedInPackageAsync|-|Y|instances:DataType:Instances
 C|LayerCollector|GuiBase2d|X
 P|Enabled|Primitive:bool|--||Data
-P|InputSinkEnabled|Enum:RolloutState|--||Data
+P|InputSinkEnabled|Enum:RolloutState|PP||Data
 P|ResetOnSpawn|Primitive:bool|--||Data
 P|TabKeyboardNavigation|Primitive:bool|RR||Data
 P|ZIndexBehavior|Enum:ZIndexBehavior|--||Data
@@ -4370,11 +4370,11 @@ P|FogEnd|Primitive:float|--||Fog
 P|FogStart|Primitive:float|--||Fog
 P|GeographicLatitude|Primitive:float|--||Data
 P|GlobalShadows|Primitive:bool|--||Appearance
-P|LightAttenuationMode|Enum:LightAttenuationMode|--||Appearance
-P|LightingStyle|Enum:LightingStyle|--||Appearance
+P|LightAttenuationMode|Enum:LightAttenuationMode|-P||Appearance
+P|LightingStyle|Enum:LightingStyle|-P||Appearance
 P|OutdoorAmbient|DataType:Color3|--||Appearance
 P|Outlines|Primitive:bool|--|D|Appearance
-P|PrioritizeLightingQuality|Primitive:bool|--||Appearance
+P|PrioritizeLightingQuality|Primitive:bool|-P||Appearance
 P|ShadowColor|DataType:Color3|--|D|Appearance
 P|ShadowSoftness|Primitive:float|--||Appearance
 P|Technology|Enum:Technology|RR|D|Appearance
@@ -4412,17 +4412,17 @@ P|SecondaryTangentAxis|DataType:Vector3|--|A|Plane
 P|VectorVelocity|DataType:Vector3|--|A|Vector
 P|VelocityConstraintMode|Enum:VelocityConstraintMode|--|A|Mode
 C|LinkedInstanceService|Instance|XS
-F|GetLinkedInstances|-||source:DataType:Content options:Group:Dictionary=
-F|GetOverrides|-||scopeRoot:Class:Instance
-F|IsLinked|-||instance:Class:Instance
-F|Unlink|-||root:Class:Instance
-F|PublishToAssetAsync|-|Y|root:Class:Instance options:Group:Dictionary=
-F|RevertAttributeOverridesAsync|-|Y|scopeRoot:Class:Instance identities:Group:Array attributeNames:Group:Array
-F|RevertInstanceOverridesAsync|-|Y|scopeRoot:Class:Instance identities:Group:Array
-F|RevertPackageOverridesAsync|-|Y|packageRoots:Group:Array
-F|RevertPropertyOverridesAsync|-|Y|scopeRoot:Class:Instance identities:Group:Array propertyNames:Group:Array
-E|OverrideStateChanged|-|
-E|OverridesCleared|-|
+F|GetLinkedInstances|P||source:DataType:Content options:Group:Dictionary=
+F|GetOverrides|P||scopeRoot:Class:Instance
+F|IsLinked|P||instance:Class:Instance
+F|Unlink|P||root:Class:Instance
+F|PublishToAssetAsync|P|Y|root:Class:Instance options:Group:Dictionary=
+F|RevertAttributeOverridesAsync|P|Y|scopeRoot:Class:Instance identities:Group:Array attributeNames:Group:Array
+F|RevertInstanceOverridesAsync|P|Y|scopeRoot:Class:Instance identities:Group:Array
+F|RevertPackageOverridesAsync|P|Y|packageRoots:Group:Array
+F|RevertPropertyOverridesAsync|P|Y|scopeRoot:Class:Instance identities:Group:Array propertyNames:Group:Array
+E|OverrideStateChanged|P|
+E|OverridesCleared|P|
 C|LinkingService|Instance|XS
 F|CreateInternalDlic|R||url:Primitive:string source:Primitive:string
 F|DetectDlic|R||deeplinkId:Primitive:string
@@ -4766,7 +4766,7 @@ F|GetMaterialVariant|-||material:Enum:Material name:Primitive:string
 F|GetOverrideStatus|R||material:Enum:Material
 F|SetBaseMaterialOverride|-||material:Enum:Material name:Primitive:string
 F|SetCurrentMaterial|R||baseMaterial:Enum:Material materialVariant:Primitive:string
-F|SetUse2022Materials|-||enabled:Primitive:bool
+F|SetUse2022Materials|P||enabled:Primitive:bool
 F|ToggleMaterialFillToolEnabled|R||
 E|MaterialFillToolEnabledChanged|R|
 E|OverrideStatusChanged|R|
@@ -4856,7 +4856,7 @@ P|HasSkinnedMesh|Primitive:bool|-N||Appearance
 P|JointOffset|DataType:Vector3|-N|D|Data
 P|MeshContent|DataType:Content|-N||Appearance
 P|MeshId|DataType:ContentId|-N||Appearance
-P|RenderFidelity|Enum:RenderFidelity|--||Appearance
+P|RenderFidelity|Enum:RenderFidelity|-P||Appearance
 P|TextureContent|DataType:Content|--||Appearance
 P|TextureID|DataType:ContentId|--||Appearance
 F|ApplyMesh|-||meshPart:Class:Instance
@@ -4919,7 +4919,7 @@ F|DumpToFileAsync|R|Y|secondsToDelay:Primitive:int framesToDump:Primitive:int
 E|DataChanged|-|
 C|Model|PVInstance|
 P|ExplorerIconContent|DataType:Content|--||Appearance
-P|LevelOfDetail|Enum:ModelLevelOfDetail|--||Appearance
+P|LevelOfDetail|Enum:ModelLevelOfDetail|PP||Appearance
 P|ModelStreamingMode|Enum:ModelStreamingMode|--||Behavior
 P|PrimaryPart|Class:BasePart|--||Pivot
 P|Scale|Primitive:float|--|N|Pivot
@@ -4957,7 +4957,7 @@ F|CreateReviewableContentAsync|-|Y|config:Group:Dictionary
 F|InternalRequestReviewableContentReviewAsync|-|Y|config:Group:Dictionary
 C|ModuleScript|LuaSourceContainer|
 P|LinkedSource|DataType:ContentId|--|D|Data
-P|Source|DataType:ProtectedString|--||Data
+P|Source|DataType:ProtectedString|PP||Data
 C|MomentsService|Instance|XS
 F|CheckMomentTextStatusAsync|R|Y|token:Primitive:string
 F|CreatePostAsync|R|Y|postRequest:Group:Dictionary
@@ -5215,8 +5215,8 @@ P|Shape|Enum:PartType|--||Part
 C|PartAdornment|GuiBase3d|X
 P|Adornee|Class:BasePart|--||Data
 C|PartOperation|TriangleMeshPart|
-P|RenderFidelity|Enum:RenderFidelity|--||Appearance
-P|SmoothingAngle|Primitive:float|--||Appearance
+P|RenderFidelity|Enum:RenderFidelity|-P||Appearance
+P|SmoothingAngle|Primitive:float|-P||Appearance
 P|TriangleCount|Primitive:int|-X||Data
 P|UsePartColor|Primitive:bool|--||Data
 F|SubstituteGeometry|-||source:Class:Instance
@@ -5540,44 +5540,44 @@ C|PitchShiftSoundEffect|SoundEffect|
 P|Octave|Primitive:float|--||State
 C|PlaceAssetIdsService|Instance|XS
 C|PlaceSettings|Instance|XS
-F|GetActiveRollouts|-||
-F|GetCustomBodyTypeScale|-||
-F|GetCustomHeadScale|-||
-F|GetCustomHeight|-||
-F|GetCustomHeightScale|-||
-F|GetCustomProportionsScale|-||
-F|GetCustomWidthScale|-||
-F|GetEnableClimbing|-||
-F|GetEnableCrouching|-||
-F|GetEnableFallingDown|-||
-F|GetEnableGettingUp|-||
-F|GetEnableJumping|-||
-F|GetEnableRunning|-||
-F|GetEnableSitting|-||
-F|GetEnableSprinting|-||
-F|GetEnableSwimming|-||
-F|GetEnableTurning|-||
-F|GetHitAndTouchDetectionMode|-||
-F|GetRolloutState|-||rolloutName:Primitive:string
-F|PublishToExperience|-||
-F|SetCustomBodyTypeScale|-||value:DataType:NumberRange
-F|SetCustomHeadScale|-||value:DataType:NumberRange
-F|SetCustomHeight|-||value:DataType:NumberRange
-F|SetCustomHeightScale|-||value:DataType:NumberRange
-F|SetCustomProportionsScale|-||value:DataType:NumberRange
-F|SetCustomWidthScale|-||value:DataType:NumberRange
-F|SetEnableClimbing|-||enabled:Primitive:bool
-F|SetEnableCrouching|-||enabled:Primitive:bool
-F|SetEnableFallingDown|-||enabled:Primitive:bool
-F|SetEnableGettingUp|-||enabled:Primitive:bool
-F|SetEnableJumping|-||enabled:Primitive:bool
-F|SetEnableRunning|-||enabled:Primitive:bool
-F|SetEnableSitting|-||enabled:Primitive:bool
-F|SetEnableSprinting|-||enabled:Primitive:bool
-F|SetEnableSwimming|-||enabled:Primitive:bool
-F|SetEnableTurning|-||enabled:Primitive:bool
-F|SetHitAndTouchDetectionMode|-||hitAndTouchDetectionMode:Enum:AvatarSettingsHitAndTouchDetectionMode
-F|SetRolloutState|-||rolloutName:Primitive:string state:Group:Variant
+F|GetActiveRollouts|P||
+F|GetCustomBodyTypeScale|P||
+F|GetCustomHeadScale|P||
+F|GetCustomHeight|P||
+F|GetCustomHeightScale|P||
+F|GetCustomProportionsScale|P||
+F|GetCustomWidthScale|P||
+F|GetEnableClimbing|P||
+F|GetEnableCrouching|P||
+F|GetEnableFallingDown|P||
+F|GetEnableGettingUp|P||
+F|GetEnableJumping|P||
+F|GetEnableRunning|P||
+F|GetEnableSitting|P||
+F|GetEnableSprinting|P||
+F|GetEnableSwimming|P||
+F|GetEnableTurning|P||
+F|GetHitAndTouchDetectionMode|P||
+F|GetRolloutState|P||rolloutName:Primitive:string
+F|PublishToExperience|P||
+F|SetCustomBodyTypeScale|P||value:DataType:NumberRange
+F|SetCustomHeadScale|P||value:DataType:NumberRange
+F|SetCustomHeight|P||value:DataType:NumberRange
+F|SetCustomHeightScale|P||value:DataType:NumberRange
+F|SetCustomProportionsScale|P||value:DataType:NumberRange
+F|SetCustomWidthScale|P||value:DataType:NumberRange
+F|SetEnableClimbing|P||enabled:Primitive:bool
+F|SetEnableCrouching|P||enabled:Primitive:bool
+F|SetEnableFallingDown|P||enabled:Primitive:bool
+F|SetEnableGettingUp|P||enabled:Primitive:bool
+F|SetEnableJumping|P||enabled:Primitive:bool
+F|SetEnableRunning|P||enabled:Primitive:bool
+F|SetEnableSitting|P||enabled:Primitive:bool
+F|SetEnableSprinting|P||enabled:Primitive:bool
+F|SetEnableSwimming|P||enabled:Primitive:bool
+F|SetEnableTurning|P||enabled:Primitive:bool
+F|SetHitAndTouchDetectionMode|P||hitAndTouchDetectionMode:Enum:AvatarSettingsHitAndTouchDetectionMode
+F|SetRolloutState|P||rolloutName:Primitive:string state:Group:Variant
 C|PlaceStatsService|Instance|XS
 C|PlacesService|Instance|XS
 F|StartPlaySolo|R||
@@ -5787,7 +5787,7 @@ C|PlayerMouse|Mouse|X
 C|PlayerRole|Instance|
 P|Color|DataType:Color3|--||Appearance
 P|Priority|Primitive:int|--||Behavior
-P|Text|Primitive:string|--||Data
+P|Text|Primitive:string|-P||Data
 C|PlayerScripts|Instance|X
 F|ClearComputerCameraMovementModes|-||
 F|ClearComputerMovementModes|-||
@@ -5811,7 +5811,7 @@ F|GetDeviceCameraCFrameForSelfView|R||
 F|OnCameraCFrameReplicationRequest|R||
 F|UpdateDeviceCFrame|R||player:Class:Player= cframe:DataType:CFrame= timestamp:Primitive:int64=
 C|Players|Instance|XS
-P|BanningEnabled|Primitive:bool|--||Behavior
+P|BanningEnabled|Primitive:bool|PP||Behavior
 P|BubbleChat|Primitive:bool|--|R|Data
 P|CharacterAutoLoads|Primitive:bool|--||Behavior
 P|ClassicChat|Primitive:bool|--|R|Data
@@ -5822,7 +5822,7 @@ P|NumPlayers|Primitive:int|--|RD|Data
 P|PreferredPlayers|Primitive:int|--|R|Data
 P|PreferredPlayersInternal|Primitive:int|LL||Data
 P|RespawnTime|Primitive:float|--||Data
-P|UseStrafingAnimations|Primitive:bool|--||Behavior
+P|UseStrafingAnimations|Primitive:bool|PP||Behavior
 P|localPlayer|Class:Player|--|RD|Data
 P|numPlayers|Primitive:int|--|RD|Data
 F|Chat|P||message:Primitive:string
@@ -6450,7 +6450,7 @@ C|RtMessagingService|Instance|XS
 C|RunService|Instance|XS
 P|ClientGitHash|Primitive:string|RR|R|Data
 P|FrameNumber|Primitive:int64|--|R|Server Authority
-P|RunState|Enum:RunState|-P||Data
+P|RunState|Enum:RunState|PP||Data
 F|BindToAnimation|-||function:DataType:Function frequency:Enum:StepFrequency= priority:Primitive:int=
 F|BindToAnimationParallel|-||function:DataType:Function frequency:Enum:StepFrequency= priority:Primitive:int=
 F|BindToRenderStep|-||name:Primitive:string priority:Primitive:int function:DataType:Function
@@ -6467,7 +6467,7 @@ F|GetRobloxGuiFocused|R||
 F|GetRobloxVersion|R||
 F|GetTotalScriptPlusExecutionTime|R||
 F|IsClient|-||
-F|IsEdit|-||
+F|IsEdit|P||
 F|IsResimulating|-|A|
 F|IsRunMode|-||
 F|IsRunning|-||
@@ -6486,7 +6486,7 @@ F|UnbindFromRenderStep|-||name:Primitive:string
 F|getThrottleFramerateEnabled|R||
 F|setThrottleFramerateEnabled|R||enable:Primitive:bool
 E|Heartbeat|-|
-E|Misprediction|-|
+E|Misprediction|P|
 E|PostSimulation|-|
 E|PreAnimation|-|
 E|PreRender|-|
@@ -6555,7 +6555,7 @@ P|OverlayFont|Enum:Font|--|D|Appearance
 P|UsernameOverlayEnabled|Primitive:bool|--|D|Appearance
 P|Visible|Primitive:bool|--||State
 C|Script|BaseScript|
-P|Source|DataType:ProtectedString|--||Data
+P|Source|DataType:ProtectedString|PP||Data
 F|GetHash|L||
 C|ScriptBuilder|Instance|X
 C|ScriptChangeService|Instance|XS
@@ -6571,8 +6571,8 @@ C|ScriptContext|Instance|XS
 P|ScriptsDisabled|Primitive:bool|LL||State
 F|AddCoreScriptLocal|R||name:Primitive:string parent:Class:Instance
 F|CompressLuaApp|R||
-F|EnableCoverage|-||instance:Class:Instance
-F|GetCoverageStats|-||
+F|EnableCoverage|P||instance:Class:Instance
+F|GetCoverageStats|P||
 F|GetLuauHeapInstanceReferenceReport|R||target:Primitive:string
 F|GetLuauHeapMemoryReport|R||target:Primitive:string
 F|ReportLuaRequireCount|R||
@@ -6768,9 +6768,9 @@ E|OnSensorOutputChanged|-|
 C|SerializationService|Instance|XS
 F|DeserializeValue|-||buffer:DataType:buffer format:Enum:SerializationFormat=
 F|SerializeValue|-||value:Group:Variant format:Enum:SerializationFormat=
-F|DeserializeInstancesAsync|-|Y|buffer:DataType:buffer
-F|ExportContentToBufferAsync|-|Y|instances:DataType:Instances format:Enum:ContentExportFormat params:Group:Dictionary=
-F|SerializeInstancesAsync|-|Y|inputInstances:DataType:Instances
+F|DeserializeInstancesAsync|P|Y|buffer:DataType:buffer
+F|ExportContentToBufferAsync|P|Y|instances:DataType:Instances format:Enum:ContentExportFormat params:Group:Dictionary=
+F|SerializeInstancesAsync|P|Y|inputInstances:DataType:Instances
 C|ServerReplicator|NetworkReplicator|X
 C|ServerScriptService|Instance|XS
 P|LoadStringEnabled|Primitive:bool|--|N|Behavior
@@ -7002,7 +7002,7 @@ P|AcousticSimulationEnabled|Primitive:bool|--||Data
 P|AmbientReverb|Enum:ReverbType|--||Data
 P|AudioApiByDefault|Enum:RolloutState|RR||Data
 P|CharacterSoundsUseNewApi|Enum:RolloutState|-P||Data
-P|DefaultListenerLocation|Enum:ListenerLocation|--||Listening
+P|DefaultListenerLocation|Enum:ListenerLocation|PP||Listening
 P|DiffractionEnabled|Primitive:bool|--||Data
 P|DistanceFactor|Primitive:float|--||Data
 P|DopplerScale|Primitive:float|--||Data
@@ -7128,7 +7128,7 @@ C|StarterGear|Instance|
 P|Loaded|Primitive:bool|--|R|Behavior
 C|StarterGui|BasePlayerGui|XS
 P|ClipsDescendantsSupportsRotation|Enum:RolloutState|--|N|Behavior
-P|InteractionMode|Enum:UIInteractionMode|--||Behavior
+P|InteractionMode|Enum:UIInteractionMode|PP||Behavior
 P|ProcessUserInput|Primitive:bool|PP||Behavior
 P|ResetPlayerGuiOnSpawn|Primitive:bool|--|D|Data
 P|RtlTextSupport|Enum:RtlTextSupport|--|N|Behavior
@@ -7136,7 +7136,7 @@ P|ScreenOrientation|Enum:ScreenOrientation|--||Data
 P|ShowDevelopmentGui|Primitive:bool|--||Data
 P|StudioDefaultStyleSheet|Class:StyleSheet|RR||Data
 P|StudioInsertWidgetLayerCollectorAutoLinkStyleSheet|Class:StyleSheet|RR||Data
-P|VirtualCursorMode|Enum:VirtualCursorMode|--||Behavior
+P|VirtualCursorMode|Enum:VirtualCursorMode|PP||Behavior
 F|GetCoreGuiEnabled|-||coreGuiType:Enum:CoreGuiType
 F|RegisterGetCore|R||parameterName:Primitive:string getFunction:DataType:Function
 F|RegisterSetCore|R||parameterName:Primitive:string setFunction:DataType:Function
@@ -7159,7 +7159,7 @@ P|CharacterMaxSlopeAngle|Primitive:float|--||Character
 P|CharacterUseJumpPower|Primitive:bool|--||Character Jump Settings
 P|CharacterWalkSpeed|Primitive:float|--||Character
 P|ClassicDeath|Primitive:bool|--||Character
-P|CreateDefaultPlayerModule|Primitive:bool|--||Controls
+P|CreateDefaultPlayerModule|Primitive:bool|PP||Controls
 P|DevCameraOcclusionMode|Enum:DevCameraOcclusionMode|--||Camera
 P|DevComputerCameraMovementMode|Enum:DevComputerCameraMovementMode|--||Camera
 P|DevComputerMovementMode|Enum:DevComputerMovementMode|--||Controls
@@ -7178,8 +7178,8 @@ P|PlaceAvatarRules|Class:Instance|--||Character
 P|PlayerModuleStatus|Primitive:int|RR||Data
 P|UseImprovedCharacterEvents|Enum:RolloutState|RR|N|Character
 P|UserEmotesEnabled|Primitive:bool|--||Character
-F|GetLoadCharacterLayeredClothing|-||
-F|SetLoadCharacterLayeredClothing|-||mode:Enum:LoadCharacterLayeredClothing
+F|GetLoadCharacterLayeredClothing|P||
+F|SetLoadCharacterLayeredClothing|P||mode:Enum:LoadCharacterLayeredClothing
 F|ClearDefaults|R||
 C|StarterPlayerScripts|Instance|X
 C|StartupMessageService|Instance|XS
@@ -7848,9 +7848,9 @@ E|TeleportInitFailed|-|
 C|TemporaryCageMeshProvider|Instance|XS
 C|TemporaryScriptService|Instance|XS
 C|Terrain|BasePart|X
-P|Decoration|Primitive:bool|--||Appearance
+P|Decoration|Primitive:bool|-P||Appearance
 P|ExpandedTerrainResolved|Primitive:bool|RX||Behavior
-P|GrassLength|Primitive:float|--||Appearance
+P|GrassLength|Primitive:float|-P||Appearance
 P|IsSmooth|Primitive:bool|--|RD|Data
 P|LastUsedModificationMethod|Enum:TerrainAcquisitionMethod|RR||Data
 P|MaterialColors|DataType:BinaryString|--|N|Appearance
@@ -8227,12 +8227,12 @@ P|PrefixText|Primitive:string|--||Data
 P|Text|Primitive:string|--||Data
 P|Translation|Primitive:string|--||Data
 C|TextChatService|Instance|XS
-P|ChatTranslationEnabled|Primitive:bool|--||Data
+P|ChatTranslationEnabled|Primitive:bool|-P||Data
 P|ChatTranslationFTUXShown|Primitive:bool|RR||Data
 P|ChatTranslationToggleEnabled|Primitive:bool|RR||Data
 P|ChatVersion|Enum:ChatVersion|-R||Data
-P|CreateDefaultCommands|Primitive:bool|--||Data
-P|CreateDefaultTextChannels|Primitive:bool|--||Data
+P|CreateDefaultCommands|Primitive:bool|-P||Data
+P|CreateDefaultTextChannels|Primitive:bool|-P||Data
 P|HasSeenDeprecationDialog|Primitive:bool|RR||Data
 P|IsLegacyChatDisabled|Primitive:bool|RR||Data
 P|PlatformIntegratedChat|Enum:RolloutState|RR||Data
@@ -8277,8 +8277,8 @@ K|OnBubbleAdded|-|
 K|OnChatWindowAdded|-|
 K|OnIncomingMessage|-|
 C|TextDocument|Instance|
-P|TextContent|DataType:Content|--||Data
-F|ReadAsync|-|Y|
+P|TextContent|DataType:Content|PP||Data
+F|ReadAsync|P|Y|
 C|TextFilterResult|Instance|X
 F|GetChatForUserAsync|-|YD|toUserId:Primitive:int64
 F|GetNonChatStringForBroadcastAsync|-|Y|
@@ -8458,9 +8458,9 @@ P|Depth|Primitive:float|--||State
 P|Duty|Primitive:float|--||State
 P|Frequency|Primitive:float|--||State
 C|TriangleMeshPart|BasePart|X
-P|CollisionFidelity|Enum:CollisionFidelity|--||Collision
+P|CollisionFidelity|Enum:CollisionFidelity|-P||Collision
 P|CollisionPrecision|Primitive:float|-P||Collision
-P|FluidFidelity|Enum:FluidFidelity|--||Behavior
+P|FluidFidelity|Enum:FluidFidelity|-P||Behavior
 P|MeshSize|DataType:Vector3|--|R|Data
 P|UnscaledCofm|DataType:Vector3|XX||Behavior
 P|UnscaledVolInertiaDiags|DataType:Vector3|XX||Behavior
@@ -9191,10 +9191,10 @@ E|PlayerMicActivitySignalChange|R|D
 E|StateChanged|-|D
 E|TempSetMicMutedToggleMic|R|
 C|VoiceChatService|Instance|XS
-P|DefaultDistanceAttenuation|Enum:VoiceChatDistanceAttenuationType|--||Behavior
-P|EnableDefaultVoice|Primitive:bool|--||Behavior
+P|DefaultDistanceAttenuation|Enum:VoiceChatDistanceAttenuationType|PP||Behavior
+P|EnableDefaultVoice|Primitive:bool|PP||Behavior
 P|EnableVoiceVolumeControls|Enum:RolloutState|RR||Behavior
-P|UseAudioApi|Enum:AudioApiRollout|--||Behavior
+P|UseAudioApi|Enum:AudioApiRollout|PP||Behavior
 P|UseNewAudioApi|Primitive:bool|RR||Data
 P|UseNewControlPaths|Primitive:bool|XX||Data
 P|UseNewJoinFlow|Primitive:bool|XX||Data
@@ -9302,15 +9302,15 @@ C|Workspace|WorldRoot|XS
 P|AirDensity|Primitive:float|--|A|AirProperties
 P|AirTurbulenceIntensity|Primitive:float|--|A|AirProperties
 P|AllowThirdPartySales|Primitive:bool|--||Behavior
-P|AuthorityMode|Enum:AuthorityMode|--||Server Authority
+P|AuthorityMode|Enum:AuthorityMode|-P||Server Authority
 P|AvatarUnificationMode|Enum:AvatarUnificationMode|--|N|Behavior
 P|ClientAnimatorThrottling|Enum:ClientAnimatorThrottlingMode|--||Behavior
 P|CurrentCamera|Class:Camera|--||Data
 P|DistributedGameTime|Primitive:double|--||Data
 P|EnableSLIMAvatars|Enum:RolloutState|--|N|Streaming
 P|ExpandedTerrain|Enum:RolloutState|--|N|Behavior
-P|FallHeightEnabled|Primitive:bool|--||Behavior
-P|FallenPartsDestroyHeight|Primitive:float|--||Behavior
+P|FallHeightEnabled|Primitive:bool|-P||Behavior
+P|FallenPartsDestroyHeight|Primitive:float|-P||Behavior
 P|FilteringEnabled|Primitive:bool|-P|D|Behavior
 P|FluidForces|Enum:FluidForces|--|N|Behavior
 P|GlobalWind|DataType:Vector3|--|A|AirProperties
@@ -9321,12 +9321,12 @@ P|InputSinkEnabled|Enum:RolloutState|RR||Behavior
 P|InsertPoint|DataType:Vector3|--||Data
 P|InterpolationThrottling|Enum:InterpolationThrottlingMode|-P|D|Behavior
 P|LayeredClothingCacheOptimizations|Enum:RolloutState|--|N|Behavior
-P|LuauTypeCheckMode|Enum:LuauTypeCheckMode|--||Scripting
+P|LuauTypeCheckMode|Enum:LuauTypeCheckMode|PP||Scripting
 P|MapTVRemoteToGamepadKeycodes|Enum:RolloutState|--|N|Behavior
 P|MeshPartHeadsAndAccessories|Enum:MeshPartHeadsAndAccessories|--|N|Behavior
 P|MeshStreamingAndImprovedLods|Enum:RolloutState|--|N|Behavior
 P|ModelStreamingBehavior|Enum:ModelStreamingBehavior|--|N|Streaming
-P|NextGenerationPhysicsSolver|Enum:RolloutState|--||Behavior
+P|NextGenerationPhysicsSolver|Enum:RolloutState|PP||Behavior
 P|NextGenerationReplication|Enum:RolloutState|--|N|Behavior
 P|NextGenerationReplicationAlias|Enum:RolloutState|XX|N|Server Authority
 P|ParticlesUseDynamicWind|Enum:RolloutState|--|N|AirProperties
@@ -9335,22 +9335,22 @@ P|PhysicsSteppingMethod|Enum:PhysicsSteppingMethod|--|N|Behavior
 P|PlayerCharacterDestroyBehavior|Enum:PlayerCharacterDestroyBehavior|--|N|Behavior
 P|PlayerScriptsUseInputActionSystem|Enum:RolloutState|RR||Behavior
 P|PlayerScriptsUseInputActionSystemAlias|Enum:RolloutState|XX|N|Server Authority
-P|PredictiveStreamingMode|Enum:PredictiveStreamingMode|--||Streaming
+P|PredictiveStreamingMode|Enum:PredictiveStreamingMode|PP||Streaming
 P|RejectCharacterDeletions|Enum:RejectCharacterDeletions|--|N|Networking
 P|RenderingCacheOptimizations|Enum:RenderingCacheOptimizationMode|--|N|Behavior
-P|ReplicationFrequency|Enum:ReplicationMode|--||Behavior
-P|ReplicationThroughput|Enum:ReplicationMode|--||Behavior
+P|ReplicationFrequency|Enum:ReplicationMode|PP||Behavior
+P|ReplicationThroughput|Enum:ReplicationMode|PP||Behavior
 P|Retargeting|Enum:AnimatorRetargetingMode|--||Behavior
 P|SandboxedInstanceMode|Enum:SandboxedInstanceMode|--|N|Permissions
 P|SignalBehavior|Enum:SignalBehavior|--|N|Behavior
 P|SignalBehaviorAlias|Enum:SignalBehavior|XX|N|Server Authority
-P|StreamOutBehavior|Enum:StreamOutBehavior|--||Streaming
-P|StreamingAdaptiveRadius|Primitive:bool|--||Streaming
-P|StreamingEnabled|Primitive:bool|--||Streaming
+P|StreamOutBehavior|Enum:StreamOutBehavior|PP||Streaming
+P|StreamingAdaptiveRadius|Primitive:bool|PP||Streaming
+P|StreamingEnabled|Primitive:bool|-P||Streaming
 P|StreamingEnabledAlias|Primitive:bool|XX|N|Server Authority
-P|StreamingIntegrityMode|Enum:StreamingIntegrityMode|--||Streaming
-P|StreamingMinRadius|Primitive:int|--||Streaming
-P|StreamingTargetRadius|Primitive:int|--||Streaming
+P|StreamingIntegrityMode|Enum:StreamingIntegrityMode|PP||Streaming
+P|StreamingMinRadius|Primitive:int|PP||Streaming
+P|StreamingTargetRadius|Primitive:int|PP||Streaming
 P|Terrain|Class:Terrain|--|R|Behavior
 P|TouchEventsUseCollisionGroups|Enum:RolloutState|--|N|Behavior
 P|TouchesUseCollisionGroups|Primitive:bool|--|N|Behavior
@@ -9436,7 +9436,7 @@ F|CreateEditableMeshAsync|-|Y|
 F|GetDeformedCFrameAsync|-|Y|originalCFrame:DataType:CFrame
 C|WrapLayer|BaseWrap|
 P|AutoSkin|Enum:WrapLayerAutoSkin|--||Behavior
-P|BindOffset|DataType:CFrame|--||Tuning
+P|BindOffset|DataType:CFrame|-P||Tuning
 P|Color|DataType:Color3|--|N|Debug
 P|DebugMode|Enum:WrapLayerDebugMode|--|N|Debug
 P|Enabled|Primitive:bool|--||Behavior
@@ -9445,9 +9445,9 @@ P|NonUniformScaleContent|DataType:Content|--||FittingMaps
 P|Offset|DataType:Vector3|RR||Data
 P|Order|Primitive:int|--||Appearance
 P|Puffiness|Primitive:float|--|D|Appearance
-P|ReferenceMeshContent|DataType:Content|--||Appearance
-P|ReferenceMeshId|DataType:ContentId|--||Appearance
-P|ReferenceOrigin|DataType:CFrame|--||Appearance
+P|ReferenceMeshContent|DataType:Content|-P||Appearance
+P|ReferenceMeshId|DataType:ContentId|-P||Appearance
+P|ReferenceOrigin|DataType:CFrame|-P||Appearance
 P|ReferenceOriginWorld|DataType:CFrame|--|R|Data
 P|RotateUniformScaleContent|DataType:Content|--||FittingMaps
 P|ShrinkFactor|Primitive:float|-P|D|Tuning
@@ -9459,7 +9459,7 @@ F|PreviewReferenceFaceBindingBatch|R||previewToken:Primitive:int operations:Grou
 C|WrapTarget|BaseWrap|
 P|Color|DataType:Color3|--|N|Debug
 P|DebugMode|Enum:WrapTargetDebugMode|--|N|Debug
-P|Stiffness|Primitive:float|--|D|Appearance
+P|Stiffness|Primitive:float|-P|D|Appearance
 F|CreateTextureInCageSpaceAsync|-|Y|texture:Class:EditableImage options:Group:Dictionary?
 F|CreateTextureInTargetSpaceAsync|-|Y|texture:Class:EditableImage wrapTextureTransfer:Class:WrapTextureTransfer
 C|WrapTextureTransfer|Instance|

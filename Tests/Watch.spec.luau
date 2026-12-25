@@ -50,7 +50,7 @@ local function start(options)
 		Position = Vector3.new(0, -1, 0),
 	})
 	if options.streaming then
-		world.game.Workspace.StreamingEnabled = true
+		Instances.record(world.game.Workspace).props.StreamingEnabled = true
 	end
 	world:bootServer()
 	local helga = world:addPlayer({ Name = "Helga", UserId = HELPER })

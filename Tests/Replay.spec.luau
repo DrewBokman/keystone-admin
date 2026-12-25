@@ -5,6 +5,7 @@
 	The harness has no physics, so ReplayWalk says where everybody is. What it looks like in Roblox isn't shown here.
 ]]
 local Harness = require("./Harness")
+local Instances = require("./Harness/Instances")
 local Place = require("./Fixtures/anticheat/Place")
 local Walk = require("./ReplayWalk")
 
@@ -45,7 +46,7 @@ local function start(options)
 	})
 	local world = place.world
 	if options.streaming then
-		world.game.Workspace.StreamingEnabled = true
+		Instances.record(world.game.Workspace).props.StreamingEnabled = true
 	end
 	local people = {}
 	for name, id in { Olga = OWNER, Adam = ADMIN, Mona = MODERATOR, Helga = HELPER, Bob = BOB } do

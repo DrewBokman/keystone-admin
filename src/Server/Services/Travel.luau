@@ -25,6 +25,9 @@ local MAX_RINGS = 8
 local MAX_DROP = 12
 --- Longest wait for a destination to stream in, in seconds.
 local STREAM_TIMEOUT = 3
+--- Studs around somebody that are always streamed in for them. Scripts may not read what a place has set, and Roblox
+--- recommends at least this.
+local ALWAYS_THERE = 64
 --- Roblox's limit for one teleport between places.
 local MAX_GROUP = 50
 
@@ -125,7 +128,7 @@ function Travel.Load(destinations: { [Player]: Vector3 })
 	local waiting = 0
 	for player, position in destinations do
 		local parts = Characters.Get(player)
-		if parts and (parts.Root.Position - position).Magnitude > Workspace.StreamingMinRadius then
+		if parts and (parts.Root.Position - position).Magnitude > ALWAYS_THERE then
 			waiting += 1
 			task.spawn(function()
 				-- Only affects how smooth the arrival is, so a failure is not worth reporting.

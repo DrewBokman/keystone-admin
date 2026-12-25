@@ -5,6 +5,7 @@
 
 local Datatypes = require("./Harness/Datatypes")
 local Harness = require("./Harness")
+local Instances = require("./Harness/Instances")
 local Sandbox = require("./Harness/Sandbox")
 
 local Color3, Enum, Vector3 = Datatypes.Color3, Datatypes.Enum, Datatypes.Vector3
@@ -543,7 +544,7 @@ end)
 test("viewing keeps the area around the player loaded when streaming", function()
 	local world, owner, bob = start({
 		setup = function(game)
-			game.Workspace.StreamingEnabled = true
+			Instances.record(game.Workspace).props.StreamingEnabled = true
 		end,
 	})
 	succeed(world, owner, "view bob")

@@ -534,7 +534,7 @@ end)
 
 test("swap checks for jail again once the places have loaded", function()
 	local world, people = start()
-	world.game.Workspace.StreamingEnabled = true
+	Instances.record(world.game.Workspace).props.StreamingEnabled = true
 	put(people.bob, 900, 3, 0)
 	local place = root(people.ann).Position
 	local answers = {}

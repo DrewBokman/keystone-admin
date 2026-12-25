@@ -8,6 +8,7 @@ local process = require("@lune/process")
 
 local BotMap = require("./BotMap")
 local Harness = require("./Harness")
+local Instances = require("./Harness/Instances")
 
 local Types = Harness.types
 local CFrame, Enum, Vector3 = Types.CFrame, Types.Enum, Types.Vector3
@@ -917,7 +918,7 @@ end)
 
 test("where Roblox destroys nothing for a long way down, whoever falls comes back all the same", function()
 	local map = BotMap.new({ furniture = false })
-	map.world.game.Workspace.FallenPartsDestroyHeight = -50000
+	Instances.record(map.world.game.Workspace).props.FallenPartsDestroyHeight = -50000
 	run(map, "bot me 2")
 	map.live(1)
 	map.floor:Destroy()

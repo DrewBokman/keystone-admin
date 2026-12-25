@@ -21,6 +21,7 @@ local Audience = require(script.Parent.Audience)
 local Blast = require(script.Parent.Blast)
 local Characters = require(Server.Characters)
 local Copies = require(script.Parent.Copies)
+local Dangers = require(script.Parent.Dangers)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local PowerTools = require(script.Parent.PowerTools)
 local Readings = require(script.Parent.Readings)
@@ -56,6 +57,8 @@ local OUT, UP = 48, 42
 local OWN_OUT, OWN_UP = 34, 78
 --- The least of it that is worth a push.
 local LEAST_PUSH = 0.3
+--- Seconds after one that bots keep running from it.
+local SCARES = 1.5
 
 local OLIVE, DARK, TRIM, RED, BRASS, INSIDE =
 	Color3.fromRGB(86, 98, 66),
@@ -183,6 +186,7 @@ local function setBurst(flight: Flying, burst: ToolShows.Burst, isNew: boolean)
 	end
 	local left = math.max(burst.At - Workspace:GetServerTimeNow(), 0)
 	task.delay(left, explode, flight, burst)
+	Dangers.Note(rocket, burst.Place, ToolShows.BLAST_RADIUS, left + SCARES)
 	task.delay(left + ToolShows.BLAST_OVER, function()
 		Audience.Forget(rockets, rocket)
 	end)

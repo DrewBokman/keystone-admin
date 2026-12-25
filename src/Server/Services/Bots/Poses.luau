@@ -1,0 +1,288 @@
+--!strict
+--[[
+	How a bot looks: the animations of its avatar, played on the server, where its head turns to, and the tag over it.
+
+	The script that every character has for that needs a player. What it would play is in it, though, also when somebody wears
+	an animation pack, so Poses.Read takes that out of it before it is destroyed.
+]]
+
+local Server = script.Parent.Parent.Parent
+local Characters = require(Server.Characters)
+local Disguise = require(Server.Parent.Shared.Disguise)
+
+--- IDs of animations by what Roblox's own script calls them.
+export type Set = { [string]: { string } }
+
+export type Poses = {
+	Set: Set,
+	Animator: Animator,
+	IsR15: boolean,
+	Scale: number,
+	--- Those that were loaded, by ID.
+	Tracks: { [string]: AnimationTrack },
+	--- What it does all the time, how fast that is played, and what it does on top of it.
+	Base: AnimationTrack?,
+	BaseName: string,
+	BaseSpeed: number,
+	Gesture: AnimationTrack?,
+	--- Turns the head, on every device by itself.
+	Neck: IKControl?,
+	--- A place in front of it, for a head that looks at nobody.
+	Ahead: Attachment?,
+	Parts: Characters.Parts,
+}
+
+local Poses = {}
+
+--- What Roblox's scripts play for avatars without a pack. Every experience may.
+local USUAL: { [string]: { R15: { number }, R6: { number } } } = {
+	idle = { R15 = { 507766388, 507766666 }, R6 = { 180435571, 180435792 } },
+	walk = { R15 = { 507777826 }, R6 = { 180426354 } },
+	run = { R15 = { 507767714 }, R6 = { 180426354 } },
+	jump = { R15 = { 507765000 }, R6 = { 125750702 } },
+	fall = { R15 = { 507767968 }, R6 = { 180436148 } },
+	climb = { R15 = { 507765644 }, R6 = { 180436334 } },
+	sit = { R15 = { 507768133 }, R6 = { 178130996 } },
+	wave = { R15 = { 507770239 }, R6 = { 128777973 } },
+	point = { R15 = { 507770453 }, R6 = { 128853357 } },
+	cheer = { R15 = { 507770677 }, R6 = { 129423030 } },
+	laugh = { R15 = { 507770818 }, R6 = { 129423131 } },
+	dance = { R15 = { 507771019 }, R6 = { 182435998 } },
+	dance2 = { R15 = { 507776043 }, R6 = { 182436842 } },
+	dance3 = { R15 = { 507777268 }, R6 = { 182436935 } },
+}
+--- Studs per second at which an animation looks right when it is played as it is.
+local WALK_SPEED, RUN_SPEED, R6_SPEED, CLIMB_SPEED = 6.4, 12.8, 14.5, 5
+--- From this speed on it runs, and below that one it walks again.
+local RUNS, WALKS = 13, 12
+--- Seconds in which one thing turns into another.
+local FADE, GESTURE_FADE = 0.2, 0.25
+--- A speed has to change by this share before devices are told.
+local NOTICED = 0.12
+--- How far the head follows what it looks at, and in how many seconds.
+local NECK_WEIGHT, NECK_SECONDS = 0.8, 0.28
+--- Studs from which the tag can be read, its height, and its width: for each letter, at both ends, and at most.
+local TAG_DISTANCE, TAG_HEIGHT, TAG_LETTER, TAG_SIDES, TAG_WIDEST = 70, 0.75, 0.27, 0.6, 7
+
+--- Takes the animations out of the script of a character.
+function Poses.Read(container: Instance, into: Set)
+	for _, folder in container:GetChildren() do
+		if not USUAL[folder.Name] then
+			continue
+		end
+		local ids: { string } = {}
+		for _, animation in folder:GetChildren() do
+			if animation:IsA("Animation") and animation.AnimationId ~= "" then
+				table.insert(ids, animation.AnimationId)
+			end
+		end
+		if #ids > 0 then
+			into[folder.Name] = ids
+		end
+	end
+end
+
+--- The tag, which nobody can take for that of a player: those have no background.
+local function tag(parts: Characters.Parts, text: string, scale: number)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = Disguise.Get("KeystoneBotTag")
+	local head = parts.Character:FindFirstChild("Head")
+	gui.Adornee = if head and head:IsA("BasePart") then head else parts.Root
+	-- About as wide as the text. Wider letters are drawn smaller.
+	local width = math.clamp((utf8.len(text) or #text) * TAG_LETTER + TAG_SIDES, 2, TAG_WIDEST)
+	gui.Size = UDim2.fromScale(width * scale, TAG_HEIGHT * scale)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.8 * scale, 0)
+	gui.MaxDistance = TAG_DISTANCE
+	gui.LightInfluence = 0
+	local back = Instance.new("Frame")
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Color3.fromRGB(14, 22, 34)
+	back.BackgroundTransparency = 0.35
+	back.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = back
+	local label = Instance.new("TextLabel")
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.5)
+	label.Size = UDim2.fromScale(1 - TAG_SIDES / width * 0.8, 0.7)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.BuilderSansBold
+	label.Text = text
+	label.TextColor3 = Color3.fromRGB(172, 226, 255)
+	label.TextScaled = true
+	label.Parent = back
+	back.Parent = gui
+	gui.Parent = parts.Character
+end
+
+--- Lets the head of a body follow something. Only bodies with joints of the newer kind can.
+local function neck(parts: Characters.Parts): (IKControl?, Attachment?)
+	local head, chest = parts.Character:FindFirstChild("Head"), parts.Character:FindFirstChild("UpperTorso")
+	if not head or not chest then
+		return nil, nil
+	end
+	local ahead = Instance.new("Attachment")
+	ahead.Name = Disguise.Get("KeystoneBotLook")
+	ahead.Parent = parts.Root
+	local control = Instance.new("IKControl")
+	control.Name = Disguise.Get("KeystoneBotNeck")
+	control.Type = Enum.IKControlType.LookAt
+	control.ChainRoot = chest
+	control.EndEffector = head
+	control.Target = ahead
+	control.Weight = NECK_WEIGHT
+	control.SmoothTime = NECK_SECONDS
+	control.Enabled = false
+	control.Parent = parts.Humanoid
+	return control, ahead
+end
+
+--- For a body in the world.
+function Poses.new(parts: Characters.Parts, set: Set, name: string): Poses
+	local animator = parts.Humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = parts.Humanoid
+	end
+	local scale = parts.Character:GetScale()
+	tag(parts, name, scale)
+	local control, ahead = neck(parts)
+	return {
+		Set = set,
+		Animator = animator :: Animator,
+		IsR15 = parts.Humanoid.RigType == Enum.HumanoidRigType.R15,
+		Scale = scale,
+		Tracks = {},
+		BaseName = "",
+		BaseSpeed = 1,
+		Neck = control,
+		Ahead = ahead,
+		Parts = parts,
+	}
+end
+
+--- The track of an animation, by its name. Of several it is the first, or another one now and then.
+function Poses.Track(poses: Poses, name: string, index: number?): AnimationTrack
+	local usual = USUAL[name]
+	local ids = poses.Set[name]
+	local id = if ids
+		then ids[index or 1] or ids[1]
+		else `rbxassetid://{(if poses.IsR15 then usual.R15 else usual.R6)[index or 1] or (if poses.IsR15
+			then usual.R15
+			else usual.R6)[1]}`
+	local track = poses.Tracks[id]
+	if not track then
+		local animation = Instance.new("Animation")
+		animation.AnimationId = id
+		track = poses.Animator:LoadAnimation(animation)
+		animation:Destroy()
+		poses.Tracks[id] = track
+	end
+	return track
+end
+
+--- Shows what it does all the time, at so many studs per second.
+local function setBase(poses: Poses, name: string, speed: number)
+	if poses.BaseName ~= name then
+		local old = poses.Base
+		local track = Poses.Track(poses, name)
+		if old and old ~= track then
+			old:Stop(FADE)
+		end
+		track.Looped = name ~= "jump"
+		track.Priority = Enum.AnimationPriority.Movement
+		track:Play(FADE, 1, speed)
+		poses.Base, poses.BaseName, poses.BaseSpeed = track, name, speed
+	elseif poses.Base and math.abs(speed - poses.BaseSpeed) > poses.BaseSpeed * NOTICED + 0.01 then
+		poses.Base:AdjustSpeed(speed)
+		poses.BaseSpeed = speed
+	end
+end
+
+--- Goes by what its legs do.
+function Poses.Move(poses: Poses, mode: string, speed: number, isSeated: boolean)
+	local pace = speed / poses.Scale
+	if isSeated then
+		setBase(poses, "sit", 1)
+	elseif mode == "jumps" then
+		setBase(poses, "jump", 1)
+	elseif mode == "falls" then
+		setBase(poses, "fall", 1)
+	elseif mode == "climbs" then
+		setBase(poses, "climb", pace / CLIMB_SPEED)
+	elseif mode == "walks" and pace > 0.8 then
+		local isRunning = pace > (if poses.BaseName == "run" then WALKS else RUNS)
+		local usual = if not poses.IsR15 then R6_SPEED elseif isRunning then RUN_SPEED else WALK_SPEED
+		setBase(poses, if isRunning then "run" else "walk", pace / usual)
+	else
+		setBase(poses, "idle", 1)
+	end
+end
+
+--- Ends what it does on top of standing or sitting.
+function Poses.EndGesture(poses: Poses)
+	if poses.Gesture then
+		poses.Gesture:Stop(GESTURE_FADE)
+		poses.Gesture = nil
+	end
+end
+
+--- Waves, points, cheers, laughs or dances. Dances go on until something else begins.
+function Poses.Play(poses: Poses, name: string)
+	Poses.EndGesture(poses)
+	local track = Poses.Track(poses, name)
+	track.Looped = string.find(name, "dance", 1, true) ~= nil
+	track.Priority = Enum.AnimationPriority.Action
+	track:Play(GESTURE_FADE)
+	poses.Gesture = track
+end
+
+--- Stops everything where it is, as in ice, or lets it go on.
+function Poses.Freeze(poses: Poses, isFrozen: boolean)
+	for _, track in { poses.Base, poses.Gesture } :: { AnimationTrack? } do
+		if track then
+			track:AdjustSpeed(if isFrozen then 0 else 1)
+		end
+	end
+	poses.BaseSpeed = if isFrozen then 0 else 1
+	if poses.Neck and isFrozen then
+		poses.Neck.Enabled = false
+	end
+end
+
+--- Shows that something throws or carries it. The track is the one that Copies slows down and speeds up.
+function Poses.Flail(poses: Poses)
+	Poses.EndGesture(poses)
+	Poses.LookAt(poses, nil, nil)
+	setBase(poses, "fall", 1)
+end
+
+--- Lets the head turn to something, or to the side by so many radians, or ahead. Each device does that by itself.
+function Poses.LookAt(poses: Poses, target: BasePart?, aside: number?)
+	local control, ahead = poses.Neck, poses.Ahead
+	if not control or not ahead then
+		return
+	end
+	if not target and not aside then
+		-- Its animation has the head for itself again once it has come back.
+		if control.Target == ahead and ahead.Position.X == 0 then
+			control.Enabled = false
+		else
+			ahead.Position = Vector3.new(0, 1.6 * poses.Scale, -20)
+			control.Target = ahead
+		end
+		return
+	end
+	if not control.Enabled then
+		control.Enabled = true
+	end
+	if target then
+		control.Target = target
+	elseif aside then
+		ahead.Position = Vector3.new(-math.sin(aside) * 20, 1.6 * poses.Scale, -math.cos(aside) * 20)
+		control.Target = ahead
+	end
+end
+
+return Poses

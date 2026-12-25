@@ -401,6 +401,27 @@ says who is what and what happens at each step. There is one round at a time in 
 - Seekers are blind only on their own screen while the others hide. Somebody who changes their client can look, as they
   could see through walls in any game.
 
+**Bots that walk around**, with `;bot`. `Services/Bots` owns them, at most 15 in a server. Their bodies are copies like those
+of `;clone`, so all of the above works on them without knowing them. They touch and block nobody, use nothing of the
+game, and stay until `;unbot` or for a time, also when their maker leaves. No effect belongs to them, so `;refresh`
+leaves them alone.
+
+- **`Mind`** decides what one does next: walk somewhere, stand around, greet somebody and walk along, stand with another
+  bot, sit on a free seat, dance, or run from something. It only gets to know players who can be seen. Anything else would
+  tell where somebody invisible is, so don't give it a list of all players.
+- **`Places`** knows the ground: where walls, edges, doors, spawns, water and pads are. Something called lava or the like,
+  and parts that wait for a touch, are avoided until a player has stood on them.
+- **`Routes`** asks PathfindingService, three times a second for all bots together. Labels of the game's
+  `PathfindingModifier`s count, and places behind a `PathfindingLink` are left out.
+- **`Legs`** goes along a way, with a few rays for every step. Humanoids could walk by themselves, but only with bodies that
+  collide, which can push people or lock them in. When nothing helps it says "stuck", and `Mind` tries another way, then
+  another goal. One that can't get anywhere for long is put elsewhere.
+- **`Poses`** plays Roblox's own animations or those of the avatar, turns the head and holds the tag.
+
+`Services/Dangers` tells bots what goes off where. A new command that hurts or throws whoever is near calls `Dangers.Note`
+and they run from it. `Tests/BotMap.luau` is a small map with everything that can be in the way.
+`BOT_MINUTES=10 lune run Tests/Bots.spec.luau minutes` lets 15 of them walk around in it for longer than the usual test.
+
 **Reports.** `Services/Reports` keeps them, limits who can send how many, and decides who sees which: staff with a higher role
 than whom it is about. The button sends the request `report` and the command calls the same function, so both have the
 same limits and answers. An answer is the same for every reported player, or it would tell who is staff, and doesn't count

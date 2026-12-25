@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
 local Audience = require(script.Parent.Audience)
+local Dangers = require(script.Parent.Dangers)
 local Timeline = require(Server.Parent.Shared.StrikeTimeline)
 
 export type Order = {
@@ -32,6 +33,8 @@ local LEAD, FIRST_LEAD = 0.45, 1
 local JOIN = 0.6
 --- Seconds after which nobody has anything left of a volley.
 local OVER = 3
+--- Studs around a bolt that feel dangerous, and for how many seconds after it.
+local SCARY, SCARES = 14, 1.5
 
 local Strikes = {}
 
@@ -107,6 +110,7 @@ function Strikes.Call(orders: { Order }, longest: number, ready: number?): numbe
 			}
 			table.insert(new, bolt)
 			table.insert(into.Bolts, bolt)
+			Dangers.Note(bolt, bolt.Position, SCARY, at - now + SCARES)
 			if order.Land then
 				task.delay(at - now, order.Land)
 			end

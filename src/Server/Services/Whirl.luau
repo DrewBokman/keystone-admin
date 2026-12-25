@@ -27,6 +27,7 @@ local Workspace = game:GetService("Workspace")
 local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
 local Copies = require(script.Parent.Copies)
+local Dangers = require(script.Parent.Dangers)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Ground = require(script.Parent.Ground)
@@ -603,6 +604,7 @@ function Whirl.new(storm: Storm): Whirl
 			Grown = Timeline.grown(kind, t),
 		}
 		lastLook = t
+		Dangers.Note(storm, foot, wind.Grown * force.Reach, if wind.Power > 0 then 1 else 0)
 		local owner = storm.Owner
 		lowest = if owner.Parent == Players
 			then math.min(lowest, Permissions.GetRole(owner).Level)

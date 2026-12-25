@@ -476,8 +476,10 @@ Instances.define("setters", "Attachment", {
 ---------------------------------------------------------------------------------------------- queries
 
 local function considered(params, part)
-	if not params then
-		return read(part, "CanQuery")
+	if not read(part, if params and params.RespectCanCollide then "CanCollide" else "CanQuery") then
+		return false
+	elseif not params then
+		return true
 	end
 	local matches = false
 	for _, instance in params.FilterDescendantsInstances do
@@ -487,23 +489,38 @@ local function considered(params, part)
 			break
 		end
 	end
-	if matches ~= (params.FilterType == Enum.RaycastFilterType.Include) then
-		return false
+	return matches == (params.FilterType == Enum.RaycastFilterType.Include)
+end
+
+--- The parts in the workspace that the side of now sees. The server asks for them all the time, so its list is kept until
+--- something is added, moved to another parent or removed.
+local function partsInWorkspace(world)
+	local isServer = Context.side ~= nil and Instances.isServerView(Context.side)
+	local kept = world.partsOfServer
+	if isServer and kept and kept.version == world.treeVersion then
+		return kept
 	end
-	return if params.RespectCanCollide then read(part, "CanCollide") else read(part, "CanQuery")
+	local parts = { version = world.treeVersion }
+	Instances.descend(world:serviceRecord("Workspace"), function(record)
+		if Api.isA(record.class, "BasePart") and record.class.name ~= "Terrain" then
+			table.insert(parts, record)
+		end
+	end, Context.side)
+	if isServer then
+		world.partsOfServer = parts
+	end
+	return parts
 end
 
 --- Parts in the workspace that pass a predicate, as instances.
 function World:partsNear(predicate, params)
 	local result = {}
 	local limit = if params and params.MaxParts > 0 then params.MaxParts else math.huge
-	Instances.descend(self:serviceRecord("Workspace"), function(record)
-		if #result < limit and Api.isA(record.class, "BasePart") and record.class.name ~= "Terrain" then
-			if considered(params, record) and predicate(record) then
-				table.insert(result, record.proxy)
-			end
+	for _, record in ipairs(partsInWorkspace(self)) do
+		if #result < limit and considered(params, record) and predicate(record) then
+			table.insert(result, record.proxy)
 		end
-	end, Context.side)
+	end
 	return result
 end
 
@@ -513,6 +530,38 @@ function World:boxesOverlap(a, b): boolean
 	local centerB, sizeB = bounds({ b })
 	local gap = (centerA - centerB):Abs() - (sizeA + sizeB) / 2
 	return gap.X < 0 and gap.Y < 0 and gap.Z < 0
+end
+
+--- Where a part is, roughly: its middle and how far any corner is from it. Kept until it moves.
+local function around(part)
+	local cframe, size = read(part, "CFrame"), read(part, "Size")
+	local kept = part.around
+	if not kept or not rawequal(kept.cframe, cframe) or not rawequal(kept.size, size) then
+		local center = cframe.Position
+		kept = {
+			cframe = cframe,
+			size = size,
+			x = center.X,
+			y = center.Y,
+			z = center.Z,
+			reach = size.Magnitude / 2,
+		}
+		part.around = kept
+	end
+	return kept
+end
+
+--- Returns a function that says whether a part is anywhere near a line, which is much quicker than looking where that hits it.
+local function nearLine(origin, direction)
+	local x, y, z = origin.X + direction.X / 2, origin.Y + direction.Y / 2, origin.Z + direction.Z / 2
+	local alongX, alongY, alongZ =
+		math.abs(direction.X / 2), math.abs(direction.Y / 2), math.abs(direction.Z / 2)
+	return function(part): boolean
+		local box = around(part)
+		return math.abs(box.x - x) <= alongX + box.reach
+			and math.abs(box.y - y) <= alongY + box.reach
+			and math.abs(box.z - z) <= alongZ + box.reach
+	end
 end
 
 --- Where a ray enters an oriented box: distance and normal, or nothing.
@@ -667,8 +716,12 @@ Instances.define("methods", "WorldRoot", {
 			direction = direction.Unit * 15000
 		end
 		local best, bestNormal, bestPart = math.huge, nil, nil
+		local isNear = nearLine(origin, direction)
 		world:partsNear(
 			function(part)
+				if not isNear(part) then
+					return false
+				end
 				local distance, normal = hitBox(origin, direction, part)
 				if distance and distance < best then
 					best, bestNormal, bestPart = distance, normal, part

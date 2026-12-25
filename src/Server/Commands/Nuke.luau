@@ -14,6 +14,7 @@ local Server = script.Parent.Parent
 local Blast = require(Server.Services.Blast)
 local Characters = require(Server.Characters)
 local Copies = require(Server.Services.Copies)
+local Dangers = require(Server.Services.Dangers)
 local Effects = require(Server.Effects)
 local Ground = require(Server.Services.Ground)
 local Harm = require(Server.Services.Harm)
@@ -96,6 +97,7 @@ local function finish()
 		return
 	end
 	current = nil
+	Dangers.Forget("Nuke")
 	for _, player in Players:GetPlayers() do
 		Effects.Stop(player, EFFECT)
 	end
@@ -204,6 +206,12 @@ return Registry.AllowUnattended({
 				Reached = {},
 			}
 			current = nuke
+			Dangers.Note(
+				"Nuke",
+				position,
+				Timeline.PUSH * R,
+				Timeline.arrival(Timeline.PUSH * R, R) - Timeline.START
+			)
 			nuke.Thread = task.spawn(play, nuke)
 			for _, player in Players:GetPlayers() do
 				show(player, nuke)

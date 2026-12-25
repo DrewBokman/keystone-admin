@@ -3,6 +3,7 @@
 	Script text runs in the same sandbox as real scripts, so it sees what they would see.
 ]]
 local Harness = require("./Harness")
+local Instances = require("./Harness/Instances")
 
 local test, types = Harness.test, Harness.types
 local Enum, Vector2, Vector3, CFrame = types.Enum, types.Vector2, types.Vector3, types.CFrame
@@ -337,7 +338,11 @@ end)
 test("members the harness lacks fail loudly", function()
 	local world = new()
 	world.server.running = {}
-	local ok, problem = pcall(world.execute, world, 'game:GetService("PathfindingService"):CreatePath()')
+	local ok, problem = pcall(
+		world.execute,
+		world,
+		'game:GetService("PathfindingService"):FindPathAsync(Vector3.zero, Vector3.one)'
+	)
 	assert(not ok and tostring(problem):find("not implemented"), tostring(problem))
 	same(#world.errors, 1)
 	same(world.errors[1].kind, "harness")
@@ -1391,6 +1396,81 @@ test("the console tells which script an error is from, or that there is none", f
 	same(#seen.errors, 2)
 	same(seen.errors[2].Script, module)
 	world:clearErrors()
+end)
+
+test("ways lead around walls, over steps and up trusses, and fail like in Roblox", function()
+	local world = new()
+	local Workspace = world.game.Workspace
+	local function part(position, size, className)
+		local record = Instances.new(world, className or "Part")
+		local proxy = record.proxy
+		proxy.Anchored, proxy.Size, proxy.CFrame = true, size, CFrame.new(position)
+		proxy.Parent = Workspace
+		return proxy
+	end
+	for _, child in Workspace:GetChildren() do
+		if child:IsA("BasePart") then
+			child:Destroy()
+		end
+	end
+	part(Vector3.new(0, -1, 0), Vector3.new(80, 2, 80))
+	local wall = part(Vector3.new(-10, 5, 0), Vector3.new(60, 10, 1))
+	part(Vector3.new(30, 6, -30), Vector3.new(12, 12, 12))
+	part(Vector3.new(23, 7, -30), Vector3.new(2, 14, 2), "TrussPart")
+	local service = world.game:GetService("PathfindingService")
+	local function find(from, to, parameters)
+		local path = service:CreatePath(parameters)
+		same(path.Status, Enum.PathStatus.NoPath)
+		world:await(function()
+			path:ComputeAsync(from, to)
+		end)
+		return path.Status, path:GetWaypoints()
+	end
+	local north, south, roof = Vector3.new(-20, 0, -20), Vector3.new(-20, 0, 20), Vector3.new(30, 12, -30)
+
+	local status, points = find(north, south)
+	same(status, Enum.PathStatus.Success)
+	same(points[#points].Position, south)
+	local crossed = 0
+	for index = 2, #points do
+		local a, b = points[index - 1].Position, points[index].Position
+		same((a - b).Magnitude < 4.5, true)
+		if a.Z * b.Z <= 0 and a.Z ~= b.Z then
+			crossed = math.max(a.X, b.X)
+		end
+	end
+	assert(crossed > 21, `it went through the wall at {crossed}`)
+
+	-- A closed door is no way, unless a modifier says that it opens.
+	wall.Size, wall.CFrame = Vector3.new(80, 10, 1), CFrame.new(0, 5, 0)
+	status, points = find(north, south)
+	same(status, Enum.PathStatus.NoPath)
+	same(#points, 0)
+	local modifier = Instances.new(world, "PathfindingModifier").proxy
+	modifier.PassThrough = true
+	modifier.Parent = wall
+	same(find(north, south), Enum.PathStatus.Success)
+
+	-- Labels cost what the agent says, and trusses are only for those that climb.
+	modifier.PassThrough, modifier.Label, wall.CanCollide = false, "Gate", false
+	same(find(north, south, { Costs = { Gate = math.huge } }), Enum.PathStatus.NoPath)
+	same(find(north, south, { Costs = { Gate = 2 } }), Enum.PathStatus.Success)
+	same(find(north, roof), Enum.PathStatus.NoPath)
+	status, points = find(north, roof, { AgentCanClimb = true })
+	same(status, Enum.PathStatus.Success)
+	local climbs = 0
+	for _, point in points do
+		climbs += if point.Label == "Climb" then 1 else 0
+	end
+	same(climbs, 2)
+
+	world.failing["Path.ComputeAsync"] = true
+	assert(not pcall(find, north, south), "it doesn't fail")
+	same(#Workspace:QueryDescendants("PathfindingModifier"), 1)
+	assert(not pcall(function()
+		service:CreatePath({ Radius = 2 })
+	end))
+	world:assertNoErrors()
 end)
 
 test("remotes are found without naming where they are", function()

@@ -270,6 +270,20 @@ test("whoever stands where the crater will be is put aside before it grows", fun
 	world:shutdown()
 end)
 
+test("bots keep away from it until it is gone", function()
+	local world, people = start()
+	local Dangers = world:require(world.root.proxy.Server.Services.Dangers)
+	local params = erupt(world, people, "volcano 1")
+	for _, t in { 1, 20, 40 } do
+		runTo(world, params, t)
+		assert(Dangers.Find(params.Position, 0), `nobody hears of it after {t} seconds`)
+	end
+	succeed(world, people.owner, "stopvolcano")
+	world:run(4)
+	expect(Dangers.Find(params.Position, 0), nil, "what is left after a stop")
+	world:shutdown()
+end)
+
 test("clones where it grows are thrown off it, and none is left inside", function()
 	local world, people = start()
 	local params = erupt(world, people, "volcano 1")

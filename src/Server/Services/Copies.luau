@@ -1,7 +1,7 @@
 --!strict
 --[[
-	The dancing copies of ;clone, for everything that hits, holds or throws people: tools find them here, and can do to them
-	what they do to somebody. The NPCs of the experience are never in here, however much they look like one.
+	The dancing copies of ;clone and the bots of ;bot, for everything that hits, holds or throws people: tools find them here,
+	and can do to them what they do to somebody. The NPCs of the experience are never in here, however much they look like one.
 
 		local copy, along = Copies.Find(from, direction, 100, 2)
 		Copies.Hurt(copy, 50, Vector3.new(0, 30, 40))
@@ -12,8 +12,8 @@
 	the server moves it along a way that it checks for walls and ground, with constraints, so that devices see it move
 	smoothly. Only what is left of one that fell apart lies in the map as loose parts, for a moment.
 
-	Whoever was copied doesn't notice any of it. When one ends is up to whoever made it, see Services/Clones, and it can end in
-	whatever state it is.
+	Whoever was copied doesn't notice any of it. When one ends is up to whoever made it, see Services/Clones and Services/Bots,
+	and it can end in whatever state it is. Bots are also moved by theirs, with Walk, while nothing else does.
 ]]
 
 local Players = game:GetService("Players")
@@ -26,7 +26,7 @@ local Characters = require(Server.Characters)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local Readings = require(script.Parent.Readings)
 
---- What it does: it dances, somebody holds it, it flies or slides, it lies there, it gets up, or it fell apart.
+--- What it does: it dances or walks, somebody holds it, it flies or slides, it lies there, it gets up, or it fell apart.
 type State = "stands" | "held" | "flies" | "lies" | "rises" | "broken"
 
 --- Somebody's copy. Only Parts, Name and Level are for others.
@@ -163,6 +163,36 @@ local function plant(copy: Copy, place: Vector3)
 	)
 end
 
+--- Gives it what moves it, from where it is now.
+local function attach(copy: Copy)
+	local root = copy.Parts.Root
+	local attachment = Instance.new("Attachment")
+	attachment.Name = Disguise.Get("KeystoneCopy")
+	local pull = Instance.new("AlignPosition")
+	pull.Mode = Enum.PositionAlignmentMode.OneAttachment
+	pull.Attachment0 = attachment
+	pull.RigidityEnabled = true
+	pull.Position = root.Position
+	pull.Parent = attachment
+	local turn = Instance.new("AlignOrientation")
+	turn.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	turn.Attachment0 = attachment
+	turn.RigidityEnabled = true
+	turn.CFrame = root.CFrame.Rotation
+	turn.Parent = attachment
+	attachment.Parent = root
+	copy.Pull, copy.Turn = pull, turn
+end
+
+--- Roblox lets characters collide by itself, before every step of the physics.
+local function touchNothing(copy: Copy)
+	for _, piece in copy.Pieces do
+		if piece.CanCollide then
+			piece.CanCollide = false
+		end
+	end
+end
+
 --- Lets something move it. It goes on not touching anything.
 local function loosen(copy: Copy)
 	local root = copy.Parts.Root
@@ -274,12 +304,7 @@ local function step(delta: number)
 			continue
 		end
 		isBusy = true
-		-- Roblox lets characters collide by itself, before every step of the physics.
-		for _, piece in copy.Pieces do
-			if piece.CanCollide then
-				piece.CanCollide = false
-			end
-		end
+		touchNothing(copy)
 		if copy.State == "flies" then
 			fly(copy, now, delta)
 		elseif copy.State == "lies" and now - copy.Since > LIES then
@@ -308,22 +333,7 @@ local function launch(copy: Copy, speed: Vector3, spin: number, pushedFor: numbe
 	local root = copy.Parts.Root
 	loosen(copy)
 	if not copy.Pull then
-		local attachment = Instance.new("Attachment")
-		attachment.Name = Disguise.Get("KeystoneCopy")
-		local pull = Instance.new("AlignPosition")
-		pull.Mode = Enum.PositionAlignmentMode.OneAttachment
-		pull.Attachment0 = attachment
-		pull.RigidityEnabled = true
-		pull.Position = root.Position
-		pull.Parent = attachment
-		local turn = Instance.new("AlignOrientation")
-		turn.Mode = Enum.OrientationAlignmentMode.OneAttachment
-		turn.Attachment0 = attachment
-		turn.RigidityEnabled = true
-		turn.CFrame = root.CFrame.Rotation
-		turn.Parent = attachment
-		attachment.Parent = root
-		copy.Pull, copy.Turn = pull, turn
+		attach(copy)
 		copy.Place, copy.Facing, copy.Lean = from or root.Position, angleOf(facingOf(root)), 0
 	end
 	copy.Speed, copy.Spin, copy.Lying = speed, spin, nil
@@ -500,7 +510,7 @@ function Copies.IsHeld(copy: Copy): boolean
 	return copy.State == "held"
 end
 
---- Whether it stands there and dances.
+--- Whether it stands there and dances, or walks.
 function Copies.Stands(copy: Copy): boolean
 	return copy.State == "stands"
 end
@@ -542,6 +552,31 @@ end
 function Copies.OverGround(copy: Copy, place: Vector3): Vector3
 	local ground = below(place, copy.Foot)
 	return if ground then Vector3.new(place.X, ground.Position.Y + copy.Foot, place.Z) else place
+end
+
+--- Moves one that stands a small step on: where its middle is and which way it faces then, as the angle around Y. For whoever
+--- lets it walk, before every step of the physics and with a way that they have checked. Returns false when something else
+--- has it, such as a gravity gun or a push.
+function Copies.Walk(copy: Copy, place: Vector3, facing: number): boolean
+	if not Copies.IsThere(copy) or copy.State ~= "stands" then
+		return false
+	end
+	if not copy.Pull then
+		loosen(copy)
+		attach(copy)
+	end
+	touchNothing(copy)
+	copy.Place, copy.Facing, copy.Lean = place, facing, 0
+	(copy.Pull :: AlignPosition).Position = place;
+	(copy.Turn :: AlignOrientation).CFrame = CFrame.Angles(0, facing, 0)
+	return true
+end
+
+--- Anchors one that walked where it is, so that it costs nothing until it walks on.
+function Copies.Rest(copy: Copy)
+	if copy.Pull and copy.State == "stands" and Copies.IsThere(copy) then
+		plant(copy, copy.Place)
+	end
 end
 
 --- Throws it at so many studs per second. It turns over, lands, and gets up again. Returns false when somebody holds it.

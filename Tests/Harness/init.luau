@@ -49,6 +49,7 @@ require("@self/Services/Input")
 require("@self/Services/InputActions")
 require("@self/Services/Reflection")
 require("@self/Services/Meshes")
+require("@self/Services/Navigation")
 require("@self/Client")
 
 local Harness = {}

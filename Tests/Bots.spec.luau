@@ -1,0 +1,752 @@
+--!nocheck
+--[[
+	Services/Bots, on the small map of BotMap: that bots get everywhere people get and nowhere else, that nothing stops them for
+	long, that they are in nobody's way, and that nothing is left of them. How they look when they walk has to be seen in Studio.
+]]
+
+local process = require("@lune/process")
+
+local BotMap = require("./BotMap")
+local Harness = require("./Harness")
+
+local Types = Harness.types
+local CFrame, Enum, Vector3 = Types.CFrame, Types.Enum, Types.Vector3
+local test = Harness.test
+
+--- How long the crowd of the last test walks around. BOT_MINUTES=10 is a good look at what seldom happens.
+local MINUTES = tonumber(process.env.BOT_MINUTES or "") or 3
+
+local ADMIN, MOD, BOB = 10, 20, 30
+--- The farthest that one gets in a thirtieth of a second, falling included.
+local LONGEST_STEP = 4
+
+local function expect(actual, expected, what)
+	if actual ~= expected then
+		error(`{what} should be {expected} and is {actual}`, 2)
+	end
+end
+
+local function flat(offset)
+	return (offset * Vector3.new(1, 0, 1)).Magnitude
+end
+
+local function rootOf(player)
+	return player.Character.HumanoidRootPart
+end
+
+--- Runs a command that has to work, and returns what it says.
+local function run(map, text)
+	local ok, message = map.run(map.owner, text)
+	if not ok then
+		error(`{text}: {message}`, 2)
+	end
+	return message
+end
+
+local function join(map, name, userId, x, z)
+	local player = map.world:addPlayer({ Name = name, UserId = userId })
+	map.world:run(0.5)
+	map.put(player, x, z)
+	return player
+end
+
+local function copies(map)
+	return map.world:require(map.world.root.proxy.Server.Services.Copies)
+end
+
+local function copyOf(map, body)
+	for _, copy in copies(map).GetAll() do
+		if copy.Parts.Character == body then
+			return copy
+		end
+	end
+	error("nobody knows this body", 2)
+end
+
+--- The only bot.
+local function only(map)
+	local bodies = map.bodies()
+	expect(#bodies, 1, "the number of bodies")
+	return bodies[1]
+end
+
+--- Returns a function for map.live that fails when somebody is in a wall, jumps through the air without a way, or could
+--- touch anybody. Longest is how many studs one may go between two calls.
+local function watch(map, longest)
+	longest = longest or LONGEST_STEP
+	local last = {}
+	return function(bodies)
+		for _, body in bodies do
+			local root = body.HumanoidRootPart
+			local place = root.Position
+			if last[body] then
+				local step = (place - last[body]).Magnitude
+				assert(step < longest, `one went {step} studs at once, from {last[body]} to {place}`)
+			end
+			last[body] = place
+			local params = Types.OverlapParams.new()
+			params.FilterDescendantsInstances = bodies
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			for _, part in map.world.game.Workspace:GetPartBoundsInRadius(place, 0.4, params) do
+				if part.CanCollide and not part.Parent:FindFirstChildOfClass("Humanoid") then
+					error(`one is in {part.Name} at {place}`, 0)
+				end
+			end
+			for _, part in body:GetChildren() do
+				if part:IsA("BasePart") then
+					assert(
+						not part.CanCollide and not part.CanTouch and not part.CanQuery,
+						`{part.Name} can touch`
+					)
+				end
+			end
+		end
+	end
+end
+
+--- Lets time pass until something is so, and returns the seconds that took.
+local function untilSo(map, most, what, check, after)
+	local passed = 0
+	while not check() do
+		if passed >= most then
+			error(`{what}: not within {most} seconds`, 2)
+		end
+		map.live(0.5, after)
+		passed += 0.5
+	end
+	return passed
+end
+
+test("a bot looks like somebody, says what it is, and is no player", function()
+	local map = BotMap.new()
+	local bob = join(map, "Bob", BOB, 10, -5)
+	bob.Character:ScaleTo(1.5)
+	expect(run(map, "bot bob"), "Made a bot that looks like Bob. Take them away with unbot.", "the answer")
+	map.live(1, watch(map))
+	local body = only(map)
+	expect(body:GetScale(), 1.5, "how large it is")
+	assert(flat(body.HumanoidRootPart.Position - rootOf(bob).Position) < 30, "it isn't near them")
+	local tag
+	for _, instance in body:GetDescendants() do
+		assert(not instance:IsA("LuaSourceContainer"), "it has scripts")
+		if instance:IsA("TextLabel") then
+			tag = instance
+		end
+	end
+	expect(tag.Text, "Bob's bot", "its tag")
+	expect(body.Humanoid.DisplayDistanceType, Enum.HumanoidDisplayDistanceType.None, "Roblox's own name")
+	expect(body.Humanoid.EvaluateStateMachine, false, "whether Roblox moves it")
+	expect(#map.world.game.Players:GetPlayers(), 2, "the number of players")
+	expect(map.world.game.Players:GetPlayerFromCharacter(body), nil, "whose character it is")
+	map.world:assertNoErrors()
+end)
+
+test("it gets through a door, a gap, up stairs and up a ladder, one step after the other", function()
+	local map = BotMap.new()
+	run(map, "bot me 1 follow")
+	local root = only(map).HumanoidRootPart
+	for _, spot in
+		{
+			{ "the house", -42, 3, -36 },
+			{ "the platform", 45, 15, -44 },
+			{ "behind the wall", -40, 3, 20 },
+			{ "the roof with the ladder", 45, 13, 45 },
+			{ "the start", 0, 3, 0 },
+		}
+	do
+		map.put(map.owner, spot[2], spot[4], spot[3])
+		untilSo(map, 40, spot[1], function()
+			local offset = root.Position - rootOf(map.owner).Position
+			return offset.Magnitude < 11 and math.abs(offset.Y) < 1.5
+		end, watch(map))
+	end
+	map.world:assertNoErrors()
+end)
+
+test("it closes the distance to whoever runs, and stands still next to them when they do", function()
+	local map = BotMap.new({ furniture = false })
+	run(map, "bot me 3 follow")
+	local t = 0
+	map.live(20, function(_, step)
+		t += step
+		map.put(map.owner, math.sin(t * 0.32) * 50, math.cos(t * 0.32) * 50)
+		rootOf(map.owner).AssemblyLinearVelocity = Vector3.new(math.cos(t * 0.32), 0, -math.sin(t * 0.32))
+			* 16
+	end)
+	for _, body in map.bodies() do
+		local away = flat(body.HumanoidRootPart.Position - rootOf(map.owner).Position)
+		assert(away < 20, `one is {away} studs behind`)
+	end
+	rootOf(map.owner).AssemblyLinearVelocity = Vector3.zero
+	map.live(6)
+	local places = {}
+	for index, body in map.bodies() do
+		places[index] = body.HumanoidRootPart.Position
+		local away = flat(places[index] - rootOf(map.owner).Position)
+		assert(away > 2.5 and away < 11, `one stands {away} studs away`)
+		for other = 1, index - 1 do
+			assert(flat(places[index] - places[other]) > 1.5, "two stand in each other")
+		end
+	end
+	map.live(6)
+	for index, body in map.bodies() do
+		expect(body.HumanoidRootPart.Anchored, true, "whether it rests")
+		assert(flat(body.HumanoidRootPart.Position - places[index]) < 1, "it walks on the spot")
+	end
+	map.world:assertNoErrors()
+end)
+
+test("neither a closed door nor somebody in an open one stops them for long", function()
+	local map = BotMap.new()
+	local bob = join(map, "Bob", BOB, -40, -28)
+	run(map, "bot me 1 follow")
+	map.live(1)
+	local root = only(map).HumanoidRootPart
+	map.put(map.owner, -40, -42)
+	-- Bob stands right in the door, and is neither touched nor asked to go.
+	untilSo(map, 20, "it is in the house", function()
+		return root.Position.Z < -31 and root.Position.X > -54 and root.Position.X < -26
+	end, watch(map))
+	expect(flat(rootOf(bob).Position - Vector3.new(-40, 0, -28)), 0, "how far he was pushed")
+	run(map, "unbot")
+
+	-- Pathfinding is told to go through doors like this one, which only open for players.
+	map.put(bob, 60, 70)
+	map.put(map.owner, 0, -35)
+	local door = BotMap.part(map.world, "Door", Vector3.new(-40, 4, -28), Vector3.new(6, 8, 0.6))
+	BotMap.create(map.world, "PathfindingModifier", { PassThrough = true, Parent = door })
+	run(map, "bot me 6")
+	map.put(map.owner, -40, -42)
+	local last, stood = {}, {}
+	local check = watch(map)
+	map.live(90, function(bodies, step)
+		check(bodies)
+		for index, report in map.service().GetAll() do
+			local place = report.Place
+			local isIn = place.X > -54 and place.X < -26 and place.Z > -52 and place.Z < -28
+			assert(not isIn, "one is behind the closed door")
+			local isTrying = report.Doing == "Walking around"
+				and last[index]
+				and flat(place - last[index]) < 0.05
+			stood[index] = if isTrying then stood[index] + step else 0
+			assert(stood[index] < 6, `one tries for {stood[index]} seconds at {place}`)
+			last[index] = place
+		end
+	end)
+	map.world:assertNoErrors()
+end)
+
+test("one turns to who comes near, waves, and makes room", function()
+	local map = BotMap.new({ furniture = false })
+	-- Not whoever they look like, whom they have just met.
+	local bob = join(map, "Bob", BOB, 70, 70)
+	local waved, turned = 0, 0
+	for _ = 1, 10 do
+		map.put(map.owner, 0, 0)
+		run(map, "bot me 1 stay")
+		map.put(map.owner, 70, 70)
+		map.put(bob, -70, 70)
+		map.live(2)
+		local body = only(map)
+		local root = body.HumanoidRootPart
+		local place = root.Position
+		-- From behind.
+		local behind = place - root.CFrame.LookVector * 7
+		map.put(bob, behind.X, behind.Z)
+		local hasWaved, hasTurned = false, false
+		map.live(5, function()
+			for _, track in body.Humanoid.Animator:GetPlayingAnimationTracks() do
+				hasWaved = hasWaved or track.Animation.AnimationId == "rbxassetid://507770239"
+			end
+			hasTurned = hasTurned or root.CFrame.LookVector:Dot((behind - place).Unit) > 0.6
+		end)
+		waved += if hasWaved then 1 else 0
+		turned += if hasTurned then 1 else 0
+		map.put(bob, root.Position.X + 0.4, root.Position.Z)
+		map.live(4)
+		local away = flat(root.Position - rootOf(bob).Position)
+		assert(away > 2, `one only is {away} studs away from who came close`)
+		run(map, "unbot")
+	end
+	assert(turned >= 7, `only {turned} of 10 turned around`)
+	assert(waved >= 2, `only {waved} of 10 waved`)
+	map.world:assertNoErrors()
+end)
+
+test("one that stays gets back to its place, wherever it was put", function()
+	local map = BotMap.new()
+	run(map, "bot me 1 stay")
+	map.live(1)
+	local body = only(map)
+	local home = body.HumanoidRootPart.Position
+	map.put(map.owner, 60, 60)
+	map.live(30)
+	assert(flat(body.HumanoidRootPart.Position - home) < 0.1, "it walked away")
+	-- As a gravity gun does.
+	local release = copies(map).Hold(copyOf(map, body), true, function() end)
+	body:PivotTo(CFrame.new(-40, 5, 0))
+	map.live(1)
+	release()
+	untilSo(map, 25, "it is back", function()
+		return flat(body.HumanoidRootPart.Position - home) < 1.5
+	end, watch(map))
+	map.world:assertNoErrors()
+end)
+
+test("without PathfindingService they walk where they see, and nobody stands around for ever", function()
+	local map = BotMap.new()
+	map.world.failing["Path.ComputeAsync"] = true
+	run(map, "bot me 4")
+	map.put(map.owner, 0, 60)
+	local walked, last, stood = {}, {}, {}
+	local check = watch(map, math.huge)
+	map.live(150, function(bodies, step)
+		check(bodies)
+		for index, body in bodies do
+			local place = body.HumanoidRootPart.Position
+			local studs = if last[index] then flat(place - last[index]) else 0
+			walked[index] = (walked[index] or 0) + studs
+			stood[index] = if studs > 0 then 0 else (stood[index] or 0) + step
+			assert(stood[index] < 60, `number {index} stands at {place}`)
+			last[index] = place
+		end
+	end)
+	for index, studs in walked do
+		assert(studs > 60, `number {index} only walked {studs} studs`)
+	end
+	map.world:assertNoErrors()
+end)
+
+test("whoever can't get to the one they follow, or out of a corner, is put next to them", function()
+	local map = BotMap.new()
+	run(map, "bot me 1 follow")
+	map.live(1)
+	-- On top of a pillar that nothing leads up to.
+	BotMap.part(map.world, "Pillar", Vector3.new(-65, 20, -70), Vector3.new(26, 40, 16))
+	map.put(map.owner, -65, -70, 43)
+	untilSo(map, 40, "it is on the pillar", function()
+		return only(map).HumanoidRootPart.Position.Y > 40
+	end)
+
+	run(map, "unbot")
+	map.put(map.owner, 0, 0)
+	run(map, "bot me")
+	map.live(0.5)
+	local body = only(map)
+	local place = body.HumanoidRootPart.Position
+	for _, wall in { { 2.5, 0, 1, 6 }, { -2.5, 0, 1, 6 }, { 0, 2.5, 6, 1 }, { 0, -2.5, 6, 1 } } do
+		BotMap.part(
+			map.world,
+			"Cage",
+			Vector3.new(place.X + wall[1], 8, place.Z + wall[2]),
+			Vector3.new(wall[3], 16, wall[4])
+		)
+	end
+	map.live(3)
+	untilSo(map, 150, "it is out of the cage", function()
+		return flat(only(map).HumanoidRootPart.Position - place) > 4
+	end)
+	map.world:assertNoErrors()
+end)
+
+test("without ground there is no bot, and when it goes away nothing is left of them", function()
+	local map = BotMap.new()
+	map.put(map.owner, 300, 300, 40)
+	local ok, message = map.run(map.owner, "bot me")
+	expect(ok, false, "whether there is one over nothing")
+	expect(message, "There is no ground near Olga that a bot could stand on.", "the answer")
+	expect(#map.bodies(), 0, "the number of bodies")
+
+	map.put(map.owner, 0, 0)
+	run(map, "bot me 3")
+	map.live(3)
+	-- The map is emptied, as between two rounds.
+	for _, child in map.world.game.Workspace:GetChildren() do
+		if child:IsA("BasePart") then
+			child:Destroy()
+		end
+	end
+	map.live(20)
+	expect(#map.bodies(), 0, "the number of bodies that fell")
+	-- The next map comes, and so do they.
+	map.floor = BotMap.part(map.world, "Floor", Vector3.new(0, -2, 0), Vector3.new(100, 4, 100))
+	map.live(12)
+	expect(#map.bodies(), 3, "the number of bodies in the next map")
+	map.floor:Destroy()
+	map.live(90)
+	expect(#map.service().GetAll(), 0, "bots that wait for a map that never comes")
+	expect(#copies(map).GetAll(), 0, "copies that are left")
+	map.world:assertNoErrors()
+end)
+
+test("frozen, thrown and put down elsewhere they go on from there, and defeated ones come back", function()
+	local map = BotMap.new()
+	run(map, "bot me")
+	map.live(4)
+	local body = only(map)
+	local copy = copyOf(map, body)
+	local thaw = copies(map).Hold(copy, false, function() end)
+	map.live(0.1)
+	local place = body.HumanoidRootPart.Position
+	map.live(8, watch(map))
+	expect(body.HumanoidRootPart.Position, place, "where it is while it is frozen")
+	for _, track in body.Humanoid.Animator:GetPlayingAnimationTracks() do
+		expect(track.Speed, 0, `how fast {track.Animation and track.Animation.AnimationId} plays in the ice`)
+	end
+	thaw()
+	untilSo(map, 40, "it walks after the ice", function()
+		return flat(body.HumanoidRootPart.Position - place) > 5
+	end, watch(map))
+
+	copies(map).Hurt(copy, 40, Vector3.new(20, 45, 0))
+	map.live(0.5)
+	assert(body.HumanoidRootPart.Position.Y > 5, "it isn't thrown")
+	map.live(5)
+	expect(copy.State, "stands", "what it does after it was thrown")
+	place = body.HumanoidRootPart.Position
+	map.live(20)
+	expect(body.Humanoid.Health, 100, "its health some time later")
+
+	copies(map).Hurt(copy, 500)
+	local died = body.HumanoidRootPart.Position
+	map.live(5)
+	expect(body.Parent, nil, "the old body")
+	local took = untilSo(map, 10, "a new one", function()
+		return #map.bodies() == 1
+	end)
+	assert(took > 1, "it is back at once")
+	local new = only(map)
+	assert(flat(new.HumanoidRootPart.Position - died) > 6, "it is back where it was defeated")
+	expect(new.Humanoid.Health, 100, "the health of the new one")
+	map.world:assertNoErrors()
+end)
+
+test("a script of the experience that hurts or clears them away is no fight", function()
+	local map = BotMap.new()
+	run(map, "bot me")
+	map.live(1)
+	only(map).Humanoid.Health = 0
+	map.live(16)
+	only(map)
+	local seen = 0
+	for _ = 1, 400 do
+		map.live(0.5)
+		for _, body in map.bodies() do
+			body:Destroy()
+			seen += 1
+		end
+		if #map.service().GetAll() == 0 then
+			break
+		end
+	end
+	expect(#map.service().GetAll(), 0, "bots that go on for ever")
+	assert(seen >= 2 and seen <= 6, `it came back {seen} times`)
+	map.world:assertNoErrors()
+end)
+
+test("they run from rockets, bolts, storms and nukes, and look after that is over", function()
+	local map = BotMap.new({ furniture = false })
+	local dangers = map.world:require(map.world.root.proxy.Server.Services.Dangers)
+	run(map, "bot me 5 stay")
+	map.live(2)
+	local before = {}
+	for index, body in map.bodies() do
+		before[index] = body.HumanoidRootPart.Position
+	end
+	dangers.Note("test", Vector3.new(0, 0, 0), 20, 4)
+	map.live(3, watch(map))
+	for index, body in map.bodies() do
+		local away = flat(body.HumanoidRootPart.Position)
+		assert(away > flat(before[index]) + 12 and away > 20, `one is only {away} studs away`)
+	end
+	untilSo(map, 40, "they are back", function()
+		for index, body in map.bodies() do
+			if flat(body.HumanoidRootPart.Position - before[index]) > 3.5 then
+				return false
+			end
+		end
+		return true
+	end)
+	run(map, "nuke me")
+	map.live(0.5)
+	assert(dangers.Find(Vector3.new(30, 0, 0), 0), "nobody hears of the nuke")
+	run(map, "stopnuke")
+	expect(dangers.Find(Vector3.new(30, 0, 0), 0), nil, "the nuke that was stopped")
+	run(map, "smite me")
+	assert(dangers.Find(rootOf(map.owner).Position, 0), "nobody hears of the lightning")
+	run(map, "respawn me")
+	map.live(1)
+	map.put(map.owner, 0, 0)
+	run(map, "tornado e1 me")
+	untilSo(map, 20, "they hear of the tornado", function()
+		return dangers.Find(rootOf(map.owner).Position, 60) ~= nil
+	end)
+	map.world:assertNoErrors()
+end)
+
+test("nobody finds out from a bot where somebody invisible is", function()
+	local map = BotMap.new({ furniture = false })
+	local bob = join(map, "Bob", BOB, 30, 30)
+	run(map, "invisible bob")
+	local ok, message = map.run(map.owner, "bot bob")
+	expect(ok, false, "whether there can be a bot of him")
+	expect(message, "Bob is invisible, and this would show where.", "the answer")
+	map.put(map.owner, 70, 70)
+	run(map, "bot me 1 stay")
+	map.live(3)
+	local root = only(map).HumanoidRootPart
+	map.put(map.owner, -70, -70)
+	local place = root.Position
+	-- Right in front of it, in it and behind it.
+	for _, offset in { Vector3.new(6, 0, 0), Vector3.new(0.5, 0, 0), Vector3.new(0, 0, -6) } do
+		map.put(bob, place.X + offset.X, place.Z + offset.Z)
+		map.live(6)
+		assert(flat(root.Position - place) < 0.1, "it makes room")
+	end
+	for _, track in only(map).Humanoid.Animator:GetPlayingAnimationTracks() do
+		assert(track.Animation.AnimationId ~= "rbxassetid://507770239", "it waves at him")
+	end
+	run(map, "visible bob")
+	map.put(bob, place.X + 0.5, place.Z)
+	map.live(4)
+	assert(
+		flat(root.Position - rootOf(bob).Position) > 2,
+		"it doesn't make room for somebody who can be seen"
+	)
+	-- Its head doesn't follow him any more either, once he can't be seen.
+	local control = only(map).Humanoid:FindFirstChildOfClass("IKControl")
+	local function follows()
+		return control.Enabled and control.Target:IsDescendantOf(bob.Character)
+	end
+	map.put(
+		bob,
+		root.Position.X + root.CFrame.LookVector.X * 6,
+		root.Position.Z + root.CFrame.LookVector.Z * 6
+	)
+	untilSo(map, 20, "it looks at him", follows)
+	run(map, "invisible bob")
+	map.live(0.6)
+	expect(follows(), false, "whether its head follows somebody invisible")
+	map.world:assertNoErrors()
+end)
+
+test("there are 15 at most, however they are asked for, and only from who may", function()
+	local map = BotMap.new({
+		configure = function(config)
+			for _, role in config.Roles do
+				if role.Id == "admin" then
+					role.Members.Users = { ADMIN }
+				elseif role.Id == "moderator" then
+					role.Members.Users = { MOD }
+				end
+			end
+		end,
+	})
+	local admin, mod = join(map, "Ada", ADMIN, 10, 0), join(map, "Moe", MOD, 20, 0)
+	expect(map.run(mod, "bot me"), false, "whether a moderator can")
+	expect(map.run(admin, "bot me 2"), true, "whether an admin can")
+	for _, line in
+		{ "bot me 16", "bot me 0", "bot me -1", "bot me nan", "bot me 1 fight", "bot me 1 stay 1s" }
+	do
+		expect(map.run(map.owner, line), false, line)
+	end
+	-- Several at once, while Roblox still makes the avatars.
+	local request = Harness.remotes(map.world).Request
+	for _ = 1, 4 do
+		map.world:startRemote({}, map.owner, request, "run", "bot all 4")
+	end
+	map.live(3)
+	assert(#map.bodies() <= 15, `there are {#map.bodies()}`)
+	local ok, message = map.run(map.owner, "bot me 15")
+	if ok then
+		ok, message = map.run(map.owner, "bot me")
+	end
+	expect(#map.bodies(), 15, "the number of bodies")
+	expect(ok, false, "one more")
+	expect(
+		message,
+		"There are 15 bots in this server already, which is the most. Take some away with unbot.",
+		"the answer"
+	)
+	expect(run(map, "unbot moe") ~= nil, true, "those of one")
+	assert(#map.bodies() < 15, "nobody went")
+	run(map, "unbot")
+	expect(#map.bodies(), 0, "the number of bodies in the end")
+	map.world:assertNoErrors()
+end)
+
+test("they go with unbot and with their time, and stay when people leave or refresh", function()
+	local map = BotMap.new()
+	local bob = join(map, "Bob", BOB, 10, 0)
+	run(map, "bot bob 2 follow")
+	expect(
+		run(map, "bot bob 1 wander 12s"),
+		"Made a bot that looks like Bob for 12 seconds.",
+		"the answer with a time"
+	)
+	map.live(3)
+	expect(#map.bodies(), 3, "all of them")
+	run(map, "refresh bob")
+	map.live(1)
+	expect(#map.bodies(), 3, "after a refresh")
+	map.live(10)
+	expect(#map.bodies(), 2, "when the time is over")
+	map.world:removePlayer(bob)
+	map.live(3)
+	expect(#map.bodies(), 2, "when he has left")
+	local places = {}
+	for index, body in map.bodies() do
+		places[index] = body.HumanoidRootPart.Position
+	end
+	map.live(40)
+	for index, body in map.bodies() do
+		assert(body.HumanoidRootPart.Position ~= places[index], "one waits for him for ever")
+	end
+	expect(run(map, "unbot"), "Took away 2 bots.", "the answer")
+	expect(#map.bodies(), 0, "what is left")
+	expect(select(2, map.run(map.owner, "unbot")), "There are no bots.", "the answer without any")
+	map.world:assertNoErrors()
+end)
+
+test("they sit down on free benches, and get up when somebody wants to", function()
+	local map = BotMap.new()
+	map.put(map.owner, 60, -5)
+	-- The seat of a car, one that is used, and one that somebody waits at.
+	map.seats[2].Anchored = false
+	run(map, "bot me 6")
+	map.put(map.owner, 5, 0)
+	local seat, sitter
+	untilSo(map, 400, "one sits", function()
+		for index, report in map.service().GetAll() do
+			if report.Doing == "Sitting" then
+				for _, bench in map.seats do
+					if (report.Place - bench.Position).Magnitude < 3.5 then
+						seat, sitter = bench, index
+					end
+				end
+			end
+		end
+		return seat ~= nil
+	end)
+	map.live(1)
+	assert(seat ~= map.seats[2], "it sits in something that moves")
+	expect(seat.Occupant, nil, "who the experience thinks is on it")
+	expect(#seat:GetChildren(), 0, "what is in the seat")
+	map.put(map.owner, seat.Position.X, seat.Position.Z + 3)
+	map.live(1.5)
+	assert(map.service().GetAll()[sitter].Doing ~= "Sitting", "it doesn't get up")
+	map.world:assertNoErrors()
+end)
+
+test("the list says who they are and what they do", function()
+	local map = BotMap.new()
+	local client = map.world:bootClient(map.owner)
+	map.world:run(1)
+	run(map, "bot me 1 stay")
+	run(map, "bot me 1 follow 10m")
+	map.live(2)
+	run(map, "bots")
+	map.world:run(1)
+	assert(client, "she has a client")
+	local found = 0
+	for _, instance in map.owner.PlayerGui:GetDescendants() do
+		if instance:IsA("TextLabel") and string.find(instance.Text, "made by Olga") then
+			found += 1
+		end
+	end
+	expect(found, 2, "the lines about bots")
+	map.world:assertNoErrors()
+end)
+
+test("with hidden names nothing of a bot says whose it is", function()
+	local map = BotMap.new({ hidden = true })
+	run(map, "bot me 2")
+	map.live(5)
+	for _, body in map.bodies() do
+		assert(not string.find(string.lower(body.Name), "keystone"), body.Name)
+		for _, instance in body:GetDescendants() do
+			assert(not string.find(string.lower(instance.Name), "keystone"), instance.Name)
+		end
+	end
+	map.world:assertNoErrors()
+end)
+
+test("15 of them walk around for minutes: nobody is stuck, lost or in a wall, and nothing is left", function()
+	local map = BotMap.new()
+	local bob, cleo = join(map, "Bob", BOB, 30, 60), join(map, "Cleo", 31, 10, 10)
+	run(map, "bot me 15")
+	local service = map.service()
+	local paths = map.world.paths
+	-- What is in walls is looked at now and then, and how far they go every time: nobody gets faster than in a jump off the
+	-- platform, which is 12 studs down after 1.4 up, and 24 studs per second to the side.
+	local check = watch(map, math.huge)
+	local fastest = math.sqrt(2 * 196.2 * 13.4 + 24 * 24)
+	local last = {}
+	local t, count = 0, 0
+	--- Where each was the last time that it had gone a few studs, and when.
+	local marks, hopeless, doing = {}, {}, {}
+	map.live(MINUTES * 60, function(bodies, step)
+		t += step
+		count += 1
+		-- Bob walks through the south, and Cleo stands in the gap of the wall half of the time.
+		map.put(bob, 35 + math.cos(t * 0.12) * 25, 62 + math.sin(t * 0.12) * 6)
+		if count % 1800 == 0 then
+			map.put(cleo, 20, if count % 3600 == 0 then 10 else 25)
+		end
+		for _, body in bodies do
+			local place = body.HumanoidRootPart.Position
+			local studs = if last[body] then (place - last[body]).Magnitude else 0
+			assert(
+				studs < fastest * step + 0.1,
+				`one went {studs} studs at once, from {last[body]} to {place}`
+			)
+			last[body] = place
+		end
+		if count % 5 ~= 0 then
+			return
+		end
+		check(bodies)
+		local reports = service.GetAll()
+		expect(#reports, 15, "the number of bots")
+		for index, report in reports do
+			local place = report.Place
+			assert(place, "one is gone")
+			assert(math.abs(place.X) < 79 and math.abs(place.Z) < 79 and place.Y > 2.9, `one is at {place}`)
+			doing[report.Doing] = (doing[report.Doing] or 0) + 1
+			local mark = marks[index]
+			if not mark or flat(place - mark.Place) > 2 then
+				marks[index] = { Place = place, At = t }
+				hopeless[index] = 0
+				continue
+			end
+			if report.Doing == "Walking around" then
+				hopeless[index] += step * 5
+			end
+			assert(hopeless[index] < 12, `one tries to walk at {place} for {hopeless[index]} seconds`)
+			assert(t - mark.At < 100, `one is at {place} for {t - mark.At} seconds, {report.Doing}`)
+		end
+	end, 1 / 15)
+	for _, what in
+		{
+			"Looking around",
+			"Walking around",
+			"Walking with somebody",
+			"Standing with another bot",
+			"Sitting",
+		}
+	do
+		assert((doing[what] or 0) > 0, `nobody was ever {what}`)
+	end
+	paths = map.world.paths - paths
+	assert(paths < MINUTES * 180, `they asked for {paths} ways`)
+	assert(paths > 15 * MINUTES, `they only asked for {paths} ways`)
+	run(map, "unbot")
+	map.live(1)
+	expect(#map.bodies(), 0, "what is left of them")
+	paths = map.world.paths
+	map.live(5)
+	expect(map.world.paths, paths, "ways that are asked for without them")
+	map.world:assertNoErrors()
+end)
+
+Harness.finish()

@@ -1017,6 +1017,8 @@ function Instances.setParent(record, parent, checked)
 		fire(old, "ChildRemoved", audience, record.proxy)
 	end
 	record.parent = parent
+	-- For whoever keeps a list of what is somewhere.
+	record.world.treeVersion = (record.world.treeVersion or 0) + 1
 	if parent then
 		record.hidden = nil
 		for moved in table.clone(record.moved or {}) do
@@ -1109,6 +1111,7 @@ function Instances.clone(record, side)
 		target.attributes = if source.attributes then table.clone(source.attributes) else nil
 		target.tags = if source.tags or source.sideTags then Instances.tagsOf(source, side) else nil
 		target.source = source.source
+		target.scale = source.scale
 		target.mesh = source.mesh
 		for _, child in source.children do
 			if visibleHere(child, side) and read(child, "Archivable") ~= false then
@@ -1393,6 +1396,19 @@ local instanceMethods = {
 	end,
 	GetDescendants = function(record)
 		return list(record, true)
+	end,
+	--- Only takes the name of a class, one of the many selectors that there are.
+	QueryDescendants = function(record, world, selector)
+		if not string.match(selector, "^%a%w*$") then
+			unsupported(world, `Instance:QueryDescendants("{selector}")`)
+		end
+		local result, isMeant = {}, whichIsA(selector)
+		for _, proxy in list(record, true) do
+			if isMeant(Instances.record(proxy)) then
+				table.insert(result, proxy)
+			end
+		end
+		return result
 	end,
 	FindFirstChild = function(record, _, name, recursive)
 		return proxyOf(search(record, recursive, named(name)) or findRenamed(record, name))

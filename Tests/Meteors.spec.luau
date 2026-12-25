@@ -134,6 +134,24 @@ test("nobody gets hurt unless it is deadly, but whoever is close is pushed away"
 	world:shutdown()
 end)
 
+test("bots hear of every rock before it lands, and of none that was stopped", function()
+	local world, people = start()
+	local Dangers = world:require(world.root.proxy.Server.Services.Dangers)
+	local params = shower(world, people, "meteors 5 bob")
+	for _, rock in params.Rocks do
+		runTo(world, params, rock.At - 0.5)
+		assert(Dangers.Find(rock.Place, 0), `nobody hears of the rock at {rock.At}`)
+	end
+	world:run(4)
+	expect(Dangers.Find(params.Rocks[1].Place, 0), nil, "what is left after the last one")
+	succeed(world, people.owner, "stopmeteors")
+	params = shower(world, people, "meteors 3 bob")
+	runTo(world, params, params.Rocks[1].At - 0.5)
+	succeed(world, people.owner, "stopmeteors")
+	expect(Dangers.Find(params.Rocks[1].Place, 0), nil, "what is left after a stop")
+	world:shutdown()
+end)
+
 test("clones are thrown as well, and a deadly shower breaks those that nobody above made", function()
 	for _, deadly in { false, true } do
 		local world, people = start()

@@ -80,6 +80,7 @@ local LINES = {
 	clone = "clone bob 2",
 	bindkey = "bindkey K night",
 	unbindkey = "unbindkey K",
+	bot = "bot bob 2",
 }
 
 --- What takes a command back, where that isn't "un" and its name.

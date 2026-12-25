@@ -15,6 +15,7 @@ local Server = script.Parent.Parent
 local Blast = require(Server.Services.Blast)
 local Characters = require(Server.Characters)
 local Copies = require(Server.Services.Copies)
+local Dangers = require(Server.Services.Dangers)
 local Effects = require(Server.Effects)
 local Ground = require(Server.Services.Ground)
 local Harm = require(Server.Services.Harm)
@@ -32,6 +33,8 @@ type Shower = {
 	--- Level of whoever started it. They may have left or been demoted since.
 	Level: number,
 	Thread: thread?,
+	--- Tells bots where the next ones come down.
+	Warner: thread?,
 }
 
 local EFFECT = "Meteors"
@@ -53,6 +56,8 @@ local CLOSER, SIDES = { 1, 0.6, 0.3, 0 }, 8
 local SHELTERED = 0.3
 --- Health that is lost in the middle, as a part of all that somebody can have. It falls to nothing where the danger ends.
 local DAMAGE = 1.8
+--- Seconds before an impact, and after it, that bots run from there.
+local WARNS, SCARES = 4, 1.5
 
 local STRENGTHS: { string } = {}
 local WORDS: { [string]: string } = {}
@@ -205,9 +210,26 @@ local function finish()
 	if shower.Params.Rocks[1] then
 		Blast.StopAll()
 	end
+	if shower.Warner then
+		task.cancel(shower.Warner)
+	end
+	for _, rock in shower.Params.Rocks do
+		Dangers.Forget(rock)
+	end
 	if shower.Thread and shower.Thread ~= coroutine.running() then
 		task.cancel(shower.Thread)
 	end
+end
+
+--- Says of one rock after the other where it comes down, some time before it does.
+local function warnBots(shower: Shower)
+	local at: number, rocks: { Timeline.Rock } = shower.Params.At, shower.Params.Rocks
+	for _, rock in rocks do
+		task.wait(at + rock.At - WARNS - Workspace:GetServerTimeNow())
+		local _, pushes = Timeline.danger(rock.Size, rock.IsGiant)
+		Dangers.Note(rock, rock.Place, pushes, at + rock.At - Workspace:GetServerTimeNow() + SCARES)
+	end
+	shower.Warner = nil
 end
 
 --- Waits for one rock after the other, and cleans up in the end.
@@ -298,6 +320,7 @@ return Registry.AllowUnattended({
 				Level = Permissions.GetRole(owner).Level,
 			}
 			current = shower
+			shower.Warner = task.spawn(warnBots, shower)
 			shower.Thread = task.spawn(play, shower)
 			for _, player in Players:GetPlayers() do
 				show(player, shower)

@@ -230,6 +230,8 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | --- | --- | --- | --- | --- |
 | `;balloon [players] [color]` | Gives players a balloon on a string. |  | `fun.balloon` | Admin |
 | `;bighead [players]` | Gives players a big head. |  | `fun.bighead` | Admin |
+| `;bot [players] [count] [behavior] [duration]` | Makes bots that look like players and walk around by themselves, with a tag that says so. |  | `fun.bot` | Admin |
+| `;bots` | Lists the bots in this server and what they are doing. |  | `fun.bots` | Admin |
 | `;bounce [players]` | Makes players bounce whenever they touch the ground. |  | `fun.bounce` | Admin |
 | `;bubbles [players]` | Lets bubbles float around players. |  | `fun.bubbles` | Admin |
 | `;cape [players] [color]` | Puts a cape on players. |  | `fun.cape` | Admin |
@@ -290,6 +292,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;tornado [strength] [target] [deadly]` | Sends a tornado over the map. People are only thrown around, unless deadly is on. Asks first. | `twister` | `fun.tornado` | Admin |
 | `;trail [players] [color]` | Leaves a colored trail behind players. |  | `fun.trail` | Admin |
 | `;unballoon [players]` | Removes balloon. |  | `fun.unballoon` | Admin |
+| `;unbot [players]` | Takes bots away: those that look like some players, or all. | `nobots` | `fun.unbot` | Admin |
 | `;unbounce [players]` | Stops players from bouncing. |  | `fun.unbounce` | Admin |
 | `;unbubbles [players]` | Removes bubbles. |  | `fun.unbubbles` | Admin |
 | `;uncape [players]` | Removes cape. |  | `fun.uncape` | Admin |

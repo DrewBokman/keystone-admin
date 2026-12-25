@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Server = script.Parent.Parent
 local Blast = require(Server.Services.Blast)
 local Characters = require(Server.Characters)
+local Dangers = require(Server.Services.Dangers)
 local Effects = require(Server.Effects)
 local Mountain = require(Server.Services.Mountain)
 local Network = require(Server.Network)
@@ -59,6 +60,7 @@ local function finish()
 		Effects.Stop(player, EFFECT)
 	end
 	Blast.StopAll()
+	Dangers.Forget(EFFECT)
 	if volcano.Thread and volcano.Thread ~= coroutine.running() then
 		task.cancel(volcano.Thread)
 	end
@@ -178,6 +180,8 @@ return Registry.AllowUnattended({
 			}
 			current = volcano
 			volcano.Thread = task.spawn(play, volcano)
+			local _, _, over = Timeline.times(kind)
+			Dangers.Note(EFFECT, place :: Vector3, 1.2 * kind.Radius, over)
 			for _, player in Players:GetPlayers() do
 				show(player, volcano)
 			end

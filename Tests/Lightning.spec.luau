@@ -473,6 +473,8 @@ test("it follows when everyone goes somewhere else, and not when one does", func
 	expect(#middles(), 2, "the number of middles after all have left")
 	assert((middles()[2].Place - Vector3.new(5000, 3, 13)).Magnitude < 5, `it is now at {middles()[2].Place}`)
 	look(world, client, Vector3.new(5000, 10, 0))
+	-- A flash that began before that ends where it was seen from the old place.
+	world:run(3)
 	-- The client knows, so all that is seen from now on is there.
 	local seen = 0
 	for _ = 1, 600 do

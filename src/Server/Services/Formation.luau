@@ -51,6 +51,11 @@ local IN_FRONT = 26
 --- is as much as somebody climbs or gets down.
 local HEAD, DEEPER, DEEPER_PER_STUD = 4.5, 1, 0.7
 local CLIMBS, CLIMBS_PER_STUD = 1, 0.5
+--- Studs between two looks at the ground on the way from there, and the most that a place can be away from there. So a group
+--- goes around a crowd, but not over a gap, and somebody on a small platform doesn't have all slots looked at.
+local STRIDE, FARTHEST = 3, 30
+--- This many slots that are too far away count as one that is looked at.
+local TOO_FAR_IN_ONE = 16
 --- Steeper ground is no place to stand.
 local STEEP = 0.75
 --- Studs that a body needs: over the ground, and from its middle to a wall. Walls are looked for at the height of the chest.
@@ -121,8 +126,8 @@ local function isFree(formation: Formation, place: Vector3): boolean
 	return true
 end
 
---- The good place that is nearest to another.
-local function nearest(formation: Formation, place: Vector3): Vector3
+--- The good place that is nearest to another, and how far away it is.
+local function nearest(formation: Formation, place: Vector3): (Vector3, number)
 	local best, distance = formation.Good[1], math.huge
 	for _, good in formation.Good do
 		local away = ((good - place) * LEVEL).Magnitude
@@ -130,14 +135,32 @@ local function nearest(formation: Formation, place: Vector3): Vector3
 			best, distance = good, away
 		end
 	end
-	return best
+	return best, distance
 end
 
---- The ground at a place, if a body can stand there and get there.
-local function check(formation: Formation, place: Vector3): Vector3?
+--- Whether there is ground all the way between two places on it.
+local function isJoined(
+	from: Vector3,
+	to: Vector3,
+	away: number,
+	head: number,
+	params: RaycastParams
+): boolean
+	local steps = math.ceil(away / STRIDE)
+	for index = 1, steps - 1 do
+		local share = index / steps
+		local deeper = DEEPER + DEEPER_PER_STUD * away * math.min(share, 1 - share)
+		local above = from:Lerp(to, share) + Vector3.new(0, head, 0)
+		if not Workspace:Raycast(above, Vector3.new(0, -head - deeper, 0), params) then
+			return false
+		end
+	end
+	return true
+end
+
+--- The ground at a place, if a body can stand there and get there from a good place that is so far away.
+local function check(formation: Formation, place: Vector3, from: Vector3, away: number): Vector3?
 	local scale, params = formation.Scale, Readings.SolidParams()
-	local from = nearest(formation, place)
-	local away = ((place - from) * LEVEL).Magnitude
 	local head, deeper = HEAD * scale, DEEPER + DEEPER_PER_STUD * away
 	local ground = Workspace:Raycast(
 		Vector3.new(place.X, from.Y + head, place.Z),
@@ -158,6 +181,7 @@ local function check(formation: Formation, place: Vector3): Vector3?
 	if
 		Workspace:Raycast(spot + Vector3.new(0, 0.1, 0), Vector3.new(0, HEADROOM * scale, 0), params)
 		or Workspace:Raycast(from + chest, spot - from, params)
+		or not isJoined(from, spot, away, head, params)
 	then
 		return nil
 	end
@@ -170,15 +194,25 @@ local function check(formation: Formation, place: Vector3): Vector3?
 end
 
 --- The next place on the ground for somebody, or nil when there is no more. It is taken from then on. Pace is called for
---- every slot that is looked at, and may wait.
+--- every slot that is looked at, and may wait. It isn't called between the last look and the end, so whoever asks can tell
+--- others about the place before anything else happens.
 function Formation.Next(formation: Formation, pace: () -> ()): Vector3?
 	local all = getSlots()
+	local tooFar = 0
 	while formation.Index < #all do
 		formation.Index += 1
-		pace()
 		local place = (formation.Frame * CFrame.new(all[formation.Index] * formation.Scale)).Position
+		local from, away = nearest(formation, place)
+		if away > FARTHEST * math.max(formation.Scale, 1) then
+			tooFar += 1
+			if tooFar % TOO_FAR_IN_ONE == 0 then
+				pace()
+			end
+			continue
+		end
+		pace()
 		if isFree(formation, place) then
-			local spot = check(formation, place)
+			local spot = check(formation, place, from, away)
 			if spot then
 				table.insert(formation.Good, spot)
 				table.insert(formation.Taken, { Place = spot, Scale = formation.Scale })

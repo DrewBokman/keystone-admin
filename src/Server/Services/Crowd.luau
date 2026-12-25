@@ -4,6 +4,8 @@
 	divided, who may take them away again, and how those are named that look like somebody who has left.
 ]]
 
+local Players = game:GetService("Players")
+
 local Server = script.Parent.Parent
 local Arguments = require(Server.Arguments)
 local Format = require(Server.Format)
@@ -42,7 +44,7 @@ function Crowd.DescribeKept(count: number, noun: string): string
 end
 
 --- Those who fit one entry of a list: one of these people by their name or a beginning of it that fits nobody else of
---- them, or else players who are here.
+--- them, or else players who are here. The whole name of somebody who is here is always theirs.
 local function resolve(executor: Player, entry: string, people: { Person }): ({ Person }?, string?)
 	local lowered = string.lower((string.gsub(entry, "^@", "")))
 	if lowered == "all" then
@@ -53,13 +55,17 @@ local function resolve(executor: Player, entry: string, people: { Person }): ({ 
 	local starting: { Person } = {}
 	for _, person in people do
 		local name, display = string.lower(person.Name), string.lower(person.DisplayName)
-		if name == lowered then
+		if isWord then
+			continue
+		elseif name == lowered then
 			return { person }, nil
-		elseif
-			not isWord
-			and (string.sub(name, 1, #lowered) == lowered or string.sub(display, 1, #lowered) == lowered)
-		then
+		elseif string.sub(name, 1, #lowered) == lowered or string.sub(display, 1, #lowered) == lowered then
 			table.insert(starting, person)
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		if not isWord and string.lower(player.Name) == lowered then
+			return { { UserId = player.UserId, Name = player.Name, DisplayName = player.DisplayName } }, nil
 		end
 	end
 	if #starting == 1 then

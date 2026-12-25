@@ -43,7 +43,7 @@ local function makeClones(context: Context, players: { Player }, count: number, 
 	}
 	local got: { Player } = {}
 	local made, pending = 0, 0
-	local without: { [string]: { Player } } = { avatar = {}, ground = {}, cleared = {} }
+	local without: { [string]: { Player } } = { avatar = {}, ground = {}, cleared = {}, removed = {} }
 	for _, player in hosts do
 		if shares[player] == 0 then
 			continue
@@ -81,6 +81,12 @@ local function makeClones(context: Context, players: { Player }, count: number, 
 	end
 	if #without.cleared > 0 then
 		table.insert(problems, "Somebody took clones away while they were being made.")
+	end
+	if #without.removed > 0 then
+		table.insert(
+			problems,
+			`Something in this game takes clones of {Format.Players(without.removed)} away. Its scripts may remove unknown characters.`
+		)
 	end
 	if made == 0 then
 		context:Fail(table.concat(problems, " "))

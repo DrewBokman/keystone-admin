@@ -349,6 +349,32 @@ test("none stands in a wall, behind one, over a cliff, in the air or in anybody"
 	world:assertNoErrors()
 end)
 
+test("none stands beyond a gap, and a small platform is given up on soon", function()
+	local world, people = start({ floor = Vector3.new(12, 2, 12) })
+	-- As high as his platform, 14 studs away from it.
+	block(world, Vector3.new(0, -1, 50), Vector3.new(60, 2, 60))
+	people.bob.Character:PivotTo(CFrame.new(0, 3, 0))
+	people.bob.Character.HumanoidRootPart.Anchored = true
+	local Formation = server(world, "Services.Formation")
+	local next, looks = Formation.Next, 0
+	Formation.Next = function(formation, pace)
+		return next(formation, function()
+			looks += 1
+			pace()
+		end)
+	end
+	run(world, people.owner, "clone bob 30")
+	local group = clones(world)
+	assert(#group > 0 and #group < 30, `{#group} found room`)
+	isTidy(world, group)
+	for _, clone in group do
+		local place = clone.HumanoidRootPart.Position
+		assert(math.abs(place.X) <= 6 and math.abs(place.Z) <= 6, `one is beyond the gap, at {place}`)
+	end
+	assert(looks < 300, `{looks} places were looked at`)
+	world:assertNoErrors()
+end)
+
 test("they walk up stairs and slopes, but not on water, lava or another floor", function()
 	local world, people = start()
 	block(world, Vector3.new(0, 14, 0), Vector3.new(200, 1, 200))
@@ -456,6 +482,44 @@ test("a failed avatar is said and takes no room, and one is asked for once", fun
 	world:assertNoErrors()
 end)
 
+test("clones for people in one place at the same time never stand in each other", function()
+	local world, people = start()
+	local names = { "owner", "admin", "second", "ann", "bob" }
+	for _, name in names do
+		people[name].Character:PivotTo(CFrame.new(0, 3, 0))
+	end
+	-- More than fits into a frame, so that some wait in the middle while others begin.
+	for _ = 1, 3 do
+		for _, name in names do
+			begin(world, people[name], 3)
+			world:step(1 / 60)
+		end
+	end
+	world:run(2.5)
+	expect(#clones(world), 45, "the number of clones")
+	isTidy(world, clones(world))
+	world:assertNoErrors()
+end)
+
+test("a script that takes clones out of the map is said, and uses no places up", function()
+	local world, people = start()
+	-- What a script does that watches the map and runs right away.
+	local Copies = server(world, "Services.Copies")
+	local add = Copies.Add
+	Copies.Add = function(parts)
+		parts.Character:Destroy()
+		error("It is gone.")
+	end
+	refuse(world, people.owner, "clone bob 5", "Something in this game takes clones of Bobby away.")
+	expect(server(world, "Services.Clones").Count(), 0, "the places that are taken")
+	expect(#clones(world), 0, "the number of clones")
+	world:clearErrors()
+	Copies.Add = add
+	run(world, people.owner, "clone bob 5")
+	expect(#clones(world), 5, "the number of clones after that")
+	world:assertNoErrors()
+end)
+
 ------------------------------------------------------------------------------------------- clearing
 
 test("clearclones takes all or those of some, also of people who have left", function()
@@ -468,6 +532,12 @@ test("clearclones takes all or those of some, also of people who have left", fun
 	world:removePlayer(people.bob)
 	world:run(1)
 	refuse(world, people.owner, "clearclones carl", 'No player here is called "carl".')
+	-- The whole name of somebody who is here isn't the beginning of another one.
+	local bo = world:addPlayer({ Name = "Bo", UserId = 40 })
+	world:run(0.5)
+	refuse(world, people.owner, "clearclones bo", "There is no clone of Bo.")
+	world:removePlayer(bo)
+	world:run(0.5)
 	run(world, people.owner, "clearclones bo", "Took away 3 clones of Bobby.")
 	run(world, people.owner, "clone ann,me && clearclones -ann", "Took away 2 clones of Olga.")
 	run(world, people.owner, "clearclones", "Took away 1 clone.")

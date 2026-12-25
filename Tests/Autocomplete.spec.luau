@@ -1367,6 +1367,9 @@ local function newServer(people)
 				local found = commands[string.lower(name)]
 				return found and found.Args
 			end,
+			IsDiscreet = function()
+				return false
+			end,
 			GetAvailable = function()
 				return catalog.Commands
 			end,

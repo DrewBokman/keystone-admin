@@ -37,9 +37,9 @@ export type Options = {
 	MakerId: number,
 }
 
---- Why there are fewer than asked for: Roblox didn't give the avatar, there is no room on the ground, or somebody took them
---- away while they were being made.
-export type Problem = "avatar" | "ground" | "cleared"
+--- Why there are fewer than asked for: Roblox didn't give the avatar, there is no room on the ground, somebody took them
+--- away while they were being made, or a script of the experience did as soon as one appeared.
+export type Problem = "avatar" | "ground" | "cleared" | "removed"
 
 type Clone = {
 	Person: Crowd.Person,
@@ -80,8 +80,8 @@ local EFFORT, EFFORT_OF_BODY = 32, 8
 local JOINS = 12
 --- Studs below somebody in which there has to be ground.
 local GROUND = 500
---- This many are destroyed in one frame.
-local ENDS = 50
+--- This many are destroyed in one frame. Each is a whole avatar.
+local ENDS = 10
 
 local LEVEL = Vector3.new(1, 0, 1)
 
@@ -176,15 +176,16 @@ local function buildTemplate(parts: Parts): Parts?
 	return body
 end
 
---- Puts a copy of a body on a place on the ground and lets it dance.
-local function place(body: Parts, spot: Vector3, frame: CFrame, person: Crowd.Person, options: Options)
-	local model = body.Character:Clone()
+--- Puts a copy of a body on a place on the ground and lets it dance. Raises when it isn't in the map any more by then.
+local function place(model: Model, spot: Vector3, frame: CFrame, person: Crowd.Person, options: Options)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	local parts: Parts = { Character = model, Humanoid = humanoid, Root = root }
 	local middle = spot + Vector3.new(0, Readings.StandingHeight(parts), 0)
 	model:PivotTo(CFrame.new(middle) * frame.Rotation * root.CFrame:ToObjectSpace(model:GetPivot()))
 	model.Parent = Workspace
+	-- Scripts that watch the map run right away in some experiences.
+	assert(model:IsDescendantOf(Workspace), "Something took it out of the map.")
 
 	local animator = humanoid:FindFirstChildOfClass("Animator") :: Animator
 	local track = animator:LoadAnimation(humanoid:FindFirstChildOfClass("Animation") :: Animation)
@@ -316,14 +317,22 @@ function Clones.Make(player: Player, count: number, options: Options): (number, 
 		end
 		local pause = math.min(PAUSE, ALL_THERE / count)
 		while not problem and made < count do
-			local spot = if formation then Formation.Next(formation, paceSlot) else nil
+			-- First, because nothing may wait between finding a place and standing there, or two could get the same.
 			pace(EFFORT_OF_BODY)
+			local spot = if formation then Formation.Next(formation, paceSlot) else nil
 			if job.IsOver then
 				problem = "cleared"
 			elseif not formation or not spot then
 				problem = "ground"
 			else
-				place(body, spot, formation.Frame, person, options)
+				local model = body.Character:Clone()
+				local ok, reason = pcall(place, model, spot, formation.Frame, person, options)
+				if not ok then
+					warn(`[Keystone] Could not make a clone: {reason}`)
+					model:Destroy()
+					problem = "removed"
+					break
+				end
 				made += 1
 				job.Left -= 1
 				for _, other in filling do

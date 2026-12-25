@@ -32,6 +32,7 @@ local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Settings = require(Server.Settings)
 local Sounds = require(script.Parent.Sounds)
+local States = require(script.Parent.Undo.States)
 local Store = require(Server.Store)
 
 local BANS_KEY = "bans"
@@ -255,8 +256,8 @@ end
 -- Warnings
 
 --- Saves a warning and shows it to the player. Returns how many they have now, or nil when it
---- could not be saved, in which case they are not told either. Yields.
-function Moderation.Warn(executor: Player, player: Player, reason: string): number?
+--- could not be saved, in which case they are not told either, and the warning. Yields.
+function Moderation.Warn(executor: Player, player: Player, reason: string): (number?, Warning?)
 	local id = HttpService:GenerateGUID(false)
 	local ok, saved = changeRecord(player.UserId, function(record)
 		for _, warning in record.Warnings do
@@ -279,14 +280,20 @@ function Moderation.Warn(executor: Player, player: Player, reason: string): numb
 		return true
 	end)
 	if not ok then
-		return nil
+		return nil, nil
 	end
 
 	Network.Announce(
 		{ player },
 		{ Title = "You have been warned", Text = reason, Duration = 10, Sound = "Warning" }
 	)
-	return #readRecord(saved).Warnings
+	local warnings = readRecord(saved).Warnings
+	for _, warning in warnings do
+		if warning.Id == id then
+			return #warnings, warning
+		end
+	end
+	return #warnings, nil
 end
 
 --- Whether a warning is in a document. A number alone doesn't say so, since the next one can get it again.
@@ -319,6 +326,56 @@ function Moderation.Unwarn(userId: number, number: number?): (boolean, Warning?)
 	end)
 	return ok, if ok then removed else nil
 end
+
+--- Takes one warning out of the document of somebody, or puts one back into its place. Returns whether that could be saved.
+--- Yields.
+local function setWarning(userId: number, warning: Warning, isThere: boolean): boolean
+	local ok = changeRecord(userId, function(record)
+		local warnings = record.Warnings
+		for index, other in warnings do
+			if other.Number == warning.Number and other.At == warning.At and other.Id == warning.Id then
+				if isThere then
+					return false
+				end
+				table.remove(warnings, index)
+				return true
+			end
+		end
+		if not isThere then
+			return false
+		end
+		local index = 1
+		while warnings[index] and warnings[index].Number < warning.Number do
+			index += 1
+		end
+		table.insert(warnings, index, warning)
+		while #warnings > MAX_WARNINGS do
+			table.remove(warnings, 1)
+		end
+		return true
+	end)
+	return ok
+end
+
+--- Warnings by user, which only the data store has. The commands say with Undo.Note what they did.
+States.Define("Warnings", {
+	Of = "user",
+	Loose = true,
+	Read = function()
+		return {}
+	end,
+	Put = function(userId: number, _, before: Warning?, after: Warning?)
+		local warning = (before or after) :: Warning
+		if not setWarning(userId, warning, before ~= nil) then
+			return false, "A warning could not be changed, because saving failed. Use warnings to look at it."
+		end
+		local player = Players:GetPlayerByUserId(userId)
+		if player and not before then
+			Network.Toast(player, "Your last warning has been taken back.", "info")
+		end
+		return true
+	end,
+})
 
 -- Mutes
 
@@ -436,10 +493,11 @@ function Moderation.Mute(executor: Player, player: Player, reason: string?, seco
 	return ok
 end
 
---- Unmutes someone who may be offline. Returns whether they were muted, and whether that could
---- be saved. Yields.
-function Moderation.Unmute(userId: number): (boolean, boolean)
-	local wasMuted = Moderation.GetMute(userId) ~= nil
+--- Unmutes someone who may be offline. Returns whether they were muted, whether that could be saved, and the mute
+--- if there was one. Yields.
+function Moderation.Unmute(userId: number): (boolean, boolean, Mute?)
+	local old = Moderation.GetMute(userId)
+	local wasMuted = old ~= nil
 	if mutes[userId] then
 		endMute(userId)
 	end
@@ -447,15 +505,56 @@ function Moderation.Unmute(userId: number): (boolean, boolean)
 		if not record.Mute or mutes[userId] then
 			return false
 		end
-		wasMuted = true
+		wasMuted, old = true, old or record.Mute
 		record.Mute = nil
 		return true
 	end)
 	if ok then
 		announceUser(userId)
 	end
-	return wasMuted, ok
+	return wasMuted, ok, old
 end
+
+States.Define("Mute", {
+	Of = "user",
+	Noun = "that mute",
+	Read = function(userId: number)
+		return { Mute = Moderation.GetMute(userId) }
+	end,
+	-- One that is loaded again is another table.
+	Same = function(first: Mute, second: Mute)
+		return first.By == second.By
+			and first.At == second.At
+			and first.Expires == second.Expires
+			and first.Reason == second.Reason
+	end,
+	Put = function(userId: number, _, before: Mute?)
+		if not before or not isActive(before) then
+			local _, saved = Moderation.Unmute(userId)
+			return saved,
+				if saved
+					then nil
+					else "A mute is only gone in this server, because saving failed. Use unmute later."
+		end
+		local active: ActiveMute = { Mute = before, Saved = false }
+		mutes[userId] = active
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			silence(player)
+			task.spawn(remindMuted, player, before)
+		end
+		active.Saved = changeRecord(userId, function(record)
+			if mutes[userId] ~= active then
+				return false
+			end
+			record.Mute = before
+			return true
+		end)
+		announceUser(userId)
+		return active.Saved,
+			if active.Saved then nil else "A mute is only back in this server, because saving failed."
+	end,
+})
 
 --- Applies the saved mute of a player, retrying until it could be read. Yields.
 local function syncMute(player: Player)
@@ -505,42 +604,32 @@ end
 
 -- Bans
 
---- Bans someone from the whole experience, in the server or not. Returns whether Roblox accepted
---- it, and whether it could also be saved for the ban list. Without an executor it is a ban by the anti-cheat,
---- which only Config.AntiCheat.Ban turns on. Yields.
-function Moderation.Ban(
-	executor: Player?,
-	user: { UserId: number, Name: string },
-	reason: string?,
-	seconds: number
-): (boolean, boolean)
-	local ban: Ban = {
-		UserId = user.UserId,
-		Name = user.Name,
-		Reason = reason,
-		By = if executor then executor.UserId else Names.ANTI_CHEAT,
-		At = os.time(),
-		Expires = expiryAfter(seconds),
-	}
+--- Gives a ban to Roblox and saves it, in place of one that they have. Returns whether Roblox accepted it, whether it could
+--- also be saved, and the one that it replaces. Seconds are those that it lasts from now on, and by is who did it, for
+--- Roblox. Yields.
+local function enforceBan(ban: Ban, seconds: number, by: string): (boolean, boolean, Ban?)
+	local user, reason = { UserId = ban.UserId }, ban.Reason
 	local accepted, problem = pcall(function()
 		Players:BanAsync({
 			UserIds = { user.UserId },
 			ApplyToUniverse = true,
 			Duration = if seconds == Duration.PERMANENT then -1 else math.ceil(seconds),
 			DisplayReason = withAppeal(reason or BAN_REASON, BAN_DISPLAY_BYTES),
-			PrivateReason = truncate(
-				`By {if executor then `{executor.Name} ({ban.By})` else "the anti-cheat"}. {reason or "No reason given."}`,
-				BAN_PRIVATE_BYTES
-			),
+			PrivateReason = truncate(`By {by}. {reason or "No reason given."}`, BAN_PRIVATE_BYTES),
 			ExcludeAltAccounts = not Settings.Moderation.BanAltAccounts,
 		})
 	end)
 	if not accepted then
 		warn(`[Keystone] Roblox refused to ban {user.UserId}: {problem}`)
-		return false, false
+		return false, false, nil
 	end
 
+	local previous: Ban? = nil
 	local savedUser = changeRecord(user.UserId, function(record)
+		-- An attempt that seemed to fail may have saved this one.
+		if record.Ban and record.Ban.At ~= ban.At then
+			previous = record.Ban
+		end
 		record.Ban = ban
 		return true
 	end)
@@ -565,7 +654,37 @@ function Moderation.Ban(
 		return list
 	end)
 	bansChanged()
-	return true, savedUser and savedList
+	return true, savedUser and savedList, previous
+end
+
+--- Bans someone from the whole experience, in the server or not. Returns whether Roblox accepted
+--- it, whether it could also be saved for the ban list, the ban, and the one before it if they were banned already. Without
+--- an executor it is a ban by the anti-cheat, which only Config.AntiCheat.Ban turns on. Yields.
+function Moderation.Ban(
+	executor: Player?,
+	user: { UserId: number, Name: string },
+	reason: string?,
+	seconds: number
+): (boolean, boolean, Ban?, Ban?)
+	local ban: Ban = {
+		UserId = user.UserId,
+		Name = user.Name,
+		Reason = reason,
+		By = if executor then executor.UserId else Names.ANTI_CHEAT,
+		At = os.time(),
+		Expires = expiryAfter(seconds),
+	}
+	local by = if executor then `{executor.Name} ({ban.By})` else "the anti-cheat"
+	local accepted, saved, previous = enforceBan(ban, seconds, by)
+	return accepted, saved, if accepted then ban else nil, previous
+end
+
+--- Bans somebody again as they were before another ban took the place of that one, until the same time and for the same
+--- reason. Returns whether Roblox accepted it. Yields.
+function Moderation.RestoreBan(ban: Ban): boolean
+	local seconds = if ban.Expires then math.max(ban.Expires - os.time(), 1) else Duration.PERMANENT
+	local by = if ban.By == Names.ANTI_CHEAT then "the anti-cheat" else tostring(ban.By)
+	return (enforceBan(ban, seconds, by))
 end
 
 --- Lifts a ban. Returns whether Roblox accepted it, and whether it could also be saved for the
@@ -710,7 +829,7 @@ local function contain(player: Player, slot: number)
 		and math.abs(offset.Y) <= half.Y
 		and math.abs(offset.Z) <= half.Z
 	if not isInside then
-		Characters.Teleport(player, CFrame.new(cellCenter(slot)))
+		Characters.Teleport(player, CFrame.new(cellCenter(slot)), "kept")
 	end
 end
 
@@ -749,28 +868,54 @@ function Moderation.IsJailed(player: Player): boolean
 	return jails[player.UserId] ~= nil
 end
 
+--- A cell that nobody is in, if possible the wanted one.
+local function findSlot(wanted: number?): number
+	local used = {}
+	for _, jail in jails do
+		used[jail.Slot] = true
+	end
+	if wanted and not used[wanted] then
+		return wanted
+	end
+	local slot = 1
+	while used[slot] do
+		slot += 1
+	end
+	return slot
+end
+
 --- Locks a player in a cell until they are released or this server closes. Returns false when
 --- they already are.
 function Moderation.Jail(player: Player): boolean
 	if jails[player.UserId] then
 		return false
 	end
-	local used = {}
-	for _, jail in jails do
-		used[jail.Slot] = true
-	end
-	local slot = 1
-	while used[slot] do
-		slot += 1
-	end
-
 	local parts = Characters.Get(player)
-	local jail: Jail = { Slot = slot, ReturnTo = if parts then parts.Root.CFrame else nil }
+	local jail: Jail = { Slot = findSlot(), ReturnTo = if parts then parts.Root.CFrame else nil }
 	jails[player.UserId] = jail
 	startJail(player, jail)
 	Sounds.On("Jail", player)
 	return true
 end
+
+--- By player, as long as they are here. What stands for it is the same as long as they stay in it.
+States.Define("Jail", {
+	Of = "player",
+	-- Or it would hold them back from where they belong.
+	Order = -5,
+	Read = function(player: Player)
+		return { Jail = jails[player.UserId] }
+	end,
+	Put = function(player: Player, _, before: Jail?)
+		if not before then
+			return Moderation.Unjail(player)
+		end
+		before.Slot = findSlot(before.Slot)
+		jails[player.UserId] = before
+		startJail(player, before)
+		return true
+	end,
+})
 
 --- Releases a player and puts them back where they were. Returns false when they weren't jailed.
 function Moderation.Unjail(player: Player): boolean
@@ -781,7 +926,7 @@ function Moderation.Unjail(player: Player): boolean
 	jails[player.UserId] = nil
 	Effects.Stop(player, "Jail")
 	if jail.ReturnTo then
-		Characters.Teleport(player, jail.ReturnTo)
+		Characters.Teleport(player, jail.ReturnTo, "kept")
 	elseif Characters.Get(player) then
 		-- They were jailed without a character, so there is no place to go back to.
 		task.spawn(function()
@@ -805,6 +950,22 @@ end
 function Moderation.GetLock(): Permissions.Role?
 	return lockedTo
 end
+
+States.Define("Lock", {
+	Of = "server",
+	Noun = "the lock of the server",
+	Read = function()
+		return { Lock = if lockedTo then lockedTo.Id else nil }
+	end,
+	Put = function(_, _, before: string?)
+		local role = if before then Permissions.FindRole(before) else nil
+		if before and not role then
+			return false, "The role that the server was locked to doesn't exist any more."
+		end
+		lockedTo = role
+		return true
+	end,
+})
 
 local function enforceLock(player: Player)
 	if not lockedTo then

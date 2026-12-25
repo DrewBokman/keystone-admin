@@ -28,6 +28,7 @@ local Scope = require(Client.Core.Scope)
 local Session = require(Client.Stores.Session)
 local Shortcuts = require(Client.Stores.Shortcuts)
 local Theme = require(Client.Theme)
+local Undo = require(Client.Stores.Undo)
 local Warn = require(Client.Core.Warn)
 local Windows = require(Client.Stores.Windows)
 
@@ -42,6 +43,7 @@ local MESSAGES: { [string]: (payload: any) -> () } = {
 	settings = GameSettings.Receive,
 	reports = Reports.Receive,
 	shortcuts = Shortcuts.Receive,
+	undone = Undo.Receive,
 }
 
 --- Has everything while it runs.
@@ -113,12 +115,10 @@ local function bindShortcuts(scope: Scope.Scope)
 		then
 			return
 		end
-		local line = Shortcuts.FindLine(
-			key,
-			isDown(Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl),
-			isDown(Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt),
-			isDown(Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift)
-		)
+		local control = isDown(Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl)
+		local alt = isDown(Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt)
+		local shift = isDown(Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift)
+		local line = Shortcuts.FindLine(key, control, alt, shift)
 		if line and not underWay[line] then
 			underWay[line] = true
 			-- The command bar may open, and the key would type itself into it.
@@ -126,6 +126,16 @@ local function bindShortcuts(scope: Scope.Scope)
 				Shortcuts.Use(line)
 				underWay[line] = nil
 			end)
+		elseif
+			-- Whoever gave these keys a line of their own has that instead.
+			not line
+			and key == Enum.KeyCode.Z
+			and control
+			and not alt
+			and not shift
+			and Session.Catalog:get().Interface.UndoShortcut
+		then
+			task.spawn(Undo.Shortcut)
 		end
 	end)
 	scope:Connect(UserInputService.InputEnded, function(input: InputObject)
@@ -154,6 +164,7 @@ function Staff.Start()
 	running = scope
 	People.Start()
 	scope:Add(Reports.Start())
+	scope:Add(Undo.Start())
 
 	local safe = Enum.ScreenInsets.CoreUISafeInsets
 	local names =

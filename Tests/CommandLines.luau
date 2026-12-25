@@ -41,6 +41,7 @@ local EVENT = 'saveevent new 0 tester "every 600" no night && day'
 
 --- Lines for commands whose arguments mean more than their type.
 local LINES = {
+	undo = "undo",
 	help = "help kick",
 	film = "film",
 	time = "time 18:30",
@@ -150,6 +151,7 @@ local COURSE = "position 5 3 5 && racepoint && position 45 3 5 && racepoint"
 
 --- What has to be going on before a command does anything: a line, or a list of them.
 local BEFORE = {
+	undo = "night",
 	flyspeed = "fly bob",
 	resetstats = "speed bob 30",
 	removetools = "give bob sword",

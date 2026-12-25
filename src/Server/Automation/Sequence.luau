@@ -13,6 +13,7 @@ local Server = script.Parent.Parent
 local Dispatcher = require(Server.Dispatcher)
 local StandIn = require(Server.StandIn)
 local Steps = require(Server.Parent.Shared.Automation.Steps)
+local Undo = require(Server.Services.Undo)
 
 --- Sequences that can wait at the same time: for one person, and in the whole server.
 local MAX_EACH, MAX_ALL = 5, 30
@@ -26,6 +27,8 @@ export type Request = {
 	Executor: Player,
 	FromChat: boolean,
 	Steps: { string },
+	--- What all of them are undone with, see Services/Undo.
+	Undo: Undo.Step,
 	--- Makes a step ready to run, right before it does. Returns nil and a reason when that isn't possible any more.
 	Prepare: ((step: string) -> (string?, string?))?,
 	--- Called after a pause, before the next step. Returns a reason to stop. May yield.
@@ -143,7 +146,8 @@ local function proceed(sequence: Sequence)
 			)
 			break
 		end
-		local result, isNothing = Dispatcher.RunStep(request.Executor, line, request.FromChat, request.Note)
+		local result, isNothing =
+			Dispatcher.RunStep(request.Executor, line, request.FromChat, request.Note, request.Undo)
 		if not result.Ok and not isNothing then
 			finish(sequence, {
 				Ok = false,
@@ -204,6 +208,16 @@ function Sequence.Start(request: Request): (Sequence?, string?)
 		IsWaking = false,
 	}
 	table.insert(active, sequence)
+	if seconds > 0 then
+		Undo.AddRunner(request.Undo, {
+			IsRunning = function()
+				return sequence.Outcome == nil
+			end,
+			Stop = function()
+				Sequence.Stop(sequence, "It was undone.")
+			end,
+		})
+	end
 	advance(sequence)
 	return sequence, nil
 end

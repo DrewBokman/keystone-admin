@@ -375,7 +375,7 @@ function Actions.teleport(session, player, target, offset)
 		if not (position.Magnitude < math.huge) then
 			Guard.Refuse(`{instance.Name} has no place that you could be teleported to.`)
 		end
-		Characters.Teleport(player, CFrame.new(position) * root.CFrame.Rotation)
+		Characters.Teleport(player, CFrame.new(position) * root.CFrame.Rotation, "other")
 		return true
 	end)
 end

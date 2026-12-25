@@ -33,6 +33,7 @@ local photo: Registry.Definition = {
 	Category = "Camera",
 	Permission = Photos.STAFF,
 	Description = "Stops the moment on your screen, so you can fly around it, choose a look and take a picture.",
+	Undo = "nothing",
 	Run = function(context: Context)
 		local problem, isSafe = Photos.Open(context.Executor)
 		if problem then
@@ -49,6 +50,7 @@ local unphoto: Registry.Definition = {
 	Category = "Camera",
 	Permission = Photos.STAFF,
 	Description = "Leaves photo mode and puts everything back.",
+	Undo = "nothing",
 	Run = function(context: Context)
 		if not Photos.Close(context.Executor) then
 			context:Nothing("Photo mode isn't on.")
@@ -77,6 +79,7 @@ return {
 		Args = {
 			{ Name = "film", Type = "film", Optional = true, Description = "A saved one to open" },
 		},
+		Undo = "nothing",
 		Run = function(context: Context, entry: Films.Saved?)
 			Filming.Open(context.Executor, entry)
 			return if entry
@@ -89,6 +92,7 @@ return {
 		Aliases = { "uncinematic" },
 		Category = "Camera",
 		Description = "Closes the film that you are making. Its points are still there the next time.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			if not Filming.Close(context.Executor) then
 				context:Nothing("You aren't making a film.")
@@ -100,6 +104,7 @@ return {
 		Name = "films",
 		Category = "Camera",
 		Description = "Lists every saved film of this place.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			Films.Check(context.Executor)
 			local rows = {}
@@ -128,6 +133,7 @@ return {
 		Args = {
 			{ Name = "film", Type = "film" },
 		},
+		Undo = { "Films" },
 		Run = function(context: Context, entry: Films.Saved)
 			local ok, problem = Films.Remove(entry)
 			if not ok then
@@ -156,6 +162,7 @@ return {
 		},
 		Cooldown = 3,
 		AsksForGroups = true,
+		Undo = { Never = "Use stopfilm to end the film." },
 		Run = function(context: Context, entry: Films.Saved, players: { Player }, about: Player?)
 			local problem = Filming.WhyNot(entry.Film)
 			if problem then
@@ -203,6 +210,7 @@ return {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { Never = "A film that was ended can't go on." },
 		Run = function(context: Context, players: { Player })
 			local stopped = {}
 			for _, player in players do

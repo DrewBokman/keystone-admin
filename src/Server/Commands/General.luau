@@ -75,6 +75,7 @@ local commands: { Registry.Definition } = {
 		Args = {
 			{ Name = "command", Type = "string", Description = "The command to explain", Optional = true },
 		},
+		Undo = "nothing",
 		Run = function(context: Context, name: string?)
 			if not name then
 				openPanel(context.Executor, { Page = "commands" })
@@ -93,6 +94,7 @@ local commands: { Registry.Definition } = {
 		Name = "panel",
 		Category = "General",
 		Description = "Opens the panel, or a list of what you can type.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			openPanel(context.Executor, {})
 			return nil
@@ -102,6 +104,7 @@ local commands: { Registry.Definition } = {
 		Name = "ping",
 		Category = "General",
 		Description = "Shows how long messages take between you and the server.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			return `Your ping is {math.round(context.Executor:GetNetworkPing() * 1000)} ms.`
 		end,
@@ -110,6 +113,7 @@ local commands: { Registry.Definition } = {
 		Name = "serverinfo",
 		Category = "General",
 		Description = "Shows details about this server.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			Network.ShowList(context.Executor, {
 				Title = "Server",
@@ -134,6 +138,7 @@ local commands: { Registry.Definition } = {
 		Args = {
 			{ Name = "player", Type = "player", Scope = "any", Default = "me" },
 		},
+		Undo = "nothing",
 		Run = function(context: Context, player: Player)
 			local rows: { { Label: string, Detail: string? } } = {
 				{ Label = "Username", Detail = `@{player.Name}` },
@@ -158,6 +163,7 @@ local commands: { Registry.Definition } = {
 		Name = "rules",
 		Category = "General",
 		Description = "Shows the rules of this game.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			local rows = {}
 			for index, line in Settings.Rules do
@@ -177,6 +183,7 @@ local commands: { Registry.Definition } = {
 		Category = "General",
 		Description = "Leaves and joins this server again.",
 		Cooldown = 10,
+		Undo = "nothing",
 		Run = function(context: Context)
 			local player = context.Executor
 			local options: TeleportOptions? = nil
@@ -204,6 +211,7 @@ local commands: { Registry.Definition } = {
 		Description = "Changes how capes look on your screen: smooth moves them like cloth, simple costs less. "
 			.. "Until you choose, capes follow your graphics quality.",
 		Args = { { Name = "style", Type = "option", Options = CapeStyles.Names } },
+		Undo = { "Capes" },
 		Run = function(context: Context, style: string)
 			local saved = CapeStyles.Choice.Set(context.Executor, style)
 			return if saved
@@ -219,6 +227,7 @@ local commands: { Registry.Definition } = {
 		IsOn = function()
 			return Settings.Interface.AllowThemeChoice
 		end,
+		Undo = { "Theme" },
 		Run = function(context: Context, name: string)
 			local saved = Themes.Set(context.Executor, name)
 			return if saved
@@ -232,6 +241,7 @@ local commands: { Registry.Definition } = {
 		Description = "Turns the sounds of commands down or off for you. Music that staff play stays as it is.",
 		Args = { { Name = "level", Type = "option", Options = Sounds.Levels } },
 		IsOn = Sounds.IsOn,
+		Undo = { "Sounds" },
 		Run = function(context: Context, level: string)
 			local saved = Sounds.Choice.Set(context.Executor, level)
 			local reply = if level == "off" then "Sounds are off for you." else `Sounds are {level} for you.`
@@ -248,6 +258,7 @@ local commands: { Registry.Definition } = {
 			.. "It is off anyway while your animations are reduced.",
 		Args = { { Name = "level", Type = "option", Options = ScreenShake.Levels } },
 		IsOn = ScreenShake.IsOn,
+		Undo = { "ScreenShake" },
 		Run = function(context: Context, level: string)
 			local saved = ScreenShake.Choice.Set(context.Executor, level)
 			local reply = if level == "off"

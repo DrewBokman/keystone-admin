@@ -134,6 +134,7 @@ return {
 		Category = "Anti-cheat",
 		Permission = Staff.VIEW,
 		Description = "Shows what each check of the anti-cheat does here, and how far it is with learning.",
+		Undo = "nothing",
 		Run = function(context: Context): string?
 			needsAntiCheat(context)
 			local overview = Staff.GetOverview(context.Executor)
@@ -169,6 +170,7 @@ return {
 		Args = {
 			{ Name = "player", Type = "player", Scope = "any" },
 		},
+		Undo = "nothing",
 		Run = function(context: Context, player: Player): string?
 			needsAntiCheat(context)
 			Staff.LoadSaved(player.UserId)
@@ -261,6 +263,7 @@ return {
 		Args = {
 			{ Name = "on", Type = "boolean" },
 		},
+		Undo = { "Alerts" },
 		Run = function(context: Context, isOn: boolean): string?
 			needsAntiCheat(context)
 			Notices.SetAlerts(context.Executor, isOn)
@@ -279,6 +282,7 @@ return {
 		Args = {
 			{ Name = "player", Type = "player" },
 		},
+		Undo = { Never = "What was cleared stays marked as cleared." },
 		Run = function(context: Context, player: Player): string?
 			needsAntiCheat(context)
 			if player == context.Executor then
@@ -297,6 +301,7 @@ return {
 			{ Name = "player", Type = "player" },
 			{ Name = "minutes", Type = "integer", Default = "10", Min = 0, Max = 60 },
 		},
+		Undo = { Never = "Use allow with 0 minutes to turn the checks on again." },
 		Run = function(context: Context, player: Player, minutes: number): string?
 			needsAntiCheat(context)
 			if player == context.Executor then
@@ -330,6 +335,7 @@ return {
 				Options = { "off", "watch", "notice", "correct", "kick", ON, DEFAULT },
 			},
 		},
+		Undo = { Never = 'Use acmode again, for instance with "default".' },
 		Run = function(context: Context, name: string, choice: string): string?
 			needsAntiCheat(context)
 			if name == CLIENT then
@@ -397,6 +403,7 @@ return {
 			CHECK,
 			{ Name = "answer", Type = "option", Options = { FEATURE, CHEAT } },
 		},
+		Undo = { Never = "The anti-cheat has learned from the answer already." },
 		Run = function(context: Context, name: string, answer: string): string?
 			needsAntiCheat(context)
 			local id = toCheck(name)
@@ -423,6 +430,7 @@ return {
 		Permission = Staff.CONFIGURE,
 		Description = "Looks at how the game is set up, and says what the anti-cheat can't protect.",
 		Cooldown = 5,
+		Undo = "nothing",
 		Run = function(context: Context): string?
 			local rows: { Row } = {}
 			for _, finding in Staff.CheckSetup() do

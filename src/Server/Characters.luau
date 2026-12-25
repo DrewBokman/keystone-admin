@@ -8,8 +8,12 @@ local Signal = require(script.Parent.Parent.Shared.Signal)
 
 local Characters = {}
 
---- Fires with a player whose character was just put somewhere by Keystone.
-Characters.Moved = Signal.new() :: Signal.Signal<Player>
+--- Why somebody is put somewhere, when that isn't what a command is for: "kept" when they are held or brought back, such as in a
+--- cell, in a game or by the anti-cheat, and "other" when it is for something else than Keystone's commands to decide.
+export type Cause = "kept" | "other"
+
+--- Fires with a player whose character was just put somewhere by Keystone, where it was until then, and the cause.
+Characters.Moved = Signal.new() :: Signal.Signal<Player, CFrame, Cause?>
 
 export type Parts = { Character: Model, Humanoid: Humanoid, Root: BasePart }
 
@@ -44,20 +48,21 @@ end
 --- Moves a character, leaving its seat first and cancelling its momentum. Everything that puts
 --- characters elsewhere has to go through here, or flight and Hold would pull them back and the
 --- anti-cheat would take it for cheating.
-function Characters.Teleport(player: Player, destination: CFrame): boolean
+function Characters.Teleport(player: Player, destination: CFrame, cause: Cause?): boolean
 	local parts = Characters.Get(player)
 	if not parts then
 		return false
 	end
 	Characters.LeaveSeat(parts)
-	local offset = parts.Character:GetPivot():ToObjectSpace(parts.Root.CFrame)
+	local from = parts.Character:GetPivot()
+	local offset = from:ToObjectSpace(parts.Root.CFrame)
 	Allowances.Moved(player, (destination * offset).Position, "teleport")
 	parts.Character:PivotTo(destination)
 	parts.Root.AssemblyLinearVelocity = Vector3.zero
 	parts.Root.AssemblyAngularVelocity = Vector3.zero
 	Hold.NoteMoved(parts.Root)
 	Flight.NoteMoved(parts.Root)
-	Characters.Moved:Fire(player)
+	Characters.Moved:Fire(player, from, cause)
 	return true
 end
 

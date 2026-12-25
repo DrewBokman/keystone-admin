@@ -14,6 +14,7 @@ local Bus = require(script.Parent.Parent.Bus)
 local Filter = require(script.Parent.Parent.Filter)
 local Mirror = require(script.Parent.Parent.Mirror)
 local Settings = require(script.Parent.Parent.Settings)
+local States = require(script.Parent.Undo.States)
 local Store = require(script.Parent.Parent.Store)
 
 local STORE_KEY = `warps_{game.PlaceId}`
@@ -187,6 +188,24 @@ function Warps.Remove(warp: Warp): (boolean, string?)
 		return nil
 	end)
 end
+
+States.Define("Warps", {
+	Of = "server",
+	Noun = "that warp",
+	Read = function()
+		return table.clone(saved)
+	end,
+	-- Every change reads all of them again.
+	Same = function(first: Warp, second: Warp)
+		return first.Name == second.Name and first.CFrame == second.CFrame
+	end,
+	Put = function(_, _, before: Warp?, after: Warp?)
+		if before then
+			return Warps.Set(before.Name, before.CFrame)
+		end
+		return Warps.Remove(after :: Warp)
+	end,
+})
 
 --- Older versions saved who made a warp. Removes that from every place of the experience, for everyone.
 --- Returns whether it worked. Yields.

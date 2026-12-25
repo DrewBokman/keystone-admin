@@ -302,6 +302,8 @@ function Round.SetFast(member: Member, isFast: boolean)
 				end
 			end
 		end)
+		-- It ends with the game.
+		Effects.MarkPassing(player, FAST)
 	elseif not isFast and fast[player] then
 		fast[player] = nil
 		Effects.Stop(player, FAST)
@@ -328,7 +330,8 @@ function Round.Encase(round: Round, member: Member)
 		if floor and floor.Distance > HANGING * scale then
 			Characters.Teleport(
 				member.Player,
-				parts.Root.CFrame - Vector3.new(0, floor.Distance - STANDING * scale, 0)
+				parts.Root.CFrame - Vector3.new(0, floor.Distance - STANDING * scale, 0),
+				"kept"
 			)
 		end
 		FreezeRay.Encase(member.Player, parts, math.max(round.View.Ends - now, 1))
@@ -349,7 +352,7 @@ end
 
 --- Puts somebody somewhere, and gives them a moment there.
 function Round.Put(member: Member, place: CFrame)
-	if Characters.Teleport(member.Player, place) then
+	if Characters.Teleport(member.Player, place, "kept") then
 		Track.Clear(member.Track)
 		member.OutsideSince = nil
 		member.PutAt = Round.Now()

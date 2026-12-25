@@ -16,6 +16,7 @@ local Characters = require(Server.Characters)
 local Effects = require(Server.Effects)
 local Readings = require(script.Parent.Readings)
 local Show = require(Server.Parent.Shared.FireworksShow)
+local States = require(script.Parent.Undo.States)
 
 local EFFECT = "Fireworks"
 --- Studs in front of someone at which the mortars stand. From there the highest shell bursts about 30 degrees
@@ -95,5 +96,9 @@ function Fireworks.Start(parts: Characters.Parts, length: string, style: string)
 	end
 	return seconds
 end
+
+States.DefineShow("Fireworks", function()
+	return params
+end, Fireworks.Stop)
 
 return Fireworks

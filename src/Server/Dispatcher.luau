@@ -27,6 +27,7 @@ local StandIn = require(script.Parent.StandIn)
 local Steps = require(Keystone.Shared.Automation.Steps)
 local Targets = require(script.Parent.Targets)
 local Types = require(Keystone.Shared.Types)
+local Undo = require(script.Parent.Services.Undo)
 
 type Segment = Types.Segment
 type Result = Types.CommandResult
@@ -59,13 +60,15 @@ local function createContext(
 	executor: Player,
 	typed: { [number]: string },
 	entry: Log.Entry?,
-	fromChat: boolean
+	fromChat: boolean,
+	step: Undo.Step
 ): Registry.Context
 	return {
 		Executor = executor,
 		FromChat = fromChat,
 		Typed = typed,
 		Entry = entry,
+		Step = step,
 		Fail = contextMethods.Fail,
 		Nothing = contextMethods.Nothing,
 		Reply = contextMethods.Reply,
@@ -131,15 +134,18 @@ local function cooldownLeft(player: Player, command: Registry.Command): number
 	return if used then math.max(0, command.Cooldown - (os.clock() - used)) else 0
 end
 
---- Entry is what the log already has about it, for commands with code. The second result says that it only failed because
---- there was nothing to do.
+--- Entry is what the log already has about it, for commands with code. What it changes is noted in step, for undoing, and
+--- isPart says that something else than somebody's line runs it. The second result says that it only failed because there
+--- was nothing to do, and the third is what the command wants the log to say.
 local function runSegment(
 	executor: Player,
 	text: string,
 	segment: Segment,
 	entry: Log.Entry?,
-	fromChat: boolean
-): (Result, boolean)
+	fromChat: boolean,
+	step: Undo.Step,
+	isPart: boolean
+): (Result, boolean, string?)
 	local nameToken = segment.Tokens[1]
 	local command = Registry.Find(nameToken.Value)
 	-- The same answer for both cases, so that hidden commands can't be discovered. It is looked up each time, since it
@@ -154,23 +160,25 @@ local function runSegment(
 		return { Ok = false, Message = Commands.Unknown(available, nameToken.Value) }
 	end
 	if not command or not isAllowed() then
-		return deny(), false
+		return deny(), false, nil
 	end
 
 	local parsed, values, extra, typed = pcall(parseArguments, executor, command, text, segment)
 	if not parsed then
 		warn(`[Keystone] Reading arguments for {command.Name} failed: {values}`)
 		return { Command = command.Name, Ok = false, Message = "Something went wrong while reading that." },
-			false
+			false,
+			nil
 	end
 	if not values then
 		return { Command = command.Name, Ok = false, Message = extra },
-			extra ~= nil and Targets.IsNobody(extra)
+			extra ~= nil and Targets.IsNobody(extra),
+			nil
 	end
 
 	-- Looking up users yields, and roles can change in the meantime.
 	if executor.Parent ~= Players or not isAllowed() then
-		return deny(), false
+		return deny(), false, nil
 	end
 
 	-- Checked and started without yielding in between, so requests sent together can't share a turn.
@@ -181,21 +189,27 @@ local function runSegment(
 			Ok = false,
 			Message = `Wait {math.ceil(wait)}s to use {command.Name} again.`,
 		},
-			false
+			false,
+			nil
 	end
 	if command.Cooldown > 0 then
 		lastUsed[executor] = lastUsed[executor] or {}
 		lastUsed[executor][command.Name] = os.clock()
 	end
 
-	local context = createContext(executor, typed, entry, fromChat)
+	local context = createContext(executor, typed, entry, fromChat, step)
+	-- Neither of them yields, so the command still starts on what was checked above.
+	local record = Undo.Begin(step, command, executor, values, isPart)
 	local ok, outcome = pcall(command.Run, context, table.unpack(values, 1, #command.Args))
+	Undo.End(record, ok)
 	if ok then
 		local message: string? = outcome
 		if extra then
 			message = if message then `{message} {extra}` else extra
 		end
-		return { Command = command.Name, Ok = true, Message = message, Runs = context.Runs }, false
+		return { Command = command.Name, Ok = true, Message = message, Runs = context.Runs },
+			false,
+			context.Note
 	end
 
 	if type(outcome) == "table" and (outcome :: any).KeystoneFailure then
@@ -208,7 +222,8 @@ local function runSegment(
 			Message = (outcome :: any).KeystoneFailure,
 			Runs = context.Runs,
 		},
-			(outcome :: any).IsNothing == true
+			(outcome :: any).IsNothing == true,
+			context.Note
 	end
 	warn(`[Keystone] {command.Name} failed: {tostring(outcome)}`)
 	return {
@@ -216,7 +231,8 @@ local function runSegment(
 		Ok = false,
 		Message = `Something went wrong while running {command.Name}.`,
 	},
-		false
+		false,
+		nil
 end
 
 --- Characters of the code or the steps in a segment, or 0 when its command doesn't take any.
@@ -308,21 +324,35 @@ function Dispatcher.Execute(executor: Player, input: unknown, fromChat: boolean?
 	-- A command can take away the role that allowed it, or the player can leave meanwhile.
 	local isStaff = Permissions.GetRole(executor) ~= Permissions.GetDefaultRole()
 	local results: { Result } = {}
+	-- One line is one step, however many commands are in it.
+	local step = Undo.Open(executor)
 	for _, segment in segments do
 		local first, last = segment.Tokens[1], segment.Tokens[#segment.Tokens]
 		local text = string.sub(input, first.Start, last.Finish)
 		local entry = logFirst(executor, text, segment)
-		local result = runSegment(executor, input, segment, entry, fromChat == true)
+		local result, _, note = runSegment(executor, input, segment, entry, fromChat == true, step, false)
 		table.insert(results, result)
 		if entry then
 			entry.Ok = result.Ok
 		elseif not Registry.IsDiscreet(first.Value) then
-			Log.Add("commands", executor, text, result.Ok, {
+			entry = Log.Add("commands", executor, text, result.Ok, {
 				Command = result.Command,
 				IsMinor = result.Command == nil or not isStaff,
+				Note = note,
 			})
 		end
+		if entry and result.Ok then
+			Undo.NoteEntry(step, entry.Id)
+		end
 		if not result.Ok then
+			break
+		end
+	end
+	-- The button goes with the last answer that something was done.
+	local id = Undo.Close(step, executor)
+	for index = #results, 1, -1 do
+		if results[index].Ok then
+			results[index].Undo = id
 			break
 		end
 	end
@@ -339,20 +369,25 @@ function Dispatcher.WhyNot(executor: Player, name: string): string?
 end
 
 --- Checks and runs one step, which has to be a single command, and logs it for whoever it runs for. Note says what ran
---- it. The second result says that it only failed because there was nothing to do. Yields.
+--- it, and undo is what it is undone with. The second result says that it only failed because there was nothing to do.
+--- Yields.
 function Dispatcher.RunStep(
 	executor: Player,
 	step: string,
 	fromChat: boolean,
-	note: string
+	note: string,
+	undo: Undo.Step
 ): (Result, boolean)
 	local segment = Parser.Parse(step, "")[1]
-	local result, isNothing = runSegment(executor, step, segment, nil, fromChat)
-	Log.Add("commands", executor, step, result.Ok, {
+	local result, isNothing = runSegment(executor, step, segment, nil, fromChat, undo, true)
+	local entry = Log.Add("commands", executor, step, result.Ok, {
 		Command = result.Command,
 		IsMinor = Permissions.GetRole(executor) == Permissions.GetDefaultRole(),
 		Note = note,
 	})
+	if result.Ok then
+		Undo.NoteEntry(undo, entry.Id)
+	end
 	return result, isNothing
 end
 

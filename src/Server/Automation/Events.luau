@@ -27,6 +27,7 @@ local Sequence = require(script.Parent.Sequence)
 local Shelf = require(script.Parent.Shelf)
 local StandIn = require(Server.StandIn)
 local Steps = require(Keystone.Shared.Automation.Steps)
+local Undo = require(Server.Services.Undo)
 local When = require(Keystone.Shared.Automation.When)
 
 export type Event = {
@@ -161,6 +162,8 @@ shelf = Shelf.New({
 		apply(not hasLoaded)
 		hasLoaded = true
 	end,
+	State = "Events",
+	Noun = "that event",
 }) :: any
 
 local function note(state: Here, ok: boolean, text: string)
@@ -304,12 +307,14 @@ local function run(state: Here)
 			fail(state, outcome.Message or "It didn't work.")
 		end
 	end
+	local step = Undo.Open(standIn, event.Name)
 	local sequence, busy = Sequence.Start({
 		Name = event.Name,
 		Note = `Scheduled event: {event.Name}`,
 		Executor = standIn,
 		FromChat = false,
 		Steps = steps,
+		Undo = step,
 		OnWake = function()
 			local latest, why = findRole(event.By)
 			if latest then
@@ -319,6 +324,7 @@ local function run(state: Here)
 		end,
 		OnEnd = finish,
 	})
+	Undo.Close(step, standIn)
 	if not sequence then
 		fail(state, busy :: string)
 	elseif sequence.Outcome then

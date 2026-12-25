@@ -380,8 +380,8 @@ function Liveness.GetNeverRan(state: State): { Slot }
 end
 
 --- The part of all questions in the last 20 minutes that was answered in time, from 0 to 1. Nil when there were too few
---- to say.
-function Liveness.GetShare(state: State, now: number): number?
+--- to say, which is fewer than 60 if least is left out.
+function Liveness.GetShare(state: State, now: number, least: number?): number?
 	local asked, answered = 0, 0
 	for index = #state.Shares, 1, -1 do
 		local share = state.Shares[index]
@@ -392,13 +392,13 @@ function Liveness.GetShare(state: State, now: number): number?
 			answered += share.Answered
 		end
 	end
-	return if asked >= SHARE_ASKED then answered / asked else nil
+	return if asked >= (least or SHARE_ASKED) then answered / asked else nil
 end
 
 --- Whether a device only answers now and then, or always too late. A bad connection, or a game that keeps clearing
---- PlayerGui, does the same, so this is only for staff to know.
-function Liveness.IsEvading(state: State, now: number): boolean
-	local share = Liveness.GetShare(state, now)
+--- PlayerGui, does the same, so this is only for staff to know. least is as for GetShare.
+function Liveness.IsEvading(state: State, now: number, least: number?): boolean
+	local share = Liveness.GetShare(state, now, least)
 	return state.AnsweredAt ~= nil and share ~= nil and share < MIN_SHARE
 end
 

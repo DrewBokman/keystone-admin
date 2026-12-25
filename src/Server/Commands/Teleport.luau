@@ -117,6 +117,7 @@ return {
 		Args = {
 			{ Name = "player", Type = "player", Scope = "any" },
 		},
+		Undo = { "Body" },
 		Run = function(context: Context, player: Player)
 			if player == context.Executor then
 				context:Fail("You are already where you are. Choose someone else.")
@@ -133,6 +134,7 @@ return {
 		Args = {
 			{ Name = "players", Type = "players" },
 		},
+		Undo = { "Body" },
 		Run = function(context: Context, players: { Player })
 			return describe(context, sendToPlayer(context, players, context.Executor), function(moved)
 				return `Brought {moved}.`
@@ -148,6 +150,7 @@ return {
 			{ Name = "players", Type = "players" },
 			{ Name = "destination", Type = "player", Scope = "any" },
 		},
+		Undo = { "Body" },
 		Run = function(context: Context, players: { Player }, destination: Player)
 			return describe(context, sendToPlayer(context, players, destination), function(moved)
 				return `Sent {moved} to {destination.DisplayName}.`
@@ -162,6 +165,7 @@ return {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Body" },
 		Run = function(context: Context, players: { Player })
 			local outcome, unmoved = Travel.GoBack(players)
 			if #unmoved == #players then
@@ -182,6 +186,7 @@ return {
 			coordinate("y", "Height"),
 			coordinate("z", "North and south"),
 		},
+		Undo = { "Body" },
 		Run = function(context: Context, x: number, y: number, z: number)
 			local parts = requireParts(context, context.Executor)
 			local point = parts.Root.CFrame.Rotation + Vector3.new(x, y, z)
@@ -199,6 +204,7 @@ return {
 			coordinate("up", "Studs up, or down if negative"),
 			coordinate("forward", "Studs ahead, or back if negative"),
 		},
+		Undo = { "Body" },
 		Run = function(context: Context, right: number, up: number, forward: number)
 			local parts = requireParts(context, context.Executor)
 			local point = parts.Root.CFrame * CFrame.new(right, up, -forward)
@@ -215,6 +221,7 @@ return {
 		Args = {
 			{ Name = "player", Type = "player", Scope = "any", Default = "me" },
 		},
+		Undo = "nothing",
 		Run = function(context: Context, player: Player)
 			if not Visibility.CanFind(context.Executor, player) then
 				context:Fail(`You can't see where {player.DisplayName} is right now.`)
@@ -232,6 +239,7 @@ return {
 			{ Name = "warp", Type = "warp" },
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Body" },
 		Run = function(context: Context, warp: Warps.Warp, players: { Player })
 			return describe(context, sendToPoint(context, players, warp.CFrame), function(moved)
 				return `Took {moved} to {Warps.Label(context.Executor, warp)}.`
@@ -242,6 +250,7 @@ return {
 		Name = "warps",
 		Category = "Teleport",
 		Description = "Lists every warp.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			local rows = {}
 			for _, warp in Warps.GetAll() do
@@ -266,6 +275,7 @@ return {
 		Args = {
 			{ Name = "name", Type = "string", MaxLength = 30 },
 		},
+		Undo = { "Warps" },
 		Run = function(context: Context, name: string)
 			local cframe = requireParts(context, context.Executor).Root.CFrame
 			local trimmed = string.match(name, "^%s*(.-)%s*$") :: string
@@ -310,6 +320,7 @@ return {
 		Args = {
 			{ Name = "warp", Type = "warp" },
 		},
+		Undo = { "Warps" },
 		Run = function(context: Context, warp: Warps.Warp)
 			local ok, problem = Warps.Remove(warp)
 			if not ok then
@@ -325,6 +336,7 @@ return {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player })
 			local set, missing = {}, {}
 			for _, player in players do
@@ -339,7 +351,7 @@ return {
 						return nil
 					end
 					-- Roblox may still be about to put the new character on a spawn location.
-					task.defer(Characters.Teleport, player, spot)
+					task.defer(Characters.Teleport, player, spot, "kept" :: "kept")
 					return nil
 				end)
 				table.insert(set, player)
@@ -365,6 +377,7 @@ return {
 			{ Name = "players", Type = "players" },
 			{ Name = "placeId", Type = "integer", Description = "The number in the place's link", Min = 1 },
 		},
+		Undo = { Never = "They are in another place now. They have to come back by themselves." },
 		Run = function(context: Context, players: { Player }, placeId: number)
 			-- The lookup can fail while teleporting works, so only a clear answer counts.
 			local ok, info = pcall(function()

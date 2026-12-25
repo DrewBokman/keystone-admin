@@ -17,6 +17,7 @@ local Players = game:GetService("Players")
 
 local Server = script.Parent.Parent
 local Signal = require(Server.Parent.Shared.Signal)
+local States = require(script.Parent.Undo.States)
 local Store = require(Server.Store)
 
 --- Seconds between two saves for one player. Everyone may change their mind as often as they like, which must
@@ -43,6 +44,10 @@ export type Choice = {
 	--- Loads the choice of everyone who is here and hasn't got one yet.
 	LoadAll: () -> (),
 }
+
+--- What Undo calls the choices, by their names.
+local STATES: { [string]: string } =
+	{ capes = "Capes", shake = "ScreenShake", sounds = "Sounds", theme = "Theme" }
 
 type Save = { Value: string, HasFailed: boolean }
 
@@ -127,6 +132,40 @@ function Choice.New(name: string, values: { string }, isOn: (() -> boolean)?): C
 		return isSaved
 	end
 
+	local function set(player: Player, value: string): boolean
+		change(player, value)
+		local last = recent[player]
+		return if last and not last.HasFailed then true else save(player, value)
+	end
+
+	local function erase(userId: number): boolean
+		local player = Players:GetPlayerByUserId(userId)
+		if player and chosen[player] then
+			-- Before deleting it, so that a choice waiting to be saved isn't.
+			chosen[player], recent[player] = nil, nil
+			changed:Fire(player)
+		end
+		return Store.Remove(keyOf(userId))
+	end
+
+	States.Define(STATES[name] or name, {
+		Of = "self",
+		Noun = "your choice",
+		Read = function(userId: number)
+			local player = Players:GetPlayerByUserId(userId)
+			return { Value = if player then chosen[player] else nil }
+		end,
+		Put = function(userId: number, _, before: string?)
+			local player = Players:GetPlayerByUserId(userId)
+			if player and before then
+				task.spawn(set, player, before)
+			elseif player then
+				task.spawn(erase, userId)
+			end
+			return player ~= nil
+		end,
+	})
+
 	return {
 		Changed = changed,
 		Get = function(player)
@@ -135,20 +174,8 @@ function Choice.New(name: string, values: { string }, isOn: (() -> boolean)?): C
 		IsLoading = function(player)
 			return loading[player] == true and not chosen[player]
 		end,
-		Set = function(player, value)
-			change(player, value)
-			local last = recent[player]
-			return if last and not last.HasFailed then true else save(player, value)
-		end,
-		Erase = function(userId)
-			local player = Players:GetPlayerByUserId(userId)
-			if player and chosen[player] then
-				-- Before deleting it, so that a choice waiting to be saved isn't.
-				chosen[player], recent[player] = nil, nil
-				changed:Fire(player)
-			end
-			return Store.Remove(keyOf(userId))
-		end,
+		Set = set,
+		Erase = erase,
 		Start = function()
 			Players.PlayerAdded:Connect(load)
 			loadAll()

@@ -49,6 +49,7 @@ export type Name =
 	| "Pause"
 	| "Eye"
 	| "Replay"
+	| "Undo"
 	| "SkipBack"
 	| "SkipForward"
 	| "Pin"
@@ -337,6 +338,17 @@ local DRAW: { [string]: (pen: Pen) -> () } = {
 		pen.Line(10.25, 8.5, 6.75, 11)
 		pen.Line(6.75, 11, 6.75, 6)
 	end,
+	Undo = function(pen)
+		pen.Line(5.25, 2.75, 2.25, 5.75)
+		pen.Line(2.25, 5.75, 5.25, 8.75)
+		pen.Line(2.25, 5.75, 9.75, 5.75)
+		pen.Line(9.75, 5.75, 11.75, 6.55)
+		pen.Line(11.75, 6.55, 13.2, 8.1)
+		pen.Line(13.2, 8.1, 13.5, 10)
+		pen.Line(13.5, 10, 12.5, 12)
+		pen.Line(12.5, 12, 10.5, 13.1)
+		pen.Line(10.5, 13.1, 7, 13.25)
+	end,
 	Pin = function(pen)
 		pen.Outline(5, 1.5, 6, 6, 2)
 		pen.Line(3.5, 9.5, 12.5, 9.5)
@@ -415,15 +427,6 @@ local DRAW: { [string]: (pen: Pen) -> () } = {
 		pen.Line(11.5, 14, 12.25, 4)
 		pen.Line(6.75, 7, 6.75, 11)
 		pen.Line(9.25, 7, 9.25, 11)
-	end,
-	Undo = function(pen)
-		pen.Line(5.5, 2.5, 2.5, 5.75)
-		pen.Line(2.5, 5.75, 5.5, 9)
-		pen.Line(2.5, 5.75, 10, 5.75)
-		pen.Line(10, 5.75, 13, 7.5)
-		pen.Line(13, 7.5, 13, 11)
-		pen.Line(13, 11, 10, 13)
-		pen.Line(10, 13, 5.5, 13)
 	end,
 	More = function(pen)
 		for _, x in { 1.5, 6.75, 12 } do

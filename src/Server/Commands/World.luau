@@ -17,6 +17,7 @@ local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Format = require(Server.Format)
 local Registry = require(Server.Registry)
+local States = require(Server.Services.Undo.States)
 
 type Context = Registry.Context
 
@@ -28,7 +29,7 @@ local AUDIO_ASSET_TYPE = 3
 --- Longest wait for a sound to load, in seconds.
 local LOAD_TIMEOUT = 10
 
---- What a property was before, and what it was set to here, as the engine rounded it.
+--- What a property was before, and what it was set to here, as the engine rounded it. A new one with each change.
 type Saved = { Original: any, Set: any }
 
 local originals: { [Instance]: { [string]: Saved } } = {}
@@ -37,6 +38,8 @@ local hiddenAtmospheres: { Atmosphere } = {}
 
 local music: Sound? = nil
 local musicVolume = 50
+--- Where music was when it was stopped, so that it can go on there.
+local stoppedAt: { [Sound]: number } = setmetatable({}, { __mode = "k" }) :: any
 --- Identifies the latest request, so that a slow one can't replace it.
 local musicRequest = 0
 
@@ -53,10 +56,9 @@ local function change(instance: Instance, property: string, value: any)
 	local saved = properties[property]
 	if not saved or isTheirs(instance, property, saved) then
 		saved = { Original = (instance :: any)[property], Set = nil }
-		properties[property] = saved
 	end
 	(instance :: any)[property] = value
-	saved.Set = (instance :: any)[property]
+	properties[property] = { Original = saved.Original, Set = (instance :: any)[property] }
 end
 
 --- Puts one property back. Returns false when it was never changed.
@@ -140,10 +142,137 @@ local function stopMusic(): boolean
 	local playing = music
 	music = nil
 	if playing then
+		stoppedAt[playing] = playing.TimePosition
 		playing:Destroy()
 	end
 	return playing ~= nil
 end
+
+--- Every property that is changed at the moment, by its name. There are no two instances with the same one.
+States.Define("World", {
+	Of = "server",
+	Noun = "the light, fog or gravity",
+	Read = function()
+		local changed: { [string]: Saved } = {}
+		for _, properties in originals do
+			for property, saved in properties do
+				changed[property] = saved
+			end
+		end
+		return changed
+	end,
+	Put = function(_, property: string, before: Saved?)
+		local instance: Instance = if property == "Gravity" then Workspace else Lighting
+		local saved = originals[instance] and originals[instance][property]
+		if saved and isTheirs(instance, property, saved) then
+			return false, "The game has changed some of it by itself since, and that stays."
+		end
+		if not before then
+			restore(instance, property)
+			return true
+		end
+		(instance :: any)[property] = before.Set
+		originals[instance] = originals[instance] or {}
+		originals[instance][property] = before
+		return true
+	end,
+})
+
+--- Atmospheres that were taken out because of the fog. Those that are out now come back unless they were out before.
+States.Define("Atmosphere", {
+	Of = "server",
+	Noun = "the haze",
+	Read = function()
+		return { Hidden = if #hiddenAtmospheres > 0 then hiddenAtmospheres else nil }
+	end,
+	Put = function(_, _, before: { Atmosphere }?, after: { Atmosphere }?)
+		for _, atmosphere in after or {} do
+			if not atmosphere.Parent then
+				pcall(function()
+					atmosphere.Parent = Lighting
+				end)
+			end
+		end
+		for _, atmosphere in before or {} do
+			if atmosphere.Parent == Lighting then
+				atmosphere.Parent = nil
+			end
+		end
+		hiddenAtmospheres = before or {}
+		return true
+	end,
+})
+
+--- Plays a sound for everyone in place of the one before.
+local function play(sound: Sound)
+	if music then
+		stoppedAt[music] = music.TimePosition
+		music:Destroy()
+	end
+	music = sound
+	sound.Volume = musicVolume / 100
+	sound.Parent = SoundService
+	sound:Play()
+end
+
+local function newMusic(soundId: string): Sound
+	local sound = Instance.new("Sound")
+	sound.Name = Disguise.Get("KeystoneMusic")
+	sound.SoundId = soundId
+	sound.Looped = true
+	sound.Volume = musicVolume / 100
+	return sound
+end
+
+States.Define("Music", {
+	Of = "server",
+	Noun = "the music",
+	Read = function()
+		return { Music = music, Volume = musicVolume }
+	end,
+	Put = function(_, part: string, before: any)
+		if part == "Volume" then
+			musicVolume = before
+			if music then
+				music.Volume = musicVolume / 100
+			end
+			return true
+		end
+		-- Nothing that still loads may start after that.
+		stopMusic()
+		if not before then
+			return true
+		end
+		local sound = newMusic(before.SoundId)
+		play(sound)
+		sound.TimePosition = stoppedAt[before] or 0
+		return true, nil, sound
+	end,
+})
+
+--- Things that lie in the world and were cleared away. They are put aside, and gone when nobody can undo that any more.
+States.Define("LooseItems", {
+	Of = "server",
+	Read = function()
+		local items: { [Instance]: Instance } = {}
+		for _, child in Workspace:GetChildren() do
+			if child:IsA("Tool") or child:IsA("Accoutrement") then
+				items[child] = child
+			end
+		end
+		return items
+	end,
+	Put = function(_, item: Instance, before: Instance?)
+		return before ~= nil and pcall(function()
+			item.Parent = Workspace
+		end), nil
+	end,
+	Drop = function(item: Instance)
+		if not item.Parent then
+			item:Destroy()
+		end
+	end,
+})
 
 --- Loads a sound on the server. Returns false when Roblox refuses it, for example because it
 --- is private. A sound that is merely slow counts as fine. Yields.
@@ -173,6 +302,7 @@ return Registry.AllowUnattended({
 		Args = {
 			{ Name = "time", Type = "string", Description = "Hours from 0 to 24, or a time like 14:30" },
 		},
+		Undo = { "World" },
 		Run = function(context: Context, text: string)
 			local time = readClock(text)
 			if not time then
@@ -186,6 +316,7 @@ return Registry.AllowUnattended({
 		Name = "day",
 		Category = "World",
 		Description = "Makes it day.",
+		Undo = { "World" },
 		Run = function()
 			change(Lighting, "ClockTime", DAY)
 			return "It is now day."
@@ -195,6 +326,7 @@ return Registry.AllowUnattended({
 		Name = "night",
 		Category = "World",
 		Description = "Makes it night.",
+		Undo = { "World" },
 		Run = function()
 			change(Lighting, "ClockTime", NIGHT)
 			return "It is now night."
@@ -207,6 +339,7 @@ return Registry.AllowUnattended({
 		Args = {
 			{ Name = "amount", Type = "number", Description = "2 or 3 is usual", Min = 0, Max = 10 },
 		},
+		Undo = { "World" },
 		Run = function(_: Context, amount: number)
 			change(Lighting, "Brightness", amount)
 			return `Set the brightness to {Format.Number(amount)}.`
@@ -219,6 +352,7 @@ return Registry.AllowUnattended({
 		Args = {
 			{ Name = "color", Type = "color" },
 		},
+		Undo = { "World" },
 		Run = function(_: Context, color: Color3)
 			change(Lighting, "Ambient", color)
 			change(Lighting, "OutdoorAmbient", color)
@@ -238,6 +372,7 @@ return Registry.AllowUnattended({
 				Max = 100000,
 			},
 		},
+		Undo = { "World", "Atmosphere" },
 		Run = function(_: Context, distance: number)
 			setFog(distance)
 			return `Fog now hides everything past {Format.Number(distance)} studs.`
@@ -248,6 +383,7 @@ return Registry.AllowUnattended({
 		Aliases = { "unfog" },
 		Category = "World",
 		Description = "Removes all fog and haze.",
+		Undo = { "World", "Atmosphere" },
 		Run = function()
 			setFog(NO_FOG)
 			return "Removed the fog."
@@ -268,6 +404,7 @@ return Registry.AllowUnattended({
 				Max = 1000,
 			},
 		},
+		Undo = { "World" },
 		Run = function(context: Context, amount: number?)
 			if amount then
 				change(Workspace, "Gravity", amount)
@@ -284,6 +421,7 @@ return Registry.AllowUnattended({
 		Aliases = { "restoreworld" },
 		Category = "World",
 		Description = "Undoes every change to light, time, fog and gravity.",
+		Undo = { "World", "Atmosphere" },
 		Run = function(context: Context)
 			if not restoreAll() then
 				context:Nothing("Light, time, fog and gravity have not been changed.")
@@ -296,6 +434,7 @@ return Registry.AllowUnattended({
 		Aliases = { "fb" },
 		Category = "Camera",
 		Description = "Lights up everything on your own screen.",
+		Undo = { "Effects" },
 		Run = function(context: Context)
 			Effects.StartOnClient(context.Executor, "Fullbright")
 			return "Everything is bright on your screen. Use unfullbright to stop."
@@ -306,6 +445,7 @@ return Registry.AllowUnattended({
 		Aliases = { "unfb" },
 		Category = "Camera",
 		Description = "Shows normal lighting on your screen again.",
+		Undo = { "Effects" },
 		Run = function(context: Context)
 			if not Effects.Stop(context.Executor, "Fullbright") then
 				context:Fail("Fullbright is not on.")
@@ -320,6 +460,7 @@ return Registry.AllowUnattended({
 		Args = {
 			{ Name = "soundId", Type = "string", Description = "The ID of an audio asset" },
 		},
+		Undo = { "Music" },
 		Run = function(context: Context, text: string)
 			local soundId = string.match(text, "^%d+$") or string.match(text, "^rbxassetid://(%d+)$")
 			if not soundId then
@@ -338,11 +479,7 @@ return Registry.AllowUnattended({
 
 			musicRequest += 1
 			local request = musicRequest
-			local sound = Instance.new("Sound")
-			sound.Name = Disguise.Get("KeystoneMusic")
-			sound.SoundId = `rbxassetid://{soundId}`
-			sound.Looped = true
-			sound.Volume = musicVolume / 100
+			local sound = newMusic(`rbxassetid://{soundId}`)
 			if not loadSound(sound) then
 				sound:Destroy()
 				context:Fail("That sound can't be played. It may not exist or be private to its owner.")
@@ -352,13 +489,7 @@ return Registry.AllowUnattended({
 				context:Fail("Something else was played or stopped before that sound had loaded.")
 			end
 
-			if music then
-				music:Destroy()
-			end
-			music = sound
-			sound.Volume = musicVolume / 100
-			sound.Parent = SoundService
-			sound:Play()
+			play(sound)
 			return `Playing {if known then info.Name else `sound {soundId}`}.`
 		end,
 	},
@@ -367,6 +498,7 @@ return Registry.AllowUnattended({
 		Aliases = { "unmusic" },
 		Category = "World",
 		Description = "Stops the music started with music.",
+		Undo = { "Music" },
 		Run = function(context: Context)
 			if not stopMusic() then
 				context:Nothing("No music is playing.")
@@ -381,6 +513,7 @@ return Registry.AllowUnattended({
 		Args = {
 			{ Name = "percent", Type = "number", Min = 0, Max = 100 },
 		},
+		Undo = { "Music" },
 		Run = function(_: Context, percent: number)
 			musicVolume = percent
 			if music then
@@ -393,12 +526,14 @@ return Registry.AllowUnattended({
 		Name = "cleartools",
 		Category = "World",
 		Description = "Removes tools and accessories that lie loose in the world.",
+		Undo = { "LooseItems" },
 		Run = function(context: Context)
 			local count = 0
 			-- Dropped items sit directly in Workspace. Anything deeper is part of the map or worn.
 			for _, child in Workspace:GetChildren() do
 				if child:IsA("Tool") or child:IsA("Accoutrement") then
-					child:Destroy()
+					-- Kept for a while, so that it can be undone.
+					child.Parent = nil
 					count += 1
 				end
 			end

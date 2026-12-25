@@ -152,7 +152,7 @@ local function start(options)
 	function bar.toasts()
 		local texts = {}
 		for _, object in bar.layer("Toasts"):GetDescendants() do
-			if object:IsA("TextLabel") and #object.Text > 3 then
+			if object:IsA("TextLabel") and object.Name == "Text" then
 				table.insert(texts, object.Text)
 			end
 		end

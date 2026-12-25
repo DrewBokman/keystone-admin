@@ -20,6 +20,7 @@ local Ground = require(Server.Services.Ground)
 local Harm = require(Server.Services.Harm)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
+local States = require(Server.Services.Undo.States)
 local Timeline = require(Server.Parent.Shared.NukeTimeline)
 local Viewer = require(Server.Services.Viewer)
 
@@ -73,7 +74,7 @@ local function reach(nuke: Nuke, player: Player, parts: Characters.Parts, offset
 		and Harm.MayDefeat(nuke.Owner, nuke.Level, player)
 		and not Harm.IsProtected(player, parts)
 	then
-		parts.Humanoid.Health = 0
+		Harm.Hurt(player, parts.Humanoid, math.huge)
 		return
 	end
 	local out, up = Blast.At(offset, 1 - offset.Magnitude / (Timeline.PUSH * R))
@@ -154,6 +155,10 @@ end)
 
 local random = Random.new()
 
+States.DefineShow("Nuke", function()
+	return current
+end, finish)
+
 return Registry.AllowUnattended({
 	{
 		Name = "nuke",
@@ -176,6 +181,7 @@ return Registry.AllowUnattended({
 				Default = "no",
 			},
 		},
+		Undo = { States = { "Nuke", "Body" }, ForEveryone = true },
 		Run = function(context: Context, target: Player?, size: string, deadly: boolean)
 			if context.FromChat then
 				context:Fail("Use the command bar for this, which asks first.", true)
@@ -230,6 +236,7 @@ return Registry.AllowUnattended({
 		Aliases = { "unnuke" },
 		Category = "Fun",
 		Description = "Ends a nuke at once and cleans up after it.",
+		Undo = { Never = "A show that was ended can't go on." },
 		Run = function(context: Context)
 			if not current then
 				context:Nothing("There is no nuke to stop.")

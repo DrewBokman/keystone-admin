@@ -32,6 +32,7 @@ local function grant(
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.StartOnClient(player, effect, nil, nil, allows)
@@ -65,6 +66,7 @@ local definitions: { Registry.Definition } = {
 			flightSpeed("120"),
 			{ Name = "noclip", Type = "boolean", Default = "true" },
 		},
+		Undo = { "Flight", "Effects" },
 		Run = function(context: Context, players: { Player }, speed: number, noclip: boolean)
 			local confined: { Player } = {}
 			local names = CharacterActions.Each(context, players, function(player)
@@ -84,6 +86,7 @@ local definitions: { Registry.Definition } = {
 		Category = "Movement",
 		Description = "Ends flight.",
 		Effect = "Fly",
+		Undo = { "Flight", "Effects" },
 		Noun = "flight",
 	}),
 	{
@@ -95,6 +98,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			flightSpeed(),
 		},
+		Undo = { "Flight", "Effects" },
 		Run = function(context: Context, players: { Player }, speed: number)
 			local flying: { Player } = {}
 			for _, player in players do
@@ -144,6 +148,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Flight", "Effects" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Stop(player, "Fly")

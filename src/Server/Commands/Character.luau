@@ -14,7 +14,9 @@ local Format = require(Server.Format)
 local Hold = require(Server.Hold)
 local Invisible = require(Server.Services.Invisible)
 local Registry = require(Server.Registry)
+local Respawn = require(Server.Services.Respawn)
 local Flight = require(Server.Parent.Shared.Flight)
+local States = require(Server.Services.Undo.States)
 local Stumble = require(Server.Services.Stumble)
 local Types = require(Server.Parent.Shared.Types)
 
@@ -26,26 +28,9 @@ local SIT_DELAY = 0.3
 --- Effects that resetstats ends.
 local STATS = { "Speed", "JumpPower", "HipHeight", "Size" }
 
---- Players whose character is being replaced right now.
-local loading: { [Player]: boolean } = {}
-
---- Gives a player a new character. Yields. Returns false if one was already on its way or it failed.
-local function loadCharacter(player: Player): boolean
-	if loading[player] then
-		return false
-	end
-	loading[player] = true
-	local ok, problem = pcall(player.LoadCharacterAsync, player)
-	loading[player] = nil
-	if not ok and player.Parent == Players then
-		warn(`[Keystone] Could not respawn {player.Name}: {problem}`)
-	end
-	return ok
-end
-
 --- Gives a player a new character where the old one stands, with the tools they carried. Yields.
 local function refresh(player: Player, character: Model)
-	if loading[player] then
+	if Respawn.IsLoading(player) then
 		return
 	end
 	local place = character:GetPivot()
@@ -66,7 +51,7 @@ local function refresh(player: Player, character: Model)
 		end
 	end
 
-	local spawned = loadCharacter(player)
+	local spawned = Respawn.Load(player)
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if player.Parent ~= Players or not backpack then
 		for _, tool in tools do
@@ -81,7 +66,7 @@ local function refresh(player: Player, character: Model)
 				tool:Destroy()
 			end
 		end
-		Characters.Teleport(player, place)
+		Characters.Teleport(player, place, "kept")
 	end
 	for _, tool in tools do
 		tool.Parent = backpack
@@ -222,6 +207,41 @@ local function numberArg(name: string, min: number, max: number): Types.ArgSpec
 	return { Name = name, Type = "number", Min = min, Max = max }
 end
 
+States.Define("Team", {
+	Of = "player",
+	Read = function(player: Player)
+		-- False for nobody's, so that this isn't the same as nothing.
+		return { Team = if player.Neutral then false else player.Team or false }
+	end,
+	Put = function(player: Player, _, before: (Team | boolean)?)
+		local team = if typeof(before) == "Instance" then before :: Team else nil
+		if team and not team.Parent then
+			return false, `There is no team {team.Name} any more.`
+		end
+		player.Team = team
+		player.Neutral = team == nil
+		return true
+	end,
+})
+
+--- Who sits because of a command. Those who sat before that keep sitting.
+States.Define("Sitting", {
+	Of = "player",
+	Loose = true,
+	Read = function(player: Player)
+		local parts = Characters.Get(player)
+		return { IsStanding = if parts and not parts.Humanoid.Sit then parts.Character else nil }
+	end,
+	Put = function(player: Player, _, before: Model?)
+		local parts = Characters.Get(player)
+		if not before or not parts or parts.Character ~= before then
+			return false, nil
+		end
+		parts.Humanoid.Sit = false
+		return true
+	end,
+})
+
 local definitions: { Registry.Definition } = {
 	{
 		Name = "respawn",
@@ -230,9 +250,10 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { States = { "Body" }, IsReplaced = true },
 		Run = function(_: Context, players: { Player })
 			for _, player in players do
-				task.spawn(loadCharacter, player)
+				task.spawn(Respawn.Load, player)
 			end
 			return `Respawned {Format.Players(players)}.`
 		end,
@@ -245,6 +266,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { Never = "Nobody can get their old body back once they have a new one." },
 		Run = function(context: Context, players: { Player })
 			local refreshed: { Player } = {}
 			for _, player in players do
@@ -270,6 +292,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players" },
 		},
+		Undo = { "Body" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(_, parts)
 				parts.Humanoid.Health = 0
@@ -285,6 +308,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			numberArg("amount", 0.1, 1e6),
 		},
+		Undo = { "Health", "Body" },
 		Run = function(context: Context, players: { Player }, amount: number)
 			local mortal, immortal = {}, {}
 			for _, player in players do
@@ -310,6 +334,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Health" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(_, parts)
 				parts.Humanoid.Health = parts.Humanoid.MaxHealth
@@ -326,6 +351,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			numberArg("amount", 1, 1e6),
 		},
+		Undo = { "Effects", "Health" },
 		Run = function(context: Context, players: { Player }, amount: number)
 			local names = CharacterActions.Each(context, players, function(player, parts)
 				Effects.Stop(player, "God")
@@ -342,6 +368,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Effects", "Health" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Start(player, "God", applyGod)
@@ -354,6 +381,7 @@ local definitions: { Registry.Definition } = {
 		Category = "Character",
 		Description = "Ends god mode.",
 		Effect = "God",
+		Undo = { "Effects", "Health" },
 		Noun = "god mode",
 	}),
 	{
@@ -365,6 +393,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			numberArg("speed", 0, 500),
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player }, speed: number)
 			local names = CharacterActions.Each(context, players, function(player)
 				setStat(player, "Speed", "WalkSpeed", speed)
@@ -381,6 +410,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			numberArg("power", 0, 1000),
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player }, power: number)
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Start(player, "JumpPower", function(parts)
@@ -409,6 +439,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			numberArg("height", 0, 100),
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player }, height: number)
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Start(player, "HipHeight", function(parts)
@@ -436,6 +467,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player })
 			local changed: { Player } = {}
 			for _, player in players do
@@ -460,6 +492,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Start(player, "Freeze", function(parts)
@@ -485,6 +518,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Flight", "Sitting" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player, parts)
 				if not Effects.Stop(player, "Fly") then
@@ -509,6 +543,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = "nothing",
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(_, parts)
 				parts.Humanoid.Jump = true
@@ -523,6 +558,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player, parts)
 				Characters.LeaveSeat(parts)
@@ -538,6 +574,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players" },
 		},
+		Undo = { "Effects", "Flight" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Stop(player, "Fly")
@@ -562,6 +599,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			numberArg("scale", 0.3, 5),
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player }, scale: number)
 			local names = CharacterActions.Each(context, players, function(player)
 				if scale == 1 then
@@ -588,6 +626,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
 				Invisible.Start(player)
@@ -610,6 +649,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Start(player, "ForceField", applyForceField)
@@ -633,6 +673,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			{ Name = "team", Type = "team" },
 		},
+		Undo = { "Team" },
 		Run = function(_: Context, players: { Player }, team: Team)
 			for _, player in players do
 				player.Neutral = false
@@ -650,6 +691,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			{ Name = "user", Type = "user", Scope = "any" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player }, user: Arguments.User)
 			local ok, description = pcall(Players.GetHumanoidDescriptionFromUserIdAsync, Players, user.UserId)
 			if not ok then
@@ -682,9 +724,15 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Accessories" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(_, parts)
-				parts.Humanoid:RemoveAccessories()
+				for _, child in parts.Character:GetChildren() do
+					if child:IsA("Accessory") then
+						-- Kept for a while, so that it can be undone.
+						child.Parent = nil
+					end
+				end
 			end)
 			return `Removed the accessories of {names}.`
 		end,

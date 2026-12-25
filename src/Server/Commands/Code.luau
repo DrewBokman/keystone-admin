@@ -285,6 +285,7 @@ local definitions: { Registry.Definition } = {
 		Category = "Developer",
 		Permission = Rights.SEE,
 		Description = "Shows the code that is running, and lets you write some.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			Network.Push(context.Executor, "open", { Page = "code", Tab = "runs" })
 			return nil
@@ -303,6 +304,7 @@ local definitions: { Registry.Definition } = {
 				Optional = true,
 			},
 		},
+		Undo = { Never = "Run it again if you need it." },
 		Run = function(context: Context, text: string?)
 			local executor = context.Executor
 			local reason = `Stopped by {executor.Name}.`
@@ -372,6 +374,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "id", Type = "integer", Description = "The number of the run", Min = 1 },
 			{ Name = "limits", Type = "codelimits", Description = LIMITS.Description, Optional = true },
 		},
+		Undo = { Never = "Nobody knows what code has changed." },
 		Run = function(context: Context, id: number, limits: Limits?)
 			local run = Runs.Find(id)
 			if not run or not Runs.MaySee(context.Executor, run) then
@@ -405,6 +408,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "id", Type = "integer", Description = "The number of the run", Min = 1 },
 			LIMITS,
 		},
+		Undo = { Never = "Use limitcode again with other limits." },
 		Run = function(context: Context, id: number)
 			local run = findRun(context, id)
 			-- What isn't mentioned stays as it is for this run, not as in the defaults.
@@ -445,6 +449,7 @@ if Settings.CodeExecution.Server then
 		Description = "Runs code on the server. It can do anything there.",
 		IsOn = isServerOn,
 		Args = { CODE },
+		Undo = { Never = "Nobody knows what code has changed." },
 		Run = function(context: Context, source: string)
 			return start(context, { Where = "server", Players = {} }, source)
 		end,
@@ -456,6 +461,7 @@ if Settings.CodeExecution.Server then
 		Description = "Runs code on the server with limits of its own.",
 		IsOn = isServerOn,
 		Args = { LIMITS, CODE },
+		Undo = { Never = "Nobody knows what code has changed." },
 		Run = function(context: Context, limits: Limits, source: string)
 			return start(context, { Where = "server", Players = {} }, source, { Limits = limits })
 		end,
@@ -478,6 +484,7 @@ if Settings.CodeExecution.Clients then
 		Description = "Runs code on your device, or on those of players below you.",
 		IsOn = isDevicesOn,
 		Args = { TARGETS, CODE },
+		Undo = { Never = "Nobody knows what code has changed." },
 		Run = function(context: Context, players: { Player }, source: string)
 			return start(context, { Where = "client", Players = players }, source)
 		end,
@@ -490,6 +497,7 @@ if Settings.CodeExecution.Clients then
 		Description = "Runs code on devices with limits of its own.",
 		IsOn = isDevicesOn,
 		Args = { LIMITS, { Name = "players", Type = "players" }, CODE },
+		Undo = { Never = "Nobody knows what code has changed." },
 		Run = function(context: Context, limits: Limits, players: { Player }, source: string)
 			return start(context, { Where = "client", Players = players }, source, { Limits = limits })
 		end,
@@ -504,6 +512,7 @@ add({
 	Args = {
 		{ Name = "search", Type = "text", Optional = true, MaxLength = 100 },
 	},
+	Undo = "nothing",
 	Run = function(context: Context, search: string?)
 		Network.Push(context.Executor, "open", { Page = "code", Tab = "scripts", Search = search })
 		return nil
@@ -528,6 +537,7 @@ add({
 			Optional = true,
 		},
 	},
+	Undo = { Never = "Nobody knows what code has changed." },
 	Run = function(context: Context, saved: Scripts.Script, place: Place?, revision: number?)
 		if revision and revision ~= saved.Revision then
 			context:Fail(`{saved.Name} was changed since you opened it. Look at it again before you run it.`)
@@ -546,6 +556,7 @@ add({
 	Permission = Rights.RUN,
 	Description = "Saves code as a new script, for everyone who may run code.",
 	Args = { NAME, CODE },
+	Undo = { Never = "Use delscript to delete it." },
 	Run = function(context: Context, text: string, source: string)
 		needWriter(context)
 		local name = readName(context, text)
@@ -570,6 +581,7 @@ add({
 		},
 		CODE,
 	},
+	Undo = { Never = "Its older versions can't be brought back." },
 	Run = function(context: Context, saved: Scripts.Script, revision: number, source: string)
 		needWriter(context)
 		check(context, Scripts.SetSource(context.Executor, saved.Name, revision, source))
@@ -582,6 +594,7 @@ add({
 	Permission = Rights.RUN,
 	Description = "Gives a saved script another name.",
 	Args = { SCRIPT, NAME },
+	Undo = { Never = "Use renamescript again." },
 	Run = function(context: Context, saved: Scripts.Script, text: string)
 		needWriter(context)
 		local name = readName(context, text)
@@ -597,6 +610,7 @@ add({
 	Permission = Rights.RUN,
 	Description = "Saves a copy of a script under another name.",
 	Args = { SCRIPT, NAME },
+	Undo = { Never = "Use delscript to delete it." },
 	Run = function(context: Context, saved: Scripts.Script, text: string)
 		needWriter(context)
 		local name = readName(context, text)
@@ -621,6 +635,7 @@ add({
 		SCRIPT,
 		{ Name = "text", Type = "text", Optional = true, MaxLength = CodeLimits.MAX_DESCRIPTION },
 	},
+	Undo = { Never = "Use describescript again." },
 	Run = function(context: Context, saved: Scripts.Script, text: string?)
 		needWriter(context)
 		local description = text or ""
@@ -644,6 +659,7 @@ add({
 		SCRIPT,
 		{ Name = "where", Type = "option", Options = { "server", "client" } },
 	},
+	Undo = { Never = "Use placescript again." },
 	Run = function(context: Context, saved: Scripts.Script, where: string)
 		needWriter(context)
 		check(context, Scripts.Set(context.Executor, saved.Name, { Where = where }))
@@ -659,6 +675,7 @@ add({
 		SCRIPT,
 		{ Name = "limits", Type = "codelimits", Description = LIMITS.Description, Optional = true },
 	},
+	Undo = { Never = "Use the command again with other limits." },
 	Run = function(context: Context, saved: Scripts.Script, limits: Limits?)
 		needWriter(context)
 		if limits then
@@ -677,6 +694,7 @@ add({
 	Dangerous = true,
 	Description = "Deletes a saved script for everyone. This can't be undone.",
 	Args = { SCRIPT },
+	Undo = { Never = "What was deleted is gone for good." },
 	Run = function(context: Context, saved: Scripts.Script)
 		needWriter(context)
 		check(context, Scripts.Remove(context.Executor, saved.Name))
@@ -691,6 +709,7 @@ add({
 	Args = {
 		{ Name = "limits", Type = "codelimits", Description = LIMITS.Description, Optional = true },
 	},
+	Undo = { Never = "Use the command again with other limits." },
 	Run = function(context: Context, limits: Limits?)
 		if not limits then
 			return `Code starts with {CodeLimits.Format(Runs.GetDefaults())}.`
@@ -714,6 +733,7 @@ add({
 	Args = {
 		{ Name = "userid", Type = "integer", Description = "Their user ID, as in the request", Min = 1 },
 	},
+	Undo = { Never = "What was erased is gone for good." },
 	Run = function(context: Context, userId: number)
 		needWriter(context)
 		local ok, count = Scripts.Forget(userId)

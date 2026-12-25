@@ -17,6 +17,8 @@ local Permissions = require(Server.Permissions)
 local Queries = require(Server.Queries)
 local Registry = require(Server.Registry)
 local Settings = require(Server.Settings)
+local States = require(Server.Services.Undo.States)
+local Undo = require(Server.Services.Undo)
 
 local REASON_LENGTH = 200
 local MAX_SECONDS = 10 * 365 * 86400
@@ -375,6 +377,43 @@ local REASON = {
 	MaxLength = REASON_LENGTH,
 }
 
+--- Bans, which only Roblox and the data store have. The command says with Undo.Note what it did. Undoing is the same as
+--- unban, for a ban that is still the same one.
+States.Define("Ban", {
+	Of = "user",
+	Loose = true,
+	Needs = "unban",
+	Read = function()
+		return {}
+	end,
+	Put = function(
+		userId: number,
+		_,
+		before: Moderation.Ban?,
+		after: Moderation.Ban?,
+		by: Player
+	): (boolean, string?)
+		local isKnown, record = Moderation.GetRecord(userId)
+		if not isKnown then
+			return false, "The ban couldn't be checked, so it stays. Use unban in a moment."
+		elseif not record.Ban then
+			-- Lifted already.
+			return false, nil
+		elseif not after or record.Ban.By ~= after.By or record.Ban.At ~= after.At then
+			return false, "Somebody else has banned them since, so that stays."
+		elseif before and (not before.Expires or before.Expires > os.time()) then
+			if not Moderation.RestoreBan(before) then
+				return false, "Roblox didn't accept that, so the ban stays as it is. Use ban to change it."
+			end
+			return true, "They were banned already, and are again as they were before."
+		elseif not Moderation.Unban(userId) then
+			return false, "Roblox didn't accept that, so the ban stays. Use unban in a moment."
+		end
+		Alerts.Post("Unban", { People = { { UserId = userId, Name = after.Name } }, By = by })
+		return true, "They have to join again by themselves."
+	end,
+})
+
 return {
 	{
 		Name = "kick",
@@ -382,6 +421,7 @@ return {
 		Description = "Removes players from this server. They can join again.",
 		AsksForGroups = true,
 		Args = { { Name = "players", Type = "players" }, REASON },
+		Undo = { Never = "They can join again by themselves." },
 		Run = function(context: Context, players: { Player }, reason: string?)
 			local filtered = filterReason(context, reason)
 			local targets = targetsOf(context, players)
@@ -412,6 +452,7 @@ return {
 			},
 			REASON,
 		},
+		Undo = { "Ban" },
 		Run = function(context: Context, user: User, seconds: number, reason: string?)
 			refuseSelf(context, user)
 			checkLength(context, seconds)
@@ -429,13 +470,14 @@ return {
 				context:Fail(`{user.Name} is no longer below your role, so nothing was done.`)
 			end
 
-			local banned, saved = Moderation.Ban(context.Executor, user, filtered, seconds)
+			local banned, saved, ban, previous = Moderation.Ban(context.Executor, user, filtered, seconds)
 			if not banned then
 				context:Fail(
 					`Roblox did not accept the ban, so {user.Name} is not banned. Try again in a moment. If it `
 						.. "keeps failing, check that BanningEnabled is on in the Players service."
 				)
 			end
+			Undo.Note(context.Step, "ban", "Ban", user.UserId, "Ban", previous, ban)
 			Alerts.Post("Ban", {
 				People = { player or user },
 				By = context.Executor,
@@ -464,6 +506,7 @@ return {
 		Category = "Moderation",
 		Description = "Lifts a ban.",
 		Args = { USER },
+		Undo = { Never = "Use ban if they should stay away." },
 		Run = function(context: Context, user: User)
 			if Players:GetPlayerByUserId(user.UserId) then
 				context:Fail(`{user.Name} is in this server, so they are not banned.`)
@@ -486,6 +529,7 @@ return {
 		Category = "Moderation",
 		Description = "Shows whether someone is banned, and their ban history.",
 		Args = { ANY_USER },
+		Undo = "nothing",
 		Run = function(context: Context, user: User)
 			local history, isBanned = readBanHistory(context.Executor, user.UserId)
 			local rows: { Row } = {}
@@ -521,6 +565,7 @@ return {
 		-- The same permission as the query behind the page it opens.
 		Permission = "moderation.ban",
 		Description = "Opens the ban list.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			Network.Push(context.Executor, "open", { Page = "bans" })
 			return nil
@@ -535,6 +580,7 @@ return {
 			{ Name = "players", Type = "players" },
 			{ Name = "reason", Type = "text", Description = "Shown to them", MaxLength = REASON_LENGTH },
 		},
+		Undo = { "Warnings" },
 		Run = function(context: Context, players: { Player }, reason: string)
 			local filtered = filterReason(context, reason, true) :: string
 			local targets = targetsOf(context, players)
@@ -544,9 +590,12 @@ return {
 			local kicked = 0
 			local lastCount = 0
 			forEach(targets, function(player)
-				local count = Moderation.Warn(context.Executor, player, filtered)
+				local count, warning = Moderation.Warn(context.Executor, player, filtered)
 				if not count then
 					return
+				end
+				if warning then
+					Undo.Note(context.Step, "warn", "Warnings", player.UserId, warning.Id, nil, warning)
 				end
 				table.insert(warned, player)
 				lastCount = count
@@ -555,6 +604,10 @@ return {
 						`You were kicked from this server after {Format.Count(count, "warning")}.`
 					if Moderation.Kick(player, headline, filtered) then
 						kicked += 1
+						Undo.Remark(
+							context.Step,
+							"Whoever was kicked for it has to join again by themselves."
+						)
 					end
 				end
 			end)
@@ -598,6 +651,7 @@ return {
 		Category = "Moderation",
 		Description = "Shows someone's warnings.",
 		Args = { ANY_USER },
+		Undo = "nothing",
 		Run = function(context: Context, user: User)
 			local ok, record = Moderation.GetRecord(user.UserId)
 			if not ok then
@@ -634,6 +688,7 @@ return {
 				Min = 1,
 			},
 		},
+		Undo = { "Warnings" },
 		Run = function(context: Context, user: User, number: number?)
 			refuseSelf(context, user)
 			local ok, removed = Moderation.Unwarn(user.UserId, number)
@@ -647,7 +702,17 @@ return {
 						else `{user.Name} has no warnings.`
 				)
 			end
-			return `Removed warning {(removed :: Moderation.Warning).Number} from {user.Name}.`
+			local warning = removed :: Moderation.Warning
+			Undo.Note(
+				context.Step,
+				"unwarn",
+				"Warnings",
+				user.UserId,
+				warning.Id or warning.Number,
+				warning,
+				nil
+			)
+			return `Removed warning {warning.Number} from {user.Name}.`
 		end,
 	},
 	{
@@ -665,6 +730,7 @@ return {
 			},
 			REASON,
 		},
+		Undo = { "Mute" },
 		Run = function(context: Context, players: { Player }, seconds: number, reason: string?)
 			checkLength(context, seconds)
 			local filtered = filterReason(context, reason)
@@ -687,9 +753,13 @@ return {
 		Category = "Moderation",
 		Description = "Lets someone use chat again, even if they are offline.",
 		Args = { USER },
+		Undo = { "Mute" },
 		Run = function(context: Context, user: User)
 			refuseSelf(context, user)
-			local wasMuted, saved = Moderation.Unmute(user.UserId)
+			local wasMuted, saved, old = Moderation.Unmute(user.UserId)
+			if old then
+				Undo.Note(context.Step, "unmute", "Mute", user.UserId, "Mute", old, nil)
+			end
 			if not saved then
 				context:Fail(
 					if wasMuted
@@ -710,6 +780,7 @@ return {
 		-- Whoever can mute needs to see who is muted.
 		Permission = "moderation.mute",
 		Description = "Lists muted players in this server.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			local mutes: { Moderation.Mute } = {}
 			local muted: { Player } = {}
@@ -741,6 +812,7 @@ return {
 		Category = "Moderation",
 		Description = "Locks players in a cell until they are released. Ends flight and noclip.",
 		Args = { { Name = "players", Type = "players" } },
+		Undo = { "Jail", "Flight", "Effects" },
 		Run = function(context: Context, players: { Player })
 			local jailed = {}
 			for _, player in targetsOf(context, players) do
@@ -760,6 +832,7 @@ return {
 		Category = "Moderation",
 		Description = "Releases players from jail and puts them back where they were.",
 		Args = { { Name = "players", Type = "players" } },
+		Undo = { "Jail", "Flight", "Effects" },
 		Run = function(context: Context, players: { Player })
 			local released = {}
 			for _, player in targetsOf(context, players) do
@@ -787,6 +860,7 @@ return {
 				Optional = true,
 			},
 		},
+		Undo = { "Lock" },
 		Run = function(context: Context, role: Permissions.Role?)
 			local required = role
 			if not required then
@@ -813,6 +887,7 @@ return {
 		Category = "Moderation",
 		Unattended = true,
 		Description = "Lets everyone join this server again.",
+		Undo = { "Lock" },
 		Run = function(context: Context)
 			if not Moderation.GetLock() then
 				context:Fail("This server is not locked.")

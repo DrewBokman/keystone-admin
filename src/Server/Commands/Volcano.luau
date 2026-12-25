@@ -19,6 +19,7 @@ local Mountain = require(Server.Services.Mountain)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
+local States = require(Server.Services.Undo.States)
 local Timeline = require(Server.Parent.Shared.VolcanoTimeline)
 local Viewer = require(Server.Services.Viewer)
 
@@ -99,6 +100,10 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
+States.DefineShow("Volcano", function()
+	return current
+end, finish)
+
 return Registry.AllowUnattended({
 	{
 		Name = "volcano",
@@ -129,6 +134,7 @@ return Registry.AllowUnattended({
 				Default = "yes",
 			},
 		},
+		Undo = { States = { "Volcano", "Body" }, ForEveryone = true },
 		Run = function(context: Context, name: string, target: Player?, deadly: boolean)
 			local strength = table.find(STRENGTHS, name) :: number
 			if context.FromChat and strength > STRONGEST_IN_CHAT then
@@ -205,6 +211,7 @@ return Registry.AllowUnattended({
 		Aliases = { "unvolcano" },
 		Category = "Fun",
 		Description = "Lets a volcano sink back into the ground right away.",
+		Undo = { Never = "A show that was ended can't go on." },
 		Run = function(context: Context)
 			local volcano = current
 			if not volcano or volcano.Params.Ends then

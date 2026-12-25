@@ -30,6 +30,7 @@ return {
 		Category = "Developer",
 		Description = "Opens Dex, an explorer that can view and change anything in this server.",
 		Args = {},
+		Undo = "nothing",
 		Run = function(context: Context)
 			local ok, reason = Dex.Open(context.Executor)
 			if not ok then
@@ -44,6 +45,7 @@ return {
 		Permission = "developer.dex",
 		Description = "Closes Dex.",
 		Args = {},
+		Undo = "nothing",
 		Run = function(context: Context)
 			if not Dex.Close(context.Executor) then
 				context:Fail("Dex isn't open.")

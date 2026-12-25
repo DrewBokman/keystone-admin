@@ -68,6 +68,8 @@ Apart from yourself, players can only be chosen if their role is **lower** than 
 | `Unattended` | `true` if it also works for [scheduled events](Automation.md), when nobody is there. `context.Executor` then has a name and a user ID, but may not be a real player |
 | `WritesText` | `true` if it shows others a text that somebody typed |
 
+`;undo` can't put back what your command does, because Keystone doesn't know what it changes. It says so to whoever tries.
+
 ## Arguments
 
 Each argument needs a `Name` and a `Type`. These are the types:

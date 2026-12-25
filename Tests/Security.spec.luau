@@ -374,6 +374,7 @@ local EXAMPLES = {
 	team = "red",
 	role = "helper",
 	color = "red",
+	film = "trailer",
 	warp = "home",
 	tool = "sword",
 }
@@ -393,6 +394,13 @@ test("no command acts on someone who outranks the caller", function()
 	sword.Name = "sword"
 	sword.Parent = world:service("ServerStorage")
 	world:run(1)
+	local point = { X = 0, Y = 9, Z = 0, Pitch = 0, Yaw = 0, Roll = 0, Fov = 70, Time = 1, Hold = 0 }
+	local Films = world:require(world.game.ServerScriptService.Keystone.Server.Services.Films)
+	local film = { Points = { point, table.clone(point) }, Speed = 1 }
+	for _, choice in { "Even", "Ease", "Loop", "Handheld", "Bars", "Count", "Clean", "Aim", "Along" } do
+		film[choice] = false
+	end
+	assert(world:await(Films.Save, players.Olivia, "Trailer", film))
 
 	-- Only looking at someone, going to them and copying what they have is allowed.
 	local harmless = {
@@ -407,6 +415,8 @@ test("no command acts on someone who outranks the caller", function()
 		"hideandseek.players",
 		"hitboxes.players",
 		"inspect.player",
+		-- Whom the camera follows. The film is shown to the players before it.
+		"playfilm.about",
 		"race.players",
 		-- Players may report staff too, which only a higher role sees.
 		"report.player",

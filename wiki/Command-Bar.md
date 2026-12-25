@@ -81,6 +81,28 @@ Enter agrees. Esc or a click next to the question cancels.
 
 To turn commands in chat off, set `Config.ChatCommands = false`. See [Settings](Settings.md).
 
+## Undo
+
+After a command that can be put back, its answer has an **Undo** button for ten seconds. There are more ways to the same thing:
+
+- `;undo` puts back your last command, and `;undo 3` your last three. `;oops` is the same.
+- **Ctrl+Z** does it too, while nothing is typed and the command bar is closed.
+- Your own commands have the button in the panel, under **Logs**.
+
+You get back **what was there before**, not what is usual. Somebody whose speed was 30 has 30 again, and whoever was muted already stays muted. After `;bring`, `;launch` or `;nuke`, people stand where they stood. If it killed them, they are alive again and have their tools.
+
+A line with `&&` is one step, and so is a custom command. If it still waits for its next part, that part doesn't come any more.
+
+Good to know:
+
+- It works for five minutes, for your last ten commands, and until you leave.
+- What somebody else changed after you stays, and you are told. So does everything about people whose role is as high as yours by now.
+- You need the right to use a command to undo it.
+- Nobody is put into a wall, or back to a place that is gone.
+- Some things can't be put back, such as a kick, a message or `;eraseuser`. Those have no button.
+
+To turn Ctrl+Z off, set `Config.Interface.UndoShortcut = false`, or look for **Ctrl+Z** in the panel's settings. You can also give those keys [a line of your own](Automation.md).
+
 ## Finding commands
 
 - `;help` opens the list of everything you can use.

@@ -16,6 +16,7 @@ local Effects = require(Server.Effects)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
+local States = require(Server.Services.Undo.States)
 local Timeline = require(Server.Parent.Shared.FloodTimeline)
 local Viewer = require(Server.Services.Viewer)
 local Water = require(Server.Services.Water)
@@ -95,6 +96,10 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
+States.DefineShow("Flood", function()
+	return current
+end, finish)
+
 return Registry.AllowUnattended({
 	{
 		Name = "flood",
@@ -127,6 +132,7 @@ return Registry.AllowUnattended({
 				Default = "yes",
 			},
 		},
+		Undo = { States = { "Flood", "Body" }, ForEveryone = true },
 		Run = function(context: Context, height: number, seconds: number, deadly: boolean)
 			if context.FromChat and height > HIGHEST_IN_CHAT then
 				context:Fail(
@@ -194,6 +200,7 @@ return Registry.AllowUnattended({
 		Aliases = { "unflood" },
 		Category = "Fun",
 		Description = "Lets the water of a flood run off right away.",
+		Undo = { Never = "A show that was ended can't go on." },
 		Run = function(context: Context)
 			local flood = current
 			if not flood or flood.Params.Ends then

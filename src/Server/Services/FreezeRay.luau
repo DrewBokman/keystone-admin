@@ -202,7 +202,7 @@ function FreezeRay.Encase(who: Player, parts: Characters.Parts, seconds: number)
 	local height = Readings.HeightOverGround(parts, Readings.SolidParams())
 	Characters.LeaveSeat(parts)
 	if height and height > 0.1 and height < JUMP then
-		Characters.Teleport(who, parts.Character:GetPivot() - Vector3.new(0, height, 0))
+		Characters.Teleport(who, parts.Character:GetPivot() - Vector3.new(0, height, 0), "kept")
 	end
 	local began = os.clock()
 	local ice = newIce(who, nil, seconds)

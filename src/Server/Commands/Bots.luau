@@ -201,6 +201,7 @@ local definitions: { Registry.Definition } = {
 				Min = LEAST_SECONDS,
 			},
 		},
+		Undo = { "Bots" },
 		Run = makeBots,
 	},
 	{
@@ -216,12 +217,14 @@ local definitions: { Registry.Definition } = {
 				Optional = true,
 			},
 		},
+		Undo = { Never = "Use bot to make new ones." },
 		Run = clearBots,
 	},
 	{
 		Name = "bots",
 		Category = "Fun",
 		Description = "Lists the bots in this server and what they are doing.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			local bots = Bots.GetAll()
 			Network.ShowList(context.Executor, {

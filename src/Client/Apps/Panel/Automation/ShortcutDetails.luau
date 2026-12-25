@@ -129,6 +129,9 @@ local function cautionAbout(name: string, own: string?): string?
 	if game_ then
 		return `This game uses it too, for "{game_}". It may keep the key for itself, so try it out.`
 	end
+	if name == "Ctrl+Z" and Session.Catalog:get().Interface.UndoShortcut then
+		return "It undoes your last command now, which this replaces."
+	end
 	local hotkey = Hotkey.Parse(name)
 	return if hotkey and not Hotkey.HasModifier(hotkey) then Keys.GetCaution(hotkey.Key) else nil
 end

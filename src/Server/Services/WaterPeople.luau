@@ -174,7 +174,7 @@ function WaterPeople.new(options: Options): People
 			and Harm.MayDefeat(options.Owner, options.Level, player)
 			and not Harm.IsProtected(player, parts)
 		then
-			humanoid.Health = math.max(humanoid.Health - share * humanoid.MaxHealth, 0)
+			Harm.Hurt(player, humanoid, share * humanoid.MaxHealth)
 		end
 	end
 

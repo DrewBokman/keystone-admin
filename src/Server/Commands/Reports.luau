@@ -226,6 +226,7 @@ return {
 		},
 		IsDiscreet = true,
 		IsOn = Reports.IsOn,
+		Undo = { Never = "Staff can see it already." },
 		Run = function(context: Context, player: Player, reason: string): string?
 			local ok, message = Reports.Add(context.Executor, player, reason)
 			if not ok then
@@ -249,6 +250,7 @@ return {
 			},
 		},
 		IsOn = Reports.IsOn,
+		Undo = "nothing",
 		Run = function(context: Context, search: string?): string?
 			Network.Push(context.Executor, "open", { Page = "reports", Search = search })
 			return nil
@@ -261,6 +263,7 @@ return {
 		Description = "Shows other staff that you are looking at a report. Takes over from lower roles.",
 		Args = { NUMBER },
 		IsOn = Reports.IsOn,
+		Undo = { Never = "Use dropreport to leave it to others." },
 		Run = function(context: Context, id: number): string?
 			local report = find(context, id)
 			if report.Closed then
@@ -280,6 +283,7 @@ return {
 		Description = "Leaves a report that you took to other staff.",
 		Args = { NUMBER },
 		IsOn = Reports.IsOn,
+		Undo = { Never = "Use takereport to take it again." },
 		Run = function(context: Context, id: number): string?
 			local report = find(context, id)
 			local claim = report.Claim
@@ -305,6 +309,7 @@ return {
 			},
 		},
 		IsOn = Reports.IsOn,
+		Undo = { Never = "Use reopenreport to open it again." },
 		Run = function(context: Context, id: number, outcome: string): string?
 			local report = find(context, id)
 			if report.Closed then
@@ -330,6 +335,7 @@ return {
 		Description = "Opens a closed report again.",
 		Args = { NUMBER },
 		IsOn = Reports.IsOn,
+		Undo = { Never = "Use closereport to close it again." },
 		Run = function(context: Context, id: number): string?
 			local report = find(context, id)
 			if not report.Closed then
@@ -351,6 +357,7 @@ return {
 		},
 		Cooldown = JOIN_COOLDOWN,
 		IsOn = isCalling,
+		Undo = "nothing",
 		Run = function(context: Context, id: number, now: string?): string?
 			local report = find(context, id)
 			if report.Closed then
@@ -378,6 +385,7 @@ return {
 		},
 		Cooldown = JOIN_COOLDOWN,
 		IsOn = isCalling,
+		Undo = "nothing",
 		Run = function(context: Context, user: Arguments.User, now: string?): string?
 			-- With a report about them others see that somebody is on the way.
 			local report = Reports.FindElsewhere(context.Executor, user.UserId)
@@ -404,6 +412,7 @@ return {
 		Description = "Takes you back to the server that you came from with a join command, if it still runs.",
 		Cooldown = JOIN_COOLDOWN,
 		IsOn = isCalling,
+		Undo = "nothing",
 		Run = function(context: Context): string?
 			local ok, message = Calls.GoBack(context.Executor)
 			if not ok then

@@ -16,6 +16,7 @@ local Flight = require(Server.Parent.Shared.Flight)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Settings = require(Server.Settings)
+local States = require(script.Parent.Undo.States)
 
 local EFFECT = "Fly"
 --- Effects that hold a player up in other ways and would be in the way of flight.
@@ -108,6 +109,41 @@ function FlightService.SetSpeed(player: Player, speed: number): boolean
 	end
 	return true
 end
+
+--- A flight at one moment, for Undo. Its speed can change while it goes on.
+type Moment = { Effect: Effects.Active, State: State, Speed: number }
+
+States.Define("Flight", {
+	Of = "player",
+	Read = function(player: Player)
+		local effect, state = Effects.ReadAll(player)[EFFECT], states[player]
+		return {
+			Flight = if effect and state
+				then { Effect = effect, State = state, Speed = state.Speed }
+				else nil,
+		}
+	end,
+	Same = function(first: Moment, second: Moment)
+		return first.Effect == second.Effect and first.Speed == second.Speed
+	end,
+	Put = function(player: Player, _, before: Moment?)
+		if not before then
+			Effects.Stop(player, EFFECT)
+			return true
+		elseif before.State.IsOwn and not mayFly(Permissions.GetRole(player)) then
+			return false, "Flight stays off for somebody who may not use fly any more."
+		elseif before.State.Noclip and Effects.Has(player, "Jail") then
+			return false, "held"
+		end
+		if Effects.ReadAll(player)[EFFECT] ~= before.Effect then
+			before.State.Speed = before.Speed
+			states[player] = before.State
+			Effects.Restore(player, EFFECT, before.Effect)
+		end
+		FlightService.SetSpeed(player, before.Speed)
+		return true
+	end,
+})
 
 --- Watches for lost roles, another key and leaving players. Called once at startup.
 function FlightService.Watch()

@@ -64,7 +64,7 @@ end
 --- Moves a player's character and lets the anti-cheat know. Takes them out of their seat and cancels their momentum.
 --- Returns false when they have no living character.
 function ForScripts.Teleport(player: Player, destination: CFrame): boolean
-	return Characters.Teleport(player, destination)
+	return Characters.Teleport(player, destination, "other")
 end
 
 --- Lets a player move beyond the usual for some seconds, at most 30: for a dash, a launch or a grappling hook. Call

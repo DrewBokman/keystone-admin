@@ -7,6 +7,8 @@
 			Name = "events",             -- saved as events_<PlaceId>
 			Read = readEvent,            -- checks a saved entry, and gives nil for one that can't be used
 			OnChanged = function() ... end,
+			State = "Events",            -- what Services/Undo calls the entries
+			Noun = "that event",
 		})
 		shelf.Change(function(list)
 			list["1"] = ...
@@ -20,6 +22,7 @@
 local Server = script.Parent.Parent
 local Bus = require(Server.Bus)
 local Mirror = require(Server.Mirror)
+local States = require(Server.Services.Undo.States)
 local Store = require(Server.Store)
 
 --- Deleted entries that can be brought back.
@@ -58,26 +61,46 @@ function Shelf.Find(list: List, key: string?): any
 	return if type(entry) == "table" then entry else nil
 end
 
-function Shelf.New<T>(options: {
-	Name: string,
-	Read: (entry: any, key: string) -> T?,
-	OnChanged: () -> (),
-}): Shelf<T>
+local function copy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local result: { [any]: any } = {}
+	for key, item in value do
+		result[key] = copy(item)
+	end
+	return result
+end
+
+function Shelf.New<T>(
+	options: {
+		Name: string,
+		Read: (entry: any, key: string) -> T?,
+		OnChanged: () -> (),
+		--- What Services/Undo calls these entries, and how it calls one of them for people, such as "that event".
+		State: string,
+		Noun: string,
+	}
+): Shelf<T>
 	local key = `{options.Name}_{game.PlaceId}`
 	local entries: { [string]: T } = {}
 	local removed: { { Key: string, Entry: any } } = {}
+	--- Copies of the entries as they are saved.
+	local raw: { [string]: any } = {}
 
 	local mirror = Mirror.New(key, function(list: any)
 		local fresh: { [string]: T } = {}
+		local copies: { [string]: any } = {}
 		for name, entry in if type(list) == "table" then list else {} do
 			local found = if type(name) == "string" and type(entry) == "table"
 				then options.Read(entry, name)
 				else nil
 			if found then
 				fresh[name] = found
+				copies[name] = copy(entry)
 			end
 		end
-		entries = fresh
+		entries, raw = fresh, copies
 		options.OnChanged()
 	end)
 
@@ -113,6 +136,35 @@ function Shelf.New<T>(options: {
 			end
 		end
 	end
+
+	States.Define(options.State, {
+		Of = "server",
+		Noun = options.Noun,
+		Read = function()
+			return if mirror.IsLoaded() then table.clone(raw) else nil
+		end,
+		-- Every change reads all of them again.
+		Same = Store.IsSame,
+		Put = function(_, name: string, before: any, after: any)
+			local ok, problem = change(function(list)
+				if not Store.IsSame(list[name], after) then
+					return `Somebody has changed {options.Noun} since, so that stays.`
+				end
+				if before then
+					local entry = copy(before)
+					-- A new one, or whoever has the page open could write over it without having seen it.
+					local revisions =
+						{ tonumber(before.Revision) or 1, if after then tonumber(after.Revision) or 1 else 0 }
+					entry.Revision = math.max(table.unpack(revisions)) + 1
+					list[name] = entry
+				else
+					list[name] = nil
+				end
+				return nil
+			end)
+			return ok, problem, raw[name]
+		end,
+	})
 
 	return {
 		Get = function()

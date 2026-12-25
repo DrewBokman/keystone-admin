@@ -336,6 +336,33 @@ local function give(kind: Kind, player: Player, giver: Player, power: number): b
 	return true
 end
 
+--- What a player was given and still has, by its kind. The same grant is the same table.
+function PowerTools.ReadAll(player: Player): { [Kind]: Grant }
+	local found: { [Kind]: Grant } = {}
+	for kind, grants in all do
+		local grant = grants[player]
+		if grant and grant.Tool.Parent then
+			found[kind] = grant
+		end
+	end
+	return found
+end
+
+--- Takes a tool of a kind away. Returns false when they have none.
+function PowerTools.Take(kind: Kind, player: Player): boolean
+	return take(kind, player)
+end
+
+--- Gives somebody a tool like one that they had, in the name of whoever gave them that one. Returns the new grant, or nil
+--- when that person isn't here or may not give it any more, or the player can't get anything.
+function PowerTools.Renew(grant: Grant): Grant?
+	local giver = getGiver(grant)
+	if giver and mayGive(grant.Kind, giver) and give(grant.Kind, grant.Player, giver, grant.Power) then
+		return all[grant.Kind][grant.Player]
+	end
+	return nil
+end
+
 --- Takes back what somebody gave who may not give any more.
 local function review(giver: Player)
 	for kind, grants in all do

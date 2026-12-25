@@ -20,6 +20,7 @@ local Effects = require(Server.Effects)
 local LightningTimeline = require(Server.Parent.Shared.LightningTimeline)
 local Network = require(Server.Network)
 local Registry = require(Server.Registry)
+local States = require(Server.Services.Undo.States)
 
 type Context = Registry.Context
 
@@ -34,9 +35,10 @@ local MIDDLES = 3
 
 type Storm = { Seed: number, At: number, Middles: { LightningTimeline.Middle } }
 
---- One of those in Client/Effects/Weather/Kinds.luau, or nil without weather.
-local current: string? = nil
-local storm: Storm? = nil
+--- One weather: one of the kinds in Client/Effects/Weather/Kinds.luau, and its storm if it is one.
+type Weather = { Kind: string, Storm: Storm? }
+
+local current: Weather? = nil
 local seeds = Random.new()
 
 --- The middle of most people, or nil if nobody is anywhere. Whether somebody is near the place that was the middle
@@ -71,7 +73,8 @@ end
 local function follow(mine: Storm)
 	while true do
 		task.wait(LOOK_SECONDS)
-		if storm ~= mine then
+		local weather = current
+		if not weather or weather.Storm ~= mine then
 			return
 		end
 		local middles = mine.Middles
@@ -92,11 +95,11 @@ local function follow(mine: Storm)
 	end
 end
 
-local function show(player: Player, kind: string)
+local function show(player: Player, weather: Weather)
 	-- Without attributes, since it is nothing that a player has.
-	Effects.StartOnClient(player, EFFECT, { Kind = kind }, true)
-	if storm then
-		Effects.StartOnClient(player, LIGHTNING, storm :: any, true)
+	Effects.StartOnClient(player, EFFECT, { Kind = weather.Kind }, true)
+	if weather.Storm then
+		Effects.StartOnClient(player, LIGHTNING, weather.Storm :: any, true)
 	else
 		Effects.Stop(player, LIGHTNING)
 	end
@@ -108,32 +111,65 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
+--- Storms that somebody follows people for, since one that comes back after a moment still has that.
+local followed: { [Storm]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+--- Changes the weather for everyone, or ends it.
+local function set(weather: Weather?)
+	current = weather
+	local mine = if weather then weather.Storm else nil
+	if mine and not followed[mine] then
+		followed[mine] = true
+		task.spawn(function()
+			follow(mine)
+			followed[mine] = nil
+		end)
+	end
+	for _, player in Players:GetPlayers() do
+		if weather then
+			show(player, weather)
+		else
+			Effects.Stop(player, EFFECT)
+			Effects.Stop(player, LIGHTNING)
+		end
+	end
+end
+
+States.Define("Weather", {
+	Of = "server",
+	Noun = "the weather",
+	Read = function()
+		return { Weather = current }
+	end,
+	Put = function(_, _, before: Weather?)
+		set(before)
+		return true
+	end,
+})
+
 --- A command that changes the weather.
 local function change(name: string, kind: string, description: string, reply: string): Registry.Definition
 	return {
 		Name = name,
 		Category = "World",
 		Description = description,
+		Undo = { "Weather" },
 		Run = function(context: Context)
-			if current == kind then
+			if current and current.Kind == kind then
 				context:Nothing(
 					`There is {if name == "storm" then "a storm" else name} already. Use clearweather to end it.`
 				)
 			end
-			current, storm = kind, nil
+			local weather: Weather = { Kind = kind }
 			if kind == "Storm" then
 				local place = findMiddle()
-				local mine: Storm = {
+				weather.Storm = {
 					Seed = seeds:NextInteger(1, 2 ^ 30),
 					At = Workspace:GetServerTimeNow(),
 					Middles = { { From = 0, Place = place or Vector3.zero } },
 				}
-				storm = mine
-				task.spawn(follow, mine)
 			end
-			for _, player in Players:GetPlayers() do
-				show(player, kind)
-			end
+			set(weather)
 			return reply
 		end,
 	}
@@ -152,15 +188,12 @@ return Registry.AllowUnattended({
 		Name = "clearweather",
 		Category = "World",
 		Description = "Ends rain, snow and storms.",
+		Undo = { "Weather" },
 		Run = function(context: Context)
 			if not current then
 				context:Nothing("There is no rain, snow or storm.")
 			end
-			current, storm = nil, nil
-			for _, player in Players:GetPlayers() do
-				Effects.Stop(player, EFFECT)
-				Effects.Stop(player, LIGHTNING)
-			end
+			set(nil)
 			return "The weather has cleared up."
 		end,
 	},

@@ -38,6 +38,7 @@ local LINES = {
 	"capes simple",
 	"screenshake low",
 	"sounds quiet",
+	"undo",
 	-- Characters
 	"god bob",
 	"ungod bob",

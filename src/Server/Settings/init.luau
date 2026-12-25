@@ -42,6 +42,7 @@ type Values = {
 		CommandBarKey: string,
 		PanelKey: string,
 		FlightKey: Enum.KeyCode,
+		UndoShortcut: boolean,
 		Theme: string,
 		--- Names of all themes.
 		Themes: { string },

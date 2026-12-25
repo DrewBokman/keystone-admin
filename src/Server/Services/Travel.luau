@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Characters = require(script.Parent.Parent.Characters)
 local Network = require(script.Parent.Parent.Network)
 local Places = require(script.Parent.Parent.Places)
+local Readings = require(script.Parent.Readings)
 local Signal = require(script.Parent.Parent.Parent.Shared.Signal)
 
 --- Earlier positions remembered for each player.
@@ -23,6 +24,9 @@ local SPACING = 4
 local MAX_RINGS = 8
 --- How far below a spot the floor may be. Lower than this counts as a drop.
 local MAX_DROP = 12
+--- The part of a root that has to be free where somebody is put back, and how many spots around that are looked at.
+local BODY = Vector3.new(0.6, 0.8, 0.6)
+local NEARBY = 18
 --- Longest wait for a destination to stream in, in seconds.
 local STREAM_TIMEOUT = 3
 --- Studs around somebody that are always streamed in for them. Scripts may not read what a place has set, and Roblox
@@ -117,6 +121,53 @@ function Travel.FindSpots(anchor: CFrame, count: number, occupied: boolean): { C
 		table.insert(spots, spots[(#spots % found) + 1])
 	end
 	return spots
+end
+
+--- Whether a character fits at a place: it is in the world, and nothing solid is where its body would be.
+local function isFree(place: CFrame, size: Vector3, params: OverlapParams): boolean
+	return place.Position.Y > Workspace.FallenPartsDestroyHeight + MAX_DROP
+		and #Workspace:GetPartBoundsInBox(place, size, params) == 0
+end
+
+--- Where a character can stand at a place or right next to it, for places that were remembered: something may have been built
+--- there since, or what was there may be gone. With onGround there also has to be ground below, as there was then. Nil when
+--- there is no such spot. Their old body, if they died there, isn't in the way.
+function Travel.FindSafe(parts: Characters.Parts, place: CFrame, onGround: boolean, oldBody: Model?): CFrame?
+	local params = OverlapParams.new()
+	params.RespectCanCollide = true
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local characters: { Instance } = {}
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(characters, player.Character)
+		end
+	end
+	table.insert(characters, oldBody or parts.Character)
+	params.FilterDescendantsInstances = characters
+	-- Slightly less than a body, because people lean against walls and stand on slopes.
+	local size = parts.Root.Size * BODY
+	local rays = RaycastParams.new()
+	rays.RespectCanCollide = true
+	rays.FilterType = Enum.RaycastFilterType.Exclude
+	rays.FilterDescendantsInstances = characters
+	local function isGood(spot: CFrame): boolean
+		return isFree(spot, size, params)
+			and (not onGround or Workspace:Raycast(spot.Position, Vector3.new(0, -MAX_DROP, 0), rays) ~= nil)
+	end
+	if isGood(place) then
+		return place
+	end
+	for _, spot in Travel.FindSpots(place, NEARBY, true) do
+		if isGood(spot) then
+			return CFrame.new(spot.Position) * place.Rotation
+		end
+	end
+	return nil
+end
+
+--- Whether there is ground right below somebody, so that they stand and aren't flying.
+function Travel.IsOnGround(position: Vector3): boolean
+	return Workspace:Raycast(position, Vector3.new(0, -MAX_DROP, 0), Readings.SolidParams()) ~= nil
 end
 
 --- Asks for destinations to be streamed in before anyone moves there. Yields for a few

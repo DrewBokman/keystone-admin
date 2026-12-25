@@ -14,6 +14,7 @@ local Server = script.Parent.Parent
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
+local States = require(script.Parent.Undo.States)
 local Types = require(Server.Parent.Shared.Types)
 
 type Running = {
@@ -175,5 +176,9 @@ Players.PlayerAdded:Connect(function(player)
 		end
 	end
 end)
+
+States.DefineShow("Poll", function()
+	return current
+end, Poll.Finish)
 
 return Poll

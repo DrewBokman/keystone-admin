@@ -194,6 +194,7 @@ local function start(
 		Executor = executor,
 		FromChat = context.FromChat,
 		Steps = steps,
+		Undo = context.Step,
 		Prepare = function(step)
 			-- Somebody else can have the name after a pause.
 			local reason = whyNot(step)
@@ -238,6 +239,7 @@ local function define(custom: Custom): Registry.Definition
 		AsksForGroups = asksForGroups,
 		IsCustom = true,
 		Runs = Steps.GetNames(steps),
+		Undo = "steps",
 		Run = function(context: Context, ...: any): string?
 			return start(context, custom.Name, steps, readValues(args, context.Typed, { ... }), custom.By)
 		end,
@@ -296,6 +298,8 @@ shelf = Shelf.New({
 	Name = "customcommands",
 	Read = read,
 	OnChanged = apply,
+	State = "CustomCommands",
+	Noun = "that custom command",
 }) :: any
 
 --- Every custom command by its name.

@@ -238,12 +238,15 @@ export type Lines = {
 	Dot: State.State<Color3?>?,
 	--- Pixels from the left, for what is in front of it.
 	Left: State.Can<number>?,
+	--- Pixels from the right, for what is behind it. Defaults to 12.
+	Right: State.Can<number>?,
 	Parent: Instance,
 }
 
 --- Fills a row with two lines of text.
 function Parts.Lines(scope: Scope, options: Lines)
 	local left = State.from(options.Left or 12) :: State.State<number>
+	local right = State.from(options.Right or 12) :: State.State<number>
 	local function line(
 		name: string,
 		order: number,
@@ -334,8 +337,8 @@ function Parts.Lines(scope: Scope, options: Lines)
 		Position = State.computed(scope, { left }, function(pixels)
 			return UDim2.fromOffset(pixels, 0)
 		end),
-		Size = State.computed(scope, { left }, function(pixels)
-			return UDim2.new(1, -pixels - 12, 1, 0)
+		Size = State.computed(scope, { left, right }, function(pixels, behind)
+			return UDim2.new(1, -pixels - behind, 1, 0)
 		end),
 		Parent = options.Parent,
 	}, {

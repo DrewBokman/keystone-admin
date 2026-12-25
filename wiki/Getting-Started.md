@@ -89,7 +89,7 @@ Space goes up and Q goes down. When you have had enough:
 More to try: `;fireworks`, `;speed me 40`, and `;help`, which shows every command you can use.
 
 > [!TIP]
-> Did you give a command and want it undone? Many have a partner that starts with `un`, such as `;unfly`. `;resetstats` puts walking speed, jump power, hip height and size back to normal, and `;clearfx` ends all fun effects.
+> Did you give a command and want it undone? Press **Undo** in its answer, or type `;undo`. Later, many have a partner that starts with `un`, such as `;unfly`. `;resetstats` puts walking speed, jump power, hip height and size back to normal, and `;clearfx` ends all fun effects.
 
 ## 5. Check that it works
 

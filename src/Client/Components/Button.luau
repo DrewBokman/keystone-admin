@@ -33,6 +33,8 @@ export type Options = {
 	Label: State.Can<string>,
 	Variant: Variant?,
 	Icon: Icon.Name?,
+	--- Degrees that the icon is turned by.
+	Turn: State.State<number>?,
 	--- Dims it and ignores presses.
 	Disabled: State.Can<boolean>?,
 	OnActivated: () -> (),
@@ -64,7 +66,11 @@ local function content(
 	if options.Icon then
 		table.insert(
 			children,
-			Icon(scope, { Name = options.Icon, Color = color, Props = { LayoutOrder = 1 } }) :: Instance
+			Icon(scope, {
+				Name = options.Icon,
+				Color = color,
+				Props = { LayoutOrder = 1, Rotation = options.Turn },
+			}) :: Instance
 		)
 	end
 	return New(scope, "Frame", nil, children, properties)

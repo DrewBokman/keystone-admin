@@ -98,6 +98,8 @@ export type InterfaceSettings = {
 	PanelKey: string,
 	--- The key that starts and stops flight, for those with a role.
 	FlightKey: string?,
+	--- Whether Ctrl+Z undoes the last command, for those with a role.
+	UndoShortcut: boolean?,
 	--- File name of the theme: the player's own choice or the experience's.
 	Theme: string,
 	--- How the player wants capes shown, "smooth" or "simple", or nil if they never chose.
@@ -139,10 +141,19 @@ export type CommandResult = {
 	Message: string?,
 	--- IDs of the code that it started.
 	Runs: { number }?,
+	--- What "undo" takes behind a # to put back what the whole line did. Nil when nothing can be put back.
+	Undo: number?,
 }
 
 --- Payloads the server sends through the Push remote, by kind.
-export type Toast = { Kind: MessageKind, Title: string?, Text: string, Duration: number? }
+export type Toast = {
+	Kind: MessageKind,
+	Title: string?,
+	Text: string,
+	Duration: number?,
+	--- As in CommandResult, for commands that were typed in chat.
+	Undo: number?,
+}
 --- Containers of modules that are on their way to this player, and those that are taken away again. See Server/Delivery.
 export type PartsUpdate = { Names: { string }?, Drop: { string }? }
 export type Announcement = {

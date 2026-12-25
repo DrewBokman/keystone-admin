@@ -70,17 +70,50 @@ local function button(scope: Scope.Scope, options: any): TextButton
 end
 
 --- One line that starts with a word, like the output of a program.
-local function toast(scope: Scope.Scope, options: any): { Root: GuiObject, Time: Frame, Action: GuiObject? }
+local function toast(
+	scope: Scope.Scope,
+	options: any
+): { Root: GuiObject, Time: Frame, Buttons: { GuiObject } }
 	local surface = Surface(scope, { Class = "TextButton", BlurRank = 0, Props = options.Props })
 	surface.Root.AutomaticSize = Enum.AutomaticSize.Y
-	local words = if options.Title then `{options.Title}: {options.Text}` else options.Text
-	local action = if options.Action
-		then button(scope, {
-			Label = options.Action.Label,
-			OnActivated = options.Action.OnActivated,
-			Props = { Name = "Action", LayoutOrder = 2, Selectable = false },
+	local undo = options.Undo
+	local kind: State.State<string> = if undo then undo.Kind else State.value(options.Kind)
+	local words: State.Can<string> = if undo
+		then undo.Text
+		elseif options.Title then `{options.Title}: {options.Text}`
+		else options.Text
+	local below = New(scope, "Frame", {
+		Name = "Below",
+		LayoutOrder = 2,
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.fromScale(1, 0),
+		Visible = #(options.Actions or {}) > 0,
+	}, { Shape.row(scope, 1, { Wraps = true }) })
+	local buttons: { GuiObject } = {}
+	for index, action in options.Actions or {} do
+		buttons[index] = button(scope, {
+			Label = action.Label,
+			OnActivated = action.OnActivated,
+			Props = { Name = action.Label, LayoutOrder = index, Selectable = false, Parent = below },
 		})
-		else nil
+	end
+	if undo then
+		local isLeft = State.computed(scope, { undo.Phase }, function(phase)
+			return phase ~= "done"
+		end)
+		local own = button(scope, {
+			Label = "Undo",
+			OnActivated = undo.OnActivated,
+			Disabled = State.computed(scope, { undo.Phase }, function(phase)
+				return phase ~= "ready"
+			end),
+			Props = { Name = "Undo", Visible = isLeft, Selectable = false, Parent = below },
+		})
+		table.insert(buttons, own)
+		scope:Add(isLeft:observe(function(shown)
+			below.Visible = shown or #(options.Actions or {}) > 0
+		end))
+	end
 	New(scope, "Frame", {
 		Name = "Content",
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -90,8 +123,16 @@ local function toast(scope: Scope.Scope, options: any): { Root: GuiObject, Time:
 		Shape.padding(scope, 2, 3),
 		Shape.row(scope, 2, { VerticalAlignment = Enum.VerticalAlignment.Top }),
 		Label(scope, {
-			Text = MARKS[options.Kind] or MARKS.info,
-			Color = Theme.kind(options.Kind),
+			Text = State.computed(scope, { kind }, function(name)
+				return MARKS[name] or MARKS.info
+			end),
+			Color = State.computed(
+				scope,
+				{ kind, Theme.kind(options.Kind), Theme.kind("success"), Theme.kind("error") },
+				function(name, first, success, failure)
+					return if name == options.Kind then first elseif name == "error" then failure else success
+				end
+			),
 			Font = "Bold",
 			Props = { Name = "Mark", LayoutOrder = 1 },
 		}),
@@ -99,7 +140,7 @@ local function toast(scope: Scope.Scope, options: any): { Root: GuiObject, Time:
 			Shape.fill(scope),
 			Shape.column(scope, 1),
 			Label(scope, { Text = words, Wrapped = true, Props = { Name = "Text", LayoutOrder = 1 } }),
-			action or New(scope, "Folder", {}),
+			below,
 		}),
 		Label(scope, {
 			Text = State.computed(scope, { options.Count }, function(times)
@@ -129,7 +170,7 @@ local function toast(scope: Scope.Scope, options: any): { Root: GuiObject, Time:
 		Size = UDim2.new(1, 0, 0, 2),
 		Parent = surface.Body,
 	}, { time })
-	return { Root = surface.Root, Time = time, Action = action }
+	return { Root = surface.Root, Time = time, Buttons = buttons }
 end
 
 return {

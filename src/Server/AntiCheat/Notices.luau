@@ -17,6 +17,7 @@ local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Score = require(script.Parent.Score)
 local Settings = require(Server.Settings)
+local States = require(Server.Services.Undo.States)
 local Types = require(script.Parent.Types)
 local Views = require(Server.Parent.Shared.AntiCheatTypes)
 
@@ -65,6 +66,18 @@ end
 function Notices.SetAlerts(player: Player, isOn: boolean)
 	muted[player.UserId] = if isOn then nil else true
 end
+
+States.Define("Alerts", {
+	Of = "self",
+	Noun = "your notices",
+	Read = function(userId: number)
+		return { IsMuted = muted[userId] }
+	end,
+	Put = function(userId: number, _, before: boolean?)
+		muted[userId] = before
+		return true
+	end,
+})
 
 --- Whether somebody is told about what the anti-cheat finds.
 function Notices.HasAlerts(player: Player): boolean

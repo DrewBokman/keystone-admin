@@ -1343,6 +1343,15 @@ local function newServer(people)
 				return true
 			end,
 		},
+		["src/Server/Services/Undo"] = {
+			Open = function()
+				return {}
+			end,
+			Begin = function() end,
+			End = function() end,
+			NoteEntry = function() end,
+			Close = function() end,
+		},
 		["src/Server/Log"] = {
 			Add = function() end,
 			IsStaff = function()

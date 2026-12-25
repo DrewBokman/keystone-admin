@@ -357,10 +357,14 @@ return function(
 	local hints = {
 		{ printed(interface.CommandBarKey), "Open the command bar" },
 		{ printed(interface.PanelKey), "Open or close this panel" },
+		{ "Ctrl Z", "Undo your last command" },
 		{ "Ctrl F", "Search the page" },
 		{ "Ctrl Click", "Pick several players" },
 		{ "Esc", "Close" },
 	}
+	if not interface.UndoShortcut then
+		table.remove(hints, 3)
+	end
 	for index, hint in hints do
 		KeyHint(scope, {
 			Key = hint[1],

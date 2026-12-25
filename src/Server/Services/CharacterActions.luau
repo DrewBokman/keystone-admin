@@ -91,6 +91,8 @@ type Removal = {
 	Also: string?,
 	--- What the effect is called in replies, without an article, e.g. "god mode".
 	Noun: string,
+	--- What it changes, when that is more than effects. See Services/Undo.
+	Undo: Registry.Undo?,
 }
 
 --- The command that ends a lasting effect, e.g. "ungod" for "god".
@@ -109,6 +111,7 @@ function CharacterActions.Removal(removal: Removal): Registry.Definition
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = removal.Undo or { "Effects" },
 		Run = function(context: Registry.Context, players: { Player })
 			local stopped: { Player } = {}
 			for _, player in players do

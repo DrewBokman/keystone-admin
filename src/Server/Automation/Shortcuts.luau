@@ -16,6 +16,7 @@ local Parser = require(Keystone.Shared.Parser)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Settings = require(Server.Settings)
+local States = require(Server.Services.Undo.States)
 local Store = require(Server.Store)
 
 export type Key = { Key: string, Line: string }
@@ -283,6 +284,27 @@ function Shortcuts.Unbind(player: Player, key: string): (boolean, string?, Key?)
 	end)
 	return ok, problem, old
 end
+
+States.Define("Shortcuts", {
+	Of = "self",
+	Noun = "your shortcuts",
+	Read = function(userId: number)
+		local player = Players:GetPlayerByUserId(userId)
+		local state = if player then states[player] else nil
+		return if state and state.IsLoaded then { All = state.Shortcuts } else nil
+	end,
+	Put = function(userId: number, _, before: Shortcuts)
+		local player = Players:GetPlayerByUserId(userId)
+		if not player then
+			return false, nil
+		end
+		local ok, problem = change(player, function(shortcuts)
+			shortcuts.Pins, shortcuts.Keys = table.clone(before.Pins), table.clone(before.Keys)
+			return nil
+		end)
+		return ok, problem, if ok and states[player] then states[player].Shortcuts else nil
+	end,
+})
 
 --- Deletes what somebody saved, who may not be here. Returns whether that worked. Yields.
 function Shortcuts.Erase(userId: number): boolean

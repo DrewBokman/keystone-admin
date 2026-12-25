@@ -74,7 +74,7 @@ local function run(player: Player, message: string, source: Source)
 	end
 	for _, result in Dispatcher.Execute(player, message, true) do
 		if result.Message then
-			Network.Toast(player, result.Message, if result.Ok then "success" else "error")
+			Network.Toast(player, result.Message, if result.Ok then "success" else "error", nil, result.Undo)
 		end
 	end
 end

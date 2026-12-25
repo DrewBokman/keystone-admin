@@ -17,6 +17,7 @@ local Effects = require(Server.Effects)
 local Ground = require(Server.Services.Ground)
 local Network = require(Server.Network)
 local Registry = require(Server.Registry)
+local States = require(Server.Services.Undo.States)
 local Timeline = require(Server.Parent.Shared.QuakeTimeline)
 local Tremor = require(Server.Services.Tremor)
 local Viewer = require(Server.Services.Viewer)
@@ -127,6 +128,10 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
+States.DefineShow("Earthquake", function()
+	return current
+end, finish)
+
 return Registry.AllowUnattended({
 	{
 		Name = "earthquake",
@@ -144,6 +149,7 @@ return Registry.AllowUnattended({
 				Optional = true,
 			},
 		},
+		Undo = { States = { "Earthquake", "Body" }, ForEveryone = true },
 		Run = function(context: Context, name: string, target: Player?)
 			local strength = table.find(STRENGTHS, name) :: number
 			if context.FromChat and strength > STRONGEST_IN_CHAT then
@@ -202,6 +208,7 @@ return Registry.AllowUnattended({
 		Aliases = { "unearthquake", "stopquake" },
 		Category = "Fun",
 		Description = "Lets an earthquake calm down right now, and the ground close.",
+		Undo = { Never = "A show that was ended can't go on." },
 		Run = function(context: Context)
 			local quake = current
 			if not quake or quake.Params.Ends then

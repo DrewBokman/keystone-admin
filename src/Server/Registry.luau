@@ -12,6 +12,7 @@
 			Args = {
 				{ Name = "players", Type = "players", Default = "me" },
 			},
+			Undo = { "Health" },              -- what it changes, so that it can be put back
 			Run = function(context, players)
 				...
 				return `Healed {Format.Players(players)}.`
@@ -19,7 +20,8 @@
 		}
 
 	Run receives parsed, validated arguments. It returns the message to show on success, and
-	calls context:Fail("reason") when it can't do what was asked.
+	calls context:Fail("reason") when it can't do what was asked. Every command has to say something for Undo, also when
+	nothing can be undone, see Services/Undo.
 
 	Settings can turn a command off, or change its permission and cooldown, while the server runs. One that is off is
 	as unknown as one that doesn't exist.
@@ -51,8 +53,26 @@ export type Context = {
 	Runs: { number }?,
 	--- What the command log has about this command, if it takes or runs code.
 	Entry: Log.Entry?,
+	--- What everything that it does is undone with, see Services/Undo. Only to be passed on.
+	Step: any?,
+	--- What the log should say about it, set by the command.
+	Note: string?,
 	--- Shows an extra message to the executor.
 	Reply: (self: Context, text: string, kind: Types.MessageKind?) -> (),
+}
+
+--- What undoing a command puts back. Services/Undo explains it.
+export type Undo = "nothing" | "steps" | { string } | {
+	--- The names of the states that it changes, when that isn't all there is to say.
+	States: { string }?,
+	--- Why nothing can be put back, as a sentence. Then it changes no states.
+	Never: string?,
+	--- What doesn't come back although the rest does, as a sentence.
+	But: string?,
+	--- For "Body": it can reach anybody and not only the players that it names, and those that it names are about to get
+	--- another character.
+	ForEveryone: boolean?,
+	IsReplaced: boolean?,
 }
 
 export type Definition = {
@@ -85,6 +105,8 @@ export type Definition = {
 	IsDiscreet: boolean?,
 	--- For commands that only exist while something else is on. Registry.Update makes it look again.
 	IsOn: (() -> boolean)?,
+	--- What it changes. Commands without it can't be undone.
+	Undo: Undo?,
 	Run: (context: Context, ...any) -> string?,
 }
 

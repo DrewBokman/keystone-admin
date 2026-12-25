@@ -66,6 +66,7 @@ local function open(name: string, tab: string, permission: string, description: 
 		Category = "Automation",
 		Description = description,
 		Permission = permission,
+		Undo = "nothing",
 		Run = function(context: Context)
 			Network.Push(context.Executor, "open", { Page = "automation", Tab = tab })
 			return nil
@@ -159,6 +160,7 @@ return {
 			},
 			STEPS,
 		},
+		Undo = { "CustomCommands" },
 		Run = function(
 			context: Context,
 			old: string,
@@ -190,6 +192,7 @@ return {
 		Description = "Deletes a custom command in every server of this place. restorecommand brings it back.",
 		Permission = CustomCommands.PERMISSION,
 		Args = { COMMAND },
+		Undo = { "CustomCommands" },
 		Run = function(context: Context, name: string)
 			local custom, problem = CustomCommands.Find(name)
 			if not custom then
@@ -206,6 +209,7 @@ return {
 		Description = "Brings back a custom command that was deleted in this server.",
 		Permission = CustomCommands.PERMISSION,
 		Args = { COMMAND },
+		Undo = { "CustomCommands" },
 		Run = function(context: Context, name: string)
 			check(context, CustomCommands.Restore(context.Executor, string.lower(name)))
 			return `{string.lower(name)} is back.`
@@ -217,6 +221,7 @@ return {
 		Description = "Runs steps once without saving them. Placeholders stand for you and for examples.",
 		Permission = CustomCommands.PERMISSION,
 		Args = { STEPS },
+		Undo = "steps",
 		Run = function(context: Context, steps: string)
 			return CustomCommands.Try(context, split(steps))
 		end,
@@ -225,6 +230,7 @@ return {
 		Name = "stopcustom",
 		Category = "Custom",
 		Description = "Ends the custom commands you started that are still running.",
+		Undo = { Never = "Use the command again to start it anew." },
 		Run = function(context: Context)
 			local running = Sequence.GetFor(context.Executor)
 			local names: { string } = {}
@@ -266,6 +272,7 @@ return {
 			},
 			STEPS,
 		},
+		Undo = { "Events" },
 		Run = function(
 			context: Context,
 			id: string,
@@ -287,6 +294,7 @@ return {
 		Description = "Keeps a scheduled event from running, in every server of this place, until resumeevent.",
 		Permission = Events.PERMISSION,
 		Args = { EVENT },
+		Undo = { "Events" },
 		Run = function(context: Context, name: string)
 			local event = requireEvent(context, name)
 			if event.IsPaused then
@@ -302,6 +310,7 @@ return {
 		Description = "Lets a paused event go on.",
 		Permission = Events.PERMISSION,
 		Args = { EVENT },
+		Undo = { "Events" },
 		Run = function(context: Context, name: string)
 			local event = requireEvent(context, name)
 			check(context, Events.SetPaused(event, false))
@@ -314,6 +323,7 @@ return {
 		Description = "Runs a scheduled event right now, in this server. Its schedule stays as it is.",
 		Permission = Events.PERMISSION,
 		Args = { EVENT },
+		Undo = { Never = "It is a step of whoever saved it. They find it in the log." },
 		Run = function(context: Context, name: string)
 			local event = requireEvent(context, name)
 			local ok, text = Events.RunNow(context.Executor, event)
@@ -327,6 +337,7 @@ return {
 		Description = "Deletes a scheduled event in every server of this place. restoreevent brings it back.",
 		Permission = Events.PERMISSION,
 		Args = { EVENT },
+		Undo = { "Events" },
 		Run = function(context: Context, name: string)
 			local event = requireEvent(context, name)
 			check(context, Events.Remove(event))
@@ -346,6 +357,7 @@ return {
 				MaxLength = 10,
 			},
 		},
+		Undo = { "Events" },
 		Run = function(context: Context, id: string)
 			local ok, problem, name = Events.Restore(id)
 			check(context, ok, problem)

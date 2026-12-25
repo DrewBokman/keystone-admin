@@ -13,6 +13,7 @@ local Label = require(Client.Components.Label)
 local ListPage = require(script.Parent.ListPage)
 local ListSearch = require(script.Parent.ListSearch)
 local Measure = require(Client.Core.Measure)
+local Motion = require(Client.Theme.Motion)
 local Net = require(Client.Stores.Net)
 local New = require(Client.Core.New)
 local Pages = require(script.Parent.Pages)
@@ -26,6 +27,8 @@ local State = require(Client.Core.State)
 local Status = require(script.Parent.Status)
 local Tabs = require(Client.Components.Tabs)
 local Theme = require(Client.Theme)
+local Toasts = require(Client.Stores.Toasts)
+local Undo = require(Client.Stores.Undo)
 local VirtualList = require(Client.Components.VirtualList)
 local Windows = require(Client.Stores.Windows)
 local Words = require(script.Parent.Words)
@@ -42,6 +45,7 @@ type Entry = {
 	Missing: number?,
 	Ran: string?,
 	Note: string?,
+	Undo: (number | boolean)?,
 }
 
 type Kind = { Label: string, Icon: Icon.Name, Title: string, Text: string }
@@ -82,6 +86,67 @@ local NO_TEXT = {
 
 local function keyOf(entry: Entry): string
 	return entry.Key
+end
+
+--- Pixels between the button for undoing and the end of its row.
+local UNDO_MARGIN = 6
+--- Its arrow goes round once.
+local UNDO_TURN: Motion.Preset = { Speed = 9, Bounce = 0.2 }
+
+--- What "undo" takes to put back what an entry did, or nil when there is nothing to undo or it is undone.
+local function undoable(entry: Entry, done: { [number]: boolean }): number?
+	local id = entry.Undo
+	return if type(id) == "number" and not done[id] then id else nil
+end
+
+local function isUndone(entry: Entry, done: { [number]: boolean }): boolean
+	local id = entry.Undo
+	return id == true or (type(id) == "number" and done[id] == true)
+end
+
+--- A button that undoes an entry of the player's own. Gone once there is nothing left to undo.
+local function undoButton(
+	scope: Scope.Scope,
+	entry: State.State<any>,
+	variant: Button.Variant,
+	props: New.Properties
+): Frame
+	local isBusy = State.value(false)
+	local turn = Motion.spring(scope, 0, UNDO_TURN)
+	local button: TextButton
+	button = Button(scope, {
+		Label = "Undo",
+		Icon = "Undo",
+		Variant = variant,
+		Turn = turn.Value,
+		Disabled = isBusy,
+		OnActivated = function()
+			local id = undoable(entry:get(), Undo.Done:get())
+			if not id then
+				return
+			end
+			isBusy:set(true)
+			turn:To(turn:Target() - 360)
+			task.spawn(function()
+				local result = Undo.Run(id)
+				Toasts.Report({ result }, Measure.center(button))
+				if not scope:IsDestroyed() then
+					isBusy:set(false)
+				end
+			end)
+		end,
+		Props = { Name = "Undo" },
+	}) :: TextButton
+	return New(scope, "Frame", {
+		Name = "UndoPlace",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = State.computed(scope, { Theme.Control }, function(height)
+			return UDim2.fromOffset(0, height)
+		end),
+		Visible = State.computed(scope, { entry, Undo.Done }, function(item: Entry, done)
+			return undoable(item, done) ~= nil
+		end),
+	}, { button }, props)
 end
 
 --- Gives every entry a key. The same thing may have happened twice in one second.
@@ -187,6 +252,9 @@ local function details(scope: Scope.Scope, context: Context.Context, entry: Entr
 		}) :: TextButton
 		table.insert(tools, edit)
 	end
+	if entry.Undo then
+		table.insert(tools, undoButton(scope, State.value(entry), "secondary", { LayoutOrder = -1 }))
+	end
 	if #tools > 1 then
 		New(scope, "Frame", {
 			Name = "Tools",
@@ -200,7 +268,18 @@ local function details(scope: Scope.Scope, context: Context.Context, entry: Entr
 	local facts = Parts.Section(scope, column, 2, "About")
 	Parts.Fact(scope, facts, 1, "Time", Words.exact(entry.Time))
 	if isCommand then
-		Parts.Fact(scope, facts, 2, "Result", if entry.Ok then "It worked" else "It didn't work")
+		Parts.Fact(
+			scope,
+			facts,
+			2,
+			"Result",
+			State.computed(scope, { Undo.Done }, function(done)
+				return if not entry.Ok
+					then "It didn't work"
+					elseif isUndone(entry, done) then "It worked, and you undid it"
+					else "It worked"
+			end)
+		)
 	end
 	if entry.Ran then
 		Parts.Fact(scope, facts, 3, "Ran", entry.Ran)
@@ -328,6 +407,20 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 	})
 
 	local area = ListPage.Area(scope, context, list, { Fields = 2 })
+	-- All rows leave room for the button while one of them has it, so that the times stay below each other.
+	local undoWidth = State.value(0)
+	local right = State.computed(
+		scope,
+		{ entries, Undo.Done, undoWidth },
+		function(items: { Entry }, done, width): number
+			for _, entry in items do
+				if undoable(entry, done) then
+					return width + 2 * UNDO_MARGIN
+				end
+			end
+			return 12
+		end
+	)
 	local view = VirtualList(scope, {
 		Items = entries,
 		RowHeight = Parts.TwoLines,
@@ -345,7 +438,22 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 					return state ~= "rest"
 				end
 			)
+			local place = undoButton(own, item, "ghost", {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -UNDO_MARGIN, 0.5, 0),
+				Parent = row.Button,
+			})
+			local function measure()
+				local width = math.ceil(Measure.size(place).X)
+				if place.Visible and width > 0 then
+					undoWidth:set(width)
+				end
+			end
+			own:Connect(place:GetPropertyChangedSignal("AbsoluteSize"), measure)
+			own:Connect(place:GetPropertyChangedSignal("Visible"), measure)
+			measure()
 			Parts.Lines(own, {
+				Right = right,
 				Title = State.computed(own, { item }, function(entry: Entry)
 					return entry.Name
 				end),
@@ -367,8 +475,11 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 						return if pointed then Words.exact(entry.Time) else Words.ago(entry.Time, now)
 					end
 				),
-				Below = State.computed(own, { item }, function(entry: Entry)
-					return if entry.Ok == false then "Failed" else ""
+				Below = State.computed(own, { item, Undo.Done }, function(entry: Entry, done)
+					return if entry.Ok == false
+						then "Failed"
+						elseif isUndone(entry, done) then "Undone"
+						else ""
 				end),
 				Dot = State.computed(own, { item, Theme.color("Danger") }, function(entry: Entry, danger)
 					return if entry.Ok == false then danger else nil

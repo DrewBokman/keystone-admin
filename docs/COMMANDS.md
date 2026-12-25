@@ -38,6 +38,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;serverinfo` | Shows details about this server. |  | `general.serverinfo` | Player |
 | `;sounds <level>` | Turns the sounds of commands down or off for you. Music that staff play stays as it is. |  | `general.sounds` | Player |
 | `;theme <name>` | Changes how Keystone looks for you, here and wherever else you play this experience. |  | `general.theme` | Player |
+| `;undo [commands]` | Puts back what your last command did, or your last few. Works for a few minutes. | `oops` | `shortcuts.use` | Helper |
 | `;vote <option>` | Votes in the poll that is running. Voting again changes your vote. |  | `general.vote` | Player |
 | `;whois [player]` | Shows who a player is. |  | `general.whois` | Player |
 

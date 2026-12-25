@@ -20,6 +20,7 @@ local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Readings = require(Server.Services.Readings)
 local Registry = require(Server.Registry)
+local States = require(Server.Services.Undo.States)
 local Timeline = require(Server.Parent.Shared.BlackholeTimeline)
 local Viewer = require(Server.Services.Viewer)
 
@@ -147,6 +148,10 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
+States.DefineShow("Blackhole", function()
+	return current
+end, finish)
+
 return Registry.AllowUnattended({
 	{
 		Name = "blackhole",
@@ -171,6 +176,7 @@ return Registry.AllowUnattended({
 				Default = Timeline.USUAL,
 			},
 		},
+		Undo = { States = { "Blackhole", "Body" }, ForEveryone = true },
 		Run = function(context: Context, target: Player?, seconds: number)
 			if context.FromChat and seconds > LONGEST_IN_CHAT then
 				context:Fail("Use the command bar for this, which asks first.", true)
@@ -231,6 +237,7 @@ return Registry.AllowUnattended({
 		Aliases = { "unblackhole", "stophole" },
 		Category = "Fun",
 		Description = "Lets a black hole fade right now. Everybody and everything that it took comes back.",
+		Undo = { Never = "A show that was ended can't go on." },
 		Run = function(context: Context)
 			local hole = current
 			if not hole or hole.Params.Ends then

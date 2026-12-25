@@ -17,6 +17,7 @@ local Effects = require(Server.Effects)
 local Readings = require(script.Parent.Readings)
 local Settings = require(Server.Settings)
 local Sounds = require(script.Parent.Sounds)
+local States = require(script.Parent.Undo.States)
 
 type Parts = Characters.Parts
 type Dance = { R15: { number }, R6: { number } }
@@ -197,6 +198,7 @@ function Party.StartShow(players: { Player }, seconds: number, confetti: boolean
 	end
 	for index, player in dancers do
 		current.Dancers[player] = Party.Dance(player, index % #DANCES + 1)
+		Effects.MarkPassing(player, EMOTE)
 	end
 	task.delay(seconds, function()
 		if show == current then
@@ -204,6 +206,10 @@ function Party.StartShow(players: { Player }, seconds: number, confetti: boolean
 		end
 	end)
 end
+
+States.DefineShow("Party", function()
+	return show
+end, Party.StopShow)
 
 --- A rocket on someone's back, for Lift.Launch.
 function Party.DressRocket(parts: Parts): Instance

@@ -22,6 +22,7 @@ local Harm = require(Server.Services.Harm)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
+local States = require(Server.Services.Undo.States)
 local Timeline = require(Server.Parent.Shared.MeteorTimeline)
 local Viewer = require(Server.Services.Viewer)
 
@@ -185,7 +186,7 @@ local function hit(shower: Shower, rock: Timeline.Rock, player: Player, parts: C
 		and not Harm.IsProtected(player, parts)
 	then
 		local humanoid = parts.Humanoid
-		humanoid.Health -= humanoid.MaxHealth * math.min(DAMAGE * (1 - distance / hurts), 1)
+		Harm.Hurt(player, humanoid, humanoid.MaxHealth * math.min(DAMAGE * (1 - distance / hurts), 1))
 		if humanoid.Health <= 0 then
 			return
 		end
@@ -290,6 +291,10 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
+States.DefineShow("Meteors", function()
+	return current
+end, finish)
+
 return Registry.AllowUnattended({
 	{
 		Name = "meteors",
@@ -313,6 +318,7 @@ return Registry.AllowUnattended({
 				Default = "no",
 			},
 		},
+		Undo = { States = { "Meteors", "Body" }, ForEveryone = true },
 		Run = function(context: Context, name: string, target: Player?, deadly: boolean)
 			local strength = table.find(STRENGTHS, name) :: number
 			local kind = Timeline.KINDS[strength]
@@ -375,6 +381,7 @@ return Registry.AllowUnattended({
 		Aliases = { "unmeteors" },
 		Category = "Fun",
 		Description = "Lets a meteor shower fade away right now.",
+		Undo = { Never = "A show that was ended can't go on." },
 		Run = function(context: Context)
 			local shower = current
 			if not shower or shower.Params.Ends then

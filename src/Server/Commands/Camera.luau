@@ -12,6 +12,7 @@ local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Replay = require(Server.AntiCheat.Replay)
+local States = require(Server.Services.Undo.States)
 local Visibility = require(Server.Services.Visibility)
 
 type Context = Registry.Context
@@ -76,6 +77,31 @@ local function startView(viewer: Player, target: Player)
 	Effects.StartOnClient(viewer, "View", { UserId = target.UserId }, true)
 end
 
+--- Whom somebody views.
+States.Define("Viewing", {
+	Of = "self",
+	Noun = "your camera",
+	Read = function(userId: number)
+		local viewer = Players:GetPlayerByUserId(userId)
+		local watch = if viewer then watches[viewer] else nil
+		return { Target = if watch then watch.Target else nil }
+	end,
+	Put = function(userId: number, _, before: Player?)
+		local viewer = Players:GetPlayerByUserId(userId)
+		if not viewer then
+			return false, nil
+		elseif not before then
+			stopView(viewer)
+			return true
+		elseif before.Parent ~= Players or not Visibility.CanFind(viewer, before) then
+			return false, "Whoever you viewed can't be viewed any more."
+		end
+		Cameras.Take(viewer, "View")
+		startView(viewer, before)
+		return true
+	end,
+})
+
 Cameras.Register("View", stopView)
 Cameras.Register("Freecam", function(viewer)
 	Effects.Stop(viewer, "Freecam")
@@ -135,6 +161,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "player", Type = "player", Scope = "any" },
 		},
+		Undo = { "Viewing", "Effects" },
 		Run = function(context: Context, target: Player)
 			if target == context.Executor then
 				context:Fail("Choose someone else, or use unview to go back to your own character.")
@@ -151,6 +178,7 @@ local definitions: { Registry.Definition } = {
 		Aliases = { "unspectate", "unwatch" },
 		Category = "Camera",
 		Description = "Puts the camera back on your character.",
+		Undo = { "Viewing", "Effects" },
 		Run = function(context: Context)
 			if not stopView(context.Executor) then
 				context:Fail("You aren't viewing anyone.")
@@ -163,6 +191,7 @@ local definitions: { Registry.Definition } = {
 		Aliases = { "fc" },
 		Category = "Camera",
 		Description = "Moves the camera on its own while your character stays put.",
+		Undo = { "Viewing", "Effects" },
 		Run = function(context: Context)
 			Cameras.Take(context.Executor, "Freecam")
 			Effects.StartOnClient(context.Executor, "Freecam")
@@ -174,6 +203,7 @@ local definitions: { Registry.Definition } = {
 		Aliases = { "unfc" },
 		Category = "Camera",
 		Description = "Puts the camera back on your character after freecam.",
+		Undo = { "Effects" },
 		Run = function(context: Context)
 			if not Effects.Stop(context.Executor, "Freecam") then
 				context:Fail("Freecam isn't on.")
@@ -188,6 +218,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "degrees", Type = "number", Min = 10, Max = 120 },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, degrees: number)
 			Effects.StartOnClient(context.Executor, "Fov", { Degrees = degrees })
 			return `Set your field of view to {Format.Number(degrees)}.`
@@ -198,6 +229,7 @@ local definitions: { Registry.Definition } = {
 		Aliases = { "unfov" },
 		Category = "Camera",
 		Description = "Puts your field of view back to what it was.",
+		Undo = { "Effects" },
 		Run = function(context: Context)
 			if not Effects.Stop(context.Executor, "Fov") then
 				context:Fail("Your field of view hasn't been changed.")

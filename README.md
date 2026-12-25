@@ -9,6 +9,7 @@ Keystone is an admin system for Roblox games. You and your staff get a command b
 ## What you get
 
 - **[Command bar](wiki/Command-Bar.md).** Press `;` and type. It finishes your words and asks before anything serious.
+- **[Undo](wiki/Command-Bar.md#undo).** "Oops, I launched everyone." The answer of a command has a button that puts them back.
 - **[Panel](wiki/Panel.md).** Press `F4` to do the same with buttons. Both work on phones and with a gamepad.
 - **[Moderation](wiki/Moderation.md).** Warn, mute, jail, kick and ban, with reasons and a line on how to appeal.
 - **[Reports and replays](wiki/Reports-and-Replays.md).** Players tell your staff, also those in other servers, and a replay shows what somebody did.

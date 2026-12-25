@@ -9,10 +9,12 @@ local Characters = require(Server.Characters)
 local Format = require(Server.Format)
 local Harm = require(Server.Services.Harm)
 local LightningTool = require(Server.Services.LightningTool)
+local OfPlayers = require(Server.Services.Undo.OfPlayers)
 local Readings = require(Server.Services.Readings)
 local Registry = require(Server.Registry)
 local Strikes = require(Server.Services.Strikes)
 local ToolCommands = require(Server.Services.ToolCommands)
+local Undo = require(Server.Services.Undo)
 
 type Context = Registry.Context
 
@@ -25,8 +27,22 @@ local LONGEST = 5
 --- Studs below somebody's middle in which a bolt goes on to the ground.
 local BELOW = 8
 
---- A bolt on somebody. Without a damage it defeats them.
-local function strike(player: Player, parts: Characters.Parts, damage: number?): Strikes.Order
+--- A bolt on somebody. Without a damage it defeats them. It belongs to a step of Services/Undo.
+local function strike(
+	player: Player,
+	parts: Characters.Parts,
+	damage: number?,
+	step: Undo.Step?
+): Strikes.Order
+	local isOver = false
+	Undo.AddRunner(step, {
+		IsRunning = function()
+			return not isOver
+		end,
+		Stop = function()
+			isOver = true
+		end,
+	})
 	local ground = Workspace:Raycast(parts.Root.Position, Vector3.new(0, -BELOW, 0), Readings.SolidParams())
 	return {
 		Position = if ground then ground.Position else parts.Root.Position,
@@ -35,15 +51,21 @@ local function strike(player: Player, parts: Characters.Parts, damage: number?):
 		Land = function()
 			-- They may have died, respawned or left, or got a force field since.
 			local now = Characters.Get(player)
+			local isCalledOff = isOver
+			isOver = true
 			if
 				damage == 0
+				or isCalledOff
 				or not now
 				or now.Character ~= parts.Character
 				or Harm.IsProtected(player, now)
 			then
 				return
 			end
-			now.Humanoid.Health = if damage then now.Humanoid.Health - damage else 0
+			local humanoid = now.Humanoid
+			local before = OfPlayers.ReadHealth(now)
+			humanoid.Health = if damage then humanoid.Health - damage else 0
+			Undo.Note(step, "smite", "Health", player, "Health", before, OfPlayers.ReadHealth(now))
 		end,
 	}
 end
@@ -88,6 +110,7 @@ return Registry.AllowUnattended(
 					Max = MOST_DAMAGE,
 				},
 			},
+			Undo = { "Body", "Health" },
 			Run = function(context: Context, players: { Player }, damage: number?)
 				local orders: { Strikes.Order } = {}
 				local hurt: { Player } = {}
@@ -96,7 +119,7 @@ return Registry.AllowUnattended(
 					context:Fail("There is a lot of lightning already. Try again in a moment.", true)
 				end
 				local names = CharacterActions.Each(context, players, function(player, parts)
-					table.insert(orders, strike(player, parts, damage))
+					table.insert(orders, strike(player, parts, damage, context.Step))
 					table.insert(if Harm.IsProtected(player, parts) then protected else hurt, player)
 				end)
 				Strikes.Call(orders, LONGEST)

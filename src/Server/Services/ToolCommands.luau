@@ -43,6 +43,7 @@ function ToolCommands.New(options: Options): (Registry.Definition, Registry.Defi
 		Category = "Fun",
 		Description = options.Description,
 		Args = args,
+		Undo = { "PowerTools" },
 		Run = function(context: Context, players: { Player }, chosen: number?)
 			local power = chosen or 0
 			local given: { Player } = {}
@@ -70,6 +71,7 @@ function ToolCommands.New(options: Options): (Registry.Definition, Registry.Defi
 		Description = `Takes {noun}s away.`,
 		Unattended = true,
 		Args = { { Name = "players", Type = "players", Default = "me" } },
+		Undo = { "PowerTools" },
 		Run = function(context: Context, players: { Player })
 			local taken: { Player } = {}
 			for _, player in players do

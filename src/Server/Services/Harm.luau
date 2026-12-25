@@ -7,6 +7,7 @@ local Server = script.Parent.Parent
 local Characters = require(Server.Characters)
 local Effects = require(Server.Effects)
 local Permissions = require(Server.Permissions)
+local Signal = require(Server.Parent.Shared.Signal)
 
 local Harm = {}
 
@@ -34,6 +35,16 @@ function Harm.MayDefeat(owner: Player, level: number, player: Player): boolean
 		level = math.min(level, Permissions.GetRole(owner).Level)
 	end
 	return Permissions.GetRole(player).Level < level
+end
+
+--- Fires with a player right before something that a command let loose hurts them.
+Harm.Hurting = Signal.new() :: Signal.Signal<Player>
+
+--- Takes health from somebody, or all of it with math.huge. For what a command let loose, so that Services/Undo knows that it
+--- was that.
+function Harm.Hurt(player: Player, humanoid: Humanoid, amount: number)
+	Harm.Hurting:Fire(player)
+	humanoid.Health = math.max(humanoid.Health - amount, 0)
 end
 
 return Harm

@@ -54,6 +54,7 @@ return {
 	define({
 		Name = "shortcuts",
 		Description = "Opens the page with your pinned lines and your keys.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			Network.Push(context.Executor, "open", { Page = "automation", Tab = "shortcuts" })
 			return nil
@@ -63,6 +64,7 @@ return {
 		Name = "pin",
 		Description = "Keeps a line at the top of your command bar, where one press runs it.",
 		Args = { LINE },
+		Undo = { "Shortcuts" },
 		Run = function(context: Context, line: string)
 			check(context, Shortcuts.Pin(context.Executor, line))
 			return "Pinned. It is there first when your command bar is empty."
@@ -72,6 +74,7 @@ return {
 		Name = "unpin",
 		Description = "Takes a line from the top of your command bar.",
 		Args = { position("number", "Which one, counted from the top") },
+		Undo = { "Shortcuts" },
 		Run = function(context: Context, number: number)
 			local ok, problem, line = Shortcuts.Unpin(context.Executor, number)
 			check(context, ok, problem)
@@ -82,6 +85,7 @@ return {
 		Name = "movepin",
 		Description = "Moves a pinned line up or down.",
 		Args = { position("from", "Which one, counted from the top"), position("to", "Where it should be") },
+		Undo = { "Shortcuts" },
 		Run = function(context: Context, from: number, to: number)
 			check(context, Shortcuts.Move(context.Executor, from, to))
 			return nil
@@ -91,6 +95,7 @@ return {
 		Name = "bindkey",
 		Description = "Lets a key on your keyboard run a line. Commands that ask first still do.",
 		Args = { KEY, LINE },
+		Undo = { "Shortcuts" },
 		Run = function(context: Context, key: string, line: string)
 			local ok, problem, name = Shortcuts.Bind(context.Executor, key, line)
 			check(context, ok, problem)
@@ -101,6 +106,7 @@ return {
 		Name = "unbindkey",
 		Description = "Frees a key that runs a line.",
 		Args = { KEY },
+		Undo = { "Shortcuts" },
 		Run = function(context: Context, key: string)
 			local ok, problem, old = Shortcuts.Unbind(context.Executor, key)
 			check(context, ok, problem)

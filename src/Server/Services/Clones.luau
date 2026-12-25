@@ -26,6 +26,7 @@ local Effects = require(Server.Effects)
 local Formation = require(script.Parent.Formation)
 local Readings = require(script.Parent.Readings)
 local Settings = require(Server.Settings)
+local States = require(script.Parent.Undo.States)
 
 type Parts = Characters.Parts
 
@@ -355,6 +356,24 @@ function Clones.Make(player: Player, count: number, options: Options): (number, 
 	table.remove(jobs, table.find(jobs, job))
 	return made, problem
 end
+
+--- Those that somebody made.
+States.Define("Clones", {
+	Of = "self",
+	Read = function(userId: number)
+		local own: { [Clone]: Clone } = {}
+		for _, clone in all do
+			if clone.MakerId == userId then
+				own[clone] = clone
+			end
+		end
+		return own
+	end,
+	Put = function(_, clone: Clone)
+		local isGone = finish(clone)
+		return isGone
+	end,
+})
 
 --- Takes clones away in whatever state they are, also those that are still being made: all, or those that look like some
 --- people, by user ID. Returns how many went, and how many stay because whoever made them ranks above whoever asks. Yields when

@@ -377,6 +377,15 @@ add("interface", "Keys and chat", {
 	Keywords = "keybind shortcut hotkey bind fly",
 })
 add("interface", "Keys and chat", {
+	Path = "Interface.UndoShortcut",
+	Label = "Ctrl+Z undoes the last command",
+	Explain = "For staff who ran one in the last few minutes, while nothing is typed. Turn it off if Ctrl or Z does "
+		.. "something else in your game. The undo command and the buttons work either way.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Keywords = "undo keybind shortcut hotkey control z revert oops",
+})
+add("interface", "Keys and chat", {
 	Path = "Interface.Prefix",
 	Label = "Prefix",
 	Explain = "Typed before a command in chat, such as ; in ;kick. The command bar works without it.",

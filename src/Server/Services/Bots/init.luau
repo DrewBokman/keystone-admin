@@ -56,6 +56,7 @@ local Readings = require(script.Parent.Readings)
 local Routes = require(script.Routes)
 local Sender = require(script.Sender)
 local Settings = require(Server.Settings)
+local States = require(script.Parent.Undo.States)
 
 type Bot = Mind.Bot & {
 	--- Its place in the list of all.
@@ -1241,6 +1242,24 @@ function Bots.Make(player: Player, options: Options): (number, string?)
 	table.remove(jobs, table.find(jobs, job))
 	return made, problem
 end
+
+--- Those that somebody made.
+States.Define("Bots", {
+	Of = "self",
+	Read = function(userId: number)
+		local own: { [Bot]: Bot } = {}
+		for _, bot in all do
+			if bot.MakerId == userId then
+				own[bot] = bot
+			end
+		end
+		return own
+	end,
+	Put = function(_, bot: Bot)
+		return finish(bot)
+	end,
+	Flush = Looks.Flush,
+})
 
 --- Takes bots away in whatever state they are, also those that are still being made: all, or those that look like some people,
 --- by user ID. Returns how many went, and how many stay because whoever made them ranks above whoever asks.

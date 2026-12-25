@@ -82,6 +82,7 @@ local function ending(
 		Name = name,
 		Category = "Camera",
 		Description = description,
+		Undo = { "Watching" },
 		Run = function(context: Context)
 			if not Watching.Stop(context.Executor, effect) then
 				context:Fail(missing)
@@ -215,9 +216,7 @@ Queries.Define("inspect", {
 	end,
 })
 
-local function inspect(context: Context, target: Player): string
-	requireFindable(context, target, "inspect")
-	local viewer = context.Executor
+local function startInspecting(viewer: Player, target: Player)
 	local inspection: Inspection = {
 		Target = target,
 		Position = Vector3.zero,
@@ -241,15 +240,21 @@ local function inspect(context: Context, target: Player): string
 				inspections[viewer] = nil
 			end
 		end,
+		Again = function()
+			startInspecting(viewer, target)
+		end,
 	})
+end
+
+local function inspect(context: Context, target: Player): string
+	requireFindable(context, target, "inspect")
+	startInspecting(context.Executor, target)
 	return `Inspecting {target.DisplayName}. Use uninspect to stop.`
 end
 
 ---------------------------------------------------------------------------------------------- tracing
 
-local function trace(context: Context, target: Player, seconds: number): string
-	requireFindable(context, target, "trace")
-	local viewer = context.Executor
+local function startTracing(viewer: Player, target: Player, seconds: number)
 	local path = Paths.Follow(target)
 	--- Number of the last point that was sent.
 	local sent = 0
@@ -278,7 +283,15 @@ local function trace(context: Context, target: Player, seconds: number): string
 		OnEnd = function()
 			Paths.Release(path)
 		end,
+		Again = function()
+			startTracing(viewer, target, seconds)
+		end,
 	})
+end
+
+local function trace(context: Context, target: Player, seconds: number): string
+	requireFindable(context, target, "trace")
+	startTracing(context.Executor, target, seconds)
 	return `Tracing {target.DisplayName}. Use untrace to stop.`
 end
 
@@ -322,6 +335,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Scope = "any" },
 		},
+		Undo = { "Watching" },
 		Run = function(context: Context, players: { Player })
 			local userIds, names =
 				readSubjects(context, players, "You can't track yourself. Choose someone else.")
@@ -351,6 +365,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players", Default = "others", Scope = "any" },
 			{ Name = "style", Type = "option", Options = STYLES, Default = "full" },
 		},
+		Undo = { "Watching" },
 		Run = function(context: Context, players: { Player }, style: string)
 			local userIds, names =
 				readSubjects(context, players, "ESP doesn't show yourself. Choose someone else.")
@@ -373,6 +388,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "player", Type = "player", Scope = "any" },
 		},
+		Undo = { "Watching" },
 		Run = inspect,
 	},
 	ending(
@@ -397,6 +413,7 @@ local definitions: { Registry.Definition } = {
 				Max = Paths.MAX_SECONDS,
 			},
 		},
+		Undo = { "Watching" },
 		Run = trace,
 	},
 	ending(
@@ -413,6 +430,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "others", Scope = "any" },
 		},
+		Undo = { "Watching" },
 		Run = function(context: Context, players: { Player })
 			local userIds, names =
 				readSubjects(context, players, "Your own hitboxes aren't shown. Choose someone else.")
@@ -448,6 +466,7 @@ local definitions: { Registry.Definition } = {
 				Max = 1,
 			},
 		},
+		Undo = { "Watching" },
 		Run = function(context: Context, transparency: number)
 			Watching.Start(context.Executor, {
 				Effect = "Xray",

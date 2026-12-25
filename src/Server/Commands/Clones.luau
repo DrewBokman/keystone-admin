@@ -150,6 +150,7 @@ local definitions: { Registry.Definition } = {
 				Min = LEAST_SECONDS,
 			},
 		},
+		Undo = { "Clones" },
 		Run = makeClones,
 	},
 	{
@@ -165,6 +166,7 @@ local definitions: { Registry.Definition } = {
 				Optional = true,
 			},
 		},
+		Undo = { Never = "Use clone to make new ones." },
 		Run = clearClones,
 	},
 }

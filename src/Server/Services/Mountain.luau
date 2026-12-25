@@ -220,8 +220,8 @@ function Mountain.new(options: Options): Mountain
 			and Harm.MayDefeat(options.Owner, options.Level, player)
 			and not Harm.IsProtected(player, parts)
 	end
-	local function hurt(parts: Characters.Parts, share: number)
-		parts.Humanoid.Health -= parts.Humanoid.MaxHealth * share
+	local function hurt(player: Player, parts: Characters.Parts, share: number)
+		Harm.Hurt(player, parts.Humanoid, parts.Humanoid.MaxHealth * share)
 	end
 
 	--- How hot the lava is at a place on the mountain, 0 where there is none.
@@ -307,7 +307,7 @@ function Mountain.new(options: Options): Mountain
 		then
 			burnt[player] = t
 			if mayHurt(player, parts) then
-				hurt(parts, BURNS)
+				hurt(player, parts, BURNS)
 			end
 		end
 	end
@@ -320,7 +320,7 @@ function Mountain.new(options: Options): Mountain
 		end
 		local strength = 1 - distance / reach
 		if mayHurt(player, parts) then
-			hurt(parts, HITS * strength)
+			hurt(player, parts, HITS * strength)
 			if parts.Humanoid.Health <= 0 then
 				return
 			end

@@ -4,6 +4,7 @@
 local Server = script.Parent.Parent
 local Format = require(Server.Format)
 local Network = require(Server.Network)
+local PowerTools = require(Server.Services.PowerTools)
 local Registry = require(Server.Registry)
 local Tools = require(Server.Services.Tools)
 
@@ -38,6 +39,7 @@ return {
 			{ Name = "players", Type = "players" },
 			{ Name = "tool", Type = "tool" },
 		},
+		Undo = { "Tools" },
 		Run = function(context: Context, players: { Player }, tool: Tool)
 			local given = {}
 			for _, player in players do
@@ -59,6 +61,7 @@ return {
 		Name = "tools",
 		Category = "Tools",
 		Description = "Lists the tools you can give.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			Network.ShowList(context.Executor, {
 				Title = "Tools",
@@ -77,11 +80,21 @@ return {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Tools", "PowerTools" },
 		Run = function(context: Context, players: { Player })
 			local count = 0
 			for _, player in players do
+				local own: { [Instance]: boolean } = {}
+				for _, grant in PowerTools.ReadAll(player) do
+					own[grant.Tool] = true
+				end
 				for _, tool in Tools.GetCarried(player) do
-					tool:Destroy()
+					if own[tool] then
+						tool:Destroy()
+					else
+						-- Kept for a while, so that it can be undone.
+						tool.Parent = nil
+					end
 					count += 1
 				end
 			end
@@ -99,6 +112,7 @@ return {
 			{ Name = "player", Type = "player", Description = "Whose tools to copy", Scope = "any" },
 			{ Name = "to", Type = "players", Description = "Who gets the copies", Default = "me" },
 		},
+		Undo = { "Tools" },
 		Run = function(context: Context, player: Player, receivers: { Player })
 			local tools = Tools.GetCarried(player)
 			if #tools == 0 then
@@ -133,6 +147,7 @@ return {
 		Args = {
 			{ Name = "player", Type = "player", Scope = "any" },
 		},
+		Undo = "nothing",
 		Run = function(context: Context, player: Player)
 			Network.ShowList(context.Executor, {
 				Title = `Tools carried by {player.DisplayName}`,

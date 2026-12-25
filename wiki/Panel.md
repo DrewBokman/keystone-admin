@@ -25,7 +25,7 @@ You only see the pages that your role may use.
 | Code | Running code, only when you turned that on. See [Running code](Running-Code.md) |
 | Automation | Pins, keys, your own commands and events. See [Automation](Automation.md) |
 | Bans | People who are banned, why, and a button to unban them |
-| Logs | Commands, chat, who joined, and the anti-cheat |
+| Logs | Commands, with a button to undo your own latest ones, chat, who joined, and the anti-cheat |
 | Roles | Who has which role, and giving roles |
 | Settings | How Keystone looks for you. The owner of the game can also change the [settings of the game](Settings.md) here |
 

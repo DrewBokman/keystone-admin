@@ -847,6 +847,7 @@ local function addLasting(lasting: Lasting)
 		Category = "Fun",
 		Description = lasting.Description,
 		Args = args,
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player }, ...: any)
 			local values = table.pack(...)
 			local names = CharacterActions.Each(context, players, function(player)
@@ -871,6 +872,7 @@ local function add(
 		Category = "Fun",
 		Description = description,
 		Args = args,
+		Undo = { "Effects" },
 		Run = run,
 	})
 end
@@ -1093,6 +1095,7 @@ add("confetti", "Throws confetti over players.", { ANYONE }, function(context, p
 	end)
 	return `Threw confetti over {names}.`
 end)
+definitions[#definitions].Undo = "nothing"
 
 add("clearfx", "Ends every fun effect on players and gives them their normal size.", {
 	ANYONE,

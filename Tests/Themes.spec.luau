@@ -299,6 +299,24 @@ test("a theme with components rebuilds the interface and keeps what is open", fu
 	expect(gui.KeystonePanel.Panel.Visible, true, "panel")
 	local mark = gui.KeystoneToasts:FindFirstChild("Mark", true)
 	expect(mark.Text, "ok", "start of a toast")
+	-- Its toast has the buttons as well, and takes the answer of one for undoing.
+	Toasts.OnUndo = function()
+		return { Ok = false, Message = "Nobody is left." }
+	end
+	client:run(Toasts.Show, { Kind = "success", Text = "Brought Bob.", Undo = 1, Duration = 60 })
+	world:run(1)
+	client:click(gui.KeystoneToasts:FindFirstChild("Undo", true))
+	world:run(1)
+	local said = {}
+	for _, label in gui.KeystoneToasts:GetDescendants() do
+		if label:IsA("TextLabel") then
+			said[label.Text] = true
+		end
+	end
+	assert(said["error"] and said["Nobody is left."], "it doesn't say what came of it")
+	expect(gui.KeystoneToasts:FindFirstChild("Undo", true).Visible, false, "button")
+	client:run(Toasts.Dismiss, Toasts.List:get()[2].Id)
+	world:run(1)
 
 	client:run(function()
 		get("Theme").apply(get("Theme/Library").load("Graphite"))

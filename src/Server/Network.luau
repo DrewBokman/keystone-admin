@@ -225,8 +225,9 @@ function Network.Stream(player: Player, packet: buffer)
 	end
 end
 
-function Network.Toast(player: Player, text: string, kind: Types.MessageKind?, title: string?)
-	local toast: Types.Toast = { Kind = kind or "info", Text = text, Title = title }
+--- Shows a short message. Undo is for the answer of a command, see Types.CommandResult.
+function Network.Toast(player: Player, text: string, kind: Types.MessageKind?, title: string?, undo: number?)
+	local toast: Types.Toast = { Kind = kind or "info", Text = text, Title = title, Undo = undo }
 	Network.Push(player, "toast", toast)
 end
 

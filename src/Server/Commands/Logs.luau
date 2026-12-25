@@ -11,6 +11,7 @@ local Parser = require(Commands.Parent.Parent.Shared.Parser)
 local Permissions = require(Commands.Parent.Permissions)
 local Queries = require(Commands.Parent.Queries)
 local Registry = require(Commands.Parent.Registry)
+local Undo = require(Commands.Parent.Services.Undo)
 
 local MAX_ENTRIES = 100
 local MAX_SEARCH = 100
@@ -156,6 +157,8 @@ end
 			Missing characters after Text that weren't kept
 			Ran     for code: where it ran, and as which number
 			Note    something that whoever reads it should know
+			Undo    for commands of the reader: what "undo" takes behind a # to put back what it did, or true
+			        when it was undone
 
 	Entries is empty when the player may not read the log they asked for.
 ]]
@@ -200,6 +203,7 @@ Queries.Define("logs", {
 					Missing = if not entry.Code or mayReadCode(player, entry) then entry.Missing else nil,
 					Ran = if entry.Code and mayReadCode(player, entry) then entry.Code.Ran else nil,
 					Note = entry.Note,
+					Undo = if kind == "commands" then Undo.FindEntry(player, entry.Id) else nil,
 				}
 			end
 			running -= 1
@@ -256,6 +260,7 @@ return {
 		Category = "Logs",
 		Description = "Shows the commands used in this server.",
 		Args = { SEARCH },
+		Undo = "nothing",
 		Run = opener("commands"),
 	},
 	{
@@ -264,6 +269,7 @@ return {
 		Category = "Logs",
 		Description = "Shows what was said in this server, as long as Roblox lets games know.",
 		Args = { SEARCH },
+		Undo = "nothing",
 		Run = opener("chat"),
 	},
 	{
@@ -272,6 +278,7 @@ return {
 		Category = "Logs",
 		Description = "Shows who joined and left this server.",
 		Args = { SEARCH },
+		Undo = "nothing",
 		Run = opener("joins"),
 	},
 } :: { Registry.Definition }

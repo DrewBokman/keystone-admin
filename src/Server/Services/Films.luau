@@ -16,12 +16,14 @@ local FilmPath = require(Server.Parent.Shared.FilmPath)
 local Filter = require(Server.Filter)
 local Mirror = require(Server.Mirror)
 local Signal = require(Server.Parent.Shared.Signal)
+local States = require(Server.Services.Undo.States)
 
 local STORE_KEY = `films_{game.PlaceId}`
 --- With 40 points each that is about a tenth of what one key can hold.
 local MAX_SAVED = 60
 --- Characters of a name.
 local MAX_NAME = 30
+local FULL = `There can be at most {MAX_SAVED} saved films. Delete one first.`
 
 export type Saved = { Name: string, Film: FilmPath.Film }
 
@@ -117,6 +119,14 @@ function Films.Find(text: string): (Saved?, string?)
 	return nil, `There is no film called "{text}". Use film to make one, and save it there.`
 end
 
+local function count(list: { [string]: any }): number
+	local total = 0
+	for _ in list do
+		total += 1
+	end
+	return total
+end
+
 --- Saves a change made by the transform, which returns a reason to refuse it. Yields.
 local function change(transform: (list: { [string]: any }) -> string?): (boolean, string?)
 	local refusal: string? = nil
@@ -159,14 +169,8 @@ function Films.Save(author: Player, name: string, film: FilmPath.Film): (string?
 		isAllowed[trimmed] = true
 	end
 	local ok, problem = change(function(list)
-		if not list[key] then
-			local count = 0
-			for _ in list do
-				count += 1
-			end
-			if count >= MAX_SAVED then
-				return `There can be at most {MAX_SAVED} saved films. Delete one first.`
-			end
+		if not list[key] and count(list) >= MAX_SAVED then
+			return FULL
 		end
 		list[key] = { Name = trimmed, Film = film }
 		return nil
@@ -181,6 +185,48 @@ function Films.Remove(entry: Saved): (boolean, string?)
 		return nil
 	end)
 end
+
+--- Whether two saved values are the same, with all that is in them.
+local function isSame(first: any, second: any): boolean
+	if first == second then
+		return true
+	elseif type(first) ~= "table" or type(second) ~= "table" then
+		return false
+	end
+	for name, value in first do
+		if not isSame(value, second[name]) then
+			return false
+		end
+	end
+	for name in second do
+		if first[name] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+States.Define("Films", {
+	Of = "server",
+	Noun = "that film",
+	Read = function()
+		return table.clone(saved)
+	end,
+	-- Every change reads all of them again.
+	Same = isSame,
+	Put = function(_, key: string, before: Saved?, after: Saved?)
+		if not before then
+			return Films.Remove(after :: Saved)
+		end
+		return change(function(list)
+			if not list[key] and count(list) >= MAX_SAVED then
+				return FULL
+			end
+			list[key] = { Name = before.Name, Film = before.Film }
+			return nil
+		end)
+	end,
+})
 
 Arguments.Define("film", {
 	Parse = function(_, text)

@@ -107,6 +107,34 @@ get a newer version. `Dex.Open` clones it into one player's PlayerGui, with the 
    does the same when there was nothing to do, which doesn't end a custom command or an event.
 7. The command goes into the log. A failure ends the rest of the line.
 
+### Undoing it
+
+`Services/Undo` puts back what a line did. No command has any code for that. It only names what it changes, in its
+definition: `Undo = { "Effects" }`. Each of those names is a *state*, and `States.Define` says how it is read and put
+back, next to whatever keeps it. `Services/Warps.luau` has a short one.
+
+- The dispatcher has the states of everybody in the arguments read before and after `Run`, and keeps what is different.
+  So what comes back is what was there before, and a command that changed nothing has no button.
+- `"Body"` is where people are and whether they live. `Undo/Body.luau` hears of every teleport and death while the command
+  or its show lasts. It puts people back through `Travel`, standing still, where the floor is still there and nothing
+  is in the way, and gives a new character with their tools to those who died. A show only answers for a death right
+  after it has thrown or hurt somebody, so whatever a show does to health goes through `Harm.Hurt`. A teleport that
+  isn't what a command is for, such as into a cell or back by the anti-cheat, says so with a cause.
+- An argument with the scope `any` is only looked at. Nothing is remembered about whom `goto` leads to.
+- Undoing compares again. If the state isn't what the command left, somebody else has changed it, and it stays. Their
+  own undo then brings back what was there before both. What another command changes while one still waits for something
+  counts as having been there before it.
+- An effect that ends with something larger, such as speed in a game, is marked with `Effects.MarkPassing` and doesn't
+  come back, since nothing would end it.
+- It takes the right to every command in the step at that moment, and `Permissions.CanManage` for every person.
+- All changes of a line are one step, with those of a custom command or event in it, also its later parts. They are kept
+  for five minutes: ten steps for a person, 60 and 6000 changes in all.
+- Something that lands later, such as a bolt, uses `Undo.AddRunner` to be called off. What no reading can tell, such as a
+  ban, is noted by the command itself with `Undo.Note`, and what won't come back this time with `Undo.Remark`.
+
+The answer of the line has the ID of its step, and the button sends `undo #ID` as a command like any other. An ID only
+works for whoever did it. The push `undone` takes the button away wherever else it is.
+
 `Permissions.luau` works out roles from the settings, ownership, groups, passes and saved assignments. When a lookup
 fails, the player has the role that could be proven, never a higher one.
 
@@ -260,7 +288,9 @@ Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
 allows one a minute for each person. Do every other check first, so that a mistake doesn't cost the minute. Mark
 commands that are hard to undo as `Dangerous`, or as `AsksForGroups` if they are only risky for many players at once.
 Mark those that also work without anybody there as `Unattended`, so that events can run them, and those that send text to
-others as `WritesText`.
+others as `WritesText`. Say in `Undo` what it changes, or with `Never` why it can't be put back; the header of
+`Services/Undo` has all the forms. `Tests/Undo.spec.luau` fails for a command without it, and when something that a
+command changes doesn't come back.
 Then add a line to `Tests/Commands.spec.luau` and run `lune run scripts/commands.luau`. `Tests/Clean.spec.luau` runs
 every command and what undoes it, which is `un<name>` unless you tell it otherwise there, and fails when anything stays
 behind.

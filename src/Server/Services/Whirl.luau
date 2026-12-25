@@ -472,7 +472,7 @@ function Whirl.new(storm: Storm): Whirl
 		if not held.Shield then
 			if mayDefeat(player, parts) then
 				Effects.Stop(player, WHIRL)
-				parts.Humanoid.Health = 0
+				Harm.Hurt(player, parts.Humanoid, math.huge)
 				return
 			end
 			-- They could have been defeated when it took them, but not any more.

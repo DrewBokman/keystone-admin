@@ -140,6 +140,8 @@ local DRIVING_SPEED = 5
 --- Seconds after joining from which on a device that never answered is like another one that didn't, and the part of
 --- questions that a device answers in time where nothing keeps it from that.
 local LATE_SECONDS, GOOD_SHARE = 120, 0.8
+--- Questions after which another device may count as one that only answers now and then as well.
+local ALIKE_ASKED = 20
 --- Until staff are told of silence again.
 local AGAIN_SECONDS = 1800
 --- How often a script may say that it starts again. Moving its container could make Roblox do that.
@@ -827,7 +829,9 @@ local EVADING: Oddity = {
 	Needed = 1,
 	Has = function(other)
 		local now = os.clock()
-		if Liveness.IsEvading(other.State, now) then
+		-- Others were asked a little less by the time that the first one is known. A game that does it to all of them
+		-- would otherwise get that one named.
+		if Liveness.IsEvading(other.State, now, ALIKE_ASKED) then
 			return true
 		end
 		local share = Liveness.GetShare(other.State, now)

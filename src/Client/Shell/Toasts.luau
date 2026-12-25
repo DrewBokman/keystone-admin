@@ -64,13 +64,16 @@ local BASE_SECONDS = 2.5
 local CHARACTERS_PER_SECOND = 18
 local MIN_SECONDS = 3.5
 local MAX_SECONDS = 12
+--- As long as this for one with a button for undoing, because "oops" comes a moment later.
+local UNDO_SECONDS = 10
 
 local function secondsFor(entry: Toasts.Entry): number
 	if entry.Duration then
 		return entry.Duration
 	end
 	local length = #entry.Text + #(entry.Title or "")
-	return math.clamp(BASE_SECONDS + length / CHARACTERS_PER_SECOND, MIN_SECONDS, MAX_SECONDS)
+	local seconds = math.clamp(BASE_SECONDS + length / CHARACTERS_PER_SECOND, MIN_SECONDS, MAX_SECONDS)
+	return if entry.Undo and entry.Undo.Phase == "ready" then math.max(seconds, UNDO_SECONDS) else seconds
 end
 
 --- Runs a function after some time that can be paused. The bar shrinks along with it.
@@ -109,9 +112,9 @@ local function createTimer(scope: Scope.Scope, seconds: number, bar: Frame, onEn
 		running:Delay(remaining, onEnd)
 	end
 
-	function timer.Restart()
+	function timer.Restart(again: number)
 		timer.Pause()
-		remaining = seconds
+		seconds, remaining = again, again
 		timer.Resume()
 	end
 
@@ -172,6 +175,9 @@ local function createToast(
 			end,
 		}
 	end
+	local phase = State.computed(scope, { entry.Item }, function(item: Toasts.Entry): string
+		return if item.Undo then item.Undo.Phase else ""
+	end)
 	card = Toast(scope, {
 		Width = width,
 		Kind = toast.Kind,
@@ -179,6 +185,20 @@ local function createToast(
 		Text = toast.Text,
 		Count = count,
 		Actions = actions,
+		Undo = if toast.Undo and toast.Undo.Phase ~= "done"
+			then {
+				Phase = phase,
+				Kind = State.computed(scope, { entry.Item }, function(item)
+					return item.Kind
+				end),
+				Text = State.computed(scope, { entry.Item }, function(item)
+					return item.Text
+				end),
+				OnActivated = function()
+					task.spawn(Toasts.Undo, id)
+				end,
+			}
+			else nil,
 		Props = {
 			Name = "Card",
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -231,7 +251,7 @@ local function createToast(
 	--- A mouse pointer is on it, or it is being swiped. Either stops the time.
 	local over, held = false, false
 	local function resume()
-		if entry.Present:get() and not toast.Stays and not over and not held then
+		if entry.Present:get() and not toast.Stays and not over and not held and phase:get() ~= "running" then
 			timer.Resume()
 		end
 	end
@@ -254,8 +274,8 @@ local function createToast(
 		timer.Pause()
 		--- Its buttons take care of a press by themselves.
 		local isOnButton = false
-		for _, button in card.Buttons do
-			isOnButton = isOnButton or isOver(button, input)
+		for _, button in card.Buttons or {} do
+			isOnButton = isOnButton or (button.Parent ~= nil and isOver(button, input))
 		end
 		--- Towards the edge as well when it is in the middle of one. The other way it resists.
 		local function limit(delta: Vector2): Vector2
@@ -288,9 +308,22 @@ local function createToast(
 		if toast.Stays then
 			return
 		end
-		timer.Restart()
+		timer.Restart(secondsFor(entry.Item:get()))
 		if over or held then
 			timer.Pause()
+		end
+	end))
+	scope:Add(phase:onChange(function(now)
+		if now == "running" then
+			timer.Pause()
+		elseif now == "done" and entry.Present:get() then
+			timer.Restart(secondsFor(entry.Item:get()))
+			if over or held then
+				timer.Pause()
+			end
+			if entry.Item:get().Kind == "error" then
+				shaken:Push(Motion.SHAKE_SPEED)
+			end
 		end
 	end))
 

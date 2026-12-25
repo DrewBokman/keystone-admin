@@ -41,7 +41,7 @@ export type Allows = {
 	Tail: number?,
 }
 
-type Active = {
+export type Active = {
 	--- The server's half.
 	Apply: Apply?,
 	--- The client's half: sent to it while the effect is active.
@@ -51,6 +51,8 @@ type Active = {
 	--- Whether nobody else should know of it, not even who has the effect when somebody asks for all of them.
 	Hidden: boolean?,
 	Allows: Allows?,
+	--- Whether it belongs to something that ends it, see Effects.MarkPassing.
+	IsPassing: boolean?,
 }
 
 --- Effects that move people, which can't be started without Allows.
@@ -157,7 +159,7 @@ function Effects.Stop(player: Player, name: string): boolean
 	return true
 end
 
-local function start(player: Player, name: string, effect: Active): boolean
+local function start(player: Player, name: string, effect: Active, isQuiet: boolean?): boolean
 	if MOVING[name] and not effect.Allows then
 		error(`The effect {name} moves players, so it has to be started with what it allows.`, 3)
 	end
@@ -171,7 +173,9 @@ local function start(player: Player, name: string, effect: Active): boolean
 		Allowances.Allow(player, allowanceKey(name), effect.Allows.Limits, name)
 	end
 	mark(player, name, effect, true)
-	apply(player, effect)
+	if not isQuiet then
+		apply(player, effect)
+	end
 	if effect.Params then
 		Delivery.GiveEffect(player, name)
 	end
@@ -180,6 +184,30 @@ local function start(player: Player, name: string, effect: Active): boolean
 		Effects.Changed:Fire(player, name, true)
 	end
 	return true
+end
+
+--- Every effect that a player has, by name. The same one stays the same table until it is stopped or started again. Look
+--- at them only, and give them to Effects.Restore.
+function Effects.ReadAll(player: Player): { [string]: Active }
+	return table.clone(active[player] or {})
+end
+
+--- Says that an effect that was just started belongs to something larger that ends it, such as a game. Whoever undoes what
+--- took its place later doesn't bring it back, since nothing would end it then.
+function Effects.MarkPassing(player: Player, name: string)
+	local effect = active[player] and active[player][name]
+	if effect then
+		effect.IsPassing = true
+	end
+end
+
+--- Gives a player the effect again that they had before, as Effects.ReadAll returned it, or none at all if they had none.
+--- With isQuiet the server's half isn't applied before they respawn, for one that only does something then.
+function Effects.Restore(player: Player, name: string, effect: Active?, isQuiet: boolean?): boolean
+	if not effect then
+		return Effects.Stop(player, name)
+	end
+	return start(player, name, effect, isQuiet)
 end
 
 --- Starts an effect that the server applies. Replaces an active one with the same name.

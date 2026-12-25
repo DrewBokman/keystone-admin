@@ -15,6 +15,7 @@ local Effects = require(Server.Effects)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
+local States = require(Server.Services.Undo.States)
 local Visibility = require(Server.Services.Visibility)
 
 export type Options = {
@@ -33,6 +34,8 @@ export type Options = {
 	--- Runs right after the start and then regularly. Must not yield.
 	Tick: ((watch: Watch) -> ())?,
 	OnEnd: (() -> ())?,
+	--- Starts the same anew after it ended, for undoing. Needed with OnEnd.
+	Again: (() -> ())?,
 }
 
 export type Watch = { Viewer: Player, Options: Options }
@@ -124,6 +127,39 @@ end
 function Watching.Send(watch: Watch, data: any)
 	Network.Push(watch.Viewer, "effectData", { Name = watch.Options.Effect, Data = data })
 end
+
+--- What somebody watches, by effect.
+States.Define("Watching", {
+	Of = "self",
+	Noun = "what you are watching",
+	Read = function(userId: number)
+		local viewer = Players:GetPlayerByUserId(userId)
+		return if viewer then table.clone(watches[viewer] or {}) else {}
+	end,
+	Put = function(userId: number, effect: string, before: Watch?)
+		local viewer = Players:GetPlayerByUserId(userId)
+		if not viewer then
+			return false, nil
+		elseif not before then
+			Watching.Stop(viewer, effect)
+			return true
+		end
+		local options = before.Options
+		local target = options.Target
+		if
+			not isAllowed(before)
+			or (target and (target.Parent ~= Players or not Visibility.CanFind(viewer, target)))
+		then
+			return false, `Use {options.Command} to go on with that.`
+		end
+		if options.Again then
+			options.Again()
+		else
+			Watching.Start(viewer, options)
+		end
+		return true, nil, Watching.Find(viewer, effect)
+	end,
+})
 
 --- The players that parameters are about: those in UserIds, or everyone when it is missing, without
 --- those the viewer may not find.

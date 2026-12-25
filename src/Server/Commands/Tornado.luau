@@ -17,6 +17,7 @@ local Effects = require(Server.Effects)
 local Ground = require(Server.Services.Ground)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
+local States = require(Server.Services.Undo.States)
 local Timeline = require(Server.Parent.Shared.TornadoTimeline)
 local Whirl = require(Server.Services.Whirl)
 local Viewer = require(Server.Services.Viewer)
@@ -240,6 +241,10 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
+States.DefineShow("Tornado", function()
+	return current
+end, finish)
+
 return Registry.AllowUnattended({
 	{
 		Name = "tornado",
@@ -270,6 +275,7 @@ return Registry.AllowUnattended({
 				Default = "no",
 			},
 		},
+		Undo = { States = { "Tornado", "Body" }, ForEveryone = true },
 		Run = function(context: Context, name: string, target: Player?, deadly: boolean)
 			local strength = table.find(STRENGTHS, name) :: number
 			if context.FromChat and (deadly or strength > STRONGEST_IN_CHAT) then
@@ -326,6 +332,7 @@ return Registry.AllowUnattended({
 		Aliases = { "untornado" },
 		Category = "Fun",
 		Description = "Ends a tornado at once and cleans up after it.",
+		Undo = { Never = "A show that was ended can't go on." },
 		Run = function(context: Context)
 			if not current then
 				context:Nothing("There is no tornado to stop.")

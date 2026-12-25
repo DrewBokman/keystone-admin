@@ -494,6 +494,9 @@ test("films are saved, listed, opened by others and deleted, by those who may", 
 	succeed(world, people.owner, "films")
 	succeed(world, admin, "removefilm big")
 	refuse(world, people.owner, 'film "Big trailer"', "There is no film")
+	succeed(world, admin, "undo")
+	succeed(world, people.owner, 'film "Big trailer"')
+	succeed(world, people.owner, "unfilm")
 	world:assertNoErrors()
 end)
 

@@ -16,6 +16,7 @@ local Permissions = require(Commands.Parent.Permissions)
 local Players = game:GetService("Players")
 local Queries = require(Commands.Parent.Queries)
 local Registry = require(Commands.Parent.Registry)
+local States = require(Commands.Parent.Services.Undo.States)
 
 local MAX_TEMPORARY = 365 * 86400
 
@@ -167,6 +168,43 @@ local function notify(user: User, text: string)
 	end
 end
 
+--- What was saved for somebody. Who gave the role and when is new when it comes back, since rights are looked at again.
+States.Define("Role", {
+	Of = "user",
+	Noun = "that role",
+	Read = function(userId: number)
+		return { Role = savedAssignment(userId) }
+	end,
+	Same = function(first: Permissions.Assignment, second: Permissions.Assignment)
+		return first.Role == second.Role
+			and first.By == second.By
+			and first.At == second.At
+			and first.Expires == second.Expires
+	end,
+	Put = function(
+		userId: number,
+		_,
+		before: Permissions.Assignment?,
+		after: Permissions.Assignment?,
+		by: Player
+	): (boolean, string?, any?)
+		local known = (before or after) :: Permissions.Assignment
+		local user = { UserId = userId, Name = known.Name }
+		local isOver = before ~= nil and before.Expires ~= nil and before.Expires <= os.time()
+		local role = if before and not isOver then Permissions.FindRole(before.Role) else nil
+		if before and not isOver and not role then
+			return false, `The role that {user.Name} had doesn't exist any more.`
+		end
+		local ok, problem =
+			Permissions.SetAssignment(by, user, role, if before and role then before.Expires else nil)
+		if not ok then
+			return false, problem
+		end
+		notify(user :: any, `Your role is now {Permissions.ResolveUser(userId).Name}.`)
+		return true, nil, savedAssignment(userId)
+	end,
+})
+
 --- Takes away a saved role and explains what is left. Yields.
 local function remove(context: Context, user: User): string
 	if user.UserId ~= context.Executor.UserId and not savedAssignment(user.UserId) then
@@ -241,6 +279,7 @@ return {
 			{ Name = "user", Type = "user", Description = "Username or user ID" },
 			{ Name = "role", Type = "role" },
 		},
+		Undo = { "Role" },
 		Run = function(context: Context, user: User, role: Role)
 			if role == Permissions.GetDefaultRole() then
 				return remove(context, user)
@@ -258,6 +297,7 @@ return {
 			{ Name = "role", Type = "role" },
 			{ Name = "duration", Type = "duration", Min = 60, Max = MAX_TEMPORARY },
 		},
+		Undo = { "Role" },
 		Run = function(context: Context, user: User, role: Role, seconds: number)
 			if role == Permissions.GetDefaultRole() then
 				context:Fail(`Everyone already has {role.Name}. To take a role away, use removerole.`)
@@ -273,6 +313,7 @@ return {
 		Args = {
 			{ Name = "user", Type = "user", Description = "Username or user ID" },
 		},
+		Undo = { "Role" },
 		Run = function(context: Context, user: User)
 			return remove(context, user)
 		end,
@@ -283,6 +324,7 @@ return {
 		Category = "Roles",
 		Permission = "roles.view",
 		Description = "Lists the roles and who has them in this server.",
+		Undo = "nothing",
 		Run = function(context: Context)
 			local rows = {}
 			for _, role in Permissions.GetRoles() do
@@ -308,6 +350,7 @@ return {
 		Args = {
 			{ Name = "player", Type = "player", Default = "me", Scope = "any" },
 		},
+		Undo = "nothing",
 		Run = function(context: Context, player: Player)
 			if player ~= context.Executor and not Permissions.CanSeeRoles(context.Executor) then
 				context:Fail("You can only look up your own role.")

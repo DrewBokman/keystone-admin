@@ -244,7 +244,7 @@ function Setback.Apply(record: Record, gross: boolean, before: number, mustEnd: 
 		-- Nothing can be moved relative to a position that isn't a number.
 		parts.Root.CFrame = CFrame.new(root)
 	end
-	if not pivot or not Characters.Teleport(player, pivot) then
+	if not pivot or not Characters.Teleport(player, pivot, "kept") then
 		return nil, Vector3.zero
 	end
 	-- That they were put here is known, whoever announced it.

@@ -42,6 +42,7 @@ return {
 				Max = MAX_USER_ID,
 			},
 		},
+		Undo = { Never = "What was erased is gone for good." },
 		Run = function(context: Context, userId: number)
 			-- Whatever permission Config.luau gives it.
 			if Permissions.GetRole(context.Executor) ~= Permissions.GetRoles()[1] then

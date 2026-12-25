@@ -43,6 +43,7 @@ return Registry.AllowUnattended({
 				Default = "classic",
 			},
 		},
+		Undo = { "Fireworks" },
 		Run = function(context: Context, target: Player?, length: string, style: string)
 			if Fireworks.IsOn() then
 				context:Fail(
@@ -74,6 +75,7 @@ return Registry.AllowUnattended({
 		Aliases = { "unfireworks" },
 		Category = "Fun",
 		Description = "Ends the fireworks, which fade within a moment.",
+		Undo = { Never = "A show that was ended can't go on." },
 		Run = function(context: Context)
 			if not Fireworks.IsOn() then
 				context:Nothing("There are no fireworks to stop.")

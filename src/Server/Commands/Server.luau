@@ -14,6 +14,7 @@ local Format = require(Server.Format)
 local Moderation = require(Server.Services.Moderation)
 local Network = require(Server.Network)
 local Registry = require(Server.Registry)
+local States = require(Server.Services.Undo.States)
 
 type Context = Registry.Context
 
@@ -29,6 +30,35 @@ local closingMessage: string? = nil
 local COUNTDOWN = Disguise.Get("Keystone_Countdown")
 --- How long "Time is up" stays on screen, in seconds.
 local COUNTDOWN_LINGER = 3
+
+--- Starts a countdown that ends at a time of Workspace:GetServerTimeNow, in place of the one before.
+local function countDown(ends: number)
+	Workspace:SetAttribute(COUNTDOWN, ends)
+	task.delay(ends - Workspace:GetServerTimeNow() + COUNTDOWN_LINGER, function()
+		-- Another countdown may have replaced this one.
+		if Workspace:GetAttribute(COUNTDOWN) == ends then
+			Workspace:SetAttribute(COUNTDOWN, nil)
+		end
+	end)
+end
+
+States.Define("Countdown", {
+	Of = "server",
+	Noun = "the countdown",
+	Read = function()
+		return { Ends = Workspace:GetAttribute(COUNTDOWN) }
+	end,
+	Put = function(_, _, before: number?)
+		if not before then
+			Workspace:SetAttribute(COUNTDOWN, nil)
+			return true
+		elseif before <= Workspace:GetServerTimeNow() then
+			return false, "The countdown would be over by now."
+		end
+		countDown(before)
+		return true
+	end,
+})
 
 --- Seconds a message stays up, depending on how long it takes to read.
 local function readingTime(text: string): number
@@ -88,6 +118,7 @@ return Registry.AllowUnattended({
 		Args = {
 			{ Name = "text", Type = "text", MaxLength = MAX_MESSAGE },
 		},
+		Undo = { Never = "People have read it already." },
 		Run = function(context: Context, text: string)
 			announce(submit(context, text), Format.Sender(context.Executor), "Announcement")
 			return "Announcement sent."
@@ -102,6 +133,7 @@ return Registry.AllowUnattended({
 		Args = {
 			{ Name = "text", Type = "text", MaxLength = MAX_MESSAGE },
 		},
+		Undo = { Never = "People have read it already." },
 		Run = function(context: Context, text: string)
 			if #text > MAX_BROADCAST_BYTES then
 				context:Fail("That message is too long to send to other servers. Shorten it.")
@@ -125,6 +157,7 @@ return Registry.AllowUnattended({
 			{ Name = "players", Type = "players" },
 			{ Name = "text", Type = "text", MaxLength = MAX_MESSAGE },
 		},
+		Undo = { Never = "People have read it already." },
 		Run = function(context: Context, players: { Player }, text: string)
 			local filtered = submit(context, text)
 			Network.Announce(players, {
@@ -144,15 +177,9 @@ return Registry.AllowUnattended({
 		Args = {
 			{ Name = "seconds", Type = "integer", Min = 1, Max = 600 },
 		},
+		Undo = { "Countdown" },
 		Run = function(_: Context, seconds: number)
-			local ends = Workspace:GetServerTimeNow() + seconds
-			Workspace:SetAttribute(COUNTDOWN, ends)
-			task.delay(seconds + COUNTDOWN_LINGER, function()
-				-- Another countdown may have replaced this one.
-				if Workspace:GetAttribute(COUNTDOWN) == ends then
-					Workspace:SetAttribute(COUNTDOWN, nil)
-				end
-			end)
+			countDown(Workspace:GetServerTimeNow() + seconds)
 			return `Started a countdown of {Duration.Format(seconds)}.`
 		end,
 	},
@@ -160,6 +187,7 @@ return Registry.AllowUnattended({
 		Name = "stopcountdown",
 		Category = "Server",
 		Description = "Stops the countdown.",
+		Undo = { "Countdown" },
 		Run = function(context: Context)
 			if not Workspace:GetAttribute(COUNTDOWN) then
 				context:Nothing("There is no countdown running.")
@@ -176,6 +204,7 @@ return Registry.AllowUnattended({
 		Args = {
 			{ Name = "reason", Type = "text", Optional = true, MaxLength = 200 },
 		},
+		Undo = { Never = "The server is closing." },
 		Run = function(context: Context, reason: string?)
 			local message = "This server was shut down."
 			local shown: string? = nil

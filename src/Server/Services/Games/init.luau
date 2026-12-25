@@ -242,7 +242,7 @@ local function bringBackLater(player: Player, before: CFrame, hadGround: boolean
 	end
 	returning[player] = nil
 	if mayBringBack(player, before, hadGround) then
-		Characters.Teleport(player, before)
+		Characters.Teleport(player, before, "kept")
 	end
 end
 
@@ -268,7 +268,7 @@ local function bringBack(members: { Member })
 		end
 		returning[player] = nil
 		if mayBringBack(player, before, member.HadGround) then
-			Characters.Teleport(player, before)
+			Characters.Teleport(player, before, "kept")
 		end
 	end
 end

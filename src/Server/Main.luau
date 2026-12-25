@@ -36,6 +36,7 @@ local ScreenShake = require(script.Parent.Services.ScreenShake)
 local Sounds = require(script.Parent.Services.Sounds)
 local Themes = require(script.Parent.Services.Themes)
 local Types = require(Keystone.Shared.Types)
+local Undo = require(script.Parent.Services.Undo)
 
 --- Longest text of a report that is looked at at all, in bytes.
 local MAX_REASON_BYTES = 1000
@@ -122,6 +123,7 @@ local function buildCatalog(player: Player): Types.Catalog
 			CommandBarKey = Settings.Interface.CommandBarKey,
 			PanelKey = Settings.Interface.PanelKey,
 			FlightKey = if isStaff(role) then Settings.Interface.FlightKey.Name else nil,
+			UndoShortcut = if isStaff(role) and Settings.Interface.UndoShortcut then true else nil,
 			Theme = Themes.Get(player),
 			CapeStyle = CapeStyles.Choice.Get(player),
 			Accent = Settings.Interface.Accent,
@@ -245,6 +247,7 @@ function Main.Start(replicated: Folder)
 	AlertSources.Start()
 	Replay.Start()
 	Dispatcher.Start()
+	Undo.Start()
 	CustomCommands.Start()
 	Events.Start()
 	Shortcuts.Start()

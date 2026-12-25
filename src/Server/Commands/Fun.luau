@@ -47,6 +47,7 @@ local function attach(
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Start(player, effect, function(parts)
@@ -123,6 +124,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players" },
 		},
+		Undo = { "Body" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(_, parts)
 				local explosion = Instance.new("Explosion")
@@ -169,6 +171,7 @@ local definitions: { Registry.Definition } = {
 				Max = 10,
 			},
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player }, speed: number)
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Start(player, "Spin", function(parts)
@@ -208,6 +211,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players", Default = "me" },
 			{ Name = "color", Type = "color", Default = "white" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player }, color: Color3)
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.Start(player, "Light", function(parts)
@@ -234,6 +238,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			{ Name = "emote", Type = "option", Options = EMOTE_NAMES },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player }, name: string)
 			local names = CharacterActions.Each(context, players, function(player)
 				playEmote(player, EMOTES[name])

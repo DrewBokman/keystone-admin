@@ -27,6 +27,7 @@ return {
 		},
 		Cooldown = COOLDOWN,
 		IsOn = Replay.IsOn,
+		Undo = "nothing",
 		Run = function(context: Context, user: Arguments.User): string?
 			local player = user.Player
 			if player then
@@ -69,6 +70,7 @@ return {
 		},
 		Cooldown = COOLDOWN,
 		IsOn = Replay.IsOn,
+		Undo = "nothing",
 		Run = function(context: Context, id: number): string?
 			local isReady, problem = Replay.Prepare(context.Executor, id)
 			if not isReady or not Replay.Play(context.Executor, id) then
@@ -86,6 +88,7 @@ return {
 		Permission = Replay.VIEW,
 		Description = "Closes the replay that you are watching.",
 		IsOn = Replay.IsOn,
+		Undo = "nothing",
 		Run = function(context: Context): string?
 			if not Replay.Stop(context.Executor) then
 				context:Nothing("You aren't watching a replay.")

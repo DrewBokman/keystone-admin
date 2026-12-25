@@ -120,6 +120,7 @@ return Registry.AllowUnattended(
 				},
 				WHEN,
 			},
+			Undo = { Never = "Use stopgame to end the game." },
 			Run = function(
 				context: Context,
 				players: { Player },
@@ -147,6 +148,7 @@ return Registry.AllowUnattended(
 				},
 				WHEN,
 			},
+			Undo = { Never = "Use stopgame to end the game." },
 			Run = function(context: Context, players: { Player }, length: number, mode: string, when: string)
 				return invite(context, "tag", players, when, length * 60, { Mode = mode })
 			end,
@@ -168,6 +170,7 @@ return Registry.AllowUnattended(
 				},
 				WHEN,
 			},
+			Undo = { Never = "Use stopgame to end the game." },
 			Run = function(context: Context, players: { Player }, laps: number, when: string)
 				if laps > 1 and #Course.Get() == 2 then
 					context:Fail("Laps need at least three points. Set another one with racepoint.", true)
@@ -189,6 +192,7 @@ return Registry.AllowUnattended(
 					Default = "add",
 				},
 			},
+			Undo = "nothing",
 			Run = function(context: Context, what: string)
 				local player = context.Executor
 				if what == "hide" then
@@ -240,6 +244,7 @@ return Registry.AllowUnattended(
 			Name = "startgame",
 			Category = "Fun",
 			Description = "Starts the game that people are being asked for, without waiting for the others.",
+			Undo = { Never = "Use stopgame to end the game." },
 			Run = function(context: Context)
 				local problem = Games.StartNow()
 				if problem then
@@ -253,6 +258,7 @@ return Registry.AllowUnattended(
 			Aliases = { "endgame" },
 			Category = "Fun",
 			Description = "Ends the game that is on, or calls it off. Everybody goes back to where they were.",
+			Undo = { Never = "A game that was ended can't go on." },
 			Run = function(context: Context)
 				local title = Games.Stop(Format.Sender(context.Executor))
 				if not title then
@@ -266,6 +272,7 @@ return Registry.AllowUnattended(
 			Category = "General",
 			Description = "Joins the game that you were asked to play, or one that is on already.",
 			Cooldown = CHANGE_COOLDOWN,
+			Undo = "nothing",
 			Run = function(context: Context)
 				local problem = Games.Join(context.Executor)
 				if problem then
@@ -279,6 +286,7 @@ return Registry.AllowUnattended(
 			Category = "General",
 			Description = "Leaves the game that you play, or says no to one that you were asked to play.",
 			Cooldown = CHANGE_COOLDOWN,
+			Undo = "nothing",
 			Run = function(context: Context)
 				local answer = Games.Leave(context.Executor)
 				if not answer then

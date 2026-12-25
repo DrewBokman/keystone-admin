@@ -137,13 +137,20 @@ local function launch(
 	return `{verb} {Format.Players(launched)}.`
 end
 
-local function removal(name: string, effect: string, noun: string, description: string): Registry.Definition
+local function removal(
+	name: string,
+	effect: string,
+	noun: string,
+	description: string,
+	undo: Registry.Undo?
+): Registry.Definition
 	return CharacterActions.Removal({
 		Name = name,
 		Category = "Fun",
 		Description = description,
 		Effect = effect,
 		Noun = noun,
+		Undo = undo,
 	})
 end
 
@@ -241,6 +248,7 @@ local definitions: { Registry.Definition } = {
 				Max = 500,
 			},
 		},
+		Undo = { "Effects", "Body" },
 		Run = function(context: Context, players: { Player }, height: number)
 			return launch(context, players, "Launched", "Launch", {
 				Height = height,
@@ -255,6 +263,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Effects", "Body" },
 		Run = function(context: Context, players: { Player })
 			return launch(context, players, "Started a rocket with", "Rocket", {
 				Height = ROCKET_HEIGHT,
@@ -272,6 +281,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player })
 			return `Made {CharacterActions.Each(context, players, Lift.Bounce)} bounce.`
 		end,
@@ -284,6 +294,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player })
 			return `Gave {CharacterActions.Each(context, players, Lift.MoonGravity)} moon gravity.`
 		end,
@@ -296,6 +307,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
 				Effects.StartOnClient(player, "Slippery", nil, nil, STUMBLES)
@@ -312,6 +324,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "first", Type = "player" },
 			{ Name = "second", Type = "player", Default = "me" },
 		},
+		Undo = { "Body" },
 		Run = function(context: Context, first: Player, second: Player)
 			if first == second then
 				context:Fail("Choose two different players.")
@@ -340,6 +353,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "leader", Type = "player" },
 			{ Name = "players", Type = "players", Default = "others" },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, leader: Player, players: { Player })
 			local front = Characters.Get(leader)
 			if not front then
@@ -389,6 +403,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "players", Type = "players", Default = "me" },
 		},
+		Undo = { Never = "Start a new one with conga." },
 		Run = function(context: Context, players: { Player })
 			local released = 0
 			for _, player in players do
@@ -410,6 +425,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			{ Name = "dance", Type = "option", Options = { RANDOM, "1", "2", "3" }, Default = RANDOM },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player }, choice: string)
 			local names = CharacterActions.Each(context, players, function(player)
 				Party.Dance(player, tonumber(choice) or random:NextInteger(1, Party.DANCES))
@@ -426,6 +442,7 @@ local definitions: { Registry.Definition } = {
 			{ Name = "players", Type = "players" },
 			{ Name = "seconds", Type = "number", Default = "8", Min = 2, Max = 20 },
 		},
+		Undo = { "Effects" },
 		Run = function(context: Context, players: { Player }, seconds: number)
 			local names = CharacterActions.Each(context, players, function(player)
 				makeDizzy(player, seconds)
@@ -433,7 +450,13 @@ local definitions: { Registry.Definition } = {
 			return `Made {names} dizzy.`
 		end,
 	},
-	removal("undizzy", "Dizzy", "dizziness", "Ends dizziness early."),
+	removal(
+		"undizzy",
+		"Dizzy",
+		"dizziness",
+		"Ends dizziness early.",
+		{ Never = "Use dizzy to make them dizzy again." }
+	),
 	{
 		Name = "disco",
 		Category = "Fun",
@@ -441,6 +464,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "seconds", Type = "number", Default = "30", Min = 5, Max = 120 },
 		},
+		Undo = { "Party", "Effects" },
 		Run = function(context: Context, seconds: number)
 			Party.StartShow(everyoneAlive(context), seconds, false, {})
 			return `Started a disco of {Duration.Format(math.round(seconds))}.`
@@ -453,6 +477,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "seconds", Type = "number", Default = "20", Min = 5, Max = 60 },
 		},
+		Undo = { "Party", "Effects" },
 		Run = function(context: Context, seconds: number)
 			local present = everyoneAlive(context)
 			Party.StartShow(present, seconds, true, findDancers(context, present))
@@ -464,6 +489,7 @@ local definitions: { Registry.Definition } = {
 		Aliases = { "undisco" },
 		Category = "Fun",
 		Description = "Ends the party or disco early.",
+		Undo = { Never = "A show that was ended can't go on." },
 		Run = function(context: Context)
 			if not Party.StopShow() then
 				context:Nothing("There is no party or disco.")
@@ -479,6 +505,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "sides", Type = "integer", Default = "6", Min = 2, Max = 1000 },
 		},
+		Undo = "nothing",
 		Run = function(context: Context, sides: number)
 			local result = `Rolled {random:NextInteger(1, sides)} out of {sides}.`
 			Party.ShowWords(context.Executor, result)
@@ -491,6 +518,7 @@ local definitions: { Registry.Definition } = {
 		Category = "General",
 		Description = "Flips a coin. People near you see the result.",
 		Cooldown = GAME_COOLDOWN,
+		Undo = "nothing",
 		Run = function(context: Context)
 			local result = `Flipped a coin: {if random:NextInteger(1, 2) == 1 then "heads" else "tails"}.`
 			Party.ShowWords(context.Executor, result)
@@ -510,6 +538,7 @@ local definitions: { Registry.Definition } = {
 				MaxLength = MAX_GAME_TEXT,
 			},
 		},
+		Undo = "nothing",
 		Run = function(context: Context, text: string)
 			local options = split(text, if string.find(text, "|", 1, true) then "|" else ",")
 			if #options < 2 or #options > MAX_CHOICES then
@@ -530,6 +559,7 @@ local definitions: { Registry.Definition } = {
 		Args = {
 			{ Name = "question", Type = "text", MaxLength = MAX_GAME_TEXT },
 		},
+		Undo = "nothing",
 		Run = function(context: Context, text: string)
 			if not string.find(text, "%S") then
 				context:Fail("Ask a question first.")
@@ -555,6 +585,7 @@ local definitions: { Registry.Definition } = {
 				LeastPieces = MIN_OPTIONS + 1,
 			},
 		},
+		Undo = { "Poll" },
 		Run = function(context: Context, text: string)
 			if Poll.IsRunning() then
 				context:Fail("There is a poll already. Use endpoll to end it.")
@@ -609,6 +640,7 @@ local definitions: { Registry.Definition } = {
 		Name = "endpoll",
 		Category = "Server",
 		Description = "Ends the poll early and shows everyone the result.",
+		Undo = { Never = "Everybody has seen the result already." },
 		Run = function(context: Context)
 			local outcome = Poll.Finish()
 			if not outcome then
@@ -630,6 +662,7 @@ local definitions: { Registry.Definition } = {
 				Max = MAX_OPTIONS,
 			},
 		},
+		Undo = { Never = "Vote again to change your answer." },
 		Run = function(context: Context, option: number)
 			local text, problem = Poll.Vote(context.Executor, option)
 			if not text then

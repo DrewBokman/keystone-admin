@@ -183,6 +183,9 @@ Config.Interface = {
 	--- Lets go of flight and picks it up again while someone may fly. Not a key that steers it, nor one of
 	--- the two above.
 	FlightKey = "E",
+	--- Undoes your last command with Ctrl+Z, for staff, while nothing is typed and the command bar is closed. Turn it off
+	--- if Ctrl or Z does something else in your game.
+	UndoShortcut = true,
 	--- The name of a file in the Themes folder. Graphite, Paper and Terminal come with Keystone.
 	Theme = "Graphite",
 	--- Lets everyone pick another theme for themselves, with ;theme or in the panel.

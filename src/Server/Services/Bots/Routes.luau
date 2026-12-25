@@ -1,6 +1,7 @@
 --!strict
 --[[
-	Ways for bots, from PathfindingService. All bots share a few requests per second, and wait in line for them.
+	Ways for bots, from PathfindingService. Requests go out evenly, about one in each frame, and wait in
+	line for that.
 
 		Routes.Ask(middle, goal, scale, isAvoided, function(route) ... end)
 
@@ -28,7 +29,7 @@ type Request = {
 }
 
 --- Requests per second, how many can be made at once after a while without any, and how many can run.
-local RATE, BURST, RUNNING = 3, 5, 3
+local RATE, BURST, RUNNING = 60, 6, 20
 --- Seconds after which nobody waits for Roblox any more.
 local PATIENCE = 6
 --- Studs between two places on a way.

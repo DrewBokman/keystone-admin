@@ -6,6 +6,7 @@
 
 local Harness = require("./Harness")
 local GamesWorld = require("./GamesWorld")
+local Instances = require("./Harness/Instances")
 
 local G = GamesWorld
 local CFrame, Vector3 = G.CFrame, G.Vector3
@@ -78,7 +79,8 @@ test("it starts as soon as everyone has answered, or when staff say so", functio
 	world:run(0.2)
 	assert(viewOf(world, people.bob), "it still waits")
 	run(world, people.owner, "stopgame")
-	world:run(0.5)
+	-- Joining takes a moment between two times.
+	world:run(2)
 
 	run(world, people.owner, "tag")
 	says(try(world, people.owner, "startgame"), "needs 2 players", "starting alone")
@@ -114,6 +116,7 @@ test("there is only one game at a time, and the refusal says why", function()
 	says(try(world, people.admin, "hideandseek"), "game of tag is on", "a second one during the game")
 	run(world, people.admin, "stopgame")
 	says(try(world, people.admin, "stopgame"), "no game to stop", "stopping nothing")
+	world:run(2)
 	says(try(world, people.bob, "leavegame"), "aren't in a game", "leaving nothing")
 	says(try(world, people.bob, "joingame"), "no game to join", "joining nothing")
 	run(world, people.admin, "hideandseek")
@@ -152,6 +155,40 @@ test("a game for some people is only for them", function()
 	run(world, people.eve, "joingame")
 	expect(#viewOf(world, people.owner).Rows, 3, "how many play")
 	world:assertNoErrors()
+end)
+
+test("nobody floods the others by joining and leaving over and over", function()
+	local world, people = start()
+	--- How often somebody else is told something while Bob sends a line as fast as he may.
+	local function count(line)
+		local before = #world.traffic
+		for _ = 1, 25 do
+			request(world, people.bob, "run", line)
+			world:run(0.2)
+		end
+		local told = 0
+		for index = before + 1, #world.traffic do
+			local entry = world.traffic[index]
+			if entry.player == people.eve.Name and entry.arguments[1] == "effectData" then
+				told += 1
+			end
+		end
+		return told
+	end
+	run(world, people.admin, "tag")
+	for _, line in { "joingame && leavegame && joingame && leavegame", "leavegame && leavegame" } do
+		local told = count(line)
+		assert(told > 0 and told <= 8, `"{line}" told Eve something {told} times in 5 seconds`)
+	end
+	world:run(2)
+
+	-- A changed mind still counts at once, and being refused costs no wait.
+	run(world, people.owner, "speed bob 40")
+	run(world, people.owner, "fly bob")
+	says(try(world, people.bob, "joingame"), "while you fly", "joining while flying")
+	run(world, people.owner, "unfly bob")
+	run(world, people.bob, "joingame")
+	run(world, people.bob, "leavegame")
 end)
 
 test("whoever joins the server is asked as well, and can join a game that is on", function()
@@ -900,6 +937,93 @@ test("the course is there again in the next server", function()
 	near(points[3], COURSE[3], 0.02, "the third point")
 end)
 
+test("the course reaches the other servers, also when a message gets lost", function()
+	local shared = { count = 2, datastores = {}, bus = {} }
+	local world, people = start(table.clone(shared))
+	local other = start(table.clone(shared))
+	setCourse(world, people.owner)
+	other:run(1)
+	local course = server(other, "Services.Games.Course")
+	expect(#course.Get(), 4, "points in the other server")
+	other.loseMessages = true
+	run(world, people.owner, "racepoint undo")
+	other:run(1)
+	expect(#course.Get(), 4, "points where the message got lost")
+	other:run(400, 1)
+	expect(#course.Get(), 3, "points there some minutes later")
+	world:assertNoErrors()
+	other:assertNoErrors()
+end)
+
+test("a server that knows an older course doesn't overwrite it", function()
+	local datastores = {}
+	local world, people = start({ count = 1, datastores = datastores })
+	local other, others = start({ count = 1, datastores = datastores })
+	setCourse(world, people.owner)
+	for _, line in { "racepoint", "racepoint undo", "racepoint clear" } do
+		-- Makes this one's copy the older one again.
+		run(world, people.owner, "racepoint undo")
+		others.owner.Character:PivotTo(CFrame.new(300, 3, 0))
+		says(try(other, others.owner, line), "changed in another server", line)
+		local course = server(other, "Services.Games.Course")
+		local count = #server(world, "Services.Games.Course").Get()
+		expect(#course.Get(), count, `points after {line}, which was refused`)
+		expect(
+			#datastores["Keystone_v1/global"][`course_{world.game.PlaceId}`].value,
+			count,
+			`saved points after {line}`
+		)
+	end
+	-- Whoever has seen it can change it.
+	run(other, others.owner, "racepoint")
+	world:assertNoErrors()
+	other:assertNoErrors()
+end)
+
+test("a course that can't be saved isn't changed, and the answer says so", function()
+	local world, people = start({ count = 1 })
+	setCourse(world, people.owner)
+	local course = server(world, "Services.Games.Course")
+	world.failDataStores = true
+	people.owner.Character:PivotTo(CFrame.new(300, 3, 0))
+	for _, line in { "racepoint", "racepoint undo", "racepoint clear" } do
+		says(try(world, people.owner, line), "could not be saved", line)
+		expect(#course.Get(), 4, `points after {line}`)
+	end
+	world.failDataStores = false
+	run(world, people.owner, "racepoint clear")
+	expect(#course.Get(), 0, "points after clearing it")
+	world:assertNoErrors({ allowWarnings = true })
+end)
+
+test("two who set points at the same time both get theirs, and leaving meanwhile leaves nothing", function()
+	local world, people = start({ count = 2 })
+	local remote = world.game.ReplicatedStorage.Keystone.Request
+	local answered = 0
+	for index, player in { people.owner, people.admin } do
+		player.Character:PivotTo(CFrame.new(index * 200, 3, 0))
+		world.scheduler:spawn(world:clientOf(world.players[index]), function()
+			local answer = remote:InvokeServer("run", "racepoint")
+			assert(answer.Results[1].Ok, answer.Results[1].Message)
+			answered += 1
+		end)
+	end
+	world:waitFor(function()
+		return answered == 2
+	end)
+	expect(#server(world, "Services.Games.Course").Get(), 2, "points")
+
+	world.scheduler:spawn(world:clientOf(world.players[2]), function()
+		remote:InvokeServer("run", "racepoint undo")
+	end)
+	world:step()
+	world:removePlayer(people.admin)
+	world:run(2)
+	expect(#server(world, "Services.Games.Course").Get(), 1, "points after somebody took one and left")
+	world:run(65, 0.5)
+	world:assertNoErrors()
+end)
+
 test("a race: held at the line, checkpoints in order, places and times", function()
 	local world, people = start({ count = 3 })
 	setCourse(world, people.owner)
@@ -1115,6 +1239,52 @@ test("a game that was stopped while it was starting doesn't end the next one", f
 	run(world, people.admin, "joingame")
 	world:run(1)
 	expect(viewOf(world, people.admin).Mode, "infection", "the game after it")
+	world:assertNoErrors()
+end)
+
+test("a game that everybody leaves while its place loads is over, and there can be a next one", function()
+	for _, line in { "tag bob,eve 3 classic now", "hideandseek bob,eve 5 seek now" } do
+		local world, people = start({ count = 4 })
+		Instances.record(world.game.Workspace).props.StreamingEnabled = true
+		world.latency = 1
+		run(world, people.owner, line)
+		world:run(0.5)
+		world:removePlayer(people.bob)
+		world:removePlayer(people.eve)
+		world:run(4)
+		expect(server(world, "Services.Games").IsOn(), false, `whether "{line}" is still on`)
+		local isTold = false
+		for _, entry in world.traffic do
+			isTold = isTold
+				or entry.player == people.owner.Name
+					and entry.arguments[1] == "toast"
+					and entry.arguments[2].Text == "The game didn't start. Everybody who joined has left."
+		end
+		assert(isTold, "the host isn't told")
+		world.latency = 0
+		run(world, people.owner, "tag admin,owner 3 classic now")
+		world:run(3)
+		expect(#viewOf(world, people.admin).Rows, 2, "how many play the next one")
+		world:assertNoErrors()
+	end
+end)
+
+test("a mistake while a game begins ends it, and there can be a next one", function()
+	local world, people = start({ count = 4 })
+	local Tag = server(world, "Services.Games.Tag")
+	local prepare = Tag.Prepare
+	Tag.Prepare = function()
+		error("a mistake")
+	end
+	run(world, people.owner, "tag bob,eve 3 classic now")
+	world:run(3)
+	local errors = world:clearErrors()
+	assert(#errors == 1, `{#errors} errors`)
+	expect(server(world, "Services.Games").IsOn(), false, "whether it is still on")
+	Tag.Prepare = prepare
+	run(world, people.owner, "tag bob,eve 3 classic now")
+	world:run(3)
+	expect(#viewOf(world, people.bob).Rows, 2, "how many play the next one")
 	world:assertNoErrors()
 end)
 

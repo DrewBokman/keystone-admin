@@ -18,7 +18,14 @@ local Types = require(Keystone.Shared.Types)
 export type ArgSpec = Types.ArgSpec
 
 --- A user who may not be in this server.
-export type User = { UserId: number, Name: string, Player: Player? }
+export type User = {
+	UserId: number,
+	Name: string,
+	Player: Player?,
+	--- Nobody here has the name that was typed, and it didn't say "@", so it may have been meant for somebody else, such
+	--- as one who just left.
+	IsGuess: boolean?,
+}
 
 export type ArgType = {
 	--- Returns true and the value, or false and a sentence for the user. May yield.
@@ -183,6 +190,14 @@ Arguments.Define("player", {
 	end,
 })
 
+--- Why a command that does lasting things to a user can't be sure who is meant, or nil. The command bar shows who it
+--- is and asks, but chat doesn't.
+function Arguments.WhyUnsure(user: User, fromChat: boolean): string?
+	return if fromChat and user.IsGuess
+		then `Nobody here is called "{user.Name}". For the account with that username type @{user.Name}, or use the command bar.`
+		else nil
+end
+
 -- Someone who may be offline, by username or user ID. Gives a User. The name of a player who
 -- is here can be shortened, but "@name" is always taken as a complete username.
 -- With the "manage" scope their role is checked, even if they are not in the server.
@@ -222,7 +237,7 @@ Arguments.Define("user", {
 			elseif string.match(name, "^[%w_]+$") and #name <= 20 then
 				ok, result = pcall(Players.GetUserIdFromNameAsync, Players, name)
 				if ok then
-					user = { UserId = result, Name = name }
+					user = { UserId = result, Name = name, IsGuess = isExact == 0 }
 				end
 			end
 		end

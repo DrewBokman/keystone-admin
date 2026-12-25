@@ -146,6 +146,17 @@ function Floors.new(player: Player, character: Model, root: BasePart, at: number
 	}
 end
 
+--- Takes note of the collision group that a character is in now, since other floors can hold it then. Scripts for teams
+--- and passes change it while somebody lives.
+function Floors.SetGroup(feet: Feet, group: string)
+	if feet.Rays.CollisionGroup == group then
+		return
+	end
+	feet.Rays.CollisionGroup, feet.Boxes.CollisionGroup = group, group
+	-- What was found before says nothing any more.
+	feet.Seen, feet.AirborneAt, feet.Grip, feet.Solid = nil, nil, nil, nil
+end
+
 --- Who simulates a part: "server", also for what is anchored, "own" for the player and "other" for someone else.
 local function whoseIs(part: BasePart, player: Player): string
 	if part.Anchored then
@@ -194,6 +205,25 @@ local function findHolder(parts: { BasePart }): Witness?
 		end
 	end
 	return nil
+end
+
+--- Whether anything but joints that keep it together is on a part or on what it is connected to, such as the wheels and
+--- motors of a vehicle. Those of somebody who sits on it don't count.
+function Floors.HasMovers(part: BasePart): boolean
+	for index, connected in part:GetConnectedParts(true) :: { any } do
+		if index > MAX_CONNECTED then
+			-- Nobody builds a chair out of so many.
+			return true
+		elseif connected:FindFirstChildWhichIsA("BodyMover") then
+			return true
+		end
+		for _, joint in connected:GetJoints() do
+			if not RIGID[joint.ClassName] and not (joint:IsA("Constraint") and isInBody(joint)) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 --- Whether what held a part before still does. Looking for it again goes through everything that is connected, which are
@@ -275,6 +305,7 @@ local function isStanding(feet: Feet, part: BasePart): boolean
 	rays.FilterType = Enum.RaycastFilterType.Exclude
 	rays.FilterDescendantsInstances = { feet.Character, character }
 	rays.RespectCanCollide = true
+	rays.CollisionGroup = part.CollisionGroup
 	return Workspace:Raycast(character:GetPivot().Position, Vector3.new(0, -DEPTH, 0), rays) ~= nil
 end
 
@@ -501,8 +532,10 @@ local LEDGE_RAYS = RaycastParams.new()
 LEDGE_RAYS.FilterType = Enum.RaycastFilterType.Include
 
 --- Whether the top of a part is at the height of somebody's soles, right beside them. Being beside a wall isn't enough.
-local function isLedge(part: BasePart, soles: Vector3, reach: number): boolean
+--- With the collision group that they are in.
+local function isLedge(part: BasePart, soles: Vector3, reach: number, group: string): boolean
 	local rays = LEDGE_RAYS
+	rays.CollisionGroup = group
 	rays.FilterDescendantsInstances = { part }
 	for index = 1, DIRECTIONS do
 		local angle = 2 * math.pi * index / DIRECTIONS
@@ -586,7 +619,7 @@ function Floors.GetHold(feet: Feet, humanoid: Humanoid, root: BasePart, now: num
 	-- In the middle of a side of the root it is as far to the edge of the box as this, and to its corners further.
 	local reach = width / 2 + EDGE
 	for _, part in Workspace:GetPartBoundsInBox(CFrame.new(soles), ledge, feet.Boxes) do
-		if isLedge(part, soles, reach) and isFirm(part) then
+		if isLedge(part, soles, reach, feet.Rays.CollisionGroup) and isFirm(part) then
 			return hold()
 		end
 	end

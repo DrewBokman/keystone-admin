@@ -22,6 +22,13 @@ It can't find:
 - seeing through walls, help with aiming, macros and auto-clickers. They happen on the player's own screen
 - speed below about 1.2 times the normal one, jumps below about 1.4 times, a single hop of a few dozen studs after
   standing still, or walls thinner than a stud
+- high jumps, as long as they come down like any fall. A launch pad and a sword fight look the same to the server. A few
+  within two minutes count for nothing, more give few points, and nobody is put back for them before the 30th
+- flying or going through walls in a seat that isn't anchored, even a loose chair. Whoever sits in one is only checked for
+  speed, up to 500 studs per second until Keystone knows how fast vehicles go in your game. While another player's device
+  moves the seat, there is no limit at all. See [things that people ride](#more-for-scripts)
+- what somebody does in the first 5 seconds after a spawn. Afterwards only a distance that nobody can walk in that time is
+  noted, as `Teleport`
 - anything about your own remotes, items and money, unless you use [Guard](#your-own-remotes-hits-and-prompts)
 - immortality, when your game works out damage on the player's device
 - cheaters in a small game before the checks have learned what is normal there
@@ -226,6 +233,8 @@ It takes the place of `OnServerEvent:Connect` or `OnServerInvoke =`. Don't use b
 - Without `Rate` there is no limit to how often it can be called.
 - Close a shop's window when its player walks away. With `Near`, buying from a window that is still open is refused, and the
   distance is noted.
+- `Near` can be anything in the Workspace. A single part, such as the counter, is the best: near to a whole building is
+  near to any part of it.
 - `Near` can also be the number of an argument that is an instance. Give that argument an `Under` or `IsA` too, or a cheat
   sends something else that it is standing next to.
 - `Check = function(player, ...) return ... end` has the last word.
@@ -341,6 +350,10 @@ that way, so Keystone doubts what happens on one: it notes it, and puts nobody b
 platforms, rafts and carts without a VehicleSeat, or anchor and tween them, and they count as ground. `;doctor` lists the
 large ones.
 
+**Seats.** Whoever sits in something loose moves it, and may be as high and as fast as a vehicle. So anchor chairs and
+benches, and call `SetNetworkOwner(nil)` on vehicles that nobody should fly away with. `;doctor` lists loose seats that have
+no wheels or motors.
+
 ## The page in the panel
 
 **Anti-cheat** in the panel shows at the top whether somebody needs a look. Pressing that opens them, and once more the next
@@ -453,8 +466,15 @@ If it was a false alarm:
 5. If it was nothing of yours, report it with the lines from `;why` and what the player was doing.
 
 When a check goes off for three players and a fifth of the server within 10 minutes, Keystone takes that for a mistake of
-its own. The check is paused there for 30 minutes and you are told. While most checks are paused, the page says so in
-yellow: that nobody is found then doesn't mean that nobody cheats.
+its own. The check is paused there for 30 minutes, also for points that others already have, and from the second time in a
+day on for 6 hours. While most checks are paused, the page says so in yellow: that nobody is found then doesn't mean that
+nobody cheats.
+
+A group could do that on purpose. So only players count who are still here, whose account is at least 30 days old and
+who have moved around for 3 minutes. `Invalid`, `Arguments`, `Direction`, `Flood` and `Decoy`, which no honest player is
+known to set off, need five of them. The others are also paused when half of the server sets them off, at least six
+players, whoever they are. Everyone with `anticheat.alerts` is told the names. If they were all cheating, `;acmode
+<check> on` ends the pause.
 
 ## Every check
 
@@ -478,12 +498,12 @@ measured, and the second what is possible or, for `Reach` and `Rate`, allowed.
 | Check | Finds | What honest players can do to set it off |
 | --- | --- | --- |
 | `Speed` | Moving faster than the WalkSpeed on the server allows | Sprint or dash scripts on their device, strong knockbacks, a vehicle without a seat |
-| `Rise` | Going up further than a jump | Launch pads and trampolines made in LocalScripts, custom double jumps |
+| `Rise` | Going up further than a jump. Only undone when they don't come down like a ball, or beyond 30 times in two minutes | Launch pads and trampolines made in LocalScripts, custom double jumps |
 | `Hover` | Staying in the air | Gliders, jetpacks, custom climbing and a higher `HipHeight` that only their device knows of |
 | `Step` | Being on a much higher floor at once | Your own teleports that aren't announced |
 | `Teleport` | Being far away at once | Your own teleports. Only watches until live test 1 has passed |
 | `Walls` | Going through something solid | Doors that only open on their device |
-| `Fling` | Spinning fast and throwing two or more people | Physics accidents with fast spinning parts. Only watches until live test 11 has passed |
+| `Fling` | Spinning fast and throwing two or more people, or the same one three times | Physics accidents with fast spinning parts. Only watches until live test 11 has passed |
 | `Invalid` | Positions that can't exist | Nothing known |
 | `Drop`, `Blink` | Falling too fast, and jumping ahead after a pause | A bad connection, so they never count |
 | `Reach` | Hits, prompts and remotes from too far away | A very bad connection, a `Range` that is too short |

@@ -177,7 +177,7 @@ return {
 	["Client/Effects/Disaster/Drag"] = "Client/Core/Scope",
 	["Client/Effects/Disaster/Kit"] = "Client/Core/New Client/Core/Scope Shared/Disguise",
 	["Client/Effects/Disaster/Vanish"] = "",
-	["Client/Effects/Disco"] = "Client/Core/Device Client/Core/New Client/Core/Scope Client/Sounds Client/Theme/Motion Shared/Disguise",
+	["Client/Effects/Disco"] = "Client/Core/Device Client/Core/New Client/Core/Scope Client/EffectRunner Client/Sounds Client/Theme/Motion Shared/Disguise",
 	["Client/Effects/Dizzy"] = "Client/Theme/Motion",
 	["Client/Effects/Earthquake"] = "Client/Core/Scope Client/Effects/Disaster/Kit Client/Effects/Disaster/Vanish Client/Effects/Earthquake/Dust Client/Effects/Earthquake/Fissure Client/Effects/Earthquake/Rubble Client/Effects/Earthquake/Sky Client/Effects/Earthquake/Sound Client/Effects/Earthquake/Stage Client/Effects/Earthquake/Tiers Client/Effects/Lightning/Sky Client/Theme/Motion Shared/QuakeTimeline",
 	["Client/Effects/Earthquake/Crack"] = "Client/Core/Scope Client/Effects/Disaster/Kit Client/Effects/Earthquake/Look Client/Effects/Earthquake/Stage Client/Effects/Earthquake/Survey",

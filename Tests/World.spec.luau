@@ -315,6 +315,27 @@ test("warps are saved, shared between servers and protected", function()
 	other:assertNoErrors()
 end)
 
+test("a warp reaches another server although the message about it got lost", function()
+	local datastores, bus = {}, {}
+	local world = start({ datastores = datastores, bus = bus, setup = addFloor })
+	local other = start({ datastores = datastores, bus = bus, setup = addFloor })
+	local mod = world:addPlayer({ Name = "Mod", UserId = MOD })
+	local far = other:addPlayer({ Name = "Peer", UserId = OTHER_MOD })
+	world:run(1)
+	other:run(1)
+	other.loseMessages = true
+	succeed(world, mod, "setwarp Shop")
+	other:run(5)
+	refuse(other, far, "warp shop", "no warp called")
+	other:run(400, 1)
+	succeed(other, far, "warp shop", "Took Peer to Shop.")
+	succeed(world, mod, "removewarp shop")
+	other:run(400, 1)
+	refuse(other, far, "warp shop", "no warp called")
+	world:assertNoErrors()
+	other:assertNoErrors()
+end)
+
 test("everyone who may warp gets the names for autocomplete", function()
 	local world, game = start({ setup = addFloor })
 	local mod = world:addPlayer({ Name = "Mod", UserId = MOD })
@@ -439,6 +460,96 @@ test("lighting changes can all be undone", function()
 	assert(lighting.FogEnd == fogEnd and lighting.Ambient == ambient)
 	assert(lighting:FindFirstChildOfClass("Atmosphere"), "the atmosphere is gone")
 	assert(math.abs(game.Workspace.Gravity - gravity) < 0.01)
+	refuse(world, admin, "restorelighting", "have not been changed")
+	world:assertNoErrors()
+end)
+
+test("an atmosphere that the experience destroys meanwhile doesn't keep the others away", function()
+	local day, night
+	local world, game = start({
+		setup = function(world, game)
+			day = create(world, "Atmosphere", { Name = "Day", Parent = game.Lighting })
+			night = create(world, "Atmosphere", { Name = "Night", Parent = game.Lighting })
+		end,
+	})
+	local admin = world:addPlayer({ Name = "Boss", UserId = ADMIN })
+	succeed(world, admin, "nofog")
+	assert(not game.Lighting:FindFirstChildOfClass("Atmosphere"), "there still is haze")
+	day:Destroy()
+	succeed(world, admin, "restorelighting")
+	assert(night.Parent == game.Lighting, "the other atmosphere stays away")
+	refuse(world, admin, "restorelighting", "have not been changed")
+	world:assertNoErrors()
+end)
+
+test("an atmosphere that the experience replaces meanwhile doesn't come back beside the new one", function()
+	local day
+	local world, game = start({
+		setup = function(world, game)
+			day = create(world, "Atmosphere", { Name = "Day", Parent = game.Lighting })
+		end,
+	})
+	local lighting, storage = game.Lighting, game.ServerStorage
+	local admin = world:addPlayer({ Name = "Boss", UserId = ADMIN })
+	local function names()
+		local list = {}
+		for _, child in lighting:GetChildren() do
+			if child:IsA("Atmosphere") then
+				table.insert(list, child.Name)
+			end
+		end
+		return table.concat(list, ", ")
+	end
+	-- A new map brings its own.
+	succeed(world, admin, "nofog")
+	local night = create(world, "Atmosphere", { Name = "Night", Parent = lighting })
+	succeed(world, admin, "restorelighting")
+	assert(names() == "Night", `after a new one: {names()}`)
+
+	-- The same, when staff take that one away as well.
+	succeed(world, admin, "nofog")
+	local dawn = create(world, "Atmosphere", { Name = "Dawn", Parent = lighting })
+	succeed(world, admin, "fog 100")
+	assert(names() == "", `with fog: {names()}`)
+	succeed(world, admin, "restorelighting")
+	assert(names() == "Dawn", `after fog: {names()}`)
+
+	-- It puts the one that it still knows somewhere else.
+	succeed(world, admin, "nofog")
+	dawn.Parent = storage
+	succeed(world, admin, "restorelighting")
+	assert(names() == "" and dawn.Parent == storage, `after putting it away: {names()}`)
+	assert(day.Parent == nil and night.Parent == nil)
+	world:assertNoErrors()
+end)
+
+test("what the experience sets meanwhile stays, but the time goes back whatever a day cycle did", function()
+	local world, game = start()
+	local lighting, workspace = game.Lighting, game.Workspace
+	lighting.ClockTime = 9
+	lighting.Brightness = 3
+	local ambient, usual = lighting.Ambient, workspace.Gravity
+	local admin = world:addPlayer({ Name = "Boss", UserId = ADMIN })
+	succeed(world, admin, "gravity 50 && gravity 60")
+	workspace.Gravity = 100
+	succeed(world, admin, "gravity", "Gravity is back to 100.")
+	refuse(world, admin, "gravity", "already normal")
+	-- What it set in between is what a later one goes back to.
+	succeed(world, admin, "gravity 50")
+	workspace.Gravity = 120
+	succeed(world, admin, "gravity 60")
+	succeed(world, admin, "gravity", "Gravity is back to 120.")
+	workspace.Gravity = usual
+
+	succeed(world, admin, "night && brightness 5.3 && ambient #336699 && fog 60")
+	lighting.ClockTime += 0.5
+	lighting.Brightness = 1
+	lighting.FogEnd = 700
+	succeed(world, admin, "restorelighting")
+	assert(lighting.ClockTime == 9, `the time is {lighting.ClockTime}`)
+	assert(lighting.Brightness == 1, `the brightness is {lighting.Brightness}`)
+	assert(lighting.FogEnd == 700, `the fog is at {lighting.FogEnd}`)
+	assert(lighting.Ambient == ambient, "the ambient light isn't back")
 	refuse(world, admin, "restorelighting", "have not been changed")
 	world:assertNoErrors()
 end)
@@ -692,6 +803,88 @@ test("broadcast reaches other servers and ignores malformed messages", function(
 	succeed(world, admin, "broadcast hello")
 	other:assertNoErrors()
 	assert(game)
+end)
+
+test(
+	"two servers that save the same at once both count, and an error about a save doesn't count it twice",
+	function()
+		local world = start()
+		local Store = world:require(world.game.ServerScriptService.Keystone.Server.Store)
+		local function count(): number
+			local ok, value = world:await(Store.Update, "counter", function(current)
+				return (current or 0) + 1
+			end)
+			assert(ok, "it could not be saved")
+			return value
+		end
+		assert(count() == 1)
+		world.rivalSaves.counter = 2
+		local value = count()
+		assert(value == 3, `both counted one up from 1: got {value}, expected 3`)
+		world.lostAnswers.counter = 1
+		value = count()
+		assert(value == 4, `saved with an error: got {value}, expected 4`)
+		world:assertNoErrors()
+	end
+)
+
+test("a server that couldn't listen to the others when it started tries again", function()
+	local bus = {}
+	local world = start({ bus = bus })
+	local other = start({
+		bus = bus,
+		setup = function(starting)
+			starting.failing["MessagingService.SubscribeAsync"] = "HTTP 500 (Internal Server Error)"
+		end,
+	})
+	local messages = other:require(other.game.ServerScriptService.Keystone.Server.Bus)
+	local admin = world:addPlayer({ Name = "Boss", UserId = ADMIN })
+	local bob = other:addPlayer({ Name = "Bob", UserId = 30 })
+	world:run(1)
+	other:run(60, 0.5)
+	assert(messages.GetProblem(), "nothing says that it doesn't hear the others")
+	assert(#other:clearErrors() == 2, "it warns again each time that it tries")
+	succeed(world, admin, "broadcast Hello")
+	other:run(1)
+	assert(#pushed(other, bob, "announce") == 0)
+
+	other.failing["MessagingService.SubscribeAsync"] = nil
+	other:run(300, 1)
+	assert(messages.GetProblem() == nil, "it still doesn't hear the others")
+	world:run(61, 1)
+	succeed(world, admin, "broadcast Again")
+	other:run(1)
+	local shown = pushed(other, bob, "announce")
+	assert(#shown == 1 and shown[1].Text == "Again", `{#shown} messages arrived`)
+	for topic, list in bus do
+		local listening = 0
+		for _, subscriber in list do
+			listening += if subscriber.world == other then 1 else 0
+		end
+		assert(listening <= 1, `it listens to {topic} {listening} times`)
+	end
+	other:assertNoErrors()
+end)
+
+test("listening that began although Roblox said no doesn't make everything arrive twice", function()
+	local bus = {}
+	local world = start({ bus = bus })
+	local other = start({
+		bus = bus,
+		setup = function(starting)
+			starting.lostSubscriptions = 4
+		end,
+	})
+	local admin = world:addPlayer({ Name = "Boss", UserId = ADMIN })
+	local bob = other:addPlayer({ Name = "Bob", UserId = 30 })
+	other:run(60, 0.5)
+	other:clearErrors()
+	assert(other.lostSubscriptions == 0, "it didn't try again")
+	succeed(world, admin, "broadcast Hello")
+	other:run(1)
+	local count = #pushed(other, bob, "announce")
+	assert(count == 1, `Bob saw it {count} times`)
+	other:assertNoErrors()
 end)
 
 test("countdown is shared through Workspace and can be stopped", function()

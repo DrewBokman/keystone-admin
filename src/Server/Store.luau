@@ -32,6 +32,24 @@ local function copy(value: any): any
 	return result
 end
 
+--- Whether two values that can be saved are the same, whatever tables they are in.
+function Store.IsSame(first: any, second: any): boolean
+	if type(first) ~= "table" or type(second) ~= "table" then
+		return first == second
+	end
+	for key, entry in first do
+		if not Store.IsSame(entry, second[key]) then
+			return false
+		end
+	end
+	for key in second do
+		if first[key] == nil then
+			return false
+		end
+	end
+	return true
+end
+
 --- Runs a DataStore call, waiting longer after each failure.
 local function retry(action: string, key: string, call: () -> any): (boolean, any)
 	local problem: any = nil
@@ -62,6 +80,13 @@ if game.GameId ~= 0 then
 		dataStore = result
 	end
 end
+if not dataStore and RunService:IsStudio() then
+	-- Not a warning, since it is how every new place begins.
+	print(
+		"[Keystone] Nothing is saved in this test. Publish the place and turn on Enable Studio Access to API Services to "
+			.. "keep roles, warnings and warps."
+	)
+end
 
 --- True when saved data outlives this server.
 function Store.IsPersistent(): boolean
@@ -82,6 +107,8 @@ end
 
 --- Changes a key atomically. The transform gets the current value and returns the new one,
 --- or nil to leave it alone. It may run more than once and must not yield.
+--- Roblox can answer with an error about something that it did save. When the next attempt finds exactly what the last one
+--- wanted to save, it leaves it at that, so that nothing is added or taken away twice.
 --- Returns whether it worked, and the value now stored.
 --- For a key about one person, give their user ID. Roblox keeps it with the key, for finding their data.
 function Store.Update(key: string, transform: (current: any) -> any, userId: number?): (boolean, any)
@@ -97,13 +124,22 @@ function Store.Update(key: string, transform: (current: any) -> any, userId: num
 		end
 		return true, copy(memory[key])
 	end
+	--- What the last run of the transform wanted to save.
+	local wanted: any = nil
 	return retry("save", key, function()
 		local latest: any = nil
+		-- Only of the attempts before this one. Within one, the transform runs again because another server saved, and that
+		-- can be the same without being ours, such as when both count one up.
+		local lost = wanted
 		-- Test players in Studio have negative IDs, which Roblox doesn't accept here.
 		local userIds = if userId and userId > 0 then { userId } else nil
 		local saved = store:UpdateAsync(key, function(current)
 			latest = current
-			return transform(current), userIds
+			if lost ~= nil and Store.IsSame(current, lost) then
+				return nil
+			end
+			wanted = transform(current)
+			return wanted, userIds
 		end)
 		return if saved ~= nil then saved else latest
 	end)

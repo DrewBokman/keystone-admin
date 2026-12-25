@@ -89,6 +89,12 @@ local function saved(world, key)
 	return entry and entry.value
 end
 
+local function expect(actual, expected, what)
+	if actual ~= expected then
+		error(`{what} is {tostring(actual)}, not {tostring(expected)}`, 2)
+	end
+end
+
 --- Whether a chat message reaches the others.
 local function canTalk(world, player)
 	local before = #world.chatLog
@@ -180,6 +186,46 @@ test("ban works on people in the server and offline ones, and unban lifts it", f
 	assert(query(world, mia, "bans", {}).Total == 1)
 	succeeds(world, mia, "bans")
 	assert(lastPush(world, mia, "open").Page == "bans")
+	world:assertNoErrors()
+end)
+
+test("in chat, a name that nobody here has isn't taken for a stranger's username", function()
+	local world = newServer({ users = { { Name = "Mia", UserId = 3 }, { Name = "bob", UserId = 777 } } })
+	local mia = world:addPlayer({ Name = "Mia", UserId = 3 })
+	local offender = world:addPlayer({ Name = "xx_bob12", DisplayName = "Bob", UserId = 10 })
+	world:run(1)
+	world:removePlayer(offender)
+	world:chat(mia, ";ban bob")
+	world:run(1)
+	expect(world.bans[777], nil, "the ban of somebody who never was here")
+	local toast = lastPush(world, mia, "toast")
+	expect(toast.Kind, "error", "the kind of answer")
+	expect(
+		toast.Text,
+		'Nobody here is called "bob". For the account with that username type @bob, or use the command bar.',
+		"the answer"
+	)
+
+	world:chat(mia, ";ban @bob 1d")
+	world:run(1)
+	assert(world.bans[777], "a complete username doesn't work from chat")
+	world:chat(mia, ";unban bob")
+	world:run(1)
+	expect(world.bans[777][1].Ban, false, "whether they are still banned")
+	world:chat(mia, ";ban 777 1d")
+	world:run(1)
+	expect(world.bans[777][1].Ban, true, "whether a user ID works from chat")
+	succeeds(world, mia, "unban 777")
+
+	-- The command bar says that they aren't here, and asks.
+	succeeds(world, mia, "ban bob 1d")
+
+	-- Whoever is here can still be shortened.
+	local cleo = world:addPlayer({ Name = "Cleopatra", UserId = 11 })
+	world:run(1)
+	world:chat(mia, ";ban cleo 1d")
+	world:run(1)
+	assert(world.bans[cleo.UserId], "Cleopatra isn't banned")
 	world:assertNoErrors()
 end)
 
@@ -329,6 +375,77 @@ test("warnings add up, survive rejoining and end in a kick", function()
 	world:assertNoErrors()
 end)
 
+test("a warning counts once when Roblox saves it and answers with an error", function()
+	local world = newServer()
+	local mia = world:addPlayer({ Name = "Mia", UserId = 3 })
+	local bob = world:addPlayer({ Name = "Bob", UserId = 10 })
+	world.lostAnswers["user/10"] = 2
+	contains(succeeds(world, mia, "warn bob spam"), "1 warning.")
+	assert(#saved(world, "user/10").Warnings == 1, `{#saved(world, "user/10").Warnings} warnings`)
+	assert(#world.kicks == 0, "one warning got somebody kicked")
+
+	-- The same words again are another warning.
+	contains(succeeds(world, mia, "warn bob spam"), "2 warnings.")
+	world.lostAnswers["user/10"] = 1
+	contains(succeeds(world, mia, "unwarn bob"), "warning 2")
+	assert(#saved(world, "user/10").Warnings == 1, "it took away more than one")
+	world.lostAnswers["user/10"] = 1
+	contains(succeeds(world, mia, "unwarn bob 1"), "warning 1")
+	assert(bob.Parent)
+	world:assertNoErrors()
+end)
+
+test("it also counts once when somebody else warns them before it is tried again", function()
+	local world = newServer()
+	local hugo = world:addPlayer({ Name = "Hugo", UserId = 4 })
+	local mia = world:addPlayer({ Name = "Mia", UserId = 3 })
+	world:addPlayer({ Name = "Bob", UserId = 10 })
+	world.lostAnswers["user/10"] = 1
+	local isAnswered = false
+	world.scheduler:spawn(world:clientOf(world.players[1]), function()
+		world.game.ReplicatedStorage.Keystone.Request:InvokeServer("run", "warn bob first")
+		isAnswered = true
+	end)
+	world:waitFor(function()
+		return saved(world, "user/10") ~= nil
+	end)
+	succeeds(world, mia, "warn bob second")
+	assert(not isAnswered, "the first one wasn't tried again after the second")
+	world:waitFor(function()
+		return isAnswered
+	end)
+	assert(#saved(world, "user/10").Warnings == 2, `{#saved(world, "user/10").Warnings} warnings`)
+	assert(#world.kicks == 0)
+	succeeds(world, mia, "warnings 10")
+	assert(#lastPush(world, mia, "listing").Rows == 2)
+	world:assertNoErrors()
+end)
+
+test("taking a warning away takes one, also when they get another before it is tried again", function()
+	local world = newServer()
+	local mia = world:addPlayer({ Name = "Mia", UserId = 3 })
+	local hugo = world:addPlayer({ Name = "Hugo", UserId = 4 })
+	world:addPlayer({ Name = "Bob", UserId = 10 })
+	succeeds(world, mia, "warn bob first")
+	world.lostAnswers["user/10"] = 1
+	local isAnswered = false
+	world.scheduler:spawn(world:clientOf(world.players[1]), function()
+		world.game.ReplicatedStorage.Keystone.Request:InvokeServer("run", "unwarn bob")
+		isAnswered = true
+	end)
+	world:waitFor(function()
+		return #saved(world, "user/10").Warnings == 0
+	end)
+	succeeds(world, hugo, "warn bob second")
+	assert(not isAnswered, "the first one wasn't tried again after the second")
+	world:waitFor(function()
+		return isAnswered
+	end)
+	local left = saved(world, "user/10").Warnings
+	assert(#left == 1 and left[1].Reason == "second", `{#left} warnings are left`)
+	world:assertNoErrors()
+end)
+
 test("saved warnings are bounded and an outage warns nobody", function()
 	local world = newServer({
 		configure = function(config)
@@ -403,6 +520,25 @@ test("a mute holds after rejoining and in other servers, and unmute reaches them
 	second:run(1)
 	assert(canTalk(second, there), "the unmute did not reach the other server")
 	fails(first, hugo, "unmute 10", "is not muted")
+	first:assertNoErrors()
+	second:assertNoErrors()
+end)
+
+test("an unmute reaches another server although the message about it got lost", function()
+	local first = newServer()
+	local second = newServer({ datastores = first.datastores, bus = first.bus })
+	local hugo = first:addPlayer({ Name = "Hugo", UserId = 4 })
+	local bob = first:addPlayer({ Name = "Bob", UserId = 10 })
+	succeeds(first, hugo, "mute bob")
+	first:removePlayer(bob)
+	local there = second:addPlayer({ Name = "Bob", UserId = 10 })
+	second:run(0.5)
+	second.loseMessages = true
+	succeeds(first, hugo, "unmute 10")
+	second:run(5)
+	assert(not canTalk(second, there))
+	second:run(400, 1)
+	assert(canTalk(second, there), "they stay muted as long as they are there")
 	first:assertNoErrors()
 	second:assertNoErrors()
 end)
@@ -575,6 +711,64 @@ test("jail can't be left by moving, resetting or rejoining", function()
 	world:assertNoErrors()
 end)
 
+test("a cell that the experience removes is built again, for those who are here", function()
+	local world = newServer()
+	local mia = world:addPlayer({ Name = "Mia", UserId = 3 })
+	local bob = world:addPlayer({ Name = "Bob", UserId = 10 })
+	local workspace = world.game.Workspace
+	local function cells()
+		local list = {}
+		for _, child in workspace:GetChildren() do
+			if child.Name == "KeystoneCell" then
+				table.insert(list, child)
+			end
+		end
+		return list
+	end
+	succeeds(world, mia, "jail bob")
+	world:run(1)
+	local first = cells()[1]
+	assert(first and #first:GetChildren() == 6, "there is no cell")
+	for what, remove in
+		{
+			["destroyed"] = function(cell)
+				cell:Destroy()
+			end,
+			["taken out"] = function(cell)
+				cell.Parent = nil
+			end,
+			["without its floor"] = function(cell)
+				cell:GetChildren()[1]:Destroy()
+			end,
+			["emptied"] = function(cell)
+				cell:ClearAllChildren()
+			end,
+		}
+	do
+		remove(cells()[1])
+		world:run(0.6)
+		local now = cells()
+		assert(#now == 1 and #now[1]:GetChildren() == 6, `{what}: there is no whole cell`)
+		local away = (bob.Character:GetPivot().Position - now[1]:GetChildren()[1].Position).Magnitude
+		assert(away < 20, `{what}: the cell is {away} studs away`)
+	end
+	local kept = cells()[1]
+	world:run(2)
+	assert(cells()[1] == kept, "a whole cell is built again")
+
+	-- Nobody needs one who isn't here, and there is one as soon as they are.
+	world:removePlayer(bob)
+	world:run(1)
+	assert(#cells() == 0, "there is a cell for somebody who left")
+	bob = world:addPlayer({ Name = "Bob", UserId = 10 })
+	world:run(1)
+	assert(#cells() == 1, `there are {#cells()} cells after coming back`)
+	succeeds(world, mia, "unjail bob")
+	world:run(1)
+	assert(#cells() == 0, "a cell was left behind")
+	world:assertNoErrors()
+end)
+
 test("a locked server only lets the role in", function()
 	local world = newServer()
 	local mia = world:addPlayer({ Name = "Mia", UserId = 3 })
@@ -625,6 +819,38 @@ test("logs are filtered, searchable and follow the permissions of their commands
 	contains(query(world, ann, "logs", { Kind = "chat" }).Entries[1].Text, "secret words")
 	run(world, hugo, "nonsense")
 	contains(query(world, ann, "logs", {}).Entries[1].Text, "Hidden")
+	world:assertNoErrors()
+end)
+
+test("what people without a role try is only filtered once somebody reads the log", function()
+	local world = newServer()
+	local ann = world:addPlayer({ Name = "Ann", UserId = 1 })
+	local bob = world:addPlayer({ Name = "Bob", UserId = 10 })
+	world:run(1)
+	local calls = 0
+	local original = world.async
+	world.async = function(self, name, ...)
+		calls += if name == "TextService.FilterStringAsync" then 1 else 0
+		return original(self, name, ...)
+	end
+	for _ = 1, 5 do
+		succeeds(world, bob, string.rep("help help && ", 7) .. "help help")
+		run(world, bob, "nonsense badword")
+	end
+	expect(calls, 0, "the number of texts that were filtered with nobody reading")
+
+	-- Those who wrote it can be gone by then.
+	world:removePlayer(bob)
+	local entries = query(world, ann, "logs", {}).Entries
+	expect(entries[1].Text, "nonsense #######", "the last line in the log")
+	expect(entries[2].Text, "help help", "the line before it")
+	expect(calls, #entries, "the number of texts that were filtered for the reader")
+	query(world, ann, "logs", {})
+	expect(calls, #entries, "the number after reading it again")
+
+	-- What staff type is ready at once, in their own name.
+	run(world, ann, "kick nobody badword")
+	expect(calls, #entries + 1, "the number after a command of staff")
 	world:assertNoErrors()
 end)
 

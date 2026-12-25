@@ -17,6 +17,8 @@ type Context = Registry.Context
 
 --- Seconds between uses of what asks people to play, because everyone sees it.
 local COOLDOWN = 10
+--- Seconds between two times that somebody joins, and that they leave, since everybody else is told of each.
+local CHANGE_COOLDOWN = 2
 --- Minutes that a race lasts at most, whoever is still on the way.
 local RACE_MINUTES = 10
 
@@ -215,13 +217,19 @@ return Registry.AllowUnattended(
 					local count = #Course.Get()
 					return `{if count == 1 then "Set the start line." else `Set checkpoint {count - 1}.`} {describeCourse()}`
 				elseif what == "undo" then
-					if not Course.Undo() then
+					local isDone, problem = Course.Undo()
+					if problem then
+						context:Fail(problem)
+					elseif not isDone then
 						context:Nothing("The course is empty already.")
 					end
 					Course.Show(player)
 					return `Took the last point away. {describeCourse()}`
 				end
-				if not Course.Clear() then
+				local isDone, problem = Course.Clear()
+				if problem then
+					context:Fail(problem)
+				elseif not isDone then
 					context:Nothing("The course is empty already.")
 				end
 				Course.HideAll()
@@ -257,10 +265,11 @@ return Registry.AllowUnattended(
 			Name = "joingame",
 			Category = "General",
 			Description = "Joins the game that you were asked to play, or one that is on already.",
+			Cooldown = CHANGE_COOLDOWN,
 			Run = function(context: Context)
 				local problem = Games.Join(context.Executor)
 				if problem then
-					context:Fail(problem)
+					context:Fail(problem, true)
 				end
 				return "You're in."
 			end,
@@ -269,6 +278,7 @@ return Registry.AllowUnattended(
 			Name = "leavegame",
 			Category = "General",
 			Description = "Leaves the game that you play, or says no to one that you were asked to play.",
+			Cooldown = CHANGE_COOLDOWN,
 			Run = function(context: Context)
 				local answer = Games.Leave(context.Executor)
 				if not answer then

@@ -1126,6 +1126,27 @@ test("the owner alone in Studio has everything and no warnings", function()
 	assert(#world.output == 0, `it printed {#world.output} lines`)
 end)
 
+test("in Studio the output says when nothing is saved, once and not as a warning", function()
+	for _, options in { { studioApiAccess = false }, { gameId = 0 }, {}, { isStudio = false, gameId = 0 } } do
+		local settings = table.clone(options)
+		settings.isStudio = options.isStudio ~= false
+		settings.hidden = true
+		local world = Harness.new(settings)
+		world:bootServer()
+		world:addPlayer({ Name = "Olivia", UserId = 77 })
+		world:run(2)
+		local isSaved = world:require(world.game.ServerScriptService.Keystone.Server.Store).IsPersistent()
+		local lines = 0
+		for _, entry in world.output do
+			lines += if string.find(tostring(entry.message), "Nothing is saved", 1, true) then 1 else 0
+		end
+		local wanted = if settings.isStudio and not isSaved then 1 else 0
+		assert(lines == wanted, `there are {lines} lines about it, not {wanted}`)
+		assert(isSaved == (next(options) == nil), "it isn't known whether something is saved")
+		world:assertNoErrors()
+	end
+end)
+
 test("Dex opens and works, and can't get at what players were sent", function()
 	local world, players, clients = start({ "Olivia", "Bob" })
 	succeed(world, players.Olivia, "dex")
@@ -1311,6 +1332,18 @@ test("a second Keystone notices the first one, whatever that is called", functio
 	local errors = world:clearErrors()
 	assert(#errors >= 1 and string.find(errors[1].message, "installed twice", 1, true), "nobody noticed")
 	Harness.tree(world)
+end)
+
+test("it doesn't start in Workspace, where players could read Config, and says where it belongs", function()
+	local world = Harness.new({ hidden = true, configure = configure })
+	world.root.proxy.Parent = world.game.Workspace
+	world:bootServer()
+	world:run(1)
+	local errors = world:clearErrors()
+	assert(#errors == 1, `there are {#errors} errors`)
+	assert(string.find(errors[1].message, "into ServerScriptService", 1, true), errors[1].message)
+	local made = world.game.ReplicatedStorage:GetChildren()
+	assert(#made == 0, `it made {#made} things for players`)
 end)
 
 test("a script can be replaced with a channel of its own, and taken away", function()

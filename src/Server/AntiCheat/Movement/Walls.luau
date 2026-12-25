@@ -7,6 +7,7 @@
 	server. So a hit has to survive all of that, and one alone is only enough when it is very clear.
 ]]
 
+local PhysicsService = game:GetService("PhysicsService")
 local Workspace = game:GetService("Workspace")
 
 --- Studs of the thinnest wall that counts. Rays cut corners and edges that are thinner than this.
@@ -57,6 +58,8 @@ type Waiting = {
 export type Track = {
 	Character: Model,
 	Rays: RaycastParams,
+	--- Collision groups that the character was in before, and when it left them.
+	Groups: { [string]: number },
 	Waiting: { Waiting },
 	Hits: { { At: number, IsUnsure: boolean, Part: BasePart } },
 	--- What they went through before.
@@ -99,6 +102,7 @@ function Walls.new(character: Model, root: BasePart): Track
 	return {
 		Character = character,
 		Rays = rays,
+		Groups = {},
 		Waiting = {},
 		Hits = {},
 		Before = setmetatable({}, { __mode = "k" }) :: any,
@@ -108,6 +112,41 @@ function Walls.new(character: Model, root: BasePart): Track
 		FreeLength = 0,
 		FreeAt = -math.huge,
 	}
+end
+
+--- Whether characters of a collision group go through a part.
+local function isOpenTo(part: BasePart, group: string): boolean
+	return not PhysicsService:CollisionGroupsAreCollidable(group, part.CollisionGroup)
+end
+
+--- Takes note of the collision group that a character is in now. Scripts for teams and passes change it while somebody
+--- lives. Their device hears of that later, so what the group before went through is open to them for a moment longer.
+function Walls.SetGroup(track: Track, group: string, now: number)
+	local rays = track.Rays
+	if rays.CollisionGroup == group then
+		return
+	end
+	track.Groups[rays.CollisionGroup] = now
+	rays.CollisionGroup = group
+	track.FreeAt = -math.huge
+	-- A script on their device can have let them through already.
+	for index = #track.Waiting, 1, -1 do
+		if isOpenTo(track.Waiting[index].Part, group) then
+			table.remove(track.Waiting, index)
+		end
+	end
+end
+
+--- Whether a character could go through a part until a moment ago, because of the group that it was in.
+local function wasOpen(track: Track, part: BasePart, now: number): boolean
+	for group, at in track.Groups do
+		if now - at > CHANGED then
+			track.Groups[group] = nil
+		elseif isOpenTo(part, group) then
+			return true
+		end
+	end
+	return false
 end
 
 --- Whether a script on the server lets a character through a part.
@@ -174,9 +213,10 @@ local THROUGH_RAYS = RaycastParams.new()
 THROUGH_RAYS.FilterType = Enum.RaycastFilterType.Include
 THROUGH_RAYS.RespectCanCollide = true
 
---- Studs of a part along a way that enters it at a point.
-local function getThickness(part: BasePart, entry: Vector3, direction: Vector3): number
+--- Studs of a part along a way that enters it at a point, for somebody in a collision group.
+local function getThickness(part: BasePart, entry: Vector3, direction: Vector3, group: string): number
 	local rays = THROUGH_RAYS
+	rays.CollisionGroup = group
 	rays.FilterDescendantsInstances = { part }
 	local through = direction * (part.Size.Magnitude + 1)
 	local back = Workspace:Raycast(entry + through, -through, rays)
@@ -279,7 +319,7 @@ function Walls.Check(track: Track, player: Player, way: Way, isTeacher: (player:
 		if not part.Anchored or part:IsA("Terrain") then
 			continue
 		end
-		local thickness = getThickness(part, hit.Position, direction)
+		local thickness = getThickness(part, hit.Position, direction, track.Rays.CollisionGroup)
 		if thickness < THIN then
 			continue
 		end
@@ -288,6 +328,7 @@ function Walls.Check(track: Track, player: Player, way: Way, isTeacher: (player:
 			entry.Passed >= PASSERS
 			or way.At - entry.ChangedAt <= CHANGED
 			or letsThrough(part, track.Character)
+			or wasOpen(track, part, way.At)
 		then
 			continue
 		end

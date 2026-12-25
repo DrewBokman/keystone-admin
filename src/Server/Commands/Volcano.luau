@@ -77,7 +77,12 @@ local function play(volcano: Volcano)
 		if now - params.At > over or left <= 0 then
 			break
 		end
-		volcano.Mountain:Step(now - params.At, left)
+		-- Whatever goes wrong with one person or copy, there has to be a next volcano.
+		local worked, problem = pcall(volcano.Mountain.Step, volcano.Mountain, now - params.At, left)
+		if not worked then
+			warn(`[Keystone] The volcano ended early: {problem}`)
+			break
+		end
 		task.wait(Mountain.TICK)
 	end
 	finish()
@@ -181,12 +186,13 @@ return Registry.AllowUnattended({
 				Mountain = mountain,
 			}
 			current = volcano
-			volcano.Thread = task.spawn(play, volcano)
 			local _, _, over = Timeline.times(kind)
 			Dangers.Note(EFFECT, place :: Vector3, 1.2 * kind.Radius, over)
 			for _, player in Players:GetPlayers() do
 				show(player, volcano)
 			end
+			-- After that, since it ends at once if its first step goes wrong.
+			volcano.Thread = task.spawn(play, volcano)
 			local where = if who == owner then "near you" else `near {who.DisplayName}`
 			return `A {kind.Name} volcano grows out of the ground {where} and erupts in {Timeline.ERUPT} seconds.{if size
 					< strength

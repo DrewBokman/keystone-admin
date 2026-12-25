@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local Teams = game:GetService("Teams")
 
 local Permissions = require(script.Parent.Permissions)
+local Visibility = require(script.Parent.Services.Visibility)
 
 local Targets = {}
 
@@ -20,10 +21,14 @@ local ALL_ABOVE = "Everyone that matches has the same role as you or a higher on
 
 type Resolver = (executor: Player) -> { Player }
 
---- Distance between two characters, or nil when either is missing.
-local function distanceBetween(a: Player, b: Player): number?
-	local first = a.Character and a.Character.PrimaryPart
-	local second = b.Character and b.Character.PrimaryPart
+--- How far a character is from the one of whoever asks. Nil when either is missing, and for staff who are hidden from
+--- them, since any answer would help to find those.
+local function distanceTo(executor: Player, player: Player): number?
+	if not Visibility.CanFind(executor, player) then
+		return nil
+	end
+	local first = executor.Character and executor.Character.PrimaryPart
+	local second = player.Character and player.Character.PrimaryPart
 	return if first and second then (first.Position - second.Position).Magnitude else nil
 end
 
@@ -40,7 +45,7 @@ end
 local function byDistance(executor: Player, better: (a: number, b: number) -> boolean): { Player }
 	local best: Player?, bestDistance: number? = nil, nil
 	for _, player in Players:GetPlayers() do
-		local distance = if player ~= executor then distanceBetween(executor, player) else nil
+		local distance = if player ~= executor then distanceTo(executor, player) else nil
 		if distance and (not bestDistance or better(distance, bestDistance)) then
 			best, bestDistance = player, distance
 		end
@@ -247,7 +252,7 @@ local function resolveEntry(executor: Player, entry: string): ({ Player }?, stri
 			end), nil, false
 		end
 		return filter(function(player)
-			local distance = distanceBetween(executor, player)
+			local distance = distanceTo(executor, player)
 			return player ~= executor and distance ~= nil and distance <= amount
 		end),
 			nil,

@@ -47,7 +47,8 @@ export type Copy = {
 	Pieces: { BasePart },
 	--- What tells its holder that it is gone or free.
 	OnFree: (() -> ())?,
-	--- What moves it while it flies.
+	--- What moves it while it flies, and what both are in. The experience may destroy any of it.
+	Holder: Attachment?,
 	Pull: AlignPosition?,
 	Turn: AlignOrientation?,
 	--- Where its middle is, which way it faces, as the angle around Y, and how far it leans back, in radians.
@@ -145,10 +146,10 @@ local function angleOf(look: Vector3): number
 end
 
 local function dropConstraints(copy: Copy)
-	if copy.Pull then
-		(copy.Pull.Parent :: Instance):Destroy()
+	if copy.Holder then
+		copy.Holder:Destroy()
 	end
-	copy.Pull, copy.Turn = nil, nil
+	copy.Holder, copy.Pull, copy.Turn = nil, nil, nil
 end
 
 --- Anchors it upright with its middle at a place.
@@ -181,7 +182,7 @@ local function attach(copy: Copy)
 	turn.CFrame = root.CFrame.Rotation
 	turn.Parent = attachment
 	attachment.Parent = root
-	copy.Pull, copy.Turn = pull, turn
+	copy.Holder, copy.Pull, copy.Turn = attachment, pull, turn
 end
 
 --- Roblox lets characters collide by itself, before every step of the physics.

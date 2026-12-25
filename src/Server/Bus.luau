@@ -20,6 +20,8 @@ local TOPIC = "Keystone"
 local OWN_TOPIC = "Keystone:"
 --- Longest ID of a server or a question that is taken from a message.
 local MAX_ID = 64
+--- Seconds until it is tried again to listen to the others. Twice as long after each failure, up to the second number.
+local RETRY_SECONDS, MAX_RETRY_SECONDS = 5, 300
 
 type Message = {
 	Kind: string,
@@ -36,7 +38,8 @@ local handlers: { [string]: (payload: any, from: string) -> () } = {}
 local answers: { [string]: (payload: any, from: string) -> any } = {}
 --- What came back, by the number of the question.
 local waiting: { [string]: (payload: any) -> () } = {}
-local problem: string? = nil
+--- Why this server doesn't hear what is sent to a topic.
+local problems: { [string]: string } = {}
 
 --- What the others call this server. Its JobId, which is also what a teleport needs.
 Bus.Id = if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false)
@@ -113,6 +116,7 @@ end
 
 --- Why messages from other servers don't arrive here, or nil when nothing is known to be wrong.
 function Bus.GetProblem(): string?
+	local _, problem = next(problems)
 	return problem
 end
 
@@ -149,20 +153,45 @@ local function receive(message: any)
 	end
 end
 
+--- Listens to a topic, trying again until that works. Yields.
+local function listen(topic: string)
+	local pause = RETRY_SECONDS
+	--- Which attempt messages come from. Roblox can answer with an error although it did begin, and with a second one that
+	--- works everything would arrive twice.
+	local source: number? = nil
+	local attempt = 0
+	while true do
+		attempt += 1
+		local this = attempt
+		local ok, reason = pcall(function()
+			MessagingService:SubscribeAsync(topic, function(message: any)
+				source = source or this
+				if source == this then
+					receive(message)
+				end
+			end)
+		end)
+		if ok then
+			problems[topic] = nil
+			return
+		end
+		local isNew = problems[topic] == nil
+		problems[topic] = tostring(reason)
+		if game.GameId == 0 then
+			-- An unpublished place has no other servers.
+			return
+		elseif isNew then
+			warn(`[Keystone] Messages from other servers are unavailable. It is tried again: {reason}`)
+		end
+		task.wait(pause)
+		pause = math.min(pause * 2, MAX_RETRY_SECONDS)
+	end
+end
+
 --- Starts listening. Safe to call where MessagingService is unavailable.
 function Bus.Start()
 	for _, topic in { TOPIC, OWN_TOPIC .. Bus.Id } do
-		task.spawn(function()
-			local ok, reason = pcall(function()
-				MessagingService:SubscribeAsync(topic, receive)
-			end)
-			if not ok then
-				problem = tostring(reason)
-				if game.GameId ~= 0 then
-					warn(`[Keystone] Messages from other servers are unavailable: {reason}`)
-				end
-			end
-		end)
+		task.spawn(listen, topic)
 	end
 end
 

@@ -867,6 +867,49 @@ test("nothing leads lower ranks to invisible staff", function()
 	world:assertNoErrors()
 end)
 
+test("no selector and no coordinates tell lower ranks where invisible staff are", function()
+	local world, helga, _, olga, bob, cleo = startWithOwner()
+	succeed(world, olga, "setrole helga moderator")
+	bob.Character:PivotTo(CFrame.new(500, 3, 0))
+	olga.Character:PivotTo(CFrame.new(520, 3, 0))
+	helga.Character:PivotTo(CFrame.new(540, 3, 0))
+	cleo.Character:PivotTo(CFrame.new(900, 3, 0))
+	--- Who somebody is shown by a selector.
+	local function found(player, selector)
+		local before = #world.traffic
+		local ok, message = run(world, player, `whois {selector}`)
+		for index = before + 1, #world.traffic do
+			local entry = world.traffic[index]
+			if entry.player == player.Name and entry.arguments[1] == "listing" then
+				return entry.arguments[2].Title
+			end
+		end
+		assert(not ok, "nothing was shown")
+		return message
+	end
+	expect(found(bob, "nearest"), "Olga", "who is nearest at first")
+	succeed(world, helga, "coords olga", "Olga is at 520 3 0.")
+
+	succeed(world, olga, "invisible")
+	expect(found(bob, "nearest"), "Helga", "who is nearest")
+	expect(found(bob, "radius:30"), 'Nobody matches "radius:30".', "who is close by")
+	expect(found(bob, "radius:50"), "Helga", "who is a little further away")
+	expect(found(helga, "nearest"), "Bobby", "who is nearest to staff with a lower role")
+	refuse(world, helga, "coords olga", "You can't see where Olga is right now.")
+	refuse(world, helga, "coords nearest,-bob", "Nobody matches")
+	-- Not by the reason either, for commands that act on people.
+	refuse(world, helga, "kick radius:30", 'Nobody matches "radius:30".')
+	olga.Character:PivotTo(CFrame.new(5000, 3, 0))
+	expect(found(bob, "farthest"), "Cleo", "who is farthest away")
+
+	-- Themselves, and whoever is above them, still find them.
+	succeed(world, olga, "coords", "You are at 5000 3 0.")
+	succeed(world, olga, "invisible helga")
+	succeed(world, olga, "coords helga", "Helga is at 540 3 0.")
+	expect(found(olga, "radius:4470,-cleo"), "Helga", "who the owner finds")
+	world:assertNoErrors()
+end)
+
 test("invisible people are still found by the same and higher ranks", function()
 	local world, helga, client, olga, _, cleo = startWithOwner()
 	succeed(world, olga, "setrole cleo helper")

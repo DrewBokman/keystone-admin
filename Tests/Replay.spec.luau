@@ -53,8 +53,11 @@ local function start(options)
 		people[name] = world:addPlayer({ Name = name, UserId = id })
 	end
 	world:run(1)
+	-- Far from Bob, with ground below them, or they would hang in the air.
+	local ground = world.game.Workspace.Baseplate
+	ground.Size = Harness.types.Vector3.new(2000, ground.Size.Y, 2000)
 	for index, name in { "Olga", "Adam", "Mona", "Helga" } do
-		people[name].Character:PivotTo(Harness.types.CFrame.new(400 * index, 3, 500))
+		people[name].Character:PivotTo(Harness.types.CFrame.new(200 * index, 3, 500))
 	end
 	-- What they did before this is old enough to be gone.
 	world:run(28, 0.1)

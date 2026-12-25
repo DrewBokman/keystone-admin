@@ -97,7 +97,8 @@ local SIT_STUDS = 100
 local SPAWN = 5
 --- Seconds for which nothing counts after something else pushed a player.
 local STRUCK = 5
---- Pushes within THROW_MEMORY that are an excuse: by something that was only fast, and by somebody who spun.
+--- Pushes within THROW_MEMORY that are an excuse: by something that was only fast, and by somebody who spun. What comes
+--- after more of them counts, but only a little when it is certain that somebody threw them.
 local FREE_PUSHES = { fast = 4, spin = 6 }
 --- Seconds after riding something loose that their own device moves in which that may be the reason.
 local LOOSE = 3
@@ -150,8 +151,9 @@ export type Look = {
 	--- What holds a player up apart from a floor: "held" for ladders and water, "wall" for something to jump
 	--- off from.
 	GetHold: () -> string?,
-	--- What pushed a player just now: "spin" for somebody who spun, "fast" for something that only was fast.
-	GetPush: () -> string?,
+	--- What pushed a player just now: "spin" for somebody who spun, "fast" for something that only was fast. And whether
+	--- it is certain that this threw them, since they moved like anyone does until then.
+	GetPush: () -> (string?, boolean?),
 }
 
 export type Found = {
@@ -242,6 +244,8 @@ export type State = {
 	SpawnX: number,
 	SpawnZ: number,
 	StruckUntil: number,
+	--- Until when what is found only counts a little, because somebody has thrown them once more than is an excuse.
+	ThrownUntil: number,
 	Pushes: { [string]: { number } },
 	QuietUntil: { [string]: number },
 
@@ -260,6 +264,7 @@ local Model = {}
 Model.ARRIVED = ARRIVED
 Model.GROUND = GROUND
 Model.LONG_PAUSE = LONG_PAUSE
+Model.SOFT = SOFT
 
 local NOTHING: { Found } = table.freeze({}) :: any
 
@@ -303,6 +308,7 @@ function Model.new(at: number, x: number, y: number, z: number, hasSpawned: bool
 		SpawnX = x,
 		SpawnZ = z,
 		StruckUntil = -math.huge,
+		ThrownUntil = -math.huge,
 		Pushes = { fast = {}, spin = {} },
 		QuietUntil = {},
 		Limit = 0,
@@ -413,6 +419,7 @@ function Model.IsCalm(state: State): boolean
 		and state.Y - state.Floor <= GROUND
 		and state.At >= state.SpawnUntil
 		and state.At >= state.StruckUntil
+		and state.At >= state.ThrownUntil
 end
 
 --- Studs at once that nobody can walk within so many seconds.
@@ -464,12 +471,16 @@ local function recall(state: State, sample: Sample, ping: number): (number, numb
 	return walk, speed, height, least, most
 end
 
---- Whether something else pushed them just now. Then nothing counts for a while, since victims never score.
+--- Whether something else pushed them just now. Then nothing counts for a while, since victims don't score. Somebody who
+--- does this to them again and again is no excuse for ever, or two could do it together, but nothing is undone then.
 local function isStruck(state: State, at: number, look: Look?): boolean
 	if at < state.StruckUntil then
 		return true
 	end
-	local push = if look then look.GetPush() else nil
+	if not look then
+		return false
+	end
+	local push, isThrown = look.GetPush()
 	if not push then
 		return false
 	end
@@ -479,6 +490,9 @@ local function isStruck(state: State, at: number, look: Look?): boolean
 		table.remove(pushes, 1)
 	end
 	if #pushes >= FREE_PUSHES[push] then
+		if isThrown then
+			state.ThrownUntil = at + STRUCK
+		end
 		return false
 	end
 	table.insert(pushes, at)
@@ -619,7 +633,7 @@ end
 
 --- Adds a finding to the list, which is only made for the first one. Soft ones only count.
 local function hand(found: { Found }?, state: State, at: number, entry: Found, isSoft: boolean?): { Found }
-	if isSoft or at < state.LooseUntil then
+	if isSoft or at < state.LooseUntil or at < state.ThrownUntil then
 		entry.Strength, entry.Gross, entry.IsSoft = SOFT, false, true
 	end
 	local list: { Found } = found or {}

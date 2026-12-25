@@ -10,6 +10,15 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+-- It would run in Workspace too, where every player gets a copy of all of this. Nothing works then, so that the owner
+-- notices before anybody else is there.
+if not script:IsDescendantOf(game:GetService("ServerScriptService")) then
+	error(
+		"[Keystone] Move the folder Keystone into ServerScriptService. Where it is now, players could read your Config, "
+			.. "so it did not start."
+	)
+end
+
 local Keystone = script.Parent
 local Delivery = require(Keystone.Server.Delivery)
 local Disguise = require(Keystone.Shared.Disguise)

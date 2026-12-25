@@ -54,6 +54,7 @@ local function start(options)
 		creatorId = OWNER,
 		hidden = options.hidden,
 		datastores = options.datastores,
+		bus = options.bus,
 		configure = function(config)
 			config.Limits.CommandBurst = 1000
 			for _, name in { "tag", "hideandseek", "race" } do

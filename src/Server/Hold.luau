@@ -12,6 +12,8 @@
 
 	Only Characters.Teleport and moves announced to Allowances take someone who is held elsewhere.
 	Scripts of the experience that move them in other ways are undone as well.
+
+	Whom the experience had anchored itself stays anchored in the end, unless it took its anchor off meanwhile.
 ]]
 
 local RunService = game:GetService("RunService")
@@ -24,6 +26,8 @@ type Held = {
 	Player: Player,
 	Parts: Parts,
 	Place: CFrame,
+	--- Whether the experience holds them as well, so that they stay anchored.
+	WasAnchored: boolean,
 	--- How many want them held, such as an admin and the anti-cheat at the same time.
 	Count: number,
 	--- Parts that came off the character, and were anchored on their own.
@@ -92,6 +96,10 @@ end
 local function keep(root: BasePart, entry: Held, now: number)
 	leaveSeat(entry.Parts.Humanoid)
 	local wasLoose = not root.Anchored
+	if wasLoose then
+		-- Such as at the end of a countdown, after which nobody else would let go of them.
+		entry.WasAnchored = false
+	end
 	local off = isOff(root, entry.Place)
 	if off then
 		local to = Allowances.TakeMove(entry.Player, root.Position, ARRIVED, now)
@@ -139,6 +147,7 @@ function Hold.Start(player: Player, parts: Parts): () -> ()
 			Player = player,
 			Parts = parts,
 			Place = root.CFrame,
+			WasAnchored = root.Anchored,
 			Count = 0,
 			Loose = {},
 			SentAt = os.clock(),
@@ -164,7 +173,9 @@ function Hold.Start(player: Player, parts: Parts): () -> ()
 		if not isOff(root, entry.Place) then
 			root.CFrame = entry.Place
 		end
-		root.Anchored = false
+		if not entry.WasAnchored then
+			root.Anchored = false
+		end
 		for _, part in entry.Loose do
 			part.Anchored = false
 		end

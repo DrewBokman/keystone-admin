@@ -574,6 +574,36 @@ test("they are gone after the hours of the setting, and with ;eraseuser at once"
 	clean(all)
 end)
 
+test("the list forgets each one with its recording, also when newer ones follow", function()
+	local all, _, there = start({
+		configure = function(config)
+			config.AntiCheat.ReplayHours = 1
+		end,
+	}, { Bob = BOB }, { Adam = ADMIN })
+	local function pass(seconds)
+		for _, server in all.servers do
+			server.world:step(seconds)
+		end
+		all.run(1)
+	end
+	all.run(6)
+	succeed(all, there, there.people.Adam, "replay 30")
+	pass(3000)
+	all.run(6)
+	succeed(all, there, there.people.Adam, "replay 30")
+	expect(#replaysOf(all, there, there.people.Adam, BOB), 2, "how many are listed")
+	pass(900)
+	expect(#replaysOf(all, there, there.people.Adam, BOB), 1, "how many are listed when the first is gone")
+	local _, _, archive = modules(there.world)
+	there.world:await(archive.Load, BOB, true)
+	expect(#archive.Get(BOB), 1, "how many the shared list has")
+	assert(there.world:await(archive.Fetch, archive.Get(BOB)[1]), "it leads to one that is gone")
+	-- Nobody asks the shared memory again, and what is known runs out all the same.
+	pass(3000)
+	expect(#archive.Get(BOB), 0, "how many are known after their time")
+	clean(all)
+end)
+
 test("when it is full the oldest make room, and those of reports last", function()
 	local all, here = start({}, { Bob = BOB })
 	local world = here.world

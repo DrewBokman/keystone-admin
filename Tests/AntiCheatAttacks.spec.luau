@@ -524,10 +524,11 @@ test("a limit: a device that says what a clean one would is believed, and is no 
 end)
 
 test(
-	"a limit: three accounts together turn a check off in a small server, but make nobody else guilty",
+	"a limit: three who have played here turn a check off together, but make nobody else guilty, and new ones can't",
 	function()
 		local game = start()
 		game.place:arm()
+		local Calibration = game.place:module("AntiCheat.Calibration")
 		local devices = {}
 		for index = 1, 3 do
 			local mal = game:join(`Mal{index}`, { boot = false })
@@ -541,7 +542,16 @@ test(
 			)
 		end
 		Emulator.run(game, 60, devices)
-		assert(game.place:module("AntiCheat.Calibration").GetStatus("Forged").Suspended)
+		assert(game.place:count("Forged") > 0, "nothing was found")
+		assert(not Calibration.GetStatus("Forged").Suspended, "they have only just come")
+		for index = 1, 3 do
+			local mal = game.world.game:GetService("Players"):FindFirstChild(`Mal{index}`)
+			for _ = 1, 3 do
+				Calibration.NoteActive(mal, 60)
+			end
+		end
+		Emulator.run(game, 60, devices)
+		assert(Calibration.GetStatus("Forged").Suspended)
 		assert(not Emulator.isNoticed(game, game.players[1]))
 	end
 )

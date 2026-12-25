@@ -35,8 +35,9 @@ local AGAIN_SECONDS = 300
 local AGAIN_POINTS = 15
 --- One mistake alone never makes a score worth telling.
 local MIN_INCIDENTS = 3
---- Checks that one notice names.
+--- Checks that one notice names, and players.
 local MAX_NAMED = 3
+local MAX_NAMES = 6
 --- Wait after a role is known, so that a notice doesn't come before the interface.
 local ARRIVE_SECONDS = 5
 
@@ -232,6 +233,28 @@ function Notices.Note(player: Player, _check: CheckId, text: string)
 	Log.Add("anticheat", player, upperFirst(text))
 end
 
+--- Tells everyone with alerts, and those who may configure the anti-cheat, that a check does nothing for a while because
+--- it went off for these players. Only somebody who looks at them can tell whether they did it together, on purpose.
+local function tellSuspended(text: string, players: { Player })
+	local names: { string } = {}
+	for index, player in players do
+		if index > MAX_NAMES then
+			table.insert(names, `{#players - MAX_NAMES} more`)
+			break
+		end
+		table.insert(names, Notices.GetName(player))
+	end
+	text ..= ` It was {table.concat(names, ", ")}.`
+	for _, player in Players:GetPlayers() do
+		if
+			Permissions.Has(player, "anticheat.configure")
+			or (Notices.HasAlerts(player) and not table.find(players, player))
+		then
+			Network.Toast(player, text, "warning", TITLE)
+		end
+	end
+end
+
 --- Tells those who may configure the anti-cheat something about a check. Returns whether anyone was there.
 local function tellOwners(text: string): boolean
 	local isTold = false
@@ -316,7 +339,9 @@ function Notices.Start()
 		end
 	end)
 	Calibration.Told:Connect(function(news)
-		if tellOwners(news.Text) and news.Kind == "question" then
+		if news.Players then
+			tellSuspended(news.Text, news.Players)
+		elseif tellOwners(news.Text) and news.Kind == "question" then
 			Calibration.NoteAsked(news.Check)
 		end
 	end)

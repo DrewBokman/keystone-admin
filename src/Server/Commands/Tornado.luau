@@ -311,10 +311,11 @@ return Registry.AllowUnattended({
 				}),
 			}
 			current = tornado
-			tornado.Thread = task.spawn(play, tornado, kind)
 			for _, player in Players:GetPlayers() do
 				show(player, tornado)
 			end
+			-- After that, since it ends at once if its first step goes wrong.
+			tornado.Thread = task.spawn(play, tornado, kind)
 			return `An {name} tornado touches down {where} in {Timeline.TOUCH} seconds. {if deadly
 				then "It defeats people it picks up who rank below you."
 				else "Nobody gets hurt."}`

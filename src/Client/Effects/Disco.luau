@@ -9,7 +9,8 @@
 
 	Every light keeps its colour and brightness and only moves, slowly enough that no spot gets brighter or
 	darker more than three times a second. Beams near the camera fade away: they always turn their broad side to
-	it, so one that it is in would fill the picture. With reduced motion nothing turns.
+	it, so one that it is in would fill the picture. With reduced motion nothing turns. Neither does it while there are
+	fireworks or a nuke, whose flashes would be too many together with the beams that pass.
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -20,6 +21,7 @@ local Workspace = game:GetService("Workspace")
 local Client = script.Parent.Parent
 local Device = require(Client.Core.Device)
 local Disguise = require(Client.Parent.Shared.Disguise)
+local EffectRunner = require(Client.EffectRunner)
 local Motion = require(Client.Theme.Motion)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
@@ -39,6 +41,10 @@ local COLORS = {
 --- Every beam that passes is two changes of brightness, and there may be 3 per second. A look through the beams
 --- meets each of them twice per turn, in front and at the back.
 local TURNS_PER_SECOND = 3 / (4 * #COLORS)
+--- Shows that flash and don't wait for others, and the seconds in which the turning stops for them. Nothing in them
+--- flashes that early.
+local FLASHING = { "Fireworks", "Nuke" }
+local STOPPING = 1
 --- How far down the lights point, in degrees, and how long their beams are.
 local TILT = 55
 local LENGTH = 17
@@ -335,12 +341,31 @@ return function(params: { [string]: any }): () -> ()
 		end
 	end
 
+	local function isFlashing(): boolean
+		for _, name in FLASHING do
+			if EffectRunner.IsRunning(name) then
+				return true
+			end
+		end
+		return false
+	end
+	--- How fast it turns, from 0 to 1, and the seconds of turning that were left out so far. Those stay left out, so
+	--- that it never jumps or hurries.
+	local speed, missed = if isFlashing() then 0 else 1, 0
+	local last = Workspace:GetServerTimeNow()
+
 	local function update()
 		if params.Music then
 			updateMusic()
 		end
 		local camera = Workspace.CurrentCamera.CFrame.Position
-		local turns = (Workspace:GetServerTimeNow() - params.Began) * TURNS_PER_SECOND % 1
+		local now = Workspace:GetServerTimeNow()
+		local passed = math.max(now - last, 0)
+		last = now
+		local change = passed / STOPPING
+		speed = math.clamp(speed + (if isFlashing() then -change else change), 0, 1)
+		missed += passed * (1 - speed)
+		local turns = (now - params.Began - missed) * TURNS_PER_SECOND % 1
 		local turn = CFrame.Angles(0, if Motion.Reduced:get() then 0 else turns * 2 * math.pi, 0)
 		for _, ball in balls do
 			local part = ball.Part

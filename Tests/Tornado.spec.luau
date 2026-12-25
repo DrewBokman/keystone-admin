@@ -542,6 +542,26 @@ test("an error ends it for everyone, and there can be another one", function()
 	world:assertNoErrors()
 end)
 
+test("an error in its very first step leaves nobody watching it", function()
+	local world, people = start()
+	local Whirl = world:require(world.game.ServerScriptService.Keystone.Server.Services.Whirl)
+	local make = Whirl.new
+	Whirl.new = function(options)
+		local whirl = make(options)
+		whirl.Look = function()
+			error("made up")
+		end
+		return whirl
+	end
+	succeed(world, people.owner, "tornado e3")
+	world:run(0.5)
+	Whirl.new = make
+	local updates = told(world, people.bob)
+	expect(updates[#updates].Enabled, false, "whether it is still shown")
+	refuse(world, people.owner, "stoptornado", "There is no tornado to stop.")
+	world:clearErrors()
+end)
+
 test("chat can only send the weaker ones that hurt nobody", function()
 	local world, people = start()
 	for _, text in { ";tornado e4", ";tornado 5 bob", ";tornado e1 bob yes" } do

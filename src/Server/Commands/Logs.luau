@@ -114,9 +114,10 @@ local function reuse(author: Player, entry: Log.Entry): string?
 end
 
 -- Text is filtered in the name of whoever wrote it, which only works while they are here. Few people read
--- chat in the log, so that waits until someone does.
+-- chat in the log, so that waits until someone does. So does what people without a role try, or one of them could keep
+-- the service busy with it.
 Log.Added:Connect(function(kind, entry, author)
-	if kind == "commands" and not entry.Code and hasFreeText(kind, entry) then
+	if kind == "commands" and not entry.IsMinor and not entry.Code and hasFreeText(kind, entry) then
 		filtered[entry] = reuse(author, entry) :: any
 		task.spawn(filterEntry, author, entry)
 	end

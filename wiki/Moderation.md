@@ -68,7 +68,7 @@ Jail holds somebody while you talk or look into something. It also holds when th
 2. Write who, how long and why. Without a time the ban is for good.
 3. Read the question, then agree.
 
-- You can ban somebody who isn't here, with their full username or user ID.
+- You can ban somebody who isn't here, with their full username or user ID. In chat, put `@` before the username, such as `;ban @bob`.
 - Other accounts that Roblox believes belong to the same person are banned too. `Config.Moderation.BanAltAccounts = false` turns that off.
 - `;bans` lists the bans made with Keystone. `;baninfo bob` shows the history that Roblox has for somebody.
 - Keystone uses Roblox's own bans. They have no effect in Studio, so try them in a live game.

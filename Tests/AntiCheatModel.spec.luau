@@ -361,22 +361,34 @@ test("ladders and water hold, and walls only for six hops", function()
 end)
 
 test("nobody who was pushed is blamed, but two who race or spin don't excuse each other for ever", function()
-	local function run(push, seconds)
-		return countScored(drive(seconds or 120, function(sample, at)
+	local function push(kind, seconds, isThrown)
+		return drive(seconds or 120, function(sample, at)
 			sample.X = at * 80
 		end, {
 			GetHold = function()
 				return nil
 			end,
 			GetPush = function()
-				return push
+				return kind, isThrown
 			end,
-		}))
+		})
+	end
+	local function run(kind, seconds)
+		return countScored(push(kind, seconds))
 	end
 	same(run("spin", 8), 0, "thrown")
 	assert(run("spin") > 5, "spun next to somebody")
 	assert(run("fast") > 5, "raced next to somebody")
 	assert(run(nil) > 5)
+	-- Who was seen to be thrown each time isn't put back, but it does count.
+	local found = push("spin", 120, true)
+	assert(countScored(found) > 5, "thrown for ever")
+	for _, entry in found do
+		assert(
+			UNSCORED[entry.Check] or (entry.IsSoft and not entry.Gross and entry.Strength <= 0.25),
+			`{entry.Check} counts like a clear case`
+		)
+	end
 end)
 
 test("a long jump only counts for its speed where teleports by scripts are known", function()

@@ -632,12 +632,25 @@ local function begin(card: Invitation)
 			Round.Put(member, places[index])
 		end
 	end
+	if next(current.Members) == nil then
+		close()
+		if host and host.Parent == Players then
+			Network.Toast(host, "The game didn't start. Everybody who joined has left.", "warning")
+		end
+		return
+	end
 	local now = Round.Now()
 	current.View.At, current.View.Ends = now, now + card.Rules.ReadySeconds
 	for player in current.Members do
 		Effects.StartOnClient(player, EFFECT, current.View :: any)
 	end
-	current.Rules.Prepare(current, Round.All(current))
+	-- A mistake in it must not leave a game that nobody can play.
+	local isReady, fault = xpcall(current.Rules.Prepare :: any, debug.traceback, current, Round.All(current))
+	if not isReady then
+		warn(`[Keystone] A game was stopped by a mistake: {fault}`)
+		close()
+		return
+	end
 	Round.Send(current, true)
 
 	local due = 0

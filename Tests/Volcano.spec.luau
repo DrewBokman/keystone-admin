@@ -503,6 +503,31 @@ test("there is one at a time, and a stopped one sinks for a moment and is gone",
 	world:shutdown()
 end)
 
+test("a mistake in the middle of one ends it, and there can be a next one", function()
+	local world, people = start()
+	local Mountain = world:require(world.root.proxy.Server.Services.Mountain)
+	local make = Mountain.new
+	Mountain.new = function(options)
+		local mountain = make(options)
+		mountain.Step = function()
+			error("a mistake")
+		end
+		return mountain
+	end
+	erupt(world, people, "volcano 1")
+	world:run(0.5)
+	Mountain.new = make
+	local updates = told(world, people.bob, EFFECT)
+	expect(updates[#updates].Enabled, false, "whether it is still on")
+	assert(world.errors[1], "nobody hears about the mistake")
+	world:clearErrors()
+	refuse(world, people.owner, "stopvolcano", "There is no volcano to stop.")
+	succeed(world, people.owner, "volcano 1")
+	world:run(3)
+	world:assertNoErrors()
+	world:shutdown()
+end)
+
 test("wrong words, dead people, the chat and people without the permission are refused", function()
 	local world, people = start()
 	refuse(world, people.owner, "volcano 4", "strength")

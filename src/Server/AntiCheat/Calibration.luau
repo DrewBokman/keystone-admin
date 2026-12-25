@@ -7,7 +7,8 @@
 	do is a question for the owner, and doesn't count until it is answered. See Learning for the numbers.
 
 	A check that suddenly goes off for many players at once is suspended in this server, since that is more likely
-	a mistake of ours, or something new in the game, than so many cheaters.
+	a mistake of ours, or something new in the game, than so many cheaters. A few accounts that were made for it can't
+	do that to a check: only those count who are here, have played for a while and don't have a new account.
 
 	What is learned is saved for the place, in anticheat/<PlaceId>, and has nothing about single players in it.
 
@@ -43,8 +44,14 @@ export type Normal = { Speed: number?, JumpHeight: number? }
 ---   suspended  the check went off for too many players at once
 export type Verdict = "counted" | "off" | "watched" | "learning" | "normal" | "asked" | "suspended"
 
---- Something about a check that those who may configure the anti-cheat should know.
-export type News = { Check: CheckId, Kind: "question" | "learned" | "suspended", Text: string }
+--- Something about a check that those who may configure the anti-cheat should know. Players are those for whom it went
+--- off when it was suspended.
+export type News = {
+	Check: CheckId,
+	Kind: "question" | "learned" | "suspended",
+	Text: string,
+	Players: { Player }?,
+}
 
 --- Progress of a check that is still learning.
 export type Progress = {
@@ -90,12 +97,24 @@ local TEACHER_SCORE = 15
 local MOST_AT_ONCE = 3
 local MOST_PER_HOUR = 3
 
---- When many players set off a check at once: how many, which part of the server, and within how many seconds.
+--- When many players set off a check at once: how many, which part of the server, and within how many seconds. They have
+--- to be as old as teachers, and active for so many seconds here. Of the checks that no honest player is known to set off
+--- it takes more. What a developer's scripts report isn't among those, nor that devices are silent: a change of the game
+--- can do that to everyone.
 local MASS_PLAYERS = 3
+local MASS_PLAYERS_SURE = 5
 local MASS_SHARE = 0.2
 local MASS_SECONDS = 600
---- How long it is suspended then. The second time in a day it stays so until somebody looks.
+local MASS_ACTIVE = 180
+local SURE: { [CheckId]: boolean } =
+	{ Invalid = true, Arguments = true, Direction = true, Flood = true, Decoy = true }
+--- How many it takes, and which part of the server, whoever they are. A mistake shows at once in a new server, or in a
+--- game that nobody has known for long.
+local CROWD_PLAYERS = 6
+local CROWD_SHARE = 0.5
+--- How long it is suspended then, and how long from the second time in a day on.
 local SUSPEND_SECONDS = 1800
+local SUSPEND_AGAIN_SECONDS = 21600
 local DAY = 86400
 
 local LESSON_SECONDS = 60
@@ -276,6 +295,37 @@ function Calibration.CountIncident(check: CheckId)
 	hours[hour - 24] = nil :: any
 end
 
+--- Those who are here and have set off a check lately, when they are too many to be cheaters, by name. Or nil.
+local function findMass(check: CheckId, recent: { [number]: number }, now: number): { Player }?
+	local all: { Player }, settled: { Player } = {}, {}
+	for userId, at in recent do
+		local player = Players:GetPlayerByUserId(userId)
+		if now - at > MASS_SECONDS then
+			recent[userId] = nil :: any
+		elseif player then
+			table.insert(all, player)
+			local session = sessions[player]
+			if session and session.Active >= MASS_ACTIVE and player.AccountAge >= TEACHER_AGE then
+				table.insert(settled, player)
+			end
+		end
+	end
+	local here = #Players:GetPlayers()
+	local isSure = SURE[check] == true
+	local mass: { Player }? = nil
+	if #settled >= (if isSure then MASS_PLAYERS_SURE else MASS_PLAYERS) and #settled >= here * MASS_SHARE then
+		mass = settled
+	elseif not isSure and #all >= CROWD_PLAYERS and #all >= here * CROWD_SHARE then
+		mass = all
+	end
+	if mass then
+		table.sort(mass, function(a: Player, b: Player)
+			return a.Name < b.Name
+		end)
+	end
+	return mass
+end
+
 --- Tells that an incident is about to count against a player, which suspends the check when it does for too many
 --- of them. Only Score calls this.
 function Calibration.NoteHit(player: Player, check: CheckId)
@@ -283,15 +333,8 @@ function Calibration.NoteHit(player: Player, check: CheckId)
 	local recent = hits[check] or {}
 	hits[check] = recent
 	recent[player.UserId] = now
-	local count = 0
-	for userId, at in recent do
-		if now - at > MASS_SECONDS then
-			recent[userId] = nil :: any
-		else
-			count += 1
-		end
-	end
-	if count < MASS_PLAYERS or count < #Players:GetPlayers() * MASS_SHARE or isSuspended(check) then
+	local mass = findMass(check, recent, now)
+	if not mass or isSuspended(check) then
 		return
 	end
 
@@ -303,16 +346,18 @@ function Calibration.NoteHit(player: Player, check: CheckId)
 		end
 	end
 	local isFirst = #times == 1
-	suspended[check] = { Until = if isFirst then now + SUSPEND_SECONDS else math.huge, Times = times }
+	suspended[check] =
+		{ Until = now + (if isFirst then SUSPEND_SECONDS else SUSPEND_AGAIN_SECONDS), Times = times }
 	local name = Checks.All[check].Name
 	Calibration.Told:Fire({
 		Check = check,
 		Kind = "suspended",
-		Text = if isFirst
-			then `"{name}" went off for {count} players within 10 minutes, which is more likely a mistake. It does nothing in this server for 30 minutes.`
-			else `"{name}" went off for many players twice today. It does nothing in this server until you run ;acmode {string.lower(
-				check
-			)} on.`,
+		Text = `"{name}" went off for {#mass} players within 10 minutes{if isFirst
+			then ""
+			else ", and not for the first time today"}. That is more likely a mistake, so it does nothing in this server for {if isFirst
+			then "30 minutes"
+			else "6 hours"}. If they were all cheating, ;acmode {string.lower(check)} on ends that.`,
+		Players = mass,
 	})
 end
 
@@ -403,7 +448,7 @@ function Calibration.GetProgress(check: CheckId): Progress?
 	}
 end
 
---- Unix time at which a suspension ends, infinite when somebody has to look first, or nil.
+--- Unix time at which a suspension ends, or nil.
 function Calibration.GetSuspendedUntil(check: CheckId): number?
 	if not isSuspended(check) then
 		return nil

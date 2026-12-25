@@ -15,6 +15,7 @@
 	Other servers are told to read a document again. They never act on what a message says.
 ]]
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local TextChatService = game:GetService("TextChatService")
 local Workspace = game:GetService("Workspace")
@@ -42,6 +43,10 @@ local LISTED_REASON_BYTES = 200
 local BANS_CACHE_SECONDS = 60
 --- Wait before trying again to find out whether someone who joined is muted.
 local RETRY_SECONDS = 30
+--- Seconds between two looks at whether those who are muted here still are, in case a message was lost, and by how much of
+--- that it varies.
+local POLL_SECONDS = 300
+local POLL_SPREAD = 0.2
 
 --- Limits set by Roblox. Longer kick messages are thrown away, longer ban reasons are an error.
 local KICK_MESSAGE_BYTES = 500
@@ -54,9 +59,12 @@ local CELL_HEIGHT = 3000
 local CELL_SPACING = 40
 local CELL_SIZE = Vector3.new(12, 10, 12)
 local WALL_THICKNESS = 1
+--- How many there are, with the floor and the ceiling.
+local WALLS = 6
 
---- By is the user ID of the moderator, or 0 when that was erased.
-export type Warning = { Number: number, Reason: string, By: number, At: number }
+--- By is the user ID of the moderator, or 0 when that was erased. Id tells whether one is saved already. Older ones have
+--- none.
+export type Warning = { Number: number, Reason: string, By: number, At: number, Id: string? }
 export type Mute = {
 	Reason: string?,
 	By: number,
@@ -249,9 +257,17 @@ end
 --- Saves a warning and shows it to the player. Returns how many they have now, or nil when it
 --- could not be saved, in which case they are not told either. Yields.
 function Moderation.Warn(executor: Player, player: Player, reason: string): number?
+	local id = HttpService:GenerateGUID(false)
 	local ok, saved = changeRecord(player.UserId, function(record)
+		for _, warning in record.Warnings do
+			if warning.Id == id then
+				-- An attempt that seemed to fail did save it.
+				return false
+			end
+		end
 		local last = record.Warnings[#record.Warnings]
 		table.insert(record.Warnings, {
+			Id = id,
 			Number = if last then last.Number + 1 else 1,
 			Reason = reason,
 			By = executor.UserId,
@@ -273,11 +289,25 @@ function Moderation.Warn(executor: Player, player: Player, reason: string): numb
 	return #readRecord(saved).Warnings
 end
 
+--- Whether a warning is in a document. A number alone doesn't say so, since the next one can get it again.
+local function hasWarning(record: Record, warning: Warning): boolean
+	for _, other in record.Warnings do
+		if other.Id == warning.Id and other.Number == warning.Number and other.At == warning.At then
+			return true
+		end
+	end
+	return false
+end
+
 --- Removes a warning by its number, or the latest one. Returns whether the document could be
 --- changed, and the warning that was removed if there was one. Yields.
 function Moderation.Unwarn(userId: number, number: number?): (boolean, Warning?)
 	local removed: Warning? = nil
 	local ok = changeRecord(userId, function(record)
+		if removed and not hasWarning(record, removed) then
+			-- An attempt that seemed to fail did remove it. What is the latest one now is another.
+			return false
+		end
 		removed = nil
 		for index = #record.Warnings, 1, -1 do
 			if not number or record.Warnings[index].Number == number then
@@ -457,6 +487,19 @@ local function syncMute(player: Player)
 			endMute(userId)
 		end
 		return
+	end
+end
+
+--- Ends a mute that was lifted in another server, when this one didn't hear of it. Yields.
+local function checkMute(userId: number)
+	local before = mutes[userId]
+	if not before or not before.Saved then
+		return
+	end
+	local ok, record = Moderation.GetRecord(userId)
+	-- When it changed here while reading, what was read may be older than that.
+	if ok and not record.Mute and mutes[userId] == before then
+		endMute(userId)
 	end
 end
 
@@ -671,9 +714,22 @@ local function contain(player: Player, slot: number)
 	end
 end
 
+--- Builds the cell of somebody who is here, also again when the experience has taken it or a wall of it away, such as with
+--- its map between two rounds.
+local function keepCell(jail: Jail)
+	local cell = jail.Cell
+	if cell and cell:IsDescendantOf(Workspace) and #cell:GetChildren() >= WALLS then
+		return
+	end
+	if cell then
+		cell:Destroy()
+	end
+	jail.Cell = buildCell(jail.Slot)
+end
+
 --- Starts holding a player with an entry in jails, now and after every respawn.
 local function startJail(player: Player, jail: Jail)
-	jail.Cell = buildCell(jail.Slot)
+	keepCell(jail)
 	-- With streaming, the floor of the cell is not on their device yet.
 	task.spawn(function()
 		pcall(function()
@@ -827,6 +883,14 @@ function Moderation.Start()
 	for _, player in Players:GetPlayers() do
 		onJoin(player)
 	end
+	task.spawn(function()
+		while true do
+			task.wait(POLL_SECONDS * (1 + (math.random() * 2 - 1) * POLL_SPREAD))
+			for _, player in Players:GetPlayers() do
+				task.spawn(checkMute, player.UserId)
+			end
+		end
+	end)
 
 	task.spawn(function()
 		while true do
@@ -840,13 +904,14 @@ function Moderation.Start()
 	end)
 
 	-- A character is moved by its own player's device, so the walls alone can't hold someone
-	-- who cheats.
+	-- who cheats. And the experience may remove them.
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
 			for userId, jail in jails do
 				local player = Players:GetPlayerByUserId(userId)
 				if player then
+					keepCell(jail)
 					contain(player, jail.Slot)
 				end
 			end

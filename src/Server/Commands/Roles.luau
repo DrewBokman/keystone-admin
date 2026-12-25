@@ -197,6 +197,10 @@ end
 
 --- Saves a role for someone. Yields.
 local function assign(context: Context, user: User, role: Role, seconds: number?): string
+	local unsure = Arguments.WhyUnsure(user, context.FromChat)
+	if unsure then
+		context:Fail(unsure)
+	end
 	local previous = savedAssignment(user.UserId)
 	local current = Permissions.ResolveUser(user.UserId)
 	local fromConfig = current.Level > 0 and (not previous or previous.Role ~= current.Id)

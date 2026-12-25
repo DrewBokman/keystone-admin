@@ -12,12 +12,12 @@
 local Arguments = require(script.Parent.Parent.Arguments)
 local Bus = require(script.Parent.Parent.Bus)
 local Filter = require(script.Parent.Parent.Filter)
+local Mirror = require(script.Parent.Parent.Mirror)
 local Settings = require(script.Parent.Parent.Settings)
 local Store = require(script.Parent.Parent.Store)
 
 local STORE_KEY = `warps_{game.PlaceId}`
 local MAX_SAVED = 100
-local RETRY_SECONDS = 30
 
 export type Warp = {
 	Name: string,
@@ -41,10 +41,9 @@ for name, position in Settings.Warps do
 	configured[string.lower(name)] = { Name = name, CFrame = CFrame.new(position), Configured = true }
 end
 
---- Replaces the saved warps with what the store holds.
-local function apply(list: { [string]: Saved })
+local mirror = Mirror.New(STORE_KEY, function(list: any)
 	saved = {}
-	for key, entry in list do
+	for key, entry in if type(list) == "table" then list else {} do
 		if type(entry) == "table" and not configured[key] then
 			local heading = CFrame.Angles(0, entry.Heading, 0)
 			saved[key] = {
@@ -55,15 +54,7 @@ local function apply(list: { [string]: Saved })
 		end
 	end
 	Arguments.ListChanged:Fire("warp")
-end
-
-local function load(): boolean
-	local ok, list = Store.Get(STORE_KEY)
-	if ok then
-		apply(if type(list) == "table" then list else {})
-	end
-	return ok
-end
+end)
 
 --- Checks saved names that this server hasn't checked yet, for a player who is about to see them. Yields.
 function Warps.Check(reader: Player)
@@ -137,7 +128,7 @@ end
 --- Saves a change made by the transform, which returns a reason to refuse it. Yields.
 local function change(transform: (list: { [string]: Saved }) -> string?): (boolean, string?)
 	local refusal: string? = nil
-	local ok, list = Store.Update(STORE_KEY, function(current)
+	local ok = mirror.Update(function(current)
 		local latest = if type(current) == "table" then current else {}
 		refusal = transform(latest)
 		return if refusal then nil else latest
@@ -148,7 +139,6 @@ local function change(transform: (list: { [string]: Saved }) -> string?): (boole
 	if not ok then
 		return false, "The change could not be saved. Try again in a moment."
 	end
-	apply(list)
 	task.spawn(Bus.Send, "warps", game.PlaceId)
 	return true, nil
 end
@@ -238,14 +228,9 @@ Arguments.Define("warp", {
 -- The message only says that something changed. The warps themselves come from saved data.
 Bus.On("warps", function(placeId)
 	if placeId == game.PlaceId then
-		load()
+		mirror.Load()
 	end
 end)
-
-task.spawn(function()
-	while not load() do
-		task.wait(RETRY_SECONDS)
-	end
-end)
+mirror.Start()
 
 return Warps

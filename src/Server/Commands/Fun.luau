@@ -189,7 +189,10 @@ local definitions: { Registry.Definition } = {
 					attachment.Parent = parts.Root
 					return function()
 						attachment:Destroy()
-						humanoid.AutoRotate = autoRotate
+						-- Unless the experience has turned it on since.
+						if not humanoid.AutoRotate then
+							humanoid.AutoRotate = autoRotate
+						end
 					end
 				end)
 			end)

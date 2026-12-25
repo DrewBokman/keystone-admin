@@ -215,6 +215,117 @@ test("resetstats undoes the size as well, in whichever order things were set", f
 	world:assertNoErrors()
 end)
 
+test("resetstats leaves alone what the experience has set meanwhile", function()
+	local world, owner, bob = start()
+	local humanoid = humanoidOf(bob)
+	-- Held before a round, and let go while staff had set something else.
+	humanoid.WalkSpeed, humanoid.JumpPower, humanoid.HipHeight = 0, 0, 1
+	succeed(world, owner, "speed bob 50 && jumppower bob 120 && hipheight bob 8 && size bob 2")
+	humanoid.WalkSpeed, humanoid.JumpPower, humanoid.HipHeight = 16, 50, 2.5
+	bob.Character:ScaleTo(1.5)
+	humanoid.HipHeight = 3
+	succeed(world, owner, "resetstats bob", "Reset the stats of Bob.")
+	local now =
+		`speed {humanoid.WalkSpeed}, power {humanoid.JumpPower}, hip height {humanoid.HipHeight}, size {bob.Character:GetScale()}`
+	expect(now, "speed 16, power 50, hip height 3, size 1.5", "what they have")
+
+	-- What it set between two commands is what the second one goes back to.
+	succeed(world, owner, "speed bob 50")
+	humanoid.WalkSpeed = 20
+	succeed(world, owner, "speed bob 60 && resetstats bob")
+	expect(humanoid.WalkSpeed, 20, "speed after a second command")
+	world:assertNoErrors()
+end)
+
+test("resetstats puts the hip height back, whether or not a new size changed it", function()
+	local world, owner, bob = start()
+	local humanoid = humanoidOf(bob)
+	local usual = humanoid.HipHeight
+	succeed(world, owner, "hipheight bob 8 && size bob 2")
+	assert(math.abs(humanoid.HipHeight - 16) < 0.01, "the size changes it here")
+	succeed(world, owner, "resetstats bob")
+	assert(math.abs(humanoid.HipHeight - usual) < 0.01, `it is {humanoid.HipHeight}, not {usual}`)
+
+	-- As with a character that keeps its height.
+	succeed(world, owner, "hipheight bob 8")
+	bob.Character:ScaleTo(2)
+	humanoid.HipHeight = 8
+	succeed(world, owner, "resetstats bob")
+	assert(math.abs(humanoid.HipHeight - usual) < 0.01, `it is {humanoid.HipHeight}, not {usual}`)
+	world:assertNoErrors()
+end)
+
+test("ungod leaves alone what the experience has set meanwhile", function()
+	local world, owner, bob = start()
+	local humanoid = humanoidOf(bob)
+	succeed(world, owner, "god bob")
+	humanoid.MaxHealth = 200
+	humanoid.Health = 150
+	succeed(world, owner, "ungod bob")
+	expect(humanoid.MaxHealth, 200, "maximum health")
+	expect(humanoid.Health, 150, "health")
+	succeed(world, owner, "god bob")
+	humanoid.MaxHealth = 80
+	succeed(world, owner, "ungod bob")
+	expect(humanoid.MaxHealth, 80, "maximum health")
+	assert(humanoid.Health <= 80, `{humanoid.Health} of 80 health`)
+	world:assertNoErrors()
+end)
+
+test("the end of a spin leaves alone what the experience has set meanwhile", function()
+	local world, owner, bob = start()
+	local humanoid = humanoidOf(bob)
+	humanoid.AutoRotate = false
+	succeed(world, owner, "spin bob 2")
+	humanoid.AutoRotate = true
+	succeed(world, owner, "unspin bob")
+	expect(humanoid.AutoRotate, true, "whether they turn by themselves")
+	world:assertNoErrors()
+end)
+
+test("visible leaves alone what the experience has set meanwhile", function()
+	local world, owner, bob = start()
+	local humanoid = humanoidOf(bob)
+	bob.Character.LeftHand.Transparency = 1
+	succeed(world, owner, "invisible bob")
+	bob.Character.LeftHand.Transparency = 0.5
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Subject
+	succeed(world, owner, "visible bob")
+	expect(bob.Character.LeftHand.Transparency, 0.5, "transparency")
+	expect(humanoid.DisplayDistanceType, Enum.HumanoidDisplayDistanceType.Subject, "the name display")
+	world:assertNoErrors()
+end)
+
+test("thawing doesn't let go of those whom the experience holds, unless it did meanwhile", function()
+	local world, owner, bob = start()
+	local root = rootOf(bob)
+	root.Anchored = true
+	succeed(world, owner, "freeze bob && freeze bob")
+	world:run(0.5)
+	succeed(world, owner, "thaw bob")
+	expect(root.Anchored, true, "anchored after thawing somebody whom the experience holds")
+
+	-- Its countdown ends while they are frozen.
+	succeed(world, owner, "freeze bob")
+	world:run(0.3)
+	root.Anchored = false
+	world:run(0.3)
+	expect(root.Anchored, true, "anchored while frozen")
+	succeed(world, owner, "thaw bob")
+	expect(root.Anchored, false, "anchored after the experience let go and staff did")
+	world:run(0.5)
+	expect(root.Anchored, false, "anchored a moment later")
+
+	-- A new body is nobody's until the experience holds it as well.
+	root.Anchored = true
+	succeed(world, owner, "freeze bob")
+	respawn(world, bob)
+	expect(rootOf(bob).Anchored, true, "the new body while frozen")
+	succeed(world, owner, "thaw bob")
+	expect(rootOf(bob).Anchored, false, "the new body after thawing")
+	world:assertNoErrors()
+end)
+
 test("freezing takes people out of vehicles and survives respawning", function()
 	local world, owner, bob = start({
 		setup = function(game, Instance)

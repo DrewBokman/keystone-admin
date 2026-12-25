@@ -360,6 +360,95 @@ test("something far away can't be used", function()
 	same(place:count("Reach"), 2)
 end)
 
+test("all of something large can be used, also what comes after the first few hundred parts", function()
+	local place = newPlace()
+	local bob = join(place, "Bob")
+	for _, kind in { "Model", "Folder" } do
+		local shop = make(place, kind)
+		for index = 0, 499 do
+			local tile = newPart(
+				place,
+				Vector3.new(200 + (index // 10) * 4, 0, (index % 10) * 4),
+				Vector3.new(4, 1, 4)
+			)
+			tile.Parent = shop
+		end
+		local fixed, named = newRemote(place), newRemote(place)
+		local called = 0
+		local function handler()
+			called += 1
+		end
+		place.Guard.Remote(fixed, { Args = {}, Near = shop }, handler)
+		place.Guard.Remote(named, { Args = { "Instance" }, Near = 1 }, handler)
+		local function use()
+			called = 0
+			place.world:fireRemote(bob, fixed)
+			place.world:fireRemote(bob, named, shop)
+			return called
+		end
+
+		put(place, bob, Vector3.new(396, 3.5, 20))
+		same(use(), 2, `{kind}: on its last row`)
+		put(place, bob, Vector3.new(200, 3.5, 20))
+		same(use(), 2, `{kind}: on its first row`)
+		same(place:count("Reach"), 0, `{kind}: near`)
+
+		-- 26 studs from the last row, and far from what is looked at first. That is hardly too far.
+		put(place, bob, Vector3.new(424, 3.5, 20))
+		same(use(), 0, `{kind}: a little too far`)
+		same(place:count("Reach"), 2, `{kind}: a little too far`)
+		for _, incident in place.incidents do
+			if incident.Check == "Reach" then
+				same(math.round(incident.Numbers[1]), 26, `{kind}: how far`)
+				assert(incident.Strength < 0.5, `{kind}: {incident.Strength} for a few studs`)
+			end
+		end
+		place.incidents = {}
+		put(place, bob, Vector3.new(0, 3.5, 20))
+		same(use(), 0, `{kind}: far away`)
+		same(place:count("Reach"), 2, `{kind}: far away`)
+		same(place.incidents[#place.incidents].Strength, 1, `{kind}: far away`)
+		place.incidents = {}
+	end
+end)
+
+test("a large thing whose first few hundred instances aren't parts can be used", function()
+	local place = newPlace()
+	local bob = join(place, "Bob")
+	local shop = make(place, "Folder")
+	for index = 0, 399 do
+		local shelf = make(place, "Model", {}, shop)
+		newPart(place, Vector3.new(200 + (index // 10) * 4, 0, (index % 10) * 4), Vector3.new(4, 1, 4)).Parent =
+			shelf
+	end
+	local remote = newRemote(place)
+	local called = 0
+	place.Guard.Remote(remote, { Args = {}, Near = shop }, function()
+		called += 1
+	end)
+	for x, expected in { [200] = 1, [356] = 1, [0] = 0 } do
+		called = 0
+		put(place, bob, Vector3.new(x, 3.5, 20))
+		place.world:fireRemote(bob, remote)
+		same(called, expected, `at {x}`)
+	end
+	same(place:count("Reach"), 0, "nobody knows how far it was")
+
+	-- Something without any part is nowhere, and says nothing about anybody.
+	local nothing = make(place, "Folder")
+	for _ = 1, 400 do
+		make(place, "Model", {}, nothing)
+	end
+	local other = newRemote(place)
+	place.Guard.Remote(other, { Args = {}, Near = nothing }, function()
+		called += 1
+	end)
+	called = 0
+	place.world:fireRemote(bob, other)
+	same(called, 0, "near to nothing")
+	same(place:count("Reach"), 0, "nothing to measure")
+end)
+
 test("a player at no place at all is near to nothing", function()
 	local place = newPlace()
 	local bob = join(place, "Bob")
@@ -1129,6 +1218,28 @@ test("the setup report names what has no guard, problems first, and changes noth
 	contains(report(), "Large and loose: Workspace.Raft. The device of whoever is near moves them")
 	raft:SetNetworkOwner(nil)
 	assert(not string.find(report(), "Large and loose", 1, true), "the server moves it now")
+
+	-- Somebody can fly in a chair. Not in one that stands firmly, and vehicles have to be loose.
+	local world = place.world.game:GetService("Workspace")
+	local function newSeat(name, className, properties)
+		local seat = make(place, className, properties, world)
+		seat.Name = name
+		return seat
+	end
+	newSeat("Bench", "Seat", { Anchored = true })
+	newSeat("Taxi", "Seat", {}):SetNetworkOwner(nil)
+	local car = newSeat("Car", "VehicleSeat", {})
+	local wheel = newPart(place, Vector3.new(0, 5, 120), nil, { Anchored = false })
+	local axle = make(place, "HingeConstraint", {}, car)
+	axle.Attachment0, axle.Attachment1 =
+		make(place, "Attachment", {}, car), make(place, "Attachment", {}, wheel)
+	local loader = newSeat("Loader", "Seat", {})
+	make(place, "BodyVelocity", {}, loader)
+	assert(not string.find(report(), "Loose seats", 1, true), "none of these can be flown in unseen")
+	local chair = newSeat("Chair", "Seat", {})
+	local leg = newPart(place, Vector3.new(0, 5, 150), nil, { Anchored = false })
+	make(place, "WeldConstraint", { Part0 = chair, Part1 = leg }, chair)
+	contains(report(), "Loose seats: Workspace.Chair. Whoever sits in one")
 	same(string.sub(text, 1, 8), "problem:")
 	assert(not string.find(text, "Keystone.Push", 1, true), "it lists Keystone's own remotes")
 	assert(not string.find(text, "Relay", 1, true), "it gives the decoys away")

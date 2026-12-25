@@ -39,7 +39,7 @@ rojo build model.project.json -o Keystone.rbxm
 <p align="center"><img src="images/explorer.svg" width="640" alt="Studio's Explorer as a drawing: Keystone is in ServerScriptService, with Config in it. It isn't in Workspace or ReplicatedStorage"></p>
 
 > [!WARNING]
-> Never leave Keystone in **Workspace** or ReplicatedStorage. Every player's device gets what is there, so anybody could read your `Config`.
+> Never leave Keystone in **Workspace** or ReplicatedStorage. Every player's device gets what is there, so anybody could read your `Config`. It only starts in ServerScriptService.
 
 Leave everything inside the `Keystone` folder where it is, and only have one of them. Does your game have several places? Then each of them needs it.
 

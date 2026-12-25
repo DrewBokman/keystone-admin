@@ -579,8 +579,18 @@ test("an open question can be answered from the overview", function()
 	world:assertNoErrors()
 end)
 
+--- Lets some have played for a few minutes. What a check finds about others doesn't suspend it.
+local function settle(place, ...)
+	for _, userId in { ... } do
+		for _ = 1, 3 do
+			place.module("Calibration").NoteActive(place.players[userId], 60)
+		end
+	end
+end
+
 test("a check that went off for many says that it is suspended and why", function()
 	local place = start()
+	settle(place, BOB, CARL, HELPER, MODERATOR)
 	for _, userId in { BOB, CARL, HELPER, MODERATOR } do
 		place.find(userId, "Step", { 14, 5 })
 	end
@@ -603,8 +613,9 @@ end)
 
 test("when most checks are paused, nothing says that everything is fine", function()
 	local place = start()
+	settle(place, BOB, CARL, HELPER, MODERATOR, OWNER)
 	for _, check in { "Step", "Speed", "Rise", "Hover", "Walls", "Reach", "Rate", "Arguments", "Tools" } do
-		for _, userId in { BOB, CARL, HELPER, MODERATOR } do
+		for _, userId in { BOB, CARL, HELPER, MODERATOR, OWNER } do
 			place.find(userId, check, { 14, 5 })
 		end
 	end

@@ -56,7 +56,7 @@ local function describeEntries(reader: Player, entries: { any }): { any }
 	local described = {}
 	for index, entry in entries do
 		local copy = table.clone(entry)
-		copy.ByName = names[entry.By]
+		copy.ByName, copy.Id = names[entry.By], nil
 		copy.Reason = if entry.Reason then shown[entry.Reason] else nil
 		described[index] = copy
 	end
@@ -415,6 +415,10 @@ return {
 		Run = function(context: Context, user: User, seconds: number, reason: string?)
 			refuseSelf(context, user)
 			checkLength(context, seconds)
+			local unsure = Arguments.WhyUnsure(user, context.FromChat)
+			if unsure then
+				context:Fail(unsure)
+			end
 			if user.UserId <= 0 then
 				context:Fail("Test players in Studio can't be banned.")
 			end

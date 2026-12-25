@@ -30,8 +30,11 @@ local MAX_SPEED = 100
 
 --- How near something has to be when it has no prompt or detector that says so.
 local USUAL_REACH = 20
---- Instances inside of something that are looked at. A request can name anything, also the whole map.
+--- Instances inside of something that are looked at one by one. A request can name anything, also the whole map. Of
+--- what has more, the engine is asked for the parts nearby.
 local MAX_LOOKED_AT = 300
+--- Parts nearby that are measured then, for how far away somebody was.
+local MAX_NEARBY = 100
 --- Studs from the root to the end of a hand or a long tool, at the usual size.
 local MAX_BODY = 15
 
@@ -86,18 +89,19 @@ local function limitSpeed(speed: number): number
 end
 
 --- The boxes that something takes up in the world, and how far away its prompts and detectors work, when it has
---- any. No boxes for what isn't in the world.
-local function measure(instance: Instance): ({ Box }, number?)
+--- any. No boxes for what isn't in the world. When there may be more than was looked at, also what all of it is in.
+local function measure(instance: Instance): ({ Box }, number?, Instance?)
 	local boxes: { Box } = {}
 	local reach: number? = nil
 	if not instance:IsDescendantOf(Workspace) then
-		return boxes, reach
+		return boxes, reach, nil
 	end
-	local waiting = { instance }
+	local whole = instance
 	if instance:IsA("ProximityPrompt") or instance:IsA("ClickDetector") then
 		reach = instance.MaxActivationDistance
-		waiting = { instance.Parent :: Instance }
+		whole = instance.Parent :: Instance
 	end
+	local waiting = { whole }
 
 	local index = 1
 	while index <= #waiting and index <= MAX_LOOKED_AT do
@@ -119,7 +123,7 @@ local function measure(instance: Instance): ({ Box }, number?)
 			table.insert(waiting, child)
 		end
 	end
-	return boxes, reach
+	return boxes, reach, if #waiting >= MAX_LOOKED_AT then whole else nil
 end
 
 --- From a point to the nearest one of a box.
@@ -129,14 +133,41 @@ local function getDistance(point: Vector3, box: Box): number
 	return (offset - offset:Max(-half):Min(half)).Magnitude
 end
 
+--- How far the nearest part of something large was from any of these points, when that is less than twice of what is
+--- allowed. Parts that queries leave out aren't found.
+local function findNearby(whole: Instance, trail: { Vector3 }, allowed: number): number?
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { whole }
+	params.MaxParts = 1
+	for _, position in trail do
+		-- One that isn't a number equals nothing, not even itself.
+		if position == position and #Workspace:GetPartBoundsInRadius(position, allowed, params) > 0 then
+			return 0
+		end
+	end
+	params.MaxParts = MAX_NEARBY
+	local nearest: number? = nil
+	for _, position in trail do
+		if position ~= position then
+			continue
+		end
+		for _, part in Workspace:GetPartBoundsInRadius(position, 2 * allowed, params) do
+			local distance = getDistance(position, { Frame = part.CFrame, Size = part.Size, Speed = 0 })
+			nearest = math.min(nearest or math.huge, distance)
+		end
+	end
+	return nearest
+end
+
 --- Whether a player was near enough to something in the last moments to use it, and if not, how far away they were
 --- and what would have been allowed. The numbers are missing when there was nothing to measure, which is no
 --- sign of anything, and when they were somewhere else at once a moment ago: that is up to the checks for movement.
 function Hits.IsNear(player: Player, instance: Instance): (boolean, number?, number?)
 	local ping = Hits.GetPing(player)
 	local trail = getTrail(player, ping)
-	local boxes, reach = measure(instance)
-	if #trail == 0 or #boxes == 0 then
+	local boxes, reach, whole = measure(instance)
+	if #trail == 0 or (#boxes == 0 and not whole) then
 		return false, nil, nil
 	end
 	if Movement.HasBlinked(player) then
@@ -155,9 +186,15 @@ function Hits.IsNear(player: Player, instance: Instance): (boolean, number?, num
 		+ SLACK
 		+ SLACK_PER_SPEED * limitSpeed(getVelocity(trail).Magnitude)
 		+ (ping + SPAN) * speed
+	if whole and not (nearest <= allowed) then
+		nearest = math.min(nearest, findNearby(whole, trail, allowed) or math.huge)
+	end
 	-- This way round, NaN is too far.
 	if nearest <= allowed then
 		return true, nil, nil
+	elseif #boxes == 0 and nearest == math.huge then
+		-- Far away, but nobody knows how far, or that there is any part of it at all.
+		return false, nil, nil
 	end
 	return false, nearest, allowed
 end

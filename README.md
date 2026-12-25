@@ -32,7 +32,7 @@ Keystone is an admin system for Roblox games. You and your staff get a command b
 ## Install
 
 1. Get `Keystone.rbxm`: from the [releases](https://github.com/DrewBokman/keystone-admin/releases) once there is one, from the artifacts of the [latest successful build](https://github.com/DrewBokman/keystone-admin/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess) (this needs a GitHub account), or with `rojo build model.project.json -o Keystone.rbxm`.
-2. In Studio, drag it into the window. Then look into the Explorer: the folder `Keystone` has to be directly in **ServerScriptService**. If it isn't, drag it there. Never leave it in Workspace, where every player could read your settings.
+2. In Studio, drag it into the window. Then look into the Explorer: the folder `Keystone` has to be directly in **ServerScriptService**. If it isn't, drag it there. It doesn't start anywhere else, because in Workspace every player could read your settings.
 3. Press Play, then `;` for the command bar or `F4` for the panel. In Studio everyone may do everything.
 4. Run `;doctor`. It says what is left to do.
 5. Publish, and join your game. As its owner you are the owner in Keystone too.

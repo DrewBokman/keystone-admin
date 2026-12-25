@@ -524,12 +524,24 @@ local function partsInWorkspace(world)
 	return parts
 end
 
+--- Whether a query in a collision group passes through a part because of the group that the part is in.
+local function passesByGroup(world, params, part): boolean
+	return next(world.uncollidable) ~= nil
+		and params ~= nil
+		and world.uncollidable[`{params.CollisionGroup}|{read(part, "CollisionGroup")}`] == true
+end
+
 --- Parts in the workspace that pass a predicate, as instances.
 function World:partsNear(predicate, params)
 	local result = {}
 	local limit = if params and params.MaxParts > 0 then params.MaxParts else math.huge
 	for _, record in ipairs(partsInWorkspace(self)) do
-		if #result < limit and considered(params, record) and predicate(record) then
+		if
+			#result < limit
+			and considered(params, record)
+			and not passesByGroup(self, params, record)
+			and predicate(record)
+		then
 			table.insert(result, record.proxy)
 		end
 	end
@@ -714,6 +726,7 @@ Instances.define("methods", "WorldRoot", {
 					FilterDescendantsInstances = params.FilterDescendantsInstances,
 					FilterType = params.FilterType,
 					RespectCanCollide = params.RespectCanCollide,
+					CollisionGroup = params.CollisionGroup,
 				}
 				else nil
 		)
@@ -746,6 +759,7 @@ Instances.define("methods", "WorldRoot", {
 					FilterDescendantsInstances = params.FilterDescendantsInstances,
 					FilterType = params.FilterType,
 					RespectCanCollide = params.RespectCanCollide,
+					CollisionGroup = params.CollisionGroup,
 				}
 				else nil
 		)

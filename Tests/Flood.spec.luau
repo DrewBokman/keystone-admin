@@ -244,6 +244,31 @@ test("there is one at a time, and a new one can begin while a stopped one still 
 	world:shutdown()
 end)
 
+test("a mistake in the middle of one ends it, and there can be a next one", function()
+	local world, people = start()
+	local Water = world:require(world.root.proxy.Server.Services.Water)
+	local make = Water.new
+	Water.new = function(...)
+		local water = make(...)
+		water.Step = function()
+			error("a mistake")
+		end
+		return water
+	end
+	flood(world, people, "flood")
+	world:run(0.5)
+	Water.new = make
+	local updates = told(world, people.bob, EFFECT)
+	expect(updates[#updates].Enabled, false, "whether it is still on")
+	assert(world.errors[1], "nobody hears about the mistake")
+	world:clearErrors()
+	refuse(world, people.owner, "stopflood", "There is no flood to stop.")
+	succeed(world, people.owner, "flood")
+	world:run(3)
+	world:assertNoErrors()
+	world:shutdown()
+end)
+
 test("with no nobody gets hurt, neither by the wave nor however long they stay under", function()
 	local world, people = start()
 	succeed(world, people.owner, "flood 18 30 no", "but nobody gets hurt.")

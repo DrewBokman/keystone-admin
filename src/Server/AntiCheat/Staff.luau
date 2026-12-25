@@ -258,11 +258,9 @@ local function describeState(id: string, status: any): (Views.Tone, string, stri
 		local untilTime = Calibration.GetSuspendedUntil(id) :: number
 		return "warning",
 			"Paused",
-			if untilTime == math.huge
-				then "It went off for many players twice today. It does nothing until somebody lets it act again."
-				else `It went off for many players at once, which is more likely a mistake. Acts again in {describeMinutes(
-					untilTime - os.time()
-				)}.`,
+			`It went off for many players at once, which is more likely a mistake. Acts again in {describeMinutes(
+				untilTime - os.time()
+			)}.`,
 			nil
 	elseif status.Question then
 		return "warning", "Has a question", text, share
@@ -300,7 +298,6 @@ function Staff.DescribeCheck(id: string): Views.Check
 	local info = Checks.All[id]
 	local status = Calibration.GetStatus(id)
 	local tone, state, detail, progress = describeState(id, status)
-	local suspendedUntil = Calibration.GetSuspendedUntil(id)
 	return {
 		Id = id,
 		Name = info.Name,
@@ -316,7 +313,7 @@ function Staff.DescribeCheck(id: string): Views.Check
 		Progress = progress,
 		Incidents = status.Incidents,
 		IsSuspended = status.Suspended,
-		SuspendedUntil = if suspendedUntil ~= math.huge then suspendedUntil else nil,
+		SuspendedUntil = Calibration.GetSuspendedUntil(id),
 		Question = status.Question,
 		Players = if status.Question then getNames(id) else nil,
 	}

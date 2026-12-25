@@ -672,13 +672,21 @@ end)
 
 ------------------------------------------------------------------------------------------ mass-fire
 
+--- Lets somebody have played for a few minutes. Their account is a year old unless a test says something else.
+local function settle(place, player)
+	for _ = 1, 3 do
+		place:module("AntiCheat.Calibration").NoteActive(player, 60)
+	end
+	return player
+end
+
 test("a check that goes off for many at once is suspended, with its points on hold", function()
 	local place = newPlace()
 	place:arm()
-	local ann = place:join("Ann", { UserId = 1 })
+	local ann, mia = place:join("Ann", { UserId = 1 }), place:join("Mia", { UserId = 3 })
 	local players = {}
 	for index = 1, 5 do
-		players[index] = place:join(`Player{index}`, { UserId = 100 + index })
+		players[index] = settle(place, place:join(`Player{index}`, { UserId = 100 + index }))
 	end
 	local Calibration, Score = place:module("AntiCheat.Calibration"), place:module("AntiCheat.Score")
 	add(place, players[1], "Reach")
@@ -693,16 +701,28 @@ test("a check that goes off for many at once is suspended, with its points on ho
 	local _, _, frozen = Score.Sum(Score.Find(101))
 	assert(frozen > 15, "kept")
 	place.world:run(1)
-	local said = toasts(place, ann)
-	assert(string.find(said[#said].Text, '"Too fast" went off for 3 players', 1, true), said[#said].Text)
+	-- Everyone who gets alerts, with the names, since only somebody who looks can tell whether they did it together.
+	for _, member in { ann, mia } do
+		local said = toasts(place, member)
+		local text = said[#said].Text
+		assert(string.find(text, '"Too fast" went off for 3 players', 1, true), text)
+		assert(string.find(text, "Player1, Player2, Player3", 1, true), text)
+	end
 
 	wait(place, 1860)
 	same(Calibration.GetStatus("Speed").Suspended, false)
-	-- The second time in a day somebody has to look.
-	for index = 1, 3 do
-		add(place, players[index], "Speed")
+	-- The second time in a day it takes longer, but not for ever.
+	local function again()
+		for index = 1, 3 do
+			add(place, settle(place, players[index]), "Speed")
+		end
 	end
-	wait(place, 7200, 30)
+	again()
+	wait(place, 5 * 3600, 30)
+	same(Calibration.GetStatus("Speed").Suspended, true)
+	wait(place, 3700, 30)
+	same(Calibration.GetStatus("Speed").Suspended, false, "after six hours")
+	again()
 	same(Calibration.GetStatus("Speed").Suspended, true)
 	place.world:await(function()
 		return Calibration.Arm("Speed")
@@ -711,12 +731,83 @@ test("a check that goes off for many at once is suspended, with its points on ho
 	place.world:assertNoErrors()
 end)
 
+test("a few accounts that were made for it can't suspend a check", function()
+	local place = newPlace()
+	place:arm()
+	local Calibration = place:module("AntiCheat.Calibration")
+	local bob = settle(place, place:join("Bob"))
+	for index = 1, 9 do
+		settle(place, place:join(`Player{index}`))
+	end
+	-- What a device can really do: be at a place that is none, once, and leave.
+	for index = 1, 3 do
+		local eve = place:join(`Eve{index}`, { AccountAge = 0 })
+		place.world:run(1)
+		eve.Character.HumanoidRootPart.CFrame = Harness.types.CFrame.new(0 / 0, 0, 0)
+		place.world:run(0.5)
+		assert(place:count("Invalid", eve) > 0, "it wasn't seen")
+		place.world:removePlayer(eve)
+	end
+	same(Calibration.GetStatus("Invalid").Suspended, false, "Invalid")
+	same(add(place, bob, "Invalid"), true, "it still counts")
+
+	local lastId = 9000
+	local function goesOff(check, count, age, isPlaying, isLeaving)
+		for index = 1, count do
+			lastId += 1
+			local player = place:join(`Mallory{index}`, { UserId = lastId, AccountAge = age })
+			if isPlaying then
+				settle(place, player)
+			end
+			add(place, player, check)
+			if isLeaving then
+				place.world:removePlayer(player)
+			end
+		end
+		local isSuspended = Calibration.GetStatus(check).Suspended
+		for index = 1, count do
+			local player = place.world.game:GetService("Players"):FindFirstChild(`Mallory{index}`)
+			if player then
+				place.world:removePlayer(player)
+			end
+		end
+		return isSuspended
+	end
+	same(goesOff("Speed", 5, 29, true), false, "new accounts")
+	same(goesOff("Rise", 5, 365, false), false, "who have only just come")
+	same(goesOff("Hover", 5, 365, true, true), false, "who are gone")
+	same(goesOff("Step", 3, 365, true), true, "three who play here")
+	-- No honest player is known to set these off, so it takes more of them.
+	same(goesOff("Flood", 4, 365, true), false, "four")
+	same(goesOff("Direction", 5, 365, true), true, "five")
+	-- What the game's own scripts report acts from the start too, but they can be wrong about everyone.
+	same(goesOff("Report", 3, 365, true), true, "reports")
+	place.world:assertNoErrors({ allowWarnings = true })
+end)
+
+test("when half of the server sets off a check, it doesn't matter who they are", function()
+	local place = newPlace()
+	place:arm()
+	for index = 1, 6 do
+		settle(place, place:join(`Player{index}`))
+	end
+	local Calibration = place:module("AntiCheat.Calibration")
+	for index = 1, 6 do
+		same(Calibration.GetStatus("Speed").Suspended, false, `{index - 1} new ones`)
+		local new = place:join(`New{index}`, { AccountAge = 1 })
+		add(place, new, "Speed")
+		add(place, new, "Invalid")
+	end
+	same(Calibration.GetStatus("Speed").Suspended, true, "six of twelve")
+	same(Calibration.GetStatus("Invalid").Suspended, false, "what only cheats do")
+end)
+
 test("two cheaters, or three of many, don't suspend a check", function()
 	local place = newPlace()
 	place:arm()
 	local players = {}
 	for index = 1, 16 do
-		players[index] = place:join(`Player{index}`)
+		players[index] = settle(place, place:join(`Player{index}`))
 	end
 	for index = 1, 3 do
 		same(add(place, players[index], "Rise"), true)
@@ -963,8 +1054,8 @@ test("a suspended check doesn't count for a kick either", function()
 	local place = newPlace(setModes(KICKING))
 	place:arm()
 	local bob = place:join("Bob")
-	local others = { place:join("Cid"), place:join("Dan") }
-	makeCheater(place, bob)
+	local others = { settle(place, place:join("Cid")), settle(place, place:join("Dan")) }
+	makeCheater(place, settle(place, bob))
 	for _, other in others do
 		add(place, other, "Rise")
 	end

@@ -216,6 +216,9 @@ return {
 			{ Name = "player", Type = "player", Scope = "any", Default = "me" },
 		},
 		Run = function(context: Context, player: Player)
+			if not Visibility.CanFind(context.Executor, player) then
+				context:Fail(`You can't see where {player.DisplayName} is right now.`)
+			end
 			local parts = requireParts(context, player)
 			local who = if player == context.Executor then "You are" else `{player.DisplayName} is`
 			return `{who} at {describePosition(parts.Root.Position)}.`

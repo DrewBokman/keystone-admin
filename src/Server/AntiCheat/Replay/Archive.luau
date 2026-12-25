@@ -13,8 +13,8 @@
 		KeystoneReplayOrder   all of them, the ones to give up first at the front
 		KeystoneServers       the servers that run now and how many players they have, to know how much room there is
 
-	Everything has the same time to live, Config.AntiCheat.ReplayHours. The list is written last, so that nobody finds one
-	that isn't there completely.
+	Everything has the same time to live, Config.AntiCheat.ReplayHours. The list of somebody is written again for each new
+	one, so what it says about one has its own end. It is written last, so that nobody finds one that isn't there completely.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -72,6 +72,8 @@ export type Info = {
 	Why: Why,
 	Text: string,
 	Findings: number,
+	--- When it goes, in Unix time. The memory forgets the recording by itself then.
+	Until: number,
 	--- Of the role that they had there.
 	Level: number,
 	PlaceId: number,
@@ -157,10 +159,11 @@ local function readInfo(value: any, now: number): Info?
 	local key, jobId = readText(value.Key, 40, "[^%w]"), readText(value.JobId, 64, "[^%w%-]")
 	local at, level =
 		readNumber(value.At, now - MAX_HOURS * 3600, now + 60), readNumber(value.Level, 0, 2 ^ 53)
+	local ends = readNumber(value.Until, now + 1, now + MAX_HOURS * 3600 + 60)
 	local placeId, version = readNumber(value.PlaceId, 1, 2 ^ 53), readNumber(value.Version, 0, 2 ^ 53)
 	local text, pieces = readText(value.Text, 300, "%c"), readNumber(value.Pieces, 1, 4)
 	local why = value.Why
-	if not (key and jobId and at and level and placeId and version and text and pieces) then
+	if not (key and jobId and at and ends and level and placeId and version and text and pieces) then
 		return nil
 	elseif why ~= "found" and why ~= "report" and why ~= "asked" then
 		return nil
@@ -168,6 +171,7 @@ local function readInfo(value: any, now: number): Info?
 	return {
 		Key = key,
 		At = at,
+		Until = ends,
 		Why = why,
 		Text = text,
 		Findings = math.floor(readNumber(value.Findings, 0, 1000) or 0),
@@ -195,7 +199,16 @@ end
 --- What is known about the replays of somebody in other servers, newest first. Load finds out.
 function Archive.Get(userId: number): { Info }
 	local entry = known[userId]
-	return if entry and Archive.IsOn() then entry.List else {}
+	if not entry or not Archive.IsOn() then
+		return {}
+	end
+	local list, now = entry.List, os.time()
+	for index = #list, 1, -1 do
+		if list[index].Until <= now then
+			table.remove(list, index)
+		end
+	end
+	return list
 end
 
 --- Finds out what there is of somebody, unless that was a moment ago. With isNow, in any case. Yields.
@@ -336,10 +349,11 @@ local function evict(key: string, value: any): boolean
 			index:UpdateAsync(tostring(userId), function(raw: any): any
 				local list = {}
 				local isFound = false
+				local now = os.time()
 				for _, info in if type(raw) == "table" then raw else {} do
 					if type(info) == "table" and info.Key == key then
 						isFound = true
-					else
+					elseif readInfo(info, now) then
 						table.insert(list, info)
 					end
 				end
@@ -451,7 +465,7 @@ local function send(entry: Waiting): boolean
 		return false
 	end
 	local seconds = getSeconds()
-	info.Pieces = math.ceil(#text / PIECE)
+	info.Pieces, info.Until = math.ceil(#text / PIECE), os.time() + seconds
 	local on = {}
 	for place = 1, others do
 		table.insert(on, entry.Replay.Others[place].UserId)
@@ -548,6 +562,8 @@ function Archive.Share(
 	local info: Info = {
 		Key = string.lower((string.gsub(HttpService:GenerateGUID(false), "%-", ""))),
 		At = about.At,
+		-- Counts from when it is sent.
+		Until = 0,
 		Why = about.Why,
 		Text = about.Text,
 		Findings = about.Findings,

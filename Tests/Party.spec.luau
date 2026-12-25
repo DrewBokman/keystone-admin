@@ -849,6 +849,57 @@ test("phones draw less of a party, and nothing turns with reduced motion", funct
 	world:assertNoErrors()
 end)
 
+test("a disco stands still while fireworks or a nuke flash, and goes on without a jump", function()
+	for _, show in { "fireworks me short", "nuke bob small" } do
+		local world, people = start()
+		local client = world:bootClient(people.bob)
+		world:run(1)
+		succeed(world, people.owner, "party 60")
+		world:run(0.2)
+		local ball = balls(world, client)[1]
+		--- How far it turns in the next seconds, in turns, and the most in a frame.
+		local function watch(seconds)
+			local function getLook()
+				return client:run(function()
+					return ball.CFrame.LookVector
+				end)
+			end
+			local total, most = 0, 0
+			local last = getLook()
+			for _ = 1, seconds * 30 do
+				world:step(1 / 30)
+				local look = getLook()
+				local turned = math.acos(math.clamp(last:Dot(look), -1, 1)) / (2 * math.pi)
+				total, most = total + turned, math.max(most, turned)
+				last = look
+			end
+			return total, most
+		end
+		local speed = watch(2) / 2
+		near(speed, 0.15, "turns a second alone", 0.01)
+
+		succeed(world, people.owner, show)
+		-- Before anything bursts.
+		local _, most = watch(1)
+		assert(most <= speed / 30 * 1.1, "it turns faster while it stops")
+		near(watch(3), 0, `turns during "{show}"`, 0.001)
+		local lights = client:run(function()
+			local count = 0
+			for _, instance in world.game.Workspace.KeystoneDisco:GetDescendants() do
+				count += if instance:IsA("Light") and instance.Enabled then 1 else 0
+			end
+			return count
+		end)
+		assert(lights > 0, "the lights went out")
+
+		succeed(world, people.owner, `stop{string.match(show, "^%a+")}`)
+		local _, fastest = watch(10)
+		assert(fastest <= speed / 30 * 1.1, `it jumped by {fastest} turns`)
+		near(watch(2) / 2, speed, "turns a second afterwards", 0.01)
+		world:assertNoErrors()
+	end
+end)
+
 test("a disco doesn't show where invisible people are", function()
 	local world, people = start()
 	local client = world:bootClient(people.bob)

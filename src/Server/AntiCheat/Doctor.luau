@@ -11,6 +11,7 @@ local Beat = require(script.Parent.Beat)
 local Calls = require(Server.Services.Calls)
 local Calibration = require(script.Parent.Calibration)
 local Checks = require(script.Parent.Checks)
+local Floors = require(script.Parent.Movement.Floors)
 local Guard = require(script.Parent.Guard)
 local Network = require(Server.Network)
 local Replay = require(script.Parent.Replay)
@@ -108,10 +109,24 @@ local function isLoose(instance: Instance): boolean
 		and instance:GetNetworkOwnershipAuto()
 end
 
---- What has no guard by kind, and the names of what is large and loose.
-local function look(): (Unguarded, { string })
+--- Whether something is a seat that whoever sits in it can fly around with, such as the one of a chair that isn't
+--- anchored. Vehicles have to be loose, and those have something that turns their wheels or pushes them.
+local function isLooseSeat(instance: Instance): boolean
+	if
+		not (instance:IsA("Seat") or instance:IsA("VehicleSeat"))
+		or not instance:CanSetNetworkOwnership()
+		or not instance:GetNetworkOwnershipAuto()
+	then
+		return false
+	end
+	return not Floors.HasMovers(instance)
+end
+
+--- What has no guard by kind, the names of what is large and loose, and those of loose seats.
+local function look(): (Unguarded, { string }, { string })
 	local found: Unguarded = {}
 	local loose: { string } = {}
+	local seats: { string } = {}
 	local seen = 0
 	local folder = Network.GetFolder()
 	for _, container in { ReplicatedStorage, StarterPack, Workspace } :: { Instance } do
@@ -122,6 +137,9 @@ local function look(): (Unguarded, { string })
 			end
 			if container == Workspace and isLoose(instance) then
 				table.insert(loose, getPath(instance))
+			end
+			if container == Workspace and isLooseSeat(instance) then
+				table.insert(seats, getPath(instance))
 			end
 			local kind = getKind(instance)
 			if
@@ -136,7 +154,7 @@ local function look(): (Unguarded, { string })
 			end
 		end
 	end
-	return found, loose
+	return found, loose, seats
 end
 
 --- What is worth knowing, problems first: remotes and prompts without Guard, Server Authority, checks that can't
@@ -151,7 +169,7 @@ function Doctor.Report(): { Finding }
 		add("problem", "The settings of this game turn the anti-cheat off. Guard works without it.")
 	end
 
-	local unguarded, loose = look()
+	local unguarded, loose, seats = look()
 	if not next(unguarded) then
 		add("ok", "Every remote, prompt and click detector that was found has a guard.")
 	end
@@ -175,6 +193,14 @@ function Doctor.Report(): { Finding }
 			"note",
 			`Large and loose: {listNames(loose)}. The device of whoever is near moves them, so the anti-cheat doubts what `
 				.. "happens on them. Call SetNetworkOwner(nil) on those that people ride."
+		)
+	end
+
+	if #seats > 0 then
+		add(
+			"note",
+			`Loose seats: {listNames(seats)}. Whoever sits in one can fly around with it, and only their speed is looked at `
+				.. "then. Anchor chairs and benches, and call SetNetworkOwner(nil) on what nobody should drive."
 		)
 	end
 

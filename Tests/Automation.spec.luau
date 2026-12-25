@@ -510,6 +510,65 @@ test("changes reach other servers and stay for later ones", function()
 	first:assertNoErrors()
 end)
 
+test("a server that missed the message deletes a command all the same", function()
+	local first, people = start()
+	succeed(first, people.olga, "savecommand new 0 show - night")
+	local second, others = start({ datastores = first.datastores, bus = first.bus })
+	second:run(1)
+	succeed(second, others.adam, "show")
+	local registry = load(second, "Server", "Registry")
+	local before = registry.Find("show")
+	second:run(800, 1)
+	assert(registry.Find("show") == before, "it was made again although nothing changed")
+	second.loseMessages = true
+	succeed(first, people.olga, "deletecommand show")
+	second:run(400, 1)
+	refuse(second, others.adam, "show", "show")
+	first:assertNoErrors()
+	second:assertNoErrors()
+end)
+
+test("an older read doesn't bring back what was just deleted", function()
+	local world, people = start()
+	succeed(world, people.olga, "savecommand new 0 show - night")
+	local key = `customcommands_{world.game.PlaceId}`
+	world.slowReads[key] = 2
+	-- Another server says that something changed, so this one reads.
+	world:awaitAs(world.server, function()
+		world.game
+			:GetService("MessagingService")
+			:PublishAsync(
+				"Keystone",
+				{ Kind = "customcommands", From = "other", Payload = world.game.PlaceId }
+			)
+	end)
+	world:run(0.3)
+	assert(world.slowReads[key] == nil, "it didn't read")
+	succeed(world, people.olga, "deletecommand show")
+	world:run(4)
+	refuse(world, people.adam, "show", "show")
+	world:assertNoErrors()
+end)
+
+test("a change that Roblox saved with an error counts, and only once", function()
+	local first, people = start()
+	local second, others = start({ datastores = first.datastores, bus = first.bus })
+	second:run(1)
+	local key = `customcommands_{first.game.PlaceId}`
+	first.lostAnswers[key] = 1
+	succeed(first, people.olga, "savecommand new 0 show - night")
+	first:run(0.5)
+	second:run(1)
+	succeed(second, others.adam, "show")
+	first.lostAnswers[key] = 2
+	succeed(first, people.olga, "deletecommand show")
+	first:run(0.5)
+	second:run(1)
+	refuse(second, others.adam, "show", "show")
+	succeed(first, people.olga, "restorecommand show")
+	first:assertNoErrors()
+end)
+
 test("nothing changes while it can't be saved", function()
 	local world, people = start()
 	succeed(world, people.olga, "savecommand new 0 show - night")

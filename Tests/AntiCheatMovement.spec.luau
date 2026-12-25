@@ -649,6 +649,13 @@ test("water holds somebody", function()
 	assert(place:count("Hover", bob) > 0, "over the water")
 end)
 
+--- What is left of a player's score, and how often they were put back or held.
+local function standing(place, player)
+	local Score = place:module("AntiCheat.Score")
+	local record = Score.Find(player.UserId)
+	return Score.Get(player).Total, if record then record.Back + record.Held else 0
+end
+
 --- Through a wall at x = 80 and back, some times.
 local function pass(place, player, times, y)
 	for index = 1, times do
@@ -796,6 +803,98 @@ test("doors, corners and what is passable for players are no walls", function()
 	clean(place, "passable")
 end)
 
+--- Puts a character into a collision group, as scripts for teams and passes do.
+local function setGroup(player, group)
+	for _, found in player.Character:GetDescendants() do
+		if found:IsA("BasePart") then
+			found.CollisionGroup = group
+		end
+	end
+end
+
+--- Somebody in a place where members go through doors, and balconies hold nobody but members.
+local function startGroups()
+	local place, bob = start()
+	local groups = place.world.game:GetService("PhysicsService")
+	for _, name in { "Member", "Door", "Balcony" } do
+		groups:RegisterCollisionGroup(name)
+	end
+	groups:CollisionGroupSetCollidable("Door", "Member", false)
+	groups:CollisionGroupSetCollidable("Balcony", "Default", false)
+	return place, bob
+end
+
+--- Two thick walls, 20 studs apart.
+local function twoWalls(place, group)
+	for x = 80, 100, 20 do
+		part(place, Vector3.new(x, 20, 0), Vector3.new(6, 40, 200), { CollisionGroup = group })
+	end
+end
+
+test("whoever gets another collision group after the spawn may go where that one may", function()
+	local place, bob = startGroups()
+	twoWalls(place, "Door")
+	setGroup(bob, "Member")
+	place.world:run(0.5)
+	go(place, bob, 4, Vector3.new(14, 0, 0))
+	place.world:run(1)
+	clean(place, "a member at their own doors")
+	same(select(2, standing(place, bob)), 0, "put back")
+
+	-- And without it they are walls again, except for a device that hasn't heard of it yet.
+	setGroup(bob, "Default")
+	go(place, bob, 1.5, Vector3.new(-14, 0, 0))
+	place.world:run(2)
+	clean(place, "right after it was taken away")
+	go(place, bob, 2.5, Vector3.new(-14, 0, 0))
+	place.world:run(1)
+	assert(place:count("Walls", bob) > 0, "no member any more")
+end)
+
+test("what is only solid for a collision group is a wall for those in it", function()
+	local place, bob = startGroups()
+	twoWalls(place, "Balcony")
+	go(place, bob, 4, Vector3.new(14, 0, 0))
+	place.world:run(1)
+	clean(place, "not solid for this one")
+	setGroup(bob, "Member")
+	place.world:run(3)
+	go(place, bob, 4, Vector3.new(-14, 0, 0))
+	place.world:run(1)
+	same(place:count("Walls", bob), 2, "after the change")
+
+	-- Changing it is no way through what was solid before and still is.
+	place, bob = startGroups()
+	twoWalls(place, "Default")
+	for index = 1, 40 do
+		setGroup(bob, if index % 2 == 0 then "Default" else "Member")
+		go(place, bob, 0.1, Vector3.new(14, 0, 0))
+	end
+	place.world:run(1)
+	same(place:count("Walls", bob), 2, "while it changes")
+end)
+
+test("a floor that only holds a collision group holds whoever is in it now", function()
+	local place, bob = startGroups()
+	part(place, Vector3.new(60, 40, 0), Vector3.new(40, 1, 40), { CollisionGroup = "Balcony" })
+	setGroup(bob, "Member")
+	place.world:run(3)
+	place:module("Characters").Teleport(bob, CFrame.new(60, 43.5, 0))
+	place.world:run(3)
+	go(place, bob, 1, Vector3.new(14, 0, 0))
+	place.world:run(1)
+	clean(place, "on the floor")
+	-- Half over the edge, where no ray from the middle finds it.
+	go(place, bob, 1, Vector3.new(6.8, 0, 0))
+	go(place, bob, 4, Vector3.new(0, 0, 3))
+	clean(place, "at its edge")
+	-- And nobody else.
+	setGroup(bob, "Default")
+	place.world:run(1)
+	go(place, bob, 4, Vector3.new(-3, 0, 0))
+	assert(place:count("Hover", bob) > 0, "no member any more")
+end)
+
 test("the one who is flung isn't blamed, the one who spins is", function()
 	local function fling(spin, seconds, isFirst)
 		local place, bob = start()
@@ -835,6 +934,164 @@ test("the one who is flung isn't blamed, the one who spins is", function()
 	place, bob, eve = fling(0, 1, true)
 	assert(place:count("Speed", bob) > 0, "nobody spun")
 	same(place:count(nil, eve), 0)
+end)
+
+test("whoever is thrown again and again by the same one is never put back, and that one is named", function()
+	--- Eve comes to where Bob stands each time, and spins. He falls like anything that was thrown.
+	local function throwing(hasWalls)
+		local place, bob = start()
+		local eve = place:join("Eve")
+		place.world:run(6)
+		rootOf(eve).AssemblyAngularVelocity = Vector3.new(0, 5000, 0)
+		-- Those who tumble beside them didn't do it.
+		local others = { place:join("Carl"), place:join("Dan"), place:join("Finn") }
+		for _, other in others do
+			rootOf(other).AssemblyAngularVelocity = Vector3.new(0, 40, 0)
+		end
+		place.world:run(6)
+		place.incidents = {}
+		local up, air = 255, 2.6
+		for round = 1, 12 do
+			local at = rootOf(bob).Position
+			eve.Character:PivotTo(CFrame.new(at.X + 3, 3, at.Z))
+			for index, other in others do
+				other.Character:PivotTo(CFrame.new(at.X, 3, at.Z + 5 + index))
+			end
+			place.world:run(0.7)
+			local origin = rootOf(bob).Position
+			local side = if origin.X > 0 then -1 else 1
+			-- Another one each time, because going through the same one again counts for little anyway.
+			local wall = if hasWalls
+				then part(place, origin + Vector3.new(side * 200, 0, 0), Vector3.new(6, 1000, 200))
+				else nil
+			follow(place, bob, air + 0.3, function(t)
+				local s = math.min(t, air)
+				return Vector3.new(
+					origin.X + side * 300 * s,
+					math.max(3, 3 + up * t - 98.1 * t * t),
+					origin.Z
+				)
+			end)
+			place.world:run(3)
+			if wall then
+				wall:Destroy()
+			end
+			local total, undone = standing(place, bob)
+			same(undone, 0, `put back or held in round {round}`)
+			assert(total < 30, `round {round}: {total} points, which staff are told about`)
+		end
+		return place, bob, eve
+	end
+	local place, bob, eve = throwing(false)
+	assert(place:count(nil, bob) > 0, "it still counts a little after the first times")
+	assert(place:count("Fling", eve) > 0, "nobody hears of who does it")
+	place.world:assertNoErrors()
+	place, bob = throwing(true)
+	assert(place:count("Walls", bob) > 0, "the walls weren't seen")
+	for _, incident in place.incidents do
+		assert(
+			incident.Player ~= bob or UNSCORED[incident.Check] or incident.Strength <= 0.25,
+			`{incident.Check} in full`
+		)
+	end
+end)
+
+test("whoever is thrown again and again without a long spin is never put back either", function()
+	-- Some cheats give their own body a huge speed for a moment, or only spin while they touch somebody.
+	for _, property in { "AssemblyLinearVelocity", "AssemblyAngularVelocity" } do
+		local place, bob = start()
+		local eve = place:join("Eve")
+		place.world:run(6)
+		place.incidents = {}
+		local up, air = 255, 2.6
+		for round = 1, 12 do
+			local at = rootOf(bob).Position
+			eve.Character:PivotTo(CFrame.new(at.X + 3, 3, at.Z))
+			place.world:run(0.7)
+			local origin = rootOf(bob).Position
+			local side = if origin.X > 0 then -1 else 1
+			rootOf(eve)[property] = Vector3.new(0, 5000, 0)
+			follow(place, bob, air + 0.3, function(t)
+				if t > 0.2 then
+					rootOf(eve)[property] = Vector3.zero
+				end
+				local s = math.min(t, air)
+				return Vector3.new(
+					origin.X + side * 300 * s,
+					math.max(3, 3 + up * t - 98.1 * t * t),
+					origin.Z
+				)
+			end)
+			place.world:run(3)
+			local total, undone = standing(place, bob)
+			same(undone, 0, `{property}: put back or held in round {round}`)
+			assert(total < 30, `{property}, round {round}: {total} points, which staff are told about`)
+		end
+		place.world:assertNoErrors()
+	end
+end)
+
+test("what hits somebody is found among everything else that is there", function()
+	for _, isLoaded in { false, true } do
+		local place, bob = start()
+		-- Pebbles on the ground all around, more than anybody would look at one by one.
+		for index = 0, 299 do
+			part(place, Vector3.new(50 + index % 20, 0, index // 20 - 7), Vector3.one)
+		end
+		if isLoaded then
+			-- Without anybody whose device moves it, so that it isn't their own.
+			local ball = part(place, Vector3.new(63, 4, 0), Vector3.new(3, 3, 3), { Anchored = false })
+			ball:SetNetworkOwner(nil)
+			ball.AssemblyLinearVelocity = Vector3.new(0, 0, 200)
+		end
+		place.world:run(1)
+		place.incidents = {}
+		go(place, bob, 4, Vector3.new(-120, 20, 0))
+		go(place, bob, 1, Vector3.new(-20, -80, 0))
+		place.world:run(4)
+		same(place:count(nil, bob) == 0, isLoaded, if isLoaded then "hit by a ball" else "hit by nothing")
+	end
+end)
+
+test("nobody is excused for moving on beside somebody who spins or races", function()
+	-- Two who do it together: one spins or claims a huge speed, the other one is too fast or flies, and they stay side by
+	-- side.
+	for name, velocity in
+		{
+			fast = Vector3.new(36, 0, 0),
+			faster = Vector3.new(56, 0, 0),
+			up = Vector3.new(0, 100, 0),
+			["fast, racing"] = Vector3.new(36, 0, 0),
+			["faster, racing"] = Vector3.new(56, 0, 0),
+			["up, racing"] = Vector3.new(0, 100, 0),
+		}
+	do
+		local isRacing = string.find(name, "racing", 1, true) ~= nil
+		local place, bob = start()
+		local eve = place:join("Eve")
+		place.world:run(6)
+		place.incidents = {}
+		for step = 1, 60 / FRAME do
+			local way = if (step * FRAME) % 20 < 10 then velocity else -velocity
+			if isRacing then
+				rootOf(eve).AssemblyLinearVelocity = Vector3.new(5000, 0, 0)
+			else
+				rootOf(eve).AssemblyAngularVelocity = Vector3.new(0, 5000, 0)
+			end
+			local root = rootOf(bob)
+			if not root.Anchored then
+				place.world:moveCharacter(bob, root.Position + way * FRAME)
+			end
+			eve.Character:PivotTo(CFrame.new(root.Position + Vector3.new(3, 0, 0)))
+			place.world:step()
+		end
+		local full = 0
+		for _, incident in place.incidents do
+			full += if incident.Player == bob and incident.Strength >= 0.5 then 1 else 0
+		end
+		assert(full >= 3, `{name}: only {full} in full`)
+		assert(select(2, standing(place, bob)) > 0, `{name}: never put back`)
+	end
 end)
 
 test("a force that a script on the server put on somebody explains their speed", function()

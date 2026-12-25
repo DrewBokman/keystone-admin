@@ -88,14 +88,23 @@ local function refresh(player: Player, character: Model)
 	end
 end
 
+--- Whether a number still is what was set here, although the engine rounds it. If not, the experience has changed it since
+--- and knows better, so nothing may be put back.
+local function isStill(now: number, set: number): boolean
+	return math.abs(now - set) <= math.max(0.01, 0.001 * math.abs(set))
+end
+
 --- Changes a Humanoid property for as long as the effect lasts.
 local function setStat(player: Player, effect: string, property: string, value: number)
 	Effects.Start(player, effect, function(parts)
 		local humanoid = parts.Humanoid :: any
 		local original = humanoid[property]
 		humanoid[property] = value
+		local set = humanoid[property]
 		return function()
-			humanoid[property] = original
+			if isStill(humanoid[property], set) then
+				humanoid[property] = original
+			end
 		end
 	end)
 end
@@ -105,9 +114,15 @@ local function applyGod(parts: Parts): () -> ()
 	local original = humanoid.MaxHealth
 	humanoid.MaxHealth = math.huge
 	humanoid.Health = math.huge
+	local set = humanoid.MaxHealth
 	return function()
-		humanoid.MaxHealth = original
-		humanoid.Health = original
+		if humanoid.MaxHealth == set then
+			humanoid.MaxHealth = original
+			humanoid.Health = original
+		else
+			-- The experience has set it since and knows better.
+			humanoid.Health = math.min(humanoid.Health, humanoid.MaxHealth)
+		end
 	end
 end
 
@@ -374,8 +389,11 @@ local definitions: { Registry.Definition } = {
 					-- Many experiences use JumpHeight instead, which would make JumpPower do nothing.
 					humanoid.UseJumpPower = true
 					humanoid.JumpPower = power
+					local set = humanoid.JumpPower
 					return function()
-						humanoid.JumpPower = original
+						if isStill(humanoid.JumpPower, set) then
+							humanoid.JumpPower = original
+						end
 						humanoid.UseJumpPower = usedPower
 					end
 				end)
@@ -398,8 +416,13 @@ local definitions: { Registry.Definition } = {
 					local original, scale = humanoid.HipHeight, character:GetScale()
 					humanoid.HipHeight = height
 					return function()
-						-- The size may have changed since, and the normal height with it.
-						humanoid.HipHeight = original * character:GetScale() / scale
+						-- The size may have changed since, and usually the height with it.
+						local growth = character:GetScale() / scale
+						if isStill(humanoid.HipHeight, height * growth) then
+							humanoid.HipHeight = original * growth
+						elseif isStill(humanoid.HipHeight, height) then
+							humanoid.HipHeight = original
+						end
 					end
 				end)
 			end)
@@ -549,7 +572,9 @@ local definitions: { Registry.Definition } = {
 					local original = parts.Character:GetScale()
 					scaleTo(player, parts, original * scale)
 					return function()
-						scaleTo(player, parts, original)
+						if isStill(parts.Character:GetScale(), original * scale) then
+							scaleTo(player, parts, original)
+						end
 					end
 				end)
 			end)

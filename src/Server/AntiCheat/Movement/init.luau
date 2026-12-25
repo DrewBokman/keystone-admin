@@ -291,7 +291,10 @@ local function createLook(player: Player, feet: Floors.Feet): Model.Look
 					Gross = true,
 				})
 			end
-			return if push then push.Kind else nil
+			if not push then
+				return nil, nil
+			end
+			return push.Kind, push.IsThrown
 		end,
 	}
 end
@@ -528,7 +531,7 @@ local function look(watch: Watch, now: number)
 	body.Parts = parts
 	local state = body.State
 	local dt = now - state.At
-	Contacts.Read(bodies[player], root, position, now)
+	Contacts.Read(bodies[player], root, position, now, state.Limit)
 	if isValid then
 		History.Add(body.History, now, position)
 	end
@@ -552,6 +555,9 @@ local function look(watch: Watch, now: number)
 	local controller = getController(body, now)
 	local walkSpeed = math.max(humanoid.WalkSpeed, if controller then controller.BaseMoveSpeed else 0)
 	local seatSpeed = getSeatSpeed(player, body, parts)
+	local group = root.CollisionGroup
+	Walls.SetGroup(body.Walls, group, now)
+	Floors.SetGroup(body.Feet, group)
 	local push = Movers.Read(body.Movers, now, shared.Gravity)
 	local limits = getLimits(player, push, now)
 	local floor: number?, carried, floorSpeed, isLoose = nil, Vector3.zero, 0, false
@@ -624,13 +630,15 @@ local function look(watch: Watch, now: number)
 
 	local pass = Walls.Settle(body.Walls, now)
 	if pass and now >= state.StruckUntil then
+		-- Nobody who was thrown through one chose the way.
+		local isSoft = pass.IsAgain or now < state.ThrownUntil
 		report(player, {
 			Check = "Walls",
-			Strength = if pass.IsAgain then 0.25 elseif pass.IsUnsure then 0.5 else 1,
+			Strength = if isSoft then Model.SOFT elseif pass.IsUnsure then 0.5 else 1,
 			Numbers = { pass.Thickness },
 			At = pass.At,
 			Gross = true,
-			IsSoft = pass.IsAgain,
+			IsSoft = isSoft,
 		})
 	end
 	if

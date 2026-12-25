@@ -3,7 +3,7 @@
 	Lighting, gravity, music and cleaning up, for everyone in the server.
 
 	The first change to a property remembers what the experience had, so restorelighting can
-	put everything back.
+	put everything back. What the experience sets meanwhile stays as it is, also a new Atmosphere.
 ]]
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -28,7 +28,11 @@ local AUDIO_ASSET_TYPE = 3
 --- Longest wait for a sound to load, in seconds.
 local LOAD_TIMEOUT = 10
 
-local originals: { [Instance]: { [string]: any } } = {}
+--- What a property was before, and what it was set to here, as the engine rounded it.
+type Saved = { Original: any, Set: any }
+
+local originals: { [Instance]: { [string]: Saved } } = {}
+--- What was taken out of Lighting because of the fog.
 local hiddenAtmospheres: { Atmosphere } = {}
 
 local music: Sound? = nil
@@ -36,25 +40,37 @@ local musicVolume = 50
 --- Identifies the latest request, so that a slow one can't replace it.
 local musicRequest = 0
 
+--- Whether the experience has set a property since it was changed here, and then it knows better. A cycle of day and night
+--- moves the time on from wherever it is, which doesn't count.
+local function isTheirs(instance: Instance, property: string, saved: Saved): boolean
+	return property ~= "ClockTime" and (instance :: any)[property] ~= saved.Set
+end
+
 --- Changes a property and remembers its original value for restoreAll.
 local function change(instance: Instance, property: string, value: any)
-	local saved = originals[instance] or {}
-	originals[instance] = saved
-	if saved[property] == nil then
-		saved[property] = (instance :: any)[property]
+	local properties = originals[instance] or {}
+	originals[instance] = properties
+	local saved = properties[property]
+	if not saved or isTheirs(instance, property, saved) then
+		saved = { Original = (instance :: any)[property], Set = nil }
+		properties[property] = saved
 	end
 	(instance :: any)[property] = value
+	saved.Set = (instance :: any)[property]
 end
 
 --- Puts one property back. Returns false when it was never changed.
 local function restore(instance: Instance, property: string): boolean
-	local saved = originals[instance]
-	if not saved or saved[property] == nil then
+	local properties = originals[instance]
+	local saved = properties and properties[property]
+	if not saved then
 		return false
 	end
-	(instance :: any)[property] = saved[property]
-	saved[property] = nil
-	if not next(saved) then
+	if not isTheirs(instance, property, saved) then
+		(instance :: any)[property] = saved.Original
+	end
+	properties[property] = nil
+	if not next(properties) then
 		originals[instance] = nil
 	end
 	return true
@@ -63,26 +79,39 @@ end
 --- Puts everything back. Returns false when nothing was changed.
 local function restoreAll(): boolean
 	local changed = #hiddenAtmospheres > 0 or next(originals) ~= nil
-	for instance, saved in originals do
-		for property, value in saved do
-			(instance :: any)[property] = value
+	for instance, properties in table.clone(originals) do
+		for property in table.clone(properties) do
+			restore(instance, property)
 		end
 	end
-	originals = {}
-	for _, atmosphere in hiddenAtmospheres do
-		atmosphere.Parent = Lighting
-	end
+	local hidden = hiddenAtmospheres
 	hiddenAtmospheres = {}
+	-- Unless the experience has another one by now, such as that of its next map.
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		for _, atmosphere in hidden do
+			-- It may have put it somewhere else, or destroyed it, which must not keep the others away.
+			if not atmosphere.Parent then
+				pcall(function()
+					atmosphere.Parent = Lighting
+				end)
+			end
+		end
+	end
 	return changed
 end
 
 local function setFog(distance: number)
 	-- Roblox ignores the fog properties while Lighting contains an Atmosphere.
+	local found: { Atmosphere } = {}
 	for _, child in Lighting:GetChildren() do
 		if child:IsA("Atmosphere") then
 			child.Parent = nil
-			table.insert(hiddenAtmospheres, child)
+			table.insert(found, child)
 		end
+	end
+	-- If there are any again, the experience has replaced those from before.
+	if #found > 0 then
+		hiddenAtmospheres = found
 	end
 	change(Lighting, "FogStart", 0)
 	change(Lighting, "FogEnd", distance)

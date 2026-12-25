@@ -29,13 +29,14 @@ local Invisible = {}
 --- Hides everything in the character, including what is added later, such as equipped tools.
 local function apply(parts: Characters.Parts): () -> ()
 	local character, humanoid = parts.Character, parts.Humanoid
-	local originals: { [Instance]: { Property: string, Value: any } } = {}
+	local originals: { [Instance]: { Property: string, Value: any, Hidden: any } } = {}
 
 	local function hide(instance: Instance)
 		for className, change in HIDDEN do
 			if instance:IsA(className) and not originals[instance] then
 				local target = instance :: any
-				originals[instance] = { Property = change.Property, Value = target[change.Property] }
+				originals[instance] =
+					{ Property = change.Property, Value = target[change.Property], Hidden = change.Value }
 				target[change.Property] = change.Value
 			end
 		end
@@ -44,7 +45,11 @@ local function apply(parts: Characters.Parts): () -> ()
 		local original = originals[instance]
 		if original then
 			originals[instance] = nil
-			(instance :: any)[original.Property] = original.Value
+			local target = instance :: any
+			-- What the experience has set since stays, also below.
+			if target[original.Property] == original.Hidden then
+				target[original.Property] = original.Value
+			end
 		end
 	end
 
@@ -63,7 +68,9 @@ local function apply(parts: Characters.Parts): () -> ()
 		for instance in table.clone(originals) do
 			show(instance)
 		end
-		humanoid.DisplayDistanceType = nameDisplay
+		if humanoid.DisplayDistanceType == Enum.HumanoidDisplayDistanceType.None then
+			humanoid.DisplayDistanceType = nameDisplay
+		end
 	end
 end
 

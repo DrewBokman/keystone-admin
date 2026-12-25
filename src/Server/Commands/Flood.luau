@@ -71,7 +71,12 @@ local function play(flood: Flood)
 		if now - params.At > over or params.Ends then
 			break
 		end
-		flood.Water:Step(now - params.At)
+		-- Whatever goes wrong with one person or copy, there has to be a next flood.
+		local worked, problem = pcall(flood.Water.Step, flood.Water, now - params.At)
+		if not worked then
+			warn(`[Keystone] The flood ended early: {problem}`)
+			break
+		end
 		task.wait(Water.TICK)
 	end
 	if not params.Ends then
@@ -172,10 +177,11 @@ return Registry.AllowUnattended({
 				}),
 			}
 			current = flood
-			flood.Thread = task.spawn(play, flood)
 			for _, player in Players:GetPlayers() do
 				show(player, flood)
 			end
+			-- After that, since it ends at once if its first step goes wrong.
+			flood.Thread = task.spawn(play, flood)
 			local arrives = math.round(Timeline.WARN + params.Reach / Timeline.speed(params :: any))
 			local rest = if deadly
 				then "It hurts people who rank below you."

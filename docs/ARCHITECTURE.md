@@ -175,7 +175,7 @@ Server/Automation  Shelf (one saved list for a place) -> CustomCommands -> Regis
 - An event keeps the steps that its custom commands had when it was saved. When they are different now, and whoever changed
   them has fewer rights than whoever saved the event, it doesn't run.
 - `Shelf` compares revisions while the data store holds the key, so two editors can't overwrite each other. Other servers
-  are told through `Bus` and read the list themselves.
+  are told through `Bus` and read the list themselves, and every five minutes anyway: `Mirror` does that.
 - Keys only send a line, as the command bar does. `Client/Staff.luau` listens to them.
 
 What is saved: `customcommands_<PlaceId>`, `events_<PlaceId>` and `shortcuts_<UserId>`. `;eraseuser` deletes the last and
@@ -239,7 +239,7 @@ Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
 | `src/Server/Settings`, `Saved`, `Creators`, `Configure` | What counts for each setting, and changing it in the game. See above. |
 | `src/API.luau` | For other server scripts. |
 | `src/Licences.luau` | The licences, which have to be in every copy. |
-| `src/Server` | The parts above, `Store` (saved data), `Bus` (messages between servers), `Effects`, `Filter` (typed text), `Names`, `Chat`, `Log`. |
+| `src/Server` | The parts above, `Store` (saved data), `Bus` (messages between servers), `Mirror` (one saved key that all servers follow), `Effects`, `Filter` (typed text), `Names`, `Chat`, `Log`. |
 | `src/Server/Commands` | One file per category. Each returns a list of definitions. |
 | `src/Server/Services` | What several commands share, such as moderation, teleporting and warps. |
 | `src/Server/Automation` | Custom commands, scheduled events and shortcuts. See above. |
@@ -382,7 +382,8 @@ middle of where people are, and it repeats every `REPEAT` studs, so someone far 
 It is also what keeps it from becoming a strobe: flashes never overlap, and strokes have a gap that allows three in a
 second at most. A change there has to keep that, and `Tests/Lightning.spec.luau` measures it. Other shows have flashes
 of their own, each within the same limit but not all together. So lightning doesn't flash while one of those in
-`FLASHING` in `Effects/Lightning/Flashes.luau` runs, and a new show with flashes belongs there. Devices find out by
+`FLASHING` in `Effects/Lightning/Flashes.luau` runs, and a new show with flashes belongs there. The lights of a disco don't
+turn while there are fireworks or a nuke, see `Effects/Disco.luau`. Devices find out by
 themselves what a bolt strikes, away from every character, so a place can differ where the map is still streaming in.
 
 **Bolts that somebody calls**, with `;smite` or the staff of `;lightningtool`. Both go through `Services/Strikes`, and
@@ -574,6 +575,12 @@ options, and `Words` says a few words about each, which completion and the panel
 when the key belongs to one person. Text that was saved goes through `Filter.Saved` before it is shown again. Then teach
 `eraseuser` in `Server/Commands/Data.luau` to delete it. For a setting that is a list of people, that is `isPeople` in
 `Server/Settings/Document.luau`.
+
+**Something that all servers share.** Keep this server's copy with `Mirror`: it reads again after a message and every few
+minutes, since messages can get lost, and knows which of two answers is newer when they overtake each other. Save with its
+`Update` and change what the transform gets, never the copy, which can be older. The transform can run again after a save
+that Roblox reported as failed. `Store` notices when nobody else saved in between; what must never count twice needs an ID
+of its own, as warnings have.
 
 **Data for the panel.** `Queries.Define(name, { Permission = ..., Read = ... })`. A query never changes anything, and its
 parameters are untrusted. Every action in the interface is a command.

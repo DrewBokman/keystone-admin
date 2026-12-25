@@ -507,6 +507,35 @@ test("the defaults for new code are kept for every server", function()
 	other:shutdown()
 end)
 
+test("a server that missed the messages gets the scripts and the defaults all the same", function()
+	local world, players = newServer()
+	local other, others = newServer({ datastores = world.datastores, bus = world.bus })
+	other:run(1)
+	other.loseMessages = true
+	expect(world, players.Olive, "codelimits long")
+	expect(world, players.Olive, "savescript a return 1")
+	other:run(5)
+	assert(#query(other, others.Olive, "codescripts").Data.Scripts == 0)
+	other:run(400, 1)
+	assert(query(other, others.Olive, "code").Data.Defaults.Rate == 5e4)
+	assert(#query(other, others.Olive, "codescripts").Data.Scripts == 1)
+	expect(world, players.Olive, "delscript a")
+	other:run(400, 1)
+	assert(#query(other, others.Olive, "codescripts").Data.Scripts == 0)
+	world:shutdown()
+	other:shutdown()
+end)
+
+test("limits that only count in this server stay when it reads again", function()
+	local world, players = newServer()
+	world.failDataStores = true
+	expect(world, players.Olive, "codelimits long")
+	world.failDataStores = false
+	world:run(800, 1)
+	assert(query(world, players.Olive, "code").Data.Defaults.Rate == 5e4)
+	world:shutdown()
+end)
+
 -- ---------------------------------------------------------------- Stopping
 
 test("stopcode ends loops, waits and connections", function()
@@ -959,6 +988,18 @@ test("a failing DataStore is said, and nothing is lost or invented", function()
 	expect(world, players.Olive, "runscript a", "1")
 	assert(#query(world, players.Olive, "codescripts").Data.Scripts == 1)
 	world:assertNoErrors({ allowWarnings = true })
+	world:shutdown()
+end)
+
+test("a script that Roblox saved with an error is saved, and not refused as another one", function()
+	local world, players = newServer()
+	world.lostAnswers.code_scripts = 1
+	expect(world, players.Olive, "savescript a return 1")
+	world.lostAnswers.code_scripts = 1
+	local entry = query(world, players.Olive, "codescript", { Name = "a" }).Data.Script
+	expect(world, players.Olive, `updatescript a {entry.Revision} return 2`)
+	expect(world, players.Olive, "runscript a", "2")
+	world:assertNoErrors()
 	world:shutdown()
 end)
 

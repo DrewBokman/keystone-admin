@@ -33,6 +33,8 @@ export type Entry = {
 	--- Name of the command, whatever alias or quotes were typed. Nil when it was refused.
 	Command: string?,
 	Code: Code?,
+	--- From someone without a role, or refused because they may not use it.
+	IsMinor: boolean?,
 	--- Something that whoever reads it should know.
 	Note: string?,
 }
@@ -115,6 +117,7 @@ function Log.Add(name: LogName, player: Player, text: string, ok: boolean?, more
 		Ok = ok,
 		Command = extra.Command,
 		Code = extra.Code,
+		IsMinor = extra.IsMinor,
 		Note = extra.Note or (if name == "commands" and Log.NoteFor then Log.NoteFor(player) else nil),
 	}
 	local entries = logs[part]

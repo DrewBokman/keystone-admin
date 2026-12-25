@@ -636,6 +636,42 @@ test("they go in every state, also while they are being made", function()
 	world:assertNoErrors()
 end)
 
+test("one that loses what moves it stops no other, however it goes on", function()
+	-- An experience may take away what moves bodies, such as against people who fly.
+	for _, remove in
+		{
+			function(copy)
+				copy.Pull:Destroy()
+			end,
+			function(copy)
+				copy.Pull.Parent:Destroy()
+			end,
+		}
+	do
+		local world, people = start()
+		local Copies = server(world, "Services.Copies")
+		run(world, people.owner, "clone bob 4")
+		local copies = Copies.GetAll()
+		for _, copy in copies do
+			world:await(Copies.Push, copy, Vector3.new(0, 40, 40))
+		end
+		world:run(0.2)
+		remove(copies[1])
+		remove(copies[2])
+		world:await(Copies.Hurt, copies[2], 500, Vector3.new(0, 20, 0))
+		expect(copies[2].State, "broken", "what became of the one without health")
+		world:run(8)
+		for index, copy in copies do
+			if index ~= 2 then
+				expect(copy.State, "stands", `what clone {index} does`)
+				expect(copy.Parts.Root.Anchored, true, `whether clone {index} is anchored`)
+			end
+			assert(not copy.Parts.Root:FindFirstChildWhichIsA("AlignOrientation", true), "a constraint stays")
+		end
+		world:assertNoErrors()
+	end
+end)
+
 test("an emptied map and the end of the server leave nothing behind", function()
 	local world, people = start()
 	run(world, people.owner, "clone bob 8 1h")

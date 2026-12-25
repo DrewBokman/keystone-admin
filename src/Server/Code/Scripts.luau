@@ -14,8 +14,8 @@ local Keystone = script.Parent.Parent.Parent
 local Arguments = require(Keystone.Server.Arguments)
 local Bus = require(Keystone.Server.Bus)
 local CodeLimits = require(Keystone.Shared.CodeLimits)
+local Mirror = require(Keystone.Server.Mirror)
 local Rights = require(script.Parent.Rights)
-local Store = require(Keystone.Server.Store)
 
 export type Script = {
 	Name: string,
@@ -40,7 +40,6 @@ Scripts.MAX_TOTAL = 1000000
 
 local STORE_KEY = "code_scripts"
 local DEFAULTS_KEY = "code_defaults"
-local RETRY_SECONDS = 30
 local NOT_SAVED = "It could not be saved, because Roblox's DataStores didn't answer. Try again in a moment."
 local MAY_NOT = "You can't change saved scripts."
 
@@ -48,7 +47,6 @@ type List = { [string]: any }
 
 --- By name in lower case.
 local saved: { [string]: Script } = {}
-local isLoaded = false
 
 local function read(entry: any): Script?
 	if type(entry) ~= "table" or type(entry.Name) ~= "string" or type(entry.Source) ~= "string" then
@@ -66,7 +64,7 @@ local function read(entry: any): Script?
 	}
 end
 
-local function apply(list: any)
+local mirror = Mirror.New(STORE_KEY, function(list: any)
 	saved = {}
 	for key, entry in if type(list) == "table" then list else {} do
 		local found = read(entry)
@@ -74,21 +72,21 @@ local function apply(list: any)
 			saved[key] = found
 		end
 	end
-	isLoaded = true
 	Arguments.ListChanged:Fire("script")
-end
+end)
 
-local function load(): boolean
-	local ok, list = Store.Get(STORE_KEY)
-	if ok then
-		apply(list)
+--- What to do with the default limits, see Start.
+local onDefaults: ((limits: CodeLimits.Limits) -> ())? = nil
+local defaultsMirror = Mirror.New(DEFAULTS_KEY, function(limits: any)
+	local usable = CodeLimits.Read(limits)
+	if usable and onDefaults then
+		onDefaults(usable)
 	end
-	return ok
-end
+end)
 
 --- Whether they have been read from the DataStore. Until then there seem to be none.
 function Scripts.IsLoaded(): boolean
-	return isLoaded
+	return mirror.IsLoaded()
 end
 
 --- Every script that someone may read, sorted by name.
@@ -117,7 +115,7 @@ function Scripts.Find(reader: Player, text: string): (Script?, string?)
 	if found and Rights.MayRead(reader, found.Where) then
 		return found, nil
 	end
-	if not isLoaded then
+	if not mirror.IsLoaded() then
 		return nil, "The saved scripts haven't loaded yet. Try again in a moment."
 	end
 	for _, entry in Scripts.GetAll(reader) do
@@ -148,7 +146,7 @@ local function change(author: Player?, transform: (list: List) -> string?): (boo
 		return false, MAY_NOT
 	end
 	local refusal: string? = nil
-	local ok, list = Store.Update(STORE_KEY, function(current)
+	local ok = mirror.Update(function(current)
 		local latest: List = if type(current) == "table" then current else {}
 		-- What nobody can see or delete would only take up a name and room.
 		for key, entry in latest do
@@ -164,7 +162,6 @@ local function change(author: Player?, transform: (list: List) -> string?): (boo
 	elseif not ok then
 		return false, NOT_SAVED
 	end
-	apply(list)
 	task.spawn(Bus.Send, "scripts")
 	return true, nil
 end
@@ -290,7 +287,7 @@ end
 --- turned off. Returns whether it worked, and how many scripts named them or the reason. Yields.
 function Scripts.Forget(userId: number): (boolean, any)
 	local count = 0
-	local ok, list = Store.Update(STORE_KEY, function(current)
+	local ok = mirror.Update(function(current)
 		count = 0
 		for _, entry in if type(current) == "table" then current else {} do
 			if type(entry) == "table" and entry.By == userId then
@@ -303,7 +300,6 @@ function Scripts.Forget(userId: number): (boolean, any)
 	if not ok then
 		return false, NOT_SAVED
 	elseif count > 0 then
-		apply(list)
 		task.spawn(Bus.Send, "scripts")
 	end
 	return true, count
@@ -314,7 +310,7 @@ function Scripts.SaveDefaults(author: Player, limits: CodeLimits.Limits): (boole
 	if not Rights.MayWrite(author) then
 		return false, MAY_NOT
 	end
-	local ok = Store.Update(DEFAULTS_KEY, function()
+	local ok = defaultsMirror.Update(function()
 		return limits
 	end)
 	if ok then
@@ -325,29 +321,17 @@ end
 
 --- Loads everything, and again whenever another server changed it. The callback gets the default
 --- limits, which nobody may have saved.
-function Scripts.Start(onDefaults: (limits: CodeLimits.Limits) -> ())
-	local function loadDefaults(): boolean
-		local ok, limits = Store.Get(DEFAULTS_KEY)
-		local usable = if ok then CodeLimits.Read(limits) else nil
-		if usable then
-			onDefaults(usable)
-		end
-		return ok
-	end
+function Scripts.Start(useDefaults: (limits: CodeLimits.Limits) -> ())
+	onDefaults = useDefaults
 	-- The messages only say that something changed. What it is comes from saved data.
 	Bus.On("scripts", function()
-		load()
+		mirror.Load()
 	end)
 	Bus.On("codedefaults", function()
-		loadDefaults()
+		defaultsMirror.Load()
 	end)
-	for _, loader in { load, loadDefaults } do
-		task.spawn(function()
-			while not loader() do
-				task.wait(RETRY_SECONDS)
-			end
-		end)
-	end
+	mirror.Start()
+	defaultsMirror.Start()
 end
 
 return Scripts

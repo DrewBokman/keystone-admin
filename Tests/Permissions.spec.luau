@@ -145,6 +145,25 @@ test("nobody can give or take a role that is not below their own", function()
 	world:assertNoErrors()
 end)
 
+test("in chat, nobody gets a role because of a name that nobody here has", function()
+	local world = newServer()
+	local ann = join(world, 1)
+	world:run(1)
+	for _, line in { "setrole offline admin", "temprole offline admin 1h" } do
+		world:chat(ann, `;{line}`)
+		world:run(1)
+		assert(not savedRoles(world)["50"], `"{line}" gave a stranger a role`)
+	end
+	world:chat(ann, ";setrole @offline admin")
+	world:run(1)
+	assert(savedRoles(world)["50"].Role == "admin", "a complete username doesn't work from chat")
+	world:chat(ann, ";removerole offline")
+	world:run(1)
+	assert(not savedRoles(world)["50"], "the role is still there")
+	succeeds(world, ann, "setrole offline admin")
+	world:assertNoErrors()
+end)
+
 test("the saved list is checked again while saving", function()
 	-- Another server made Offline an admin, and this one has not heard of it.
 	local datastores = {}
@@ -320,6 +339,84 @@ test("roles reach other servers and survive an outage", function()
 	assert(savedRoles(first)["10"].Role == "helper")
 	first:assertNoErrors({ allowWarnings = true })
 	second:assertNoErrors()
+end)
+
+test("an older read of the roles doesn't give back one that was just taken away", function()
+	local world = newServer()
+	local ann = join(world, 1)
+	local bob = world:addPlayer({ Name = "Bob", UserId = 10 })
+	--- Another server says that a role changed, so this one reads. The answer takes a while.
+	local function readSlowly()
+		world.slowReads.roles = 3
+		world:awaitAs(world.server, function()
+			world.game
+				:GetService("MessagingService")
+				:PublishAsync("Keystone", { Kind = "roles", From = "other" })
+		end)
+		world:run(0.3)
+		assert(world.slowReads.roles == nil, "it didn't read")
+	end
+	succeeds(world, ann, "setrole bob helper")
+	assert(roleOf(world, bob) == "Helper")
+	readSlowly()
+	succeeds(world, ann, "removerole bob")
+	assert(roleOf(world, bob) == "Player")
+	world:run(5)
+	assert(roleOf(world, bob) == "Player", "the older read gave the role back")
+
+	succeeds(world, ann, "setrole bob helper")
+	readSlowly()
+	succeeds(world, ann, "eraseuser 10")
+	world:run(5)
+	assert(roleOf(world, bob) == "Player", "the older read gave the role back after erasing them")
+	world:assertNoErrors()
+end)
+
+test("a save whose answer comes late doesn't give back a role that was taken away meanwhile", function()
+	local world = newServer()
+	local other = newServer({ datastores = world.datastores, bus = world.bus })
+	local ann, there = join(world, 1), join(other, 1)
+	local bob = world:addPlayer({ Name = "Offline", UserId = 50 })
+	local cleo = world:addPlayer({ Name = "Cleo", UserId = 11 })
+	--- Gives Cleo a role, which is saved at once, but this server hears of that three seconds later.
+	local function giveSlowly()
+		world.slowAnswers.roles = 3
+		local isAnswered = false
+		world.scheduler:spawn(world:clientOf(world.players[1]), function()
+			world.game.ReplicatedStorage.Keystone.Request:InvokeServer("run", "setrole cleo helper")
+			isAnswered = true
+		end)
+		world:run(0.5)
+		assert(world.slowAnswers.roles == nil and not isAnswered, "it wasn't saved, or answered at once")
+	end
+	-- Somebody else in this server, and then in another one.
+	for what, remove in
+		{
+			["here"] = function()
+				succeeds(world, ann, "removerole offline")
+			end,
+			["in another server"] = function()
+				succeeds(other, there, "removerole 50")
+				other:run(0.5)
+				world:run(1)
+			end,
+		}
+	do
+		succeeds(world, ann, "setrole offline helper")
+		giveSlowly()
+		remove()
+		assert(roleOf(world, bob) == "Player", `{what}: they still have it`)
+		world:run(5)
+		-- Their role is worked out again when they come back.
+		world:removePlayer(bob)
+		bob = world:addPlayer({ Name = "Offline", UserId = 50 })
+		world:run(1)
+		assert(roleOf(world, bob) == "Player", `{what}: the late answer gave the role back`)
+		assert(roleOf(world, cleo) == "Helper", `{what}: what was saved with it is lost`)
+		succeeds(world, ann, "removerole cleo")
+	end
+	world:assertNoErrors()
+	other:assertNoErrors()
 end)
 
 test("a failed start with DataStores down never hands out or keeps roles it can't prove", function()

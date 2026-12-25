@@ -1338,6 +1338,11 @@ local function newServer(people)
 
 	local loadServer = newLoader({
 		["src/Server/Permissions"] = Permissions,
+		["src/Server/Services/Visibility"] = {
+			CanFind = function()
+				return true
+			end,
+		},
 		["src/Server/Log"] = {
 			Add = function() end,
 			IsStaff = function()

@@ -37,7 +37,7 @@ export type Check = {
 	--- In this server in the last 24 hours.
 	Incidents: number,
 	IsSuspended: boolean,
-	--- Unix time, missing when it isn't suspended or stays so until somebody looks.
+	--- Unix time, missing when it isn't suspended.
 	SuspendedUntil: number?,
 	--- Something only the owner can answer, with ;acanswer and one of the two Answers.
 	Question: string?,

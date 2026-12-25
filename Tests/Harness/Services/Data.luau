@@ -132,6 +132,11 @@ local function get(record, world, key, options)
 		record.cache[key] = cached
 	end
 	local entry = cached.entry
+	local late = world.slowReads[key]
+	if late then
+		world.slowReads[key] = nil
+		world.scheduler:wait(late)
+	end
 	if not entry then
 		return nil, nil
 	end
@@ -157,6 +162,13 @@ local function update(record, world, key, transform)
 	for _ = 1, world.updateConflicts do
 		transform(Serializer.store(old), if entry then keyInfo(world, entry) else nil)
 	end
+	local rival = world.rivalSaves[key]
+	if rival ~= nil then
+		world.rivalSaves[key] = nil
+		transform(Serializer.store(old), if entry then keyInfo(world, entry) else nil)
+		entry = write(record, key, encode(rival), {}, {})
+		old = Serializer.store(entry.value)
+	end
 	local value, userIds, metadata =
 		world.scheduler:callback(transform, old, if entry then keyInfo(world, entry) else nil)
 	if value == nil then
@@ -166,6 +178,15 @@ local function update(record, world, key, transform)
 	local copy = encode(value)
 	checkOrdered(record, copy)
 	local saved = write(record, key, copy, userIds or {}, metadata or {})
+	if (world.lostAnswers[key] or 0) > 0 then
+		world.lostAnswers[key] -= 1
+		throw("504: Request timed out.")
+	end
+	local late = world.slowAnswers[key]
+	if late then
+		world.slowAnswers[key] = nil
+		world.scheduler:wait(late)
+	end
 	return Serializer.store(copy), keyInfo(world, saved)
 end
 
@@ -339,6 +360,10 @@ Instances.define("methods", "MessagingService", {
 				return connection.Connected
 			end,
 		})
+		if world.lostSubscriptions > 0 then
+			world.lostSubscriptions -= 1
+			throw("504: Request timed out.")
+		end
 		return connection
 	end,
 })
@@ -646,6 +671,16 @@ World.extend({
 		world.failDataStores = false
 		-- How often UpdateAsync reruns its transform, as it does when servers collide.
 		world.updateConflicts = 0
+		-- By key, how many of the next UpdateAsync calls save and raise an error all the same.
+		world.lostAnswers = {}
+		-- By key, what another server saves while the next UpdateAsync is at it, so that its transform runs again.
+		world.rivalSaves = {}
+		-- By key, how many seconds late the next GetAsync answers, with what was there when it was asked.
+		world.slowReads = {}
+		-- By key, how many seconds late the next UpdateAsync answers that saves something. What it saved is there at once.
+		world.slowAnswers = {}
+		-- How many of the next SubscribeAsync calls work and raise an error all the same.
+		world.lostSubscriptions = 0
 		-- topic -> subscribers. Shared by the servers of one experience.
 		world.bus = world.bus or options.bus or {}
 		world.memory = world.memory or options.memory or {}

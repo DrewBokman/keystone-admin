@@ -18,12 +18,12 @@ local RunService = game:GetService("RunService")
 local Keystone = script.Parent.Parent
 local Bus = require(script.Parent.Bus)
 local Grants = require(Keystone.Shared.Grants)
+local Mirror = require(script.Parent.Mirror)
 local Names = require(script.Parent.Names)
 local Saved = require(script.Parent.Saved)
 local Settings = require(script.Parent.Settings)
 local Signal = require(Keystone.Shared.Signal)
 local StandIn = require(script.Parent.StandIn)
-local Store = require(script.Parent.Store)
 
 local ASSIGNMENTS_KEY = "roles"
 local REFRESH_SECONDS = 300
@@ -410,16 +410,11 @@ local function readAssignments(saved: any): { [string]: Assignment }
 	return list
 end
 
-local function loadAssignments(): boolean
-	local ok, saved = Store.Get(ASSIGNMENTS_KEY)
-	if not ok then
-		return false
-	end
+local assignmentsMirror = Mirror.New(ASSIGNMENTS_KEY, function(saved: any)
 	assignments = readAssignments(saved)
 	assignmentsLoaded = true
 	Permissions.AssignmentsChanged:Fire()
-	return true
-end
+end)
 
 local function refreshEveryone()
 	for _, player in Players:GetPlayers() do
@@ -466,7 +461,7 @@ function Permissions.SetAssignment(
 	end
 
 	local refusal: string? = nil
-	local ok, saved = Store.Update(ASSIGNMENTS_KEY, function(current)
+	local ok = assignmentsMirror.Update(function(current)
 		refusal = nil
 		local list = readAssignments(current)
 		local key = tostring(user.UserId)
@@ -511,9 +506,6 @@ function Permissions.SetAssignment(
 		return false, "The change could not be saved. Try again in a moment."
 	end
 
-	assignments = readAssignments(saved)
-	assignmentsLoaded = true
-	Permissions.AssignmentsChanged:Fire()
 	local online = Players:GetPlayerByUserId(user.UserId)
 	if online then
 		Permissions.Refresh(online)
@@ -525,7 +517,7 @@ end
 --- Deletes the saved role of a user, and their user ID where they gave a role to someone else. Doesn't
 --- check anything. Returns whether that could be saved. Yields.
 function Permissions.Erase(userId: number): boolean
-	local ok, saved = Store.Update(ASSIGNMENTS_KEY, function(current)
+	local ok = assignmentsMirror.Update(function(current)
 		if type(current) ~= "table" then
 			return nil
 		end
@@ -541,9 +533,6 @@ function Permissions.Erase(userId: number): boolean
 	if not ok then
 		return false
 	end
-	assignments = readAssignments(saved)
-	assignmentsLoaded = true
-	Permissions.AssignmentsChanged:Fire()
 	local online = Players:GetPlayerByUserId(userId)
 	if online then
 		Permissions.Refresh(online)
@@ -603,7 +592,7 @@ end
 function Permissions.Start()
 	-- The message carries nothing on purpose: roles are only ever taken from saved data.
 	Bus.On("roles", function()
-		if loadAssignments() then
+		if assignmentsMirror.Load() then
 			refreshEveryone()
 		end
 	end)
@@ -628,12 +617,12 @@ function Permissions.Start()
 	end)
 
 	task.spawn(function()
-		local loaded = loadAssignments()
+		local loaded = assignmentsMirror.Load()
 		-- Configured roles work even if this failed. Saved ones follow when the store recovers.
 		assignmentsTried = true
 		while not loaded do
 			task.wait(RETRY_SECONDS)
-			loaded = loadAssignments()
+			loaded = assignmentsMirror.Load()
 		end
 	end)
 	for _, player in Players:GetPlayers() do
@@ -643,7 +632,7 @@ function Permissions.Start()
 	task.spawn(function()
 		while true do
 			task.wait(REFRESH_SECONDS)
-			loadAssignments()
+			assignmentsMirror.Load()
 			refreshEveryone()
 		end
 	end)

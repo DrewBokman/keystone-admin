@@ -342,6 +342,12 @@ test("there is one at a time, stopmeteors ends it, and it ends by itself", funct
 	updates = told(world, people.bob, EFFECT)
 	expect(updates[#updates].Enabled, false, "whether it is still on")
 	succeed(world, people.owner, "meteors 2")
+	-- A new one doesn't wait until the last one has faded, and that one doesn't take it along.
+	succeed(world, people.admin, "stopmeteors", "Stopped the meteor shower.")
+	succeed(world, people.owner, "meteors 2")
+	world:run(3)
+	updates = told(world, people.bob, EFFECT)
+	expect(updates[#updates].Enabled, true, "whether the next one goes on")
 	world:run(timeline(world).over(2) + 1)
 	refuse(world, people.owner, "stopmeteors", "There is no meteor shower to stop.")
 	world:assertNoErrors()

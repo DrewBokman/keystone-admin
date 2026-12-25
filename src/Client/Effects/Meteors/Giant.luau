@@ -27,6 +27,8 @@ local READY, GONE = 5, 27
 local PIECES = 4
 --- Large soft puffs around the column.
 local VEILS = 10
+--- How much of their opacity the puffs of the column lose while it stands.
+local THIN = 0.62
 --- Puffs of one ray of ground.
 local RAY = 3
 --- Dirt in the light and in the shade.
@@ -111,6 +113,9 @@ local function cloud(puffs: any, stage: any, R: number, soil: Color3)
 				return position
 			end
 			local grown = smooth(0, 1.2, since)
+			-- Once it stands, every puff gets larger and thinner, those at the top first, so that they run into each other and
+			-- into the soft smoke around them, instead of standing there as single balls.
+			local thin = smooth(4.5 - 1.5 * place, 10.5 - 2.5 * place, t)
 			local lit = 0.35 + 0.65 * smooth(3, 13, t)
 			local side = 0.5 + 0.5 * out:Dot((stage.Light * Kit.LEVEL))
 			local tone = dark:Lerp(
@@ -119,8 +124,8 @@ local function cloud(puffs: any, stage: any, R: number, soil: Color3)
 			)
 			return position,
 				out,
-				R * wide * (0.5 + 0.52 * grown + 0.03 * since) * (0.8 + 0.6 * place),
-				grown * (1 - smooth(13 + 7 * place, GONE - 5 + 5 * place, t)) * 0.97,
+				R * wide * (0.5 + 0.52 * grown + 0.03 * since) * (0.8 + 0.6 * place) * (1 + 0.25 * thin),
+				grown * (1 - smooth(13 + 7 * place, GONE - 5 + 5 * place, t)) * (0.97 - THIN * thin),
 				0.5 * (1 - smooth(0.3, 4.2, since)) * (1 - 0.5 * place),
 				tone
 		end)

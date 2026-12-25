@@ -21,7 +21,7 @@ local smooth = Timeline.smooth
 --- Studs that a face is thick, which is all below its surface.
 local THICK = 3
 --- Studs across of each layer of ash on the ground, in radii of the foot.
-local SKIRTS = { 4.6, 3.6, 3 }
+local SKIRTS = { 4.6, 3, 3.3 }
 --- Triangles thinner than this can't be seen.
 local SLIVER = 0.06
 
@@ -206,8 +206,11 @@ return function(scope: Scope.Scope, stage: Stage.Stage): Cone
 	for index, across in SKIRTS do
 		skirts[index] = New(scope, "Decal", {
 			Face = Enum.NormalId.Top,
-			Texture = Kit.SOOT,
-			Color3 = Kit.scale(stage.Soil:Lerp(DARK, 0.75), 0.6),
+			-- The inner ones are dense and like the rock right at the foot, where the land would end at the slope in a line.
+			Texture = if index > 1 then Kit.PUFF else Kit.SOOT,
+			Color3 = if index > 1
+				then Kit.scale(stage.Soil:Lerp(BROWN, 0.55), 0.8)
+				else Kit.scale(stage.Soil:Lerp(DARK, 0.75), 0.6),
 			Transparency = 1,
 			Parent = Kit.part(scope, "Part", {
 				Name = "Ash",

@@ -258,13 +258,14 @@ typed in chat go on working. For them every device gets a list of all commands, 
 `Config.ChatCommands = false` avoids that list, and with it commands in chat.
 
 **Delete data when Roblox asks.** Roblox sends you a message when someone wants to be forgotten. Let Roblox do most of
-it: in the Creator Dashboard open your game, then Configurations, Data stores manager, RTBF Deletion, and create four
+it: in the Creator Dashboard open your game, then Configurations, Data stores manager, RTBF Deletion, and create five
 templates of the type Standard Key for the data store `Keystone_v1` with the scope `global`:
 
 - `user/{UserId}` for warnings, mutes and bans
 - `theme_{UserId}` for the chosen theme
 - `capes_{UserId}` for how they have capes shown
 - `sounds_{UserId}` for how loud they have sounds
+- `shake_{UserId}` for how much their screen shakes
 
 Check in the message about the next request that all were found. Then run `;eraseuser <user ID>` from the command bar,
 as the highest role. It deletes them as well, and takes the person out of the ban list, the roles, the warps, the
@@ -273,8 +274,8 @@ and so does the note about it, with the name of who banned. If you changed `Conf
 
 **What Keystone saves:** the user IDs, names and roles of staff; warnings, mutes and bans with their reason, their time
 and the user ID of who gave them; the code and date of a kick by the anti-cheat, for 30 days; what the anti-cheat
-learned about your game, without names or user IDs; the theme you chose, how you have capes shown and how loud you have
-sounds; the lines you pinned or gave a key; warps; the course for races; saved scripts, custom commands and events with the user ID of who
+learned about your game, without names or user IDs; the theme you chose, how you have capes shown, how loud you have
+sounds and how much your screen shakes; the lines you pinned or gave a key; warps; the course for races; saved scripts, custom commands and events with the user ID of who
 changed them last; and settings that were changed in the game, with the last changes and the user ID of who made them.
 Warnings go after `Config.Moderation.WarningDays`, and what has ended goes too, with the next change to the same person.
 Chat, commands and joins are kept only while a server runs. Nothing is sent outside Roblox, unless you

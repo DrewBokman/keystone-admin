@@ -491,6 +491,30 @@ test("everyone can turn it down, which is remembered, and the experience can cap
 	end
 end)
 
+test("the owner can change how much there is at most while people play", function()
+	local world, people, client, seen = start()
+	local Session = get(client, world, "Stores/Session")
+	local Settings = world:require(world.game.ServerScriptService.Keystone.Server.Settings)
+	local Document = world:require(world.game.ServerScriptService.Keystone.Server.Settings.Document)
+	local function allow(most)
+		world:run(1)
+		local document = Document.new()
+		document.All = { ["Interface.ScreenShake"] = { V = most, R = 1, At = 0, By = 1 } }
+		Settings.Use(document)
+		world:run(1)
+		return Session.Catalog:get().Interface.Shake.Scale
+	end
+	hit(world, client, "Giant", { Place = Vector3.new(0, 10, 50) })
+	world:run(0.2)
+	assert(seen.Turn > 0.3, `it only turns by {seen.Turn} before`)
+	expect(allow("off"), 0, "how much it shakes once it is off for all")
+	isOver(world, client, nil, "once it is off for all")
+	refuse(world, people.bob, "screenshake normal", "")
+	expect(allow("low"), 0.45, "how much it shakes when it is low for all")
+	expect(allow("normal"), 1, "how much it shakes when all of it is back")
+	world:assertNoErrors()
+end)
+
 test("explode is felt by whoever is near, once and not more for many", function()
 	local world, people, client, seen = start()
 	put(people.mod, 0, 45)
@@ -516,6 +540,26 @@ test("explode is felt by whoever is near, once and not more for many", function(
 		end
 	end
 	expect(pushes, 2, "the messages about it")
+	isOver(world, client, nil, "afterwards")
+	world:assertNoErrors()
+end)
+
+test("of many explosions at once the last one is felt as well, if that is the one nearby", function()
+	local world, people, client, seen = start({ floor = 9000 })
+	put(people.owner, 0, 4000)
+	for index, name in { "admin", "other", "mod", "bob" } do
+		put(people[name], -1500 - 40 * index, 0)
+	end
+	for index = 1, 20 do
+		local one = world:addPlayer({ Name = `Guest{index}`, UserId = 500 + index })
+		world:run(0.1)
+		put(one, if index == 20 then 0 else 1500 + 40 * index, if index == 20 then 45 else 0)
+	end
+	world:run(0.5)
+	seen.Reset()
+	succeed(world, people.owner, "explode others")
+	world:run(1.5)
+	assert(seen.Turn > 0.3, `it only turns by {seen.Turn} beside an explosion`)
 	isOver(world, client, nil, "afterwards")
 	world:assertNoErrors()
 end)
@@ -598,6 +642,32 @@ test("whoever is thrown feels the ground, and nobody a jump", function()
 	local hard, harder = fall(70, true), fall(150, true)
 	assert(hard > 0.05 and harder > hard, `a landing turns it by {hard}, a harder one by {harder}`)
 	isOver(world, client, nil, "afterwards")
+
+	-- A push that doesn't lift them. Seconds later they jump from somewhere high.
+	seen.Reset()
+	local function push()
+		client:run(function()
+			local name = EffectRunner.GetAttribute("Blast")
+			people.bob:SetAttribute(name, true)
+			people.bob:SetAttribute(name, nil)
+		end)
+	end
+	push()
+	world:run(2)
+	expect(fall(100, false), 0, "the turn after a jump of their own")
+	-- Somebody in a car is carried by that, however fast it is when they get out.
+	local seat = ShowWorld.create(world, "Seat", {
+		Size = Vector3.new(4, 1, 4),
+		Position = Vector3.new(0, 80, 0),
+		Anchored = true,
+		Parent = world.game.Workspace,
+	})
+	character:PivotTo(CFrame.new(0, 82, 0))
+	seat:Sit(character.Humanoid)
+	push()
+	world:run(0.3)
+	character.Humanoid.Sit = false
+	expect(fall(100, false), 0, "the turn after leaving a car")
 	world:assertNoErrors()
 end)
 

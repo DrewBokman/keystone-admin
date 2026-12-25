@@ -52,6 +52,8 @@ local Timeline = require(Client.Parent.Shared.LightningTimeline)
 
 --- Seconds before a flash in which everything for it is made.
 local AHEAD = 0.35
+--- Seconds before a stroke in which it asks whether it may still flash.
+local ASKS = 0.05
 --- Studs that the clouds are above the camera at least, however high that is, and above what is struck.
 local ABOVE = 110
 --- Beams that are made in one frame while the storm comes up.
@@ -218,13 +220,13 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 	end
 
 	--- Shows one flash until it is over. Strokes that are still to come are taken out of it when something else flashes
-	--- then.
+	--- then, or has flashed too often right before.
 	local function show(flash: Timeline.Flash, calm: boolean)
 		local own = remains:Child()
 		local update = prepare(own, flash, calm)
 		local strokes, begin = flash.Strokes, params.At + flash.At
 		local thread = coroutine.running()
-		--- Strokes that were seen.
+		--- Strokes that were allowed. The others are asked for right before they come, when all others are known.
 		local seen = 0
 		local dim, frames, spent = 1, 0, 0
 		own:Connect(RunService.PreRender, function(delta: number)
@@ -234,9 +236,12 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 				dim -= delta / STOP
 			end
 			if not calm then
-				while strokes[seen + 1] and strokes[seen + 1].At <= t do
-					seen += 1
-					Flashes.Note(begin + strokes[seen].At)
+				while strokes[seen + 1] and strokes[seen + 1].At <= t + ASKS do
+					if Flashes.Claim(begin + strokes[seen + 1].At) then
+						seen += 1
+					else
+						table.remove(strokes, seen + 1)
+					end
 				end
 				for index = #strokes, seen + 1, -1 do
 					if Flashes.IsTaken(begin + strokes[index].At) then

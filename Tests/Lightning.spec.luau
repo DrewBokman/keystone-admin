@@ -1021,6 +1021,47 @@ test("a flash ends at once when somebody asks for less motion in the middle of i
 	world:assertNoErrors()
 end)
 
+test("it leaves out what would be one flash too many together with other shows", function()
+	for before = 1, MOST_FLASHES do
+		local world, people = start()
+		local client = world:bootClient(people.bob)
+		world:run(1)
+		look(world, client, Vector3.new(0, 10, 0))
+		local flash = findFlash(timelineOf(world), 7, "near")
+		local Flashes = partOf(world, client, "Flashes")
+		local noted = {}
+		client:run(function()
+			local note = Flashes.Note
+			function Flashes.Note(at)
+				table.insert(noted, at)
+				return note(at)
+			end
+		end)
+		local stop, _, params = play(world, client, {}, flash)
+		local first = params.At + flash.At + flash.Strokes[1].At
+		world:run(first - world.game.Workspace:GetServerTimeNow() - 0.2)
+		-- Such as rocks that land right before it.
+		for index = 1, before do
+			client:run(function()
+				assert(Flashes.Claim(first - 0.2 + 0.04 * index), "a rock may not flash")
+			end)
+		end
+		local lift = 0
+		for _ = 1, 40 do
+			world:step(1 / 60)
+			lift = math.max(lift, read(world, client).Lift)
+		end
+		expect(lift > 0, before < MOST_FLASHES, `whether it lights the picture after {before}`)
+		world:run(1)
+		table.sort(noted)
+		for index = MOST_FLASHES + 1, #noted do
+			assert(noted[index] - noted[index - MOST_FLASHES] > 1, `one too many after {before}`)
+		end
+		stop()
+		world:assertNoErrors()
+	end
+end)
+
 ------------------------------------------------------------------------------------------- where it strikes
 
 test("it strikes what is tall, goes through what can't be seen, and stays away from everyone", function()

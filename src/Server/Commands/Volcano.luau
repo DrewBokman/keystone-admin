@@ -128,6 +128,8 @@ return Registry.AllowUnattended({
 			local strength = table.find(STRENGTHS, name) :: number
 			if context.FromChat and strength > STRONGEST_IN_CHAT then
 				context:Fail("Use the command bar for this, which asks first.", true)
+			elseif current and current.Params.Ends then
+				context:Fail("The last volcano is still sinking. Try again in 3 seconds.", true)
 			elseif current then
 				context:Fail("There is a volcano already. Wait until it is over, or use stopvolcano.", true)
 			end

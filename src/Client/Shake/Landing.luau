@@ -17,8 +17,9 @@ local Shake = require(script.Parent)
 
 --- Effects of players after which they fall.
 local THROWN = { "Blast", "Whirl", "Carry" }
---- Seconds after which somebody who still hasn't landed doesn't matter any more.
-local LONGEST = 8
+--- Seconds after which somebody who still hasn't landed doesn't matter any more, and in which they have to be in the air at
+--- all. Otherwise it would be their own next jump.
+local LONGEST, LEAVES = 8, 0.6
 --- Studs per second from which on it is felt, above those of a jump, and at which it is as strong as it gets.
 local HARD, HARDEST = 58, 150
 
@@ -37,12 +38,19 @@ local function watch()
 	end
 	local scope = Scope.new()
 	falling = scope
+	local speed, isInAir = 0, false
 	scope:Delay(LONGEST, function()
 		scope:Destroy()
 	end)
-	local speed, isInAir = 0, false
+	scope:Delay(LEAVES, function()
+		if not isInAir then
+			scope:Destroy()
+		end
+	end)
 	scope:Connect(RunService.Heartbeat, function()
-		if not root:IsDescendantOf(Workspace) or humanoid.Health <= 0 then
+		-- In a car or by their own flight they are carried, and don't fall.
+		local isCarried = humanoid.SeatPart ~= nil or EffectRunner.Has("Fly")
+		if isCarried or not root:IsDescendantOf(Workspace) or humanoid.Health <= 0 then
 			scope:Destroy()
 		elseif humanoid.FloorMaterial == Enum.Material.Air then
 			isInAir = true

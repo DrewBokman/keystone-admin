@@ -8,6 +8,8 @@
 	still counts, so each stroke of such a bolt also has to be allowed here. All times are the server's.
 ]]
 
+local Workspace = game:GetService("Workspace")
+
 local Client = script.Parent.Parent.Parent
 local EffectRunner = require(Client.EffectRunner)
 local Motion = require(Client.Theme.Motion)
@@ -46,9 +48,11 @@ function Flashes.IsCalm(since: number?): boolean
 	return Motion.Reduced:get() or (since ~= nil and os.clock() - ended < since)
 end
 
---- Notes a rise of light that is seen now or will be.
+--- Notes a rise of light that is seen now or will be. Whoever can still leave it out uses Claim.
 function Flashes.Note(at: number)
-	while rises[1] and rises[1] < at - 3 * WINDOW do
+	-- One that is far ahead must not push out what was seen a moment ago.
+	local since = math.min(at, Workspace:GetServerTimeNow()) - 3 * WINDOW
+	while rises[1] and rises[1] < since do
 		table.remove(rises, 1)
 	end
 	local index = #rises + 1

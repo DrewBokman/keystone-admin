@@ -21,8 +21,6 @@ local ScreenShake = {}
 ScreenShake.Levels = { "off", "low", "normal" }
 local SCALES: { [string]: number } = { off = 0, low = 0.45, normal = 1 }
 local DEFAULT = "normal"
---- Places that are sent in one message at most. More of them together aren't felt any stronger.
-local MOST = 12
 
 --- Whether the camera of anyone may shake.
 function ScreenShake.IsOn(): boolean
@@ -48,16 +46,14 @@ end
 local queued: { [string]: { Vector3 } } = {}
 
 --- Shakes everyone near a place, for something that the server does itself. Name is one of Hits in Client/Shake/Kinds. All
---- of a moment go in one message.
+--- of a moment go in one message, however many, because only each device knows which of them are near it.
 function ScreenShake.At(name: string, position: Vector3)
 	if not ScreenShake.IsOn() then
 		return
 	end
 	local waiting = queued[name]
 	if waiting then
-		if #waiting < MOST then
-			table.insert(waiting, position)
-		end
+		table.insert(waiting, position)
 		return
 	end
 	local places = { position }

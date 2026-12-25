@@ -17,7 +17,7 @@ Look.ASH, Look.THROAT = rgb(124, 116, 110), rgb(54, 30, 26)
 Look.CRACK = rgb(20, 16, 15)
 
 --- Cooled lava on a stream, on its banks, and while there is some heat left under it.
-Look.CRUST, Look.BANK, Look.CRACKED = rgb(24, 20, 20), rgb(44, 38, 38), rgb(150, 92, 74)
+Look.CRUST, Look.BANK, Look.CRACKED = rgb(24, 20, 20), rgb(44, 38, 38), rgb(92, 44, 34)
 Look.HOT_CRUST = rgb(140, 44, 18)
 --- The light of streams and of the lake on what is around them, and of their lamps.
 Look.CAST = Kit.color(rgb(255, 110, 40))

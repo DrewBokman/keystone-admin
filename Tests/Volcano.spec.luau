@@ -489,6 +489,7 @@ test("there is one at a time, and a stopped one sinks for a moment and is gone",
 	runTo(world, params, 26)
 	succeed(world, people.admin, "stopvolcano", "Stopped the volcano.")
 	refuse(world, people.admin, "stopvolcano", "There is no volcano to stop.")
+	refuse(world, people.owner, "volcano", "The last volcano is still sinking. Try again in 3 seconds.")
 	put(people.bob, params.Position.X, params.Position.Z, params.Position.Y + 0.8 * kind.Height)
 	-- Whoever joins right now is told that it ends.
 	local late = world:addPlayer({ Name = "Late", UserId = 77 })

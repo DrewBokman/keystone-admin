@@ -56,6 +56,11 @@ local HARD, DEADLY, MOST = 14, 70, 0.35
 local WRECKAGE = 0.8
 --- Studs per second of the water that do nothing to somebody who stands, and how much stronger it is for whoever walks across it.
 local DRIFT = 2
+--- Studs per second up to which it hardly pulls at anybody, since it only drifts when it is high and calm, and from which on it
+--- does so with all of its speed.
+local CALM, SWIFT = 2.5, 6
+--- How much stronger it is at most for whoever walks against it.
+local AGAINST = 1.5
 local ACROSS = 0.25
 --- How much quicker than it is used up a breath comes back, for whoever is unhurt, and what is left of that without health.
 local BREATHES, WEAKLY = 4, 0.4
@@ -77,8 +82,10 @@ function Body.load(depth: number, stream: Vector3, walks: Vector3): number
 		return 0
 	end
 	local way = stream * LEVEL / speed
-	-- Whoever walks in standing water is only slow, and a drift that anybody can lean against does nothing.
-	local runs = math.max(math.min(speed - walks:Dot(way), 1.5 * speed) - DRIFT, 0)
+	-- Whoever walks in standing water is only slow, and a drift that anybody can lean against does nothing. So walking against
+	-- it only makes more of what the water has beyond that, or walking alone would take somebody's feet away in calm water.
+	local pull = (speed - DRIFT) * smooth(CALM, SWIFT, speed)
+	local runs = math.clamp(pull - walks:Dot(way), 0, AGAINST * pull)
 	local across = if walks.Magnitude > 0.5 then math.abs(walks.Unit:Cross(way).Y) else 0
 	return depth * runs * (1 + ACROSS * across)
 end

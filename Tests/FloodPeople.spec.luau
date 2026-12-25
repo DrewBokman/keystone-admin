@@ -42,6 +42,18 @@ test("what takes the feet away is how fast and how deep the water is, not one of
 		Body.load(3.5, still, Vector3.new(16, 0, 0)) == 0,
 		"standing water knocks over whoever walks in it"
 	)
+	-- It still drifts when it is high and calm, and people walk in all directions there.
+	local Timeline = shared(world, "FloodTimeline")
+	local flood = { Position = still, Heading = 0, Height = 18, Seconds = 30, Reach = 450, Seed = 7 }
+	local calm = Vector3.new(Timeline.current(flood, 20, Timeline.WARN + 30), 0, 0)
+	assert(calm.X > 3, "it doesn't drift")
+	for angle = 0, 2 * math.pi, math.pi / 8 do
+		for depth = 1, 3.5, 0.5 do
+			local walks = Vector3.new(math.cos(angle), 0, math.sin(angle)) * 16 * Body.slows(depth)
+			local load = Body.load(depth, calm, walks)
+			assert(load < 0.75 * Body.TOPPLES, `walking in {depth} studs of calm water has a load of {load}`)
+		end
+	end
 	assert(Body.load(0.3, runs * 3, still) == 0, "wet shoes are enough")
 	assert(Body.load(0.8, Vector3.new(4, 0, 0), still) < Body.UNSTEADY, "a trickle moves people")
 	local with = Body.load(1.2, runs, Vector3.new(6, 0, 0))
@@ -366,7 +378,13 @@ test("a device that doesn't let the water take its player only makes it worse", 
 	assert((people.mod.Character.HumanoidRootPart.Position - before).Magnitude < 0.1, "the server moved him")
 	local liar = people.mod.Character.Humanoid.Health
 	assert(honest.Health() > 45, `whoever lets go has {honest.Health()}`)
-	assert(liar < honest.Health() - 5, `whoever cheats has {liar}, whoever doesn't {honest.Health()}`)
+	-- One is luckier with the wave than the other, in every flood.
+	local Body = shared(map.world, "FloodBody")
+	local function unlucky(player)
+		return 100 * Body.blow(map.params, 1) * (Body.luck(map.params, player.UserId) - 1)
+	end
+	local cheats, lets = liar + unlucky(people.mod), honest.Health() + unlucky(people.bob)
+	assert(cheats < lets - 5, `whoever cheats has {cheats} but for luck, whoever doesn't {lets}`)
 	map.world:shutdown()
 end)
 
@@ -426,17 +444,20 @@ test("knee-deep water that runs knocks somebody over, and deep water that stands
 	local map = FloodMap.new({
 		town = false,
 		build = function(world)
-			-- The wave stays below it, and in the end there are two to three studs of water on it.
-			ShowWorld.create(world, "Part", {
-				Name = "Deck",
-				Anchored = true,
-				Size = Vector3.new(500, 15.4, 40),
-				Position = Vector3.new(100, 7.7, 0),
-				Parent = world.game.Workspace,
-			})
+			-- The water still runs when it gets on the first one. On the second there are two to three studs in the end, and the
+			-- third stays dry.
+			for z, height in { [0] = 13.6, [80] = 15.4, [130] = 26 } do
+				ShowWorld.create(world, "Part", {
+					Name = "Deck",
+					Anchored = true,
+					Size = Vector3.new(500, height, 40),
+					Position = Vector3.new(100, height / 2, z),
+					Parent = world.game.Workspace,
+				})
+			end
 		end,
 	})
-	local bob = map.join(map.people.bob, 0, 0, 15.4)
+	local bob = map.join(map.people.bob, 0, 0, 13.6)
 	map.flood("flood 18 20")
 	local fell, fast, walked = 0, 0, 0
 	local wasLimp = false
@@ -453,8 +474,11 @@ test("knee-deep water that runs knocks somebody over, and deep water that stands
 	assert(bob.Health() == 100, `that costs him {100 - bob.Health()}`)
 	map.liveTo(arrives + 24)
 	fell = 0
+	-- Whoever swims goes on swimming in such water, so he has to come from where he stood.
+	bob.Player.Character:PivotTo(CFrame.new(100, 29, 130))
+	map.live(1)
 	bob.Walk(Vector3.new(0, 0, 1))
-	bob.Player.Character:PivotTo(CFrame.new(100, 18.4, -15))
+	bob.Player.Character:PivotTo(CFrame.new(100, 18.4, 65))
 	map.live(2, function()
 		local state = bob.Player.Character.Humanoid:GetState()
 		assert(state ~= State.Physics, "it knocks him over when it stands")
@@ -484,12 +508,14 @@ test("in the rush they can steer and hold on, swim up to a roof in time, and jum
 	map.flood("flood 18 20")
 	local arrives = map.arrival(bob.Root().Position)
 	map.liveTo(arrives + 3)
-	local from = bob.Root().Position
+	-- Along the water and across it, since every flood comes from a slightly different side.
+	local frame = map.Timeline.frame(map.params)
+	local from = frame:PointToObjectSpace(bob.Root().Position)
 	bob.Walk(Vector3.new(0, 0, 1))
 	map.live(1)
-	local aside = bob.Root().Position.Z - from.Z
-	assert(aside > 1.5 and aside < 9, `in a second in the rush he gets {aside} studs to the side`)
-	assert(bob.Root().Position.X - from.X > 12, "he stops the water")
+	local went = frame:PointToObjectSpace(bob.Root().Position) - from
+	assert(went.Z > 1.5 and went.Z < 9, `in a second in the rush he gets {went.Z} studs to the side`)
+	assert(went.X > 12, "he stops the water")
 	bob.Walk(Vector3.new(-1, 0, 0))
 	map.live(1)
 	assert(bob.Velocity.X > 8, `he swims against the rush, at {bob.Velocity.X}`)
@@ -718,10 +744,12 @@ test("whoever was knocked over in shallow water gets up again and doesn't swim i
 	local map = FloodMap.new({
 		town = false,
 		build = function(world)
-			build(world, "Deck", Vector3.new(500, 15.4, 40), Vector3.new(100, 7.7, 0))
+			-- Low enough that the water there takes everybody's feet away, whatever the flood is like, and wide enough that
+			-- it carries nobody over the side, where it is deep.
+			build(world, "Deck", Vector3.new(500, 14, 240), Vector3.new(100, 7, 0))
 		end,
 	})
-	local bob = map.join(map.people.bob, 0, 0, 15.4)
+	local bob = map.join(map.people.bob, 0, 0, 14)
 	map.flood("flood 18 20")
 	local Timeline, flood = map.Timeline, map.params
 	local swells = Timeline.swells(flood)
@@ -732,10 +760,11 @@ test("whoever was knocked over in shallow water gets up again and doesn't swim i
 		local place = Timeline.frame(flood):PointToObjectSpace(bob.Root().Position)
 		local since = Timeline.since(flood, place.X, place.Z, t)
 		local wave = Timeline.rough(flood, since, t) * Timeline.wave(swells, place.X, place.Z, t, 3)
-		local isLow = since > 0 and Timeline.level(flood, since, t) + wave - 15.4 < 2.4
+		local isLow = since > 0 and Timeline.level(flood, since, t) + wave - 14 < 2.4
 		swam += if isLow and state == State.Swimming then FloodMap.STEP else 0
 	end)
 	assert(fell, "nothing knocks him over")
+	assert(math.abs(bob.Root().Position.Z) < 120, "he isn't on the deck any more")
 	assert(swam < 1, `he swims for {swam} seconds where the water isn't up to his hips`)
 	map.world:shutdown()
 end)

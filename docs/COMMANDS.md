@@ -52,7 +52,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;joinplayer <player> [now]` | Takes you to the server of this game that a player is in. |  | `moderation.reports` | Helper |
 | `;joinreport <number> [now]` | Takes you to the server that a report is from. The report is yours on the way there. |  | `moderation.reports` | Helper |
 | `;kick <players> [reason]` | Removes players from this server. They can join again. Asks first for a group. |  | `moderation.kick` | Helper |
-| `;lastserver` | Takes you back to the server that you came from for a report, if it still runs. |  | `moderation.reports` | Helper |
+| `;lastserver` | Takes you back to the server that you came from with a join command, if it still runs. |  | `moderation.reports` | Helper |
 | `;lock [role]` | Lets only people with a role, or a higher one, join this server. | `serverlock` | `moderation.lock` | Moderator |
 | `;mute <players> [duration] [reason]` | Stops players from using text and voice chat, also after they rejoin. Asks first for a group. |  | `moderation.mute` | Helper |
 | `;mutes` | Lists muted players in this server. | `muted` | `moderation.mute` | Helper |

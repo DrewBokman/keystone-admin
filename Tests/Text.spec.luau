@@ -331,6 +331,13 @@ test("no command filters text on its own way to others", function()
 		["src/Server/Commands/Logs.luau"] = true,
 		["src/Server/Commands/Moderation.luau"] = true,
 		["src/Server/Commands/Server.luau"] = true,
+		-- Names of commands and events, which only logs and those who may change them show. What the steps send to others takes
+		-- the minute when they run, and is only looked at when they are saved.
+		["src/Server/Automation/Checks.luau"] = true,
+		["src/Server/Automation/CustomCommands.luau"] = true,
+		["src/Server/Automation/Events.luau"] = true,
+		-- Reports go to staff, and have limits of their own.
+		["src/Server/Services/Reports.luau"] = true,
 	}
 	local function search(folder)
 		for _, name in fs.readDir(folder) do

@@ -158,9 +158,14 @@ seconds in which nobody took it. They see where it is, how many players are ther
 - **Open** shows it on the page **Reports**, where **Ask for a replay** plays what that player did in the last 20 seconds
   without going there.
 
-The first who takes a report has it, in all servers. If they don't arrive within a minute, it is free again. Nobody can
-join a reserved server, a private one only with Roblox's permission, and a full one has to be tried again.
-`;joinreport`, `;joinplayer` and `;lastserver` do the same from the command bar.
+The first who takes a report has it, in all servers. If they don't arrive within a minute, it is free again. Whoever arrives
+later, up to five minutes, still gets it when nobody else has taken it, and is invisible either way. Nobody can join a
+reserved server, a private one only with Roblox's permission, and a full one has to be tried again. `;joinreport`,
+`;joinplayer` and `;lastserver` do the same from the command bar, and `;joinplayer` arrives invisible too.
+
+Whoever sent a report is thanked when staff of their own server close it. When staff elsewhere do, they hear nothing, because
+that would tell them that staff are online. Up to five reports of one server are on the list, those of the most players
+first.
 
 | In `Config.Moderation` | Default | |
 | --- | --- | --- |
@@ -175,7 +180,7 @@ some seconds. `;doctor` says whether Roblox's shared memory and messages work. W
 before.
 
 `Config.Interface.ReportButton = false` takes away the flag and leaves the command. `Config.Moderation.Reports = false`
-turns off both.
+turns off both, and empties the list that servers share.
 
 ## Anti-cheat
 

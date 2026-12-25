@@ -232,6 +232,8 @@ export type Lines = {
 	--- At the right of the title and of the detail.
 	Aside: State.State<string>?,
 	Below: State.State<string>?,
+	--- A few words in front of the detail about the server that it is from. Nothing when they are empty.
+	Server: State.State<string>?,
 	--- Colour in front of Below.
 	Dot: State.State<Color3?>?,
 	--- Pixels from the left, for what is in front of it.
@@ -250,7 +252,8 @@ function Parts.Lines(scope: Scope, options: Lines)
 		color: string?,
 		font: (string | State.State<Font>)?,
 		aside: State.State<string>?,
-		dot: State.State<Color3?>?
+		dot: State.State<Color3?>?,
+		server: State.State<string>?
 	): Frame
 		local children: { Instance } = {
 			Shape.row(scope, 1.5),
@@ -263,6 +266,29 @@ function Parts.Lines(scope: Scope, options: Lines)
 			}),
 		}
 		Shape.fill(scope).Parent = children[2]
+		if server then
+			table.insert(
+				children,
+				New(scope, "Frame", {
+					Name = "Server",
+					LayoutOrder = 0,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromScale(0, 1),
+					Visible = State.computed(scope, { server }, function(words)
+						return words ~= ""
+					end),
+				}, {
+					Shape.row(scope, 1),
+					Icon(scope, { Name = "Server", Size = 14, Color = Theme.color("Accent") }) :: Instance,
+					Label(scope, {
+						Text = server,
+						Size = size,
+						Color = "Accent",
+						Props = { Name = "Words", LayoutOrder = 1 },
+					}) :: Instance,
+				})
+			)
+		end
 		if dot then
 			table.insert(
 				children,
@@ -323,7 +349,8 @@ function Parts.Lines(scope: Scope, options: Lines)
 			"Secondary",
 			options.DetailFont,
 			options.Below,
-			options.Dot
+			options.Dot,
+			options.Server
 		),
 	})
 end

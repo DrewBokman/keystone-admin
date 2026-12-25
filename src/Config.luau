@@ -234,7 +234,8 @@ Config.Moderation = {
 	CallStaff = true,
 	--- Seconds that a report waits for staff in its own server first. 0 tells the others at once.
 	CallAfter = 90,
-	--- Make staff invisible who come to a server for a report, if they may use ;invisible, so that nobody is warned.
+	--- Make staff invisible who come to a server for a report or with ;joinplayer, if they may use ;invisible, so that
+	--- nobody is warned.
 	ArriveInvisible = true,
 	--- Also ban accounts Roblox believes belong to the same person.
 	BanAltAccounts = true,

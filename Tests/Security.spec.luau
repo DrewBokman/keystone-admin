@@ -403,12 +403,16 @@ test("no command acts on someone who outranks the caller", function()
 		"copytools.player",
 		"esp.players",
 		"goto.player",
+		-- Games only ask those whom the caller couldn't take along.
+		"hideandseek.players",
 		"hitboxes.players",
 		"inspect.player",
+		"race.players",
 		-- Players may report staff too, which only a higher role sees.
 		"report.player",
 		"role.player",
 		"send.destination",
+		"tag.players",
 		"trace.player",
 		"track.players",
 		"view.player",

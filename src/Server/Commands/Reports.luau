@@ -401,7 +401,7 @@ return {
 		Name = "lastserver",
 		Category = CATEGORY,
 		Permission = Reports.VIEW,
-		Description = "Takes you back to the server that you came from for a report, if it still runs.",
+		Description = "Takes you back to the server that you came from with a join command, if it still runs.",
 		Cooldown = JOIN_COOLDOWN,
 		IsOn = isCalling,
 		Run = function(context: Context): string?

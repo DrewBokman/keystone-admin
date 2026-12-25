@@ -417,11 +417,15 @@ look every two minutes. What is on the list is put into `Services/Reports` with 
 same rules decide there who sees it, by the roles of that server. Nothing on the list is trusted: counts, lengths and
 ranges are checked, the text goes through `Filter.Saved` again, and a place has to belong to the experience (`Server/Places`).
 
-- **Joining.** The claim says who comes to which server, for 60 seconds. The server that somebody arrives in reads it by their
-  user ID, and never from teleport data, which a device could change. `Bus.Ask` asks the other server whether the player is
+- **Joining.** The claim says that somebody comes, for 60 seconds. `Guests` on the same list says for 5 minutes to which
+  server, for which report, and where they come from, also after `;joinplayer`. The server that they arrive in reads it by
+  their user ID, and never from teleport data, which a device could change. It hides them as soon as it knows, before it asks
+  the memory, since their character may appear any moment. `Bus.Ask` asks the other server whether the player is
   still there and whether there is room, and Roblox says where they are when not.
 - **Which failures matter.** Without messages it takes up to two minutes longer. Without memory each server works by
   itself, and tries again after 5 seconds, then twice as long each time, up to 2 minutes. `Calls.GetProblem` tells `;doctor`.
+- **Which reports have room.** A server has at most five. One that more players sent takes the place of the weakest that
+  nobody looks at, so that made-up ones can't keep it out. The server that it is from still has what lost its place.
 
 **Shared replays.** `Replay/Pack` writes each number as the difference to what the ones before make likely, and Zstandard does
 the rest. It yields between people. `Replay/Archive` puts the result under a random key, notes it in an order by what is given

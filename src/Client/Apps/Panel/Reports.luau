@@ -51,6 +51,8 @@ type Report = ReportStore.Report
 local LOOKING = { "view", "trace", "freeze", "unfreeze", "replay", "goto" }
 local ACTING = { "warn", "mute", "jail", "kick" }
 local REMOVING = { "ban" }
+--- Characters of the name of a place in the list.
+local MAX_PLACE = 16
 
 --- What can come of a report, by its name in the command that closes it.
 local RESULTS: { Choices.Item } = {
@@ -114,6 +116,12 @@ local function saying(
 			Props = { Name = "By", LayoutOrder = 2 },
 		}) :: Instance,
 	})
+end
+
+--- The start of the name of a place, so that there is room for what was said.
+local function shorten(name: string): string
+	local cut = utf8.offset(name, MAX_PLACE + 1)
+	return if cut then `{string.sub(name, 1, cut - 1)}...` else name
 end
 
 --- What is known about the server that a report is from, with the ways to go there and to see something from here.
@@ -292,7 +300,8 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 			local claim = current.Claim
 			return if not claim then "I'm on it" elseif claim.IsMe then "Leave it to others" else "Take over"
 		end),
-		Variant = "primary",
+		-- Where they are in another server, Join is what to do first.
+		Variant = if first.Elsewhere and not first.IsHere then "secondary" else "primary",
 		OnActivated = function()
 			local claim = report:get().Claim
 			run(`{if claim and claim.IsMe then "dropreport" else "takereport"} {id}`, Measure.center(take))
@@ -318,6 +327,27 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 			Visible = read(function(current): boolean
 				return current.Closed ~= nil
 			end),
+			Parent = claimRow,
+		},
+	}) :: TextButton
+
+	-- With only one column the list, which has that button too, is a page away.
+	local back: TextButton
+	back = Button(scope, {
+		Label = "Back to your server",
+		OnActivated = function()
+			run("lastserver", Measure.center(back))
+		end,
+		Props = {
+			Name = "Back",
+			LayoutOrder = 3,
+			Visible = State.computed(
+				scope,
+				{ ReportStore.List.Data, context.Narrow, Session.Catalog },
+				function(data, isNarrow): boolean
+					return if isNarrow and data and data.Back then Session.CanUse("lastserver") else false
+				end
+			),
 			Parent = claimRow,
 		},
 	}) :: TextButton
@@ -718,11 +748,15 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 			})
 			Parts.Lines(own, {
 				Title = name,
-				Detail = State.computed(own, { item }, function(report: Report)
+				Detail = State.computed(own, { item }, latestOf),
+				Server = State.computed(own, { item }, function(report: Report)
 					local home = report.Elsewhere
-					return if home and not report.Closed
-						then `{home.Place or "Another server"} · {latestOf(report)}`
-						else latestOf(report)
+					if not home or report.Closed or report.IsHere then
+						return ""
+					elseif home.State then
+						return if home.State == "closed" then "Closed" else "Left"
+					end
+					return if home.Place then shorten(home.Place) else Words.count(home.Players, "player")
 				end),
 				Aside = State.computed(own, { item, context.Now }, function(report: Report, now)
 					return Words.ago(report.Until, now)

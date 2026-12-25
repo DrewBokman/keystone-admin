@@ -109,6 +109,8 @@ local isSending = false
 local tokens, tokensAt = BURST, os.clock()
 local fullUntil, brokenUntil = -math.huge, -math.huge
 local users, usersAt = 0, -math.huge
+--- Whether the others were told that this server runs, or by now that it closes.
+local isNoted = false
 local problem: string? = nil
 
 --- Whether replays go to other servers at all.
@@ -410,6 +412,22 @@ local function makeRoom(size: number, rank: number, isUrgent: boolean): boolean
 	return true
 end
 
+--- Notes that this server runs, or that it doesn't any more. Yields.
+local function note(isRunning: boolean)
+	local store = servers
+	if not store then
+		return
+	end
+	isNoted = true
+	try(function()
+		if isRunning then
+			store:SetAsync(Bus.Id, #Players:GetPlayers(), GONE_SECONDS)
+		else
+			store:RemoveAsync(Bus.Id)
+		end
+	end)
+end
+
 --- Sends one. Returns whether it is where others find it. Yields.
 local function send(entry: Waiting): boolean
 	local store, index, line = replays, lists, order
@@ -417,6 +435,10 @@ local function send(entry: Waiting): boolean
 		return false
 	end
 	local info, userId = entry.Info, entry.UserId
+	if not isNoted then
+		-- It has just started. Others would take it for one that is gone.
+		note(true)
+	end
 	local text, others = Pack.Write(entry.Replay, MAX_SIZE)
 	if not text then
 		return false
@@ -588,21 +610,6 @@ function Archive.Erase(userId: number): boolean
 	local index = lists
 	return ok and index ~= nil and try(function()
 		index:RemoveAsync(tostring(userId))
-	end)
-end
-
---- Notes that this server runs, or that it doesn't any more. Yields.
-local function note(isRunning: boolean)
-	local store = servers
-	if not store then
-		return
-	end
-	try(function()
-		if isRunning then
-			store:SetAsync(Bus.Id, #Players:GetPlayers(), GONE_SECONDS)
-		else
-			store:RemoveAsync(Bus.Id)
-		end
 	end)
 end
 

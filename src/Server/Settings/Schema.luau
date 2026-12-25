@@ -443,8 +443,8 @@ add("moderation", "Reports", {
 add("moderation", "Reports", {
 	Path = "Moderation.ArriveInvisible",
 	Label = "Staff arrive invisible",
-	Explain = "Whoever comes from another server for a report is invisible until they use visible, so that nobody is "
-		.. "warned. Only for those who may use invisible.",
+	Explain = "Whoever joins from another server for a report or a player is invisible until they use visible, so that "
+		.. "nobody is warned. Only for those who may use invisible.",
 	Rule = { Kind = "boolean" },
 	Default = true,
 	Keywords = "report summon cross server vanish hide",
@@ -549,7 +549,10 @@ add("anticheat", "In general", {
 		.. "before they were noticed. Nothing is saved for good.",
 	Rule = { Kind = "boolean" },
 	Default = true,
-	Risk = whenTurned(false, "The replays in every server are deleted."),
+	Risk = whenTurned(
+		false,
+		"The replays in every server are deleted. Those that wait for other servers run out within the hours below."
+	),
 	Keywords = "record recording ghost playback watch lag",
 })
 add("anticheat", "In general", {

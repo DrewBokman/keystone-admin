@@ -5,6 +5,7 @@
 ]]
 local Harness = require("./Harness")
 local Servers = require("./Fixtures/Servers")
+local SettingsServer = require("./SettingsServer")
 
 local Enum = Harness.types.Enum
 local test = Harness.test
@@ -199,10 +200,10 @@ test("what is dealt with in one server is gone in all, and notices with it", fun
 	)
 	local mine = list(all, first, first.people.Adam).Reports[1]
 	expect(mine.Closed.Name, "Adam", "who closed it, for themselves")
-	-- Whoever sent it is thanked where they are.
+	-- Thanking whoever sent it would say that staff are online somewhere.
 	assert(
-		wasTold(here, here.people.Cleo, "Staff looked into what you reported"),
-		"nobody thanked the reporter"
+		not wasTold(here, here.people.Cleo, "Staff looked into"),
+		"the reporter learned of staff elsewhere"
 	)
 	-- A mistake can be taken back, for everyone.
 	succeed(all, first, first.people.Adam, `reopenreport {id}`)
@@ -459,7 +460,7 @@ test("made-up requests of a device call nobody and lead nowhere", function()
 	end
 	expect(#there.world.teleports, 0, "teleports")
 	expect(#board(here).Entries, 1, "entries")
-	refuse(all, there, there.people.Adam, "lastserver", "You didn't come here for a report")
+	refuse(all, there, there.people.Adam, "lastserver", "You didn't come here from another server")
 	-- Teleport data says nothing: whoever nobody expects isn't let in on anything.
 	here.people.Eve = here.world:addPlayer({
 		Name = "Eve",
@@ -754,6 +755,236 @@ test("joinplayer leads to whoever is in another server, and says why it can't", 
 	expect(there.world.teleports[1].instanceId, here.world.game.JobId, "where they go")
 	arrive(here, "Emil", 105)
 	refuse(all, there, there.people.Helga, "joinplayer 30", "full")
+	clean(all)
+end)
+
+--- The number that a report has for somebody.
+local function numberFor(all, server, viewer)
+	return list(all, server, viewer).Reports[1].Id
+end
+
+--- Nobody in the same server has the first go.
+local AT_ONCE = {
+	configure = function(config)
+		config.Moderation.CallAfter = 0
+	end,
+}
+
+test("lower roles don't learn who comes, or that somebody invisible does", function()
+	local all, here, there = start(AT_ONCE, { Cleo = 101, Bob = BOB, Helga = HELPER }, { Adam = ADMIN })
+	report(all, here, here.people.Cleo, here.people.Bob)
+	all.run(8)
+	succeed(all, there, there.people.Adam, `joinreport {numberFor(all, there, there.people.Adam)}`)
+	all.run(6)
+	local claim = list(all, here, here.people.Helga).Reports[1].Claim
+	expect(claim.IsComing, true, "whether somebody is on the way")
+	expect(claim.Name, "Somebody", "who comes")
+	there.world:removePlayer(there.people.Adam)
+	arrive(here, "Adam", ADMIN)
+	all.run(6)
+	expect(list(all, here, here.people.Helga).Reports[1].Claim.Name, "Somebody", "who is there")
+	assert(not wasTold(here, here.people.Helga, "Adam"), "the helper's device was told of Adam")
+	clean(all)
+end)
+
+test("whoever had a report hears that somebody took it over, from here or elsewhere", function()
+	local all, here, there = start(
+		AT_ONCE,
+		{ Cleo = 101, Bob = BOB, Helga = HELPER, Adam = ADMIN },
+		{ Olga = OWNER }
+	)
+	report(all, here, here.people.Cleo, here.people.Bob)
+	all.run(8)
+	succeed(all, here, here.people.Helga, `takereport {numberFor(all, here, here.people.Helga)}`)
+	all.run(3)
+	succeed(all, here, here.people.Adam, `takereport {numberFor(all, here, here.people.Adam)}`)
+	all.run(3)
+	assert(wasTold(here, here.people.Helga, "Adam took over the report about Bob"), "the helper wasn't told")
+	succeed(all, there, there.people.Olga, `takereport {numberFor(all, there, there.people.Olga)}`)
+	all.run(6)
+	assert(wasTold(here, here.people.Adam, "Olga took over the report about Bob"), "the admin wasn't told")
+	clean(all)
+end)
+
+test("a report that had to make room on the list can still be handled where it is from", function()
+	local all, here = start(AT_ONCE, { Cleo = 101, Bob = BOB, Adam = ADMIN })
+	local adam = here.people.Adam
+	report(all, here, here.people.Cleo, here.people.Bob)
+	all.run(8)
+	expect(#board(here).Entries, 1, "entries")
+	local id = numberFor(all, here, adam)
+	here.world.memory["map:KeystoneCalls"].board = nil
+	succeed(all, here, adam, `closereport {id} handled`)
+	clean(all)
+end)
+
+test("turning reports off empties the list that servers share", function()
+	local all, here, there = start({}, { Cleo = 101, Bob = BOB }, { Olga = OWNER })
+	report(all, here, here.people.Cleo, here.people.Bob)
+	all.run(8)
+	expect(#board(here).Entries, 1, "entries before")
+	SettingsServer.save(there.world, there.people.Olga, { { "Moderation.Reports", false } })
+	all.run(15)
+	expect(#board(here).Entries, 0, "entries when they are off")
+	SettingsServer.save(there.world, there.people.Olga, { { "Moderation.Reports", true } })
+	all.run(15)
+	expect(#list(all, there, there.people.Olga).Reports, 0, "reports that came back")
+	clean(all)
+end)
+
+test("whoever takes longer than a minute still arrives invisible, with the report and a way back", function()
+	local all, here, there = start({}, { Cleo = 101, Bob = BOB }, { Adam = ADMIN, Second = SECOND })
+	local adam = there.people.Adam
+	report(all, here, here.people.Cleo, here.people.Bob)
+	all.run(8)
+	succeed(all, there, adam, `joinreport {numberFor(all, there, adam)}`)
+	all.run(70)
+	there.world:removePlayer(adam)
+	local arrived = arrive(here, "Adam", ADMIN)
+	all.run(8)
+	expect(arrived.Character.Head.Transparency, 1, "how much their head can be seen through")
+	local data = list(all, here, arrived)
+	expect(data.Back, true, "whether they can go back")
+	expect(data.Reports[1].Claim.IsMe, true, "whether it is theirs")
+	-- And somebody else is let have it who was faster.
+	here.world:removePlayer(arrived)
+	all.run(3)
+	adam = arrive(there, "Adam", ADMIN)
+	all.run(6)
+	succeed(all, there, adam, `joinreport {numberFor(all, there, adam)}`)
+	all.run(70)
+	succeed(all, there, there.people.Second, `takereport {numberFor(all, there, there.people.Second)}`)
+	there.world:removePlayer(adam)
+	arrived = arrive(here, "Adam", ADMIN)
+	all.run(8)
+	expect(list(all, here, arrived).Reports[1].Claim.Name, "Second", "whose it is")
+	assert(wasTold(here, arrived, "Second is looking at it by now"), "they weren't told that it is taken")
+	clean(all)
+end)
+
+test("joinplayer arrives invisible as well, once, and leads back", function()
+	local all, here, there = start({}, { Cleo = 101, Bob = BOB }, { Adam = ADMIN })
+	succeed(all, there, there.people.Adam, "joinplayer 30")
+	all.run(2)
+	there.world:removePlayer(there.people.Adam)
+	local arrived = arrive(here, "Adam", ADMIN)
+	all.run(6)
+	expect(arrived.Character.Head.Transparency, 1, "how much their head can be seen through")
+	assert(wasTold(here, arrived, "Bob is in this server"), "nobody told them that they arrived")
+	assert(wasTold(here, arrived, "You are invisible"), "they weren't told that they are invisible")
+	expect(#board(here).Guests, 0, "how many are still on their way")
+	expect(list(all, here, arrived).Back, true, "whether they can go back")
+	-- The next time they come by themselves.
+	here.world:removePlayer(arrived)
+	arrived = arrive(here, "Adam", ADMIN)
+	all.run(6)
+	expect(arrived.Character.Head.Transparency, 0, "how much their head can be seen through later")
+	clean(all)
+end)
+
+test("staff who arrive are never seen, also when the memory doesn't answer then", function()
+	local all, here, there = start({}, { Cleo = 101, Bob = BOB }, { Adam = ADMIN })
+	report(all, here, here.people.Cleo, here.people.Bob)
+	all.run(8)
+	succeed(all, there, there.people.Adam, `joinreport {numberFor(all, there, there.people.Adam)}`)
+	all.run(6)
+	there.world:removePlayer(there.people.Adam)
+	for _, name in { "GetAsync", "UpdateAsync" } do
+		here.world.failing[`MemoryStore.{name}`] = true
+	end
+	local arrived = arrive(here, "Adam", ADMIN)
+	for _ = 1, 100 do
+		all.run(0.05)
+		local head = arrived.Character and arrived.Character:FindFirstChild("Head")
+		assert(not head or head.Transparency == 1, "they could be seen")
+	end
+	assert(wasTold(here, arrived, "You are here for the report about Bob"), "they weren't shown the report")
+	clean(all)
+end)
+
+test("what more players say pushes out what one made up", function()
+	local names = { Bob = BOB }
+	for index = 1, 12 do
+		names[`Mob{index}`] = 300 + index
+	end
+	local all, here, there = start({}, names, { Adam = ADMIN })
+	-- Six about others first, and only then the one that matters.
+	for index = 1, 6 do
+		assert(report(all, here, here.people[`Mob{index}`], here.people[`Mob{index + 1}`]).Ok)
+	end
+	for index = 7, 9 do
+		assert(report(all, here, here.people[`Mob{index}`], here.people.Bob).Ok)
+	end
+	all.run(12)
+	local data = list(all, there, there.people.Adam)
+	local found = nil
+	for _, one in data.Reports do
+		found = if one.Name == "Bob" then one else found
+	end
+	assert(found, "staff elsewhere don't see what three players say")
+	expect(found.Count, 3, "how many say so")
+	expect(#data.Reports, 5, "reports of one server")
+	clean(all)
+end)
+
+test("whoever loses the role loses the report, also when nobody else is there who sees it", function()
+	local all, here, there = start({}, { Cleo = 101, Bob = BOB, Olga = OWNER }, { Dan = 102 })
+	succeed(all, here, here.people.Olga, "setrole 102 admin")
+	report(all, here, here.people.Cleo, here.people.Bob)
+	all.run(100)
+	succeed(all, there, there.people.Dan, `takereport {numberFor(all, there, there.people.Dan)}`)
+	all.run(4)
+	assert(board(here).Entries[1].Claim, "it wasn't taken")
+	succeed(all, here, here.people.Olga, "removerole 102")
+	all.run(12)
+	expect(board(here).Entries[1].Claim, nil, "who has it")
+	clean(all)
+end)
+
+test("what was closed while the memory didn't answer is still written when they leave", function()
+	local all, here = start(AT_ONCE, { Cleo = 101, Bob = BOB, Adam = ADMIN })
+	local adam = here.people.Adam
+	report(all, here, here.people.Cleo, here.people.Bob)
+	all.run(8)
+	succeed(all, here, adam, `takereport {numberFor(all, here, adam)}`)
+	all.run(3)
+	for _, name in { "GetAsync", "UpdateAsync" } do
+		here.world.failing[`MemoryStore.{name}`] = true
+	end
+	succeed(all, here, adam, `closereport {numberFor(all, here, adam)} handled`)
+	here.world:removePlayer(adam)
+	all.run(20)
+	for _, name in { "GetAsync", "UpdateAsync" } do
+		here.world.failing[`MemoryStore.{name}`] = nil
+	end
+	all.run(130)
+	local closed = board(here).Entries[1].Closed
+	expect(closed and closed.Outcome, "handled", "what came of it")
+	clean(all)
+end)
+
+test("a role that goes while they look for the server takes the way with it", function()
+	local all, here, there = start({}, { Cleo = 101, Bob = BOB }, { Dan = 102, Olga = OWNER })
+	report(all, here, here.people.Cleo, here.people.Bob)
+	succeed(all, there, there.people.Olga, "setrole 102 admin")
+	all.run(8)
+	local dan, answers = there.people.Dan, {}
+	local id = numberFor(all, there, dan)
+	-- The other server doesn't answer, which takes some seconds.
+	here.world.loseMessages = true
+	all.run(4)
+	there.world:startRemote(
+		answers,
+		dan,
+		there.world.game.ReplicatedStorage.Keystone.Request,
+		"run",
+		`joinreport {id}`
+	)
+	all.run(1)
+	succeed(all, there, there.people.Olga, "removerole 102")
+	all.run(8)
+	expect(answers[1].Results[1].Ok, false, "whether they still go")
+	expect(#there.world.teleports, 0, "teleports")
 	clean(all)
 end)
 

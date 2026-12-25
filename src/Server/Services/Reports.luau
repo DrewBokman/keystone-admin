@@ -706,19 +706,28 @@ function Reports.IsHeld(report: Report, by: Player): boolean
 		and Permissions.GetRole(by).Level <= Permissions.GetRole(holder).Level
 end
 
+--- Tells whoever looks at a report here that somebody else has it from now on, wherever those are.
+function Reports.TellHolder(report: Report, actor: Actor)
+	local claim = report.Claim
+	local holder = if claim and not claim.IsAway then Players:GetPlayerByUserId(claim.UserId) else nil
+	if holder and holder.UserId ~= actor.UserId then
+		Network.Toast(
+			holder,
+			`{Reports.NameFor(holder, actor)} took over the report about {report.DisplayName}.`,
+			"info"
+		)
+	end
+end
+
 --- Notes that somebody looks at a report, so that nobody else has to, or that they don't any more. False when somebody
 --- else has it, see IsHeld.
 function Reports.Claim(report: Report, by: Player, isOn: boolean): boolean
 	if Reports.IsHeld(report, by) then
 		return false
 	end
-	local claim = report.Claim
-	local holder = if claim and not claim.IsAway then Players:GetPlayerByUserId(claim.UserId) else nil
-	report.Claim = if isOn then describeActor(by) :: Claim else nil
-	if holder and holder ~= by then
-		local name = Reports.NameFor(holder, describeActor(by))
-		Network.Toast(holder, `{name} took over the report about {report.DisplayName}.`, "info")
-	end
+	local actor = describeActor(by)
+	Reports.TellHolder(report, actor)
+	report.Claim = if isOn then actor :: Claim else nil
 	changed(report)
 	return true
 end
@@ -730,11 +739,13 @@ function Reports.Close(report: Report, by: Player, outcome: Outcome)
 	Reports.CloseAs(report, describeActor(by), outcome)
 end
 
---- The same for somebody who isn't here, since a report can be dealt with in another server.
+--- The same for somebody who isn't here, since a report can be dealt with in another server. Nobody is thanked then,
+--- because that would say that staff are online somewhere.
 function Reports.CloseAs(report: Report, actor: Actor, outcome: Outcome)
 	report.Closed = { By = actor, At = os.time(), Outcome = outcome }
 	report.Claim = nil
-	if not (actor.WasHidden and Settings.Moderation.HideInvisibleStaff) then
+	local isHere = Players:GetPlayerByUserId(actor.UserId) ~= nil
+	if isHere and not (actor.WasHidden and Settings.Moderation.HideInvisibleStaff) then
 		for userId, isWaiting in senders[report] do
 			local player = Players:GetPlayerByUserId(userId)
 			if isWaiting and player and userId ~= actor.UserId then

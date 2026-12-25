@@ -254,8 +254,9 @@ local function describePerson(person: Person): { [string]: any }
 	}
 end
 
---- Puts a header and packed samples together, compressed and as text, since that is what memory takes for sure.
-local function seal(header: any, parts: { buffer }): string
+--- Puts a header and packed samples together, compressed and as text, since that is what memory takes for sure. The second
+--- result is false when it is more than Read takes, however small it got.
+local function seal(header: any, parts: { buffer }): (string, boolean)
 	local text = HttpService:JSONEncode(header)
 	local size = 4 + #text
 	for _, part in parts do
@@ -270,7 +271,7 @@ local function seal(header: any, parts: { buffer }): string
 		at += buffer.len(part)
 	end
 	local small = EncodingService:CompressBuffer(all, Enum.CompressionAlgorithm.Zstd, LEVEL)
-	return buffer.tostring(EncodingService:Base64Encode(small))
+	return buffer.tostring(EncodingService:Base64Encode(small)), size <= MAX_BYTES and #text <= MAX_HEADER
 end
 
 --- Packs a replay into so many characters at most: the one whom it is about, all marks, and then of the others as many as
@@ -304,7 +305,7 @@ function Pack.Write(replay: Replay, most: number): (string?, number)
 	local count = #people
 	while count >= 1 do
 		task.wait()
-		local text = seal({
+		local text, isReadable = seal({
 			Version = VERSION,
 			At = replay.At,
 			Moment = short(replay.Moment),
@@ -312,11 +313,13 @@ function Pack.Write(replay: Replay, most: number): (string?, number)
 			Marks = marks,
 			People = table.move(described, 1, count, 1, {}),
 		}, table.move(parts, 1, count, 1, {} :: { buffer }))
-		if #text <= most then
+		if isReadable and #text <= most then
 			return text, count - 1
 		end
 		-- About as many less as it is too large, so that few tries are enough.
-		count = if count == 1 then 0 else math.clamp(math.floor(count * most / #text), 1, count - 1)
+		count = if count == 1
+			then 0
+			else math.clamp(math.floor(count * math.min(1, most / #text)), 1, count - 1)
 	end
 	return nil, 0
 end

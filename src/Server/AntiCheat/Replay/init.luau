@@ -73,6 +73,8 @@ local ASK_SECONDS, SAME_ASK_SECONDS = 2, 3
 local MAX_FETCHED = 6
 local MAX_REMOTES = 300
 local LEVEL_SECONDS = 120
+--- Seconds until one is forgotten that nobody asked for again.
+local FORGET_SECONDS = 3600
 
 export type Why = "found" | "report" | "asked"
 
@@ -141,6 +143,8 @@ local remotes: { [string]: Remote } = {}
 local fetched: { Kept } = {}
 --- Levels of people who aren't here, by user ID.
 local levels: { [number]: { Level: number, At: number } } = {}
+--- Those that are being looked up.
+local finding: { [number]: boolean } = {}
 --- By user ID, when somebody of another server asked for a replay, and what was made last of whom.
 local askedAt: { [number]: number } = {}
 local madeFor: { [number]: { At: number, Key: string, IsSent: boolean? } } = {}
@@ -581,18 +585,28 @@ local function sendMap(viewer: Player, track: Recorder.Track)
 	end
 end
 
---- Looks up the role of somebody who may not be here, unless that was a moment ago. Yields.
+--- Looks up the role of somebody who may not be here, unless that was a moment ago. What was known counts until then, so
+--- that nobody's replay ends for it. Yields.
 local function findLevel(userId: number)
-	local now = os.clock()
+	while finding[userId] do
+		task.wait()
+	end
+	local known = levels[userId]
+	if known and os.clock() - known.At < LEVEL_SECONDS then
+		return
+	end
 	for other, one in levels do
-		if now - one.At >= LEVEL_SECONDS then
+		if os.clock() - one.At >= FORGET_SECONDS then
 			levels[other] = nil
 		end
 	end
-	if not levels[userId] then
-		local ok, role, _, isCertain = pcall(Permissions.ResolveUser, userId)
-		if ok and isCertain then
-			levels[userId] = { Level = role.Level, At = now }
+	finding[userId] = true
+	local ok, role, _, isCertain = pcall(Permissions.ResolveUser, userId)
+	finding[userId] = nil
+	if ok and isCertain then
+		levels[userId] = { Level = role.Level, At = os.clock() }
+		if known and known.Level ~= role.Level then
+			Replay.Changed:Fire(userId)
 		end
 	end
 end
@@ -728,6 +742,9 @@ function Replay.Play(viewer: Player, id: number): boolean
 		Tick = function()
 			if not Replay.IsOn() or not mayWatch(viewer, entry) then
 				Watching.Stop(viewer, EFFECT)
+			elseif entry.Elsewhere then
+				-- Their role can change while somebody watches.
+				task.spawn(findLevel, entry.Main.UserId)
 			end
 		end,
 	})

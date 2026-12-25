@@ -690,4 +690,44 @@ for _, device in { "desktop", "touch", "sideways" } do
 	end)
 end
 
+test("a replay goes on while others look at somebody else, and ends when a role changes", function()
+	local all, here, there = start({}, { Bob = BOB, Cleo = CLEO }, { Adam = ADMIN, Olga = OWNER })
+	all.run(6)
+	local adam = there.people.Adam
+	succeed(all, there, adam, "replay 30")
+	local Watching = there.world:require(there.world.root.proxy.Server.Services.Watching)
+	all.run(130)
+	-- Whose role was looked up long ago has to stay known, also when another one is looked up now.
+	replaysOf(all, there, adam, CLEO)
+	all.run(6)
+	assert(Watching.Find(adam, "Replay"), "the replay ended in the middle")
+	expect(#replaysOf(all, there, adam, BOB), 1, "what is in the list")
+	succeed(all, there, there.people.Olga, "setrole 30 admin")
+	all.run(130)
+	assert(not Watching.Find(adam, "Replay"), "the replay of somebody with the same role goes on")
+	clean(all)
+end)
+
+test("what is written can always be read, however long the names in it are", function()
+	local world = start({}, { Bob = BOB }).servers[1].world
+	local Pack, Format = modules(world)
+	local replay = make(Format, 8, 3)
+	for _, person in replay.Others do
+		for index = 1, 24 do
+			person.Seats[tostring(index)] = {
+				Name = string.rep("Bus", 60),
+				Size = Vector3.new(6, 4, 12),
+				Offset = CFrame.new(1, -2, 0.5),
+			}
+		end
+	end
+	world:await(function()
+		local text, others = Pack.Write(replay, 20000)
+		assert(text, "it couldn't be written")
+		local read = Pack.Read(text)
+		assert(read, "it was written and can't be read")
+		expect(#read.Others, others, "how many others are on it")
+	end)
+end)
+
 Harness.finish()

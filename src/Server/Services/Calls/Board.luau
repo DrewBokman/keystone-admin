@@ -40,6 +40,9 @@ local MAX_ENTRIES = 40
 local MAX_SIZE = 28000
 --- Reasons that go along, the latest ones.
 local MAX_REASONS = 3
+--- People who can be on their way at once, and seconds that they are expected. Longer than a claim lasts: whoever loads
+--- slowly still arrives as somebody who came for a reason.
+local MAX_GUESTS, GUEST_SECONDS = 20, 300
 --- Servers that can say how many more they have, and seconds that this counts.
 local MAX_MORE, MORE_SECONDS = 40, 600
 --- Seconds between two messages about changes, of all servers together.
@@ -62,6 +65,16 @@ export type Claim = Actor & {
 	--- The server that they are in, or are on their way to.
 	JobId: string,
 	IsComing: boolean,
+}
+--- A member of staff who goes to another server, for that one to know when they arrive.
+export type Guest = {
+	UserId: number,
+	--- The server that they go to, and whom it is about.
+	JobId: string,
+	Target: number,
+	At: number,
+	--- The report that they come for, unless they only look for somebody.
+	Key: string?,
 	--- Where they came from.
 	Back: Address?,
 }
@@ -91,6 +104,7 @@ export type Entry = {
 
 export type Board = {
 	Entries: { Entry },
+	Guests: { Guest },
 	--- Reports that a server has and that don't fit, by its JobId.
 	More: { [string]: { Count: number, At: number } },
 	--- Unix time of the last message about a change, and of one that is about to be sent.
@@ -227,7 +241,6 @@ local function readEntry(value: any, now: number): Entry?
 				At = at,
 				JobId = jobId,
 				IsComing = value.Claim.IsComing == true,
-				Back = Board.ReadAddress(value.Claim.Back),
 			}
 		end
 	end
@@ -261,6 +274,55 @@ local function readEntry(value: any, now: number): Entry?
 	}
 end
 
+local function readGuest(value: any, now: number): Guest?
+	if type(value) ~= "table" then
+		return nil
+	end
+	local userId, target = readNumber(value.UserId, 1), readNumber(value.Target, 1)
+	local jobId, at = readId(value.JobId), readNumber(value.At, 0, now + 60)
+	if not (userId and target and jobId and at) or now - at >= GUEST_SECONDS then
+		return nil
+	end
+	return {
+		UserId = userId,
+		JobId = jobId,
+		Target = target,
+		At = at,
+		Key = readId(value.Key),
+		Back = Board.ReadAddress(value.Back),
+	}
+end
+
+--- Notes that somebody goes to a server. They can only be on one way.
+function Board.Expect(board: Board, guest: Guest)
+	Board.TakeGuest(board, guest.UserId)
+	table.insert(board.Guests, guest)
+	if #board.Guests > MAX_GUESTS then
+		table.remove(board.Guests, 1)
+	end
+end
+
+--- Whether a server expects somebody, and for what.
+function Board.FindGuest(board: Board, userId: number, jobId: string): Guest?
+	for _, guest in board.Guests do
+		if guest.UserId == userId and guest.JobId == jobId then
+			return guest
+		end
+	end
+	return nil
+end
+
+--- Forgets that somebody is on their way. False when they weren't.
+function Board.TakeGuest(board: Board, userId: number): boolean
+	for index, guest in board.Guests do
+		if guest.UserId == userId then
+			table.remove(board.Guests, index)
+			return true
+		end
+	end
+	return false
+end
+
 --- Whether somebody still has a report: they are on their way and not for too long, or are there.
 function Board.IsClaimed(entry: Entry, now: number): boolean
 	local claim = entry.Claim
@@ -269,7 +331,7 @@ end
 
 --- Everything that is in memory and can be used, without what is over.
 local function read(raw: any, now: number): Board
-	local board: Board = { Entries = {}, More = {}, Told = 0, Due = 0 }
+	local board: Board = { Entries = {}, Guests = {}, More = {}, Told = 0, Due = 0 }
 	if type(raw) ~= "table" then
 		return board
 	end
@@ -287,6 +349,12 @@ local function read(raw: any, now: number): Board
 		end
 		seen[entry.Key] = true
 		table.insert(board.Entries, entry)
+	end
+	for _, value in if type(raw.Guests) == "table" then raw.Guests else {} do
+		local guest = if #board.Guests < MAX_GUESTS then readGuest(value, now) else nil
+		if guest and not Board.FindGuest(board, guest.UserId, guest.JobId) then
+			table.insert(board.Guests, guest)
+		end
 	end
 	local servers = 0
 	for jobId, value in if type(raw.More) == "table" then raw.More else {} do
@@ -307,7 +375,7 @@ end
 
 --- Whether an entry should make room before another: those that are done, then what the fewest players said, then what
 --- has waited longest. Nobody loses one that somebody has just taken.
-local function isLess(entry: Entry, other: Entry): boolean
+function Board.IsLess(entry: Entry, other: Entry): boolean
 	if (entry.Closed ~= nil) ~= (other.Closed ~= nil) then
 		return entry.Closed ~= nil
 	elseif (entry.Claim ~= nil) ~= (other.Claim ~= nil) then
@@ -321,7 +389,7 @@ end
 local function dropLeast(board: Board)
 	local least = 1
 	for index, entry in board.Entries do
-		if isLess(entry, board.Entries[least]) then
+		if Board.IsLess(entry, board.Entries[least]) then
 			least = index
 		end
 	end
@@ -334,7 +402,7 @@ function Board.HasRoom(board: Board, entry: Entry): boolean
 		return true
 	end
 	for _, other in board.Entries do
-		if isLess(other, entry) then
+		if Board.IsLess(other, entry) then
 			return true
 		end
 	end

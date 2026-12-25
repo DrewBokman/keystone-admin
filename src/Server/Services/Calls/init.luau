@@ -13,8 +13,8 @@
 	changes of the board go one after another through exclusive, so that an older answer can't undo a newer one.
 
 	Whoever joins takes the report first, on the board, so that the others see it. That lapses unless they arrive within
-	a minute. The server that they arrive in reads who is coming for what from the board, by user ID. Nothing about it is
-	taken from a device.
+	a minute. The server that they arrive in reads who is coming for what from the board, by user ID, and expects them for
+	some minutes. Nothing about it is taken from a device.
 ]]
 
 local Players = game:GetService("Players")
@@ -80,10 +80,10 @@ local dirty: { [Report]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 --- By os.clock: since when nobody looks into a report, and when one without room is tried again.
 local freeSince: { [Report]: number } = setmetatable({}, { __mode = "k" }) :: any
 local triedAt: { [Report]: number } = setmetatable({}, { __mode = "k" }) :: any
---- What still has to be noted about entries, by key.
 --- The replays that were sent along with reports, and how often that was tried.
 local sent: { [Report]: number } = setmetatable({}, { __mode = "k" }) :: any
 local sendTries: { [Report]: number } = setmetatable({}, { __mode = "k" }) :: any
+--- What still has to be noted about entries, by key.
 local owed: { [string]: Settle } = {}
 --- Where staff came from who are here for a report.
 local backs: { [Player]: Board.Address } = {}
@@ -209,6 +209,11 @@ local function prepare(board: Board.Board): { [string]: string }
 	end
 	local texts: { string } = {}
 	local running, isOtherPlace = 0, false
+	for userId, known in levels do
+		if os.clock() - known.At >= LEVEL_SECONDS * 2 then
+			levels[userId] = nil
+		end
+	end
 	for _, entry in board.Entries do
 		if entry.Closed or entry.Home.JobId == Bus.Id then
 			continue
@@ -270,6 +275,7 @@ local function applyClaim(report: Report, entry: Entry): boolean
 	then
 		return false
 	end
+	Reports.TellHolder(report, claim)
 	report.Claim = {
 		UserId = claim.UserId,
 		Name = claim.Name,
@@ -441,6 +447,27 @@ local function isStale(report: Report, entry: Entry): boolean
 		and (claim == nil or claim.UserId ~= noted.UserId)
 end
 
+--- Takes the least of the reports of this server off the board when more players sent another one, so that a few made-up
+--- ones can't keep that from others. Returns whether there was one.
+local function dropWeaker(board: Board.Board, fresh: Entry): boolean
+	local least: number? = nil
+	for index, entry in board.Entries do
+		if
+			entry.Home.JobId == Bus.Id
+			and not entry.Closed
+			and not entry.Claim
+			and entry.Count < fresh.Count
+			and (not least or Board.IsLess(entry, board.Entries[least]))
+		then
+			least = index
+		end
+	end
+	if least then
+		table.remove(board.Entries, least)
+	end
+	return least ~= nil
+end
+
 --- Notes on the board what this server has to say: reports that call others and what changed about them, and what is owed.
 --- As the last thing of a server that closes, it notes that as well. Yields.
 local function flush(isLast: boolean?)
@@ -518,7 +545,10 @@ local function flush(isLast: boolean?)
 					other.HasReplay = other.HasReplay or fresh.HasReplay
 					keys[report] = other.Key
 					hasChanged = true
-				elseif (own >= MAX_OWN and not report.Elsewhere) or not Board.HasRoom(board, fresh) then
+				elseif
+					(own >= MAX_OWN and not report.Elsewhere and not dropWeaker(board, fresh))
+					or not Board.HasRoom(board, fresh)
+				then
 					table.insert(refused, report)
 				else
 					table.insert(board.Entries, fresh)
@@ -671,17 +701,29 @@ local function isHeldAgainst(entry: Entry, player: Player): boolean
 	return claim ~= nil and claim.UserId ~= player.UserId and Permissions.GetRole(player).Level <= claim.Level
 end
 
---- Changes one entry, unless a check says no. Returns whether the memory answered, and what the check said. Yields.
-local function changeEntry(key: string, change: (entry: Entry, now: number) -> string?): (boolean, string?)
+--- Changes the entry of a report, unless a check says no. Returns whether the memory answered, and what the check said.
+--- One of this server can have lost its entry to others that matter more, and then only counts here. Yields.
+local function changeEntry(
+	report: Report,
+	key: string,
+	change: (entry: Entry, now: number, board: Board.Board) -> string?
+): (boolean, string?)
 	local worked, refusal = false, nil :: string?
 	exclusive(function()
 		local ok, changed = Board.Change(function(board, now)
 			local entry = findByKey(board, key)
-			if not entry or entry.Closed then
+			if not entry and not report.Elsewhere then
+				refusal = nil
+				return false
+			elseif not entry then
+				refusal =
+					"It isn't on the list any more. Somebody dealt with it, or others that more players sent took its place."
+				return false
+			elseif entry.Closed then
 				refusal = "It was dealt with in another server already."
 				return false
 			end
-			refusal = change(entry, now)
+			refusal = change(entry, now, board)
 			return refusal == nil
 		end)
 		noteResult(ok)
@@ -698,7 +740,7 @@ end
 function Calls.Claim(report: Report, by: Player, isOn: boolean): (boolean, string?)
 	local key = report.Key
 	if key and not isResting() then
-		local ok, refusal = changeEntry(key, function(entry, now)
+		local ok, refusal = changeEntry(report, key, function(entry, now)
 			if isHeldAgainst(entry, by) then
 				return `{Reports.NameFor(by, entry.Claim :: any)} is looking at it already.`
 			end
@@ -730,7 +772,7 @@ function Calls.Close(report: Report, by: Player, outcome: Reports.Outcome): (boo
 			owed[key] = settle
 		else
 			closing[report] = true
-			local ok, refusal = changeEntry(key, function(entry, now)
+			local ok, refusal = changeEntry(report, key, function(entry, now)
 				if isHeldAgainst(entry, by) then
 					return `{Reports.NameFor(by, entry.Claim :: any)} is looking at it. Ask them first.`
 				end
@@ -796,14 +838,29 @@ end
 
 --- Lets a claim go that led nowhere.
 local function release(key: string, player: Player, jobId: string)
-	local function settle(entry: Entry)
+	-- That somebody closed it can still be owed as well.
+	local before = owed[key]
+	owed[key] = function(entry: Entry, now: number)
+		if before then
+			before(entry, now)
+		end
 		local claim = entry.Claim
 		if claim and claim.UserId == player.UserId and claim.JobId == jobId then
 			entry.Claim = nil
 		end
 	end
-	owed[key] = settle
 	flushSoon()
+end
+
+--- Lets go of everything that somebody looks at from here, because they leave or may not any more.
+local function releaseAll(player: Player)
+	local board = latest
+	for _, entry in if board then board.Entries else {} do
+		local claim = entry.Claim
+		if claim and claim.UserId == player.UserId and claim.JobId == Bus.Id and not claim.IsComing then
+			release(entry.Key, player, Bus.Id)
+		end
+	end
 end
 
 type Target = { PlaceId: number, JobId: string, VipId: string? }
@@ -877,6 +934,26 @@ local function describeGoal(goal: Target): TeleportOptions
 	return options
 end
 
+--- Notes who goes to which server because of whom, so that it knows what they come for.
+local function expectGuest(
+	board: Board.Board,
+	player: Player,
+	now: number,
+	jobId: string,
+	target: number,
+	key: string?
+)
+	Board.Expect(board, {
+		UserId = player.UserId,
+		JobId = jobId,
+		Target = target,
+		At = now,
+		Key = key,
+		-- Roblox lets nobody back into a private or reserved server by its ID.
+		Back = if game.PrivateServerId == "" then { PlaceId = game.PlaceId, JobId = Bus.Id } else nil,
+	})
+end
+
 --- Brings somebody to the server that a player is in, without a report. Returns false and why when that can't work.
 --- Yields.
 function Calls.JoinPlayer(player: Player, userId: number, name: string): (boolean, string)
@@ -891,7 +968,19 @@ function Calls.JoinPlayer(player: Player, userId: number, name: string): (boolea
 	local target, problem = findTarget(userId, name, nil, false)
 	local isSent, why = false, problem
 	if target and player.Parent == Players then
-		isSent, why = Travel.ToPlace(player, { player }, target.PlaceId, describeGoal(target))
+		local goal: Target = target
+		-- Without it they arrive like anybody else.
+		if not isResting() then
+			exclusive(function()
+				noteResult((Board.Change(function(board, now)
+					expectGuest(board, player, now, goal.JobId, userId, nil)
+					return true
+				end)))
+			end)
+		end
+		if player.Parent == Players then
+			isSent, why = Travel.ToPlace(player, { player }, goal.PlaceId, describeGoal(goal))
+		end
 	end
 	joining[player] = nil
 	return isSent, if isSent then `Taking you to the server of {name}.` else why or "You left."
@@ -914,8 +1003,7 @@ function Calls.Join(player: Player, report: Report): (boolean, string)
 		joining[player] = nil
 		return false, message
 	end
-	local here = describeHere()
-	local ok, refusal = changeEntry(key, function(entry, now)
+	local ok, refusal = changeEntry(report, key, function(entry, now, board)
 		if isHeldAgainst(entry, player) then
 			local claim = entry.Claim :: Board.Claim
 			return `{Reports.NameFor(player, claim)} is {if claim.IsComing
@@ -925,8 +1013,11 @@ function Calls.Join(player: Player, report: Report): (boolean, string)
 		local claim = describeClaim(player, now)
 		claim.IsComing = true
 		claim.JobId = entry.Home.JobId
-		claim.Back = if here.Kind == "public" then { PlaceId = here.PlaceId, JobId = here.JobId } else nil
+		-- They are going to be invisible, so lower roles there don't learn that they come either.
+		claim.WasHidden = claim.WasHidden
+			or (Settings.Moderation.ArriveInvisible and Invisible.MayUse(player))
 		entry.Claim = claim
+		expectGuest(board, player, now, claim.JobId, entry.UserId, key)
 		return nil
 	end)
 	if not ok then
@@ -942,16 +1033,21 @@ function Calls.Join(player: Player, report: Report): (boolean, string)
 	elseif player.Parent ~= Players then
 		joining[player] = nil
 		return false, "You left."
+	elseif not Reports.MaySee(player, report) then
+		-- Their role can have changed meanwhile.
+		release(key, player, home.JobId)
+		return stop("You can't look into that report any more.")
 	end
 	local goal: Target = target
 	if goal.JobId ~= home.JobId then
 		-- That server has to know that they are coming.
-		local _, late = changeEntry(key, function(entry)
+		local _, late = changeEntry(report, key, function(entry, now, board)
 			local claim = entry.Claim
 			if not claim or claim.UserId ~= player.UserId then
 				return "Somebody else took that report meanwhile."
 			end
 			claim.JobId = goal.JobId
+			expectGuest(board, player, now, goal.JobId, entry.UserId, key)
 			return nil
 		end)
 		if late then
@@ -994,10 +1090,18 @@ end
 function Calls.GoBack(player: Player): (boolean, string)
 	local back = backs[player]
 	if not back then
-		return false, "You didn't come here for a report, so there is no server to go back to."
-	elseif not askServer(back.JobId, player.UserId) then
-		backs[player] = nil
-		return false, "The server that you came from has closed."
+		return false, "You didn't come here from another server with joinreport or joinplayer."
+	end
+	local answer = askServer(back.JobId, player.UserId)
+	if not answer then
+		-- The answer can have got lost as well, so they may try again.
+		return false, "The server that you came from doesn't answer, so it has probably closed."
+	elseif
+		type(answer.Players) == "number"
+		and type(answer.Max) == "number"
+		and answer.Players >= answer.Max
+	then
+		return false, "The server that you came from is full now. Try again in a moment."
 	end
 	local options = Instance.new("TeleportOptions")
 	options.ServerInstanceId = back.JobId
@@ -1039,6 +1143,12 @@ function Calls.Erase(userId: number): boolean
 					hasChanged = true
 				end
 			end
+			for index = #board.Guests, 1, -1 do
+				if board.Guests[index].UserId == userId or board.Guests[index].Target == userId then
+					table.remove(board.Guests, index)
+					hasChanged = true
+				end
+			end
 			return hasChanged
 		end)
 	end)
@@ -1047,82 +1157,111 @@ end
 
 --------------------------------------------------------------------------------------------- arriving
 
---- Shows somebody the report that they came for.
-local function welcome(player: Player, report: Report)
-	local target = Players:GetPlayerByUserId(report.UserId)
-	Network.Push(player, "open", { Page = "reports", Report = report.Id })
+--- Says that somebody arrived, whether whom they look for is here, and whether others see them. The report is the one that
+--- they came for, unless they only came for a player.
+local function welcome(player: Player, userId: number, report: Report?, isTaken: boolean)
+	local target = Players:GetPlayerByUserId(userId)
+	local where = if target then "They are in this server." else "They have left this server meanwhile."
+	local said = if report then where else ""
+	local claim = if report then report.Claim else nil
+	if isTaken and claim then
+		said ..= ` {Reports.NameFor(player, claim)} is looking at it by now.`
+	end
+	if Reports.DescribeActor(player).WasHidden then
+		said ..= " You are invisible. Use visible to show yourself."
+	end
+	if report then
+		Network.Push(player, "open", { Page = "reports", Report = report.Id })
+	end
 	Network.Push(player, "toast", {
 		Kind = "info",
-		Title = `You are here for the report about {report.DisplayName}`,
-		Text = (if target then "They are in this server." else "They have left this server meanwhile.")
-			.. (
-				if Reports.DescribeActor(player).WasHidden
-					then " You are invisible. Use visible to show yourself."
-					else ""
-			),
+		Title = if report
+			then `You are here for the report about {report.DisplayName}`
+			elseif target then `{target.DisplayName} is in this server`
+			else "Whom you came for has left this server",
+		Text = `{string.gsub(said, "^ ", "")}`,
 		Duration = 12,
-		UserId = if target then report.UserId else 0,
-		Report = report.Id,
+		UserId = if target then userId else 0,
+		Report = if report then report.Id else 0,
 		IsArrival = true,
 	})
 end
 
---- Looks whether somebody who joined comes for a report. Yields.
+--- Hides somebody who comes from another server, so that nobody is warned.
+local function hideGuest(player: Player)
+	if Settings.Moderation.ArriveInvisible and Invisible.MayUse(player) then
+		Invisible.Start(player)
+	end
+end
+
+--- Looks whether somebody who joined comes for a report or a player. Yields.
 local function receive(player: Player)
-	local found: Entry? = nil
+	-- This server has often heard of it already. Then nothing has to be waited for, since their character may appear any
+	-- moment.
+	local isHidden = false
+	if latest and Board.FindGuest(latest, player.UserId, Bus.Id) then
+		isHidden = true
+		hideGuest(player)
+	end
+	local found: Board.Guest? = nil
+	local isTaken = false
 	exclusive(function()
 		if player.Parent ~= Players then
 			return
 		end
-		local function isTheirs(entry: Entry): boolean
-			local claim = entry.Claim
-			return not entry.Closed
-				and claim ~= nil
-				and claim.UserId == player.UserId
-				and claim.IsComing
-				and claim.JobId == Bus.Id
-		end
 		lookedAt = os.clock()
-		local board = Board.Read()
-		noteResult(board ~= nil)
-		local entry = if board then find(board, isTheirs) else nil
-		if not board or not entry then
-			if board then
+		local current = Board.Read()
+		noteResult(current ~= nil)
+		-- What was known a moment ago is better than letting them stand there.
+		local board = current or latest
+		if not board then
+			return
+		end
+		local guest = Board.FindGuest(board, player.UserId, Bus.Id)
+		if not guest or player.Parent ~= Players then
+			if current then
 				apply(board)
 			end
 			return
 		end
-		local claim = entry.Claim :: Board.Claim
-		backs[player] = claim.Back
-		if Settings.Moderation.ArriveInvisible and Invisible.MayUse(player) then
-			-- Now and not when the report is shown, since their character may appear any moment.
-			Invisible.Start(player)
+		found = guest
+		backs[player] = guest.Back
+		if not isHidden then
+			hideGuest(player)
 		end
-		local ok, changedBoard = Board.Change(function(current, now)
-			local own = findByKey(current, entry.Key)
-			if own and isTheirs(own) then
-				local back = (own.Claim :: Board.Claim).Back
-				own.Claim = describeClaim(player, now);
-				(own.Claim :: Board.Claim).Back = back
-				return true
+		local ok, changedBoard = Board.Change(function(newest, now)
+			local isNew = Board.TakeGuest(newest, player.UserId)
+			local entry = findByKey(newest, guest.Key)
+			if entry and not entry.Closed then
+				local claim = entry.Claim
+				isTaken = claim ~= nil and claim.UserId ~= player.UserId
+				-- Theirs, or free again because it took them longer than a minute.
+				if not isTaken then
+					entry.Claim = describeClaim(player, now)
+					return true
+				end
 			end
-			return false
+			return isNew
 		end)
 		noteResult(ok)
-		found = entry
 		apply(if ok and changedBoard then changedBoard else board)
 	end)
-	local entry = found
-	if not entry or player.Parent ~= Players then
+	local guest = found
+	if not guest or player.Parent ~= Players then
 		return
 	end
 	Reports.SkipGreeting(player)
 	task.delay(ARRIVE_SECONDS, function()
-		for _, report in Reports.GetAll() do
-			if report.Key == entry.Key and not report.Closed and Reports.MaySee(player, report) then
-				welcome(player, report)
+		if player.Parent ~= Players then
+			return
+		end
+		for _, report in if guest.Key then Reports.GetAll() else {} do
+			if report.Key == guest.Key and not report.Closed and Reports.MaySee(player, report) then
+				welcome(player, guest.Target, report, isTaken)
+				return
 			end
 		end
+		welcome(player, guest.Target, nil, false)
 	end)
 end
 
@@ -1250,6 +1389,8 @@ function Calls.Start()
 		considerAll()
 		if Permissions.Has(player, Reports.VIEW) then
 			receive(player)
+		else
+			releaseAll(player)
 		end
 	end)
 	Players.PlayerAdded:Connect(function(player)
@@ -1257,6 +1398,7 @@ function Calls.Start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		backs[player], joining[player] = nil, nil
+		releaseAll(player)
 		noteWhereabouts(player, "left")
 		-- They are still in the list of players right now.
 		task.defer(function()
@@ -1267,13 +1409,30 @@ function Calls.Start()
 		end)
 	end)
 	Settings.Follow({ "Moderation.CallStaff", "Moderation.CallAfter", "Moderation.Reports" }, function()
-		if not Calls.IsOn() then
-			table.clear(wanted)
-			for _, report in table.clone(Reports.GetAll()) do
-				if report.Elsewhere then
-					Reports.Remove(report)
-				end
+		if Calls.IsOn() then
+			return
+		end
+		local hasNoted = next(wanted) ~= nil or isStaffHere()
+		for _, list in { wanted, dirty, freeSince, triedAt, owed } :: { any } do
+			table.clear(list)
+		end
+		for _, report in table.clone(Reports.GetAll()) do
+			report.Key = nil
+			if report.Elsewhere then
+				Reports.Remove(report)
 			end
+		end
+		latest = nil
+		if hasNoted and Board.IsPossible() then
+			-- Or they would be back when it is turned on again.
+			task.spawn(exclusive, function()
+				Board.Change(function(board)
+					local hadAny = #board.Entries > 0 or next(board.More) ~= nil
+					table.clear(board.Entries)
+					table.clear(board.More)
+					return hadAny
+				end)
+			end)
 		end
 	end)
 	game:BindToClose(function()

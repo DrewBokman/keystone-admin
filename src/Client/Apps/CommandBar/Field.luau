@@ -53,8 +53,10 @@ export type Field = {
 	Focus: () -> (),
 	--- Reads the box now, for keys that act on what was typed just before.
 	Read: () -> (),
-	--- Keeps the caret in place while an arrow key does something else.
+	--- Keeps the caret where it belongs for a moment, whatever Roblox does to it because of a key that does something else.
 	HoldCaret: () -> (),
+	--- Ends that, because the player does something that may move it.
+	FreeCaret: () -> (),
 	--- Whether some text is selected.
 	HasSelection: () -> boolean,
 }
@@ -63,6 +65,8 @@ local CARET_WIDTH = 2
 --- Space kept free behind the caret at the end of a long line.
 local END_SPACE = 24
 local CARET: Motion.Preset = { Speed = 70, Bounce = 0 }
+--- Seconds after a key that filled something in, in which only that says where the caret is.
+local HOLDS = 0.2
 
 --- Trailing spaces count when something follows them.
 local STOP = "."
@@ -124,6 +128,8 @@ return function(scope: Scope.Scope, options: Options): Field
 	local reading = false
 	--- What the caret does before that isn't the player's doing, and is undone.
 	local held = false
+	--- The same until then. Roblox puts its own caret back a moment after a key that filled something in.
+	local heldUntil = 0
 	local writing = false
 
 	local function putCaret()
@@ -132,15 +138,21 @@ return function(scope: Scope.Scope, options: Options): Field
 		end
 	end
 
+	--- Shows the content, if it isn't what the box has.
+	local write: () -> ()
+
 	--- Takes over what happened to the box.
 	local function read()
 		reading = false
 		local current = content:get()
 		local raw, at = box.Text, box.CursorPosition
-		if raw ~= current.Text then
+		if raw ~= current.Text and string.gsub(raw, "\t", "", 1) == current.Text then
+			-- Only the Tab key itself was typed, after what it completes was filled in.
+			write()
+		elseif raw ~= current.Text then
 			held = false
 			options.OnEdit(raw, if at > 0 then at else #raw + 1)
-		elseif held or not box:IsFocused() then
+		elseif held or os.clock() < heldUntil or not box:IsFocused() then
 			held = false
 			putCaret()
 		elseif at > 0 then
@@ -159,8 +171,7 @@ return function(scope: Scope.Scope, options: Options): Field
 		end
 	end
 
-	--- Shows the content, if it isn't what the box has.
-	local function write()
+	write = function()
 		if box.Text ~= content:get().Text then
 			writing = true
 			box.Text = content:get().Text
@@ -337,6 +348,8 @@ return function(scope: Scope.Scope, options: Options): Field
 		end)
 	)
 	scope:Add(viewWidth:onChange(place))
+	--- Ends when the caret is the player's again.
+	local holding = scope:Child()
 	--- Only runs while there is a caret.
 	local blinking = scope:Child()
 	scope:Add(focused:observe(function(isFocused)
@@ -379,7 +392,20 @@ return function(scope: Scope.Scope, options: Options): Field
 		end,
 		HoldCaret = function()
 			held = true
+			heldUntil = os.clock() + HOLDS
 			readSoon()
+			holding:Clear()
+			holding:Add(task.delay(HOLDS, function()
+				if not reading and box.CursorPosition ~= content:get().Cursor then
+					putCaret()
+				end
+				-- The width of the new text may not have been known at once.
+				measureAgain()
+			end))
+		end,
+		FreeCaret = function()
+			heldUntil = 0
+			holding:Clear()
 		end,
 		HasSelection = function()
 			local other = box.SelectionStart

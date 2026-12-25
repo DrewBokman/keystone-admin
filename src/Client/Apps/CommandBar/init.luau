@@ -778,6 +778,7 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 		local content = line.Content:get()
 		if line.Ghost:get() and content.Cursor > #content.Text and not field.HasSelection() then
 			line.Accept()
+			field.HoldCaret()
 		end
 	end
 
@@ -844,10 +845,14 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 		if not open:get() or Questions.Current:get() then
 			return
 		elseif Input.isPrimary(input) then
+			field.FreeCaret()
 			if not isOurs(input.Position) then
 				Windows.CloseBar()
 			end
 		elseif field.Focused:get() then
+			if input.KeyCode ~= Enum.KeyCode.Unknown then
+				field.FreeCaret()
+			end
 			local handler, number = keyHandlers[input.KeyCode], table.find(PIN_KEYS, input.KeyCode)
 			if handler then
 				field.Read()

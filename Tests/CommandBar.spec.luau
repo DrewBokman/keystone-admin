@@ -345,6 +345,46 @@ test("Tab completes, and a comma right after goes on with the list", function()
 	expect(bar.box().CursorPosition, #bar.text() + 1, "caret")
 end)
 
+test(
+	"the caret goes along with what a key fills in, also when Roblox moves its own a moment later",
+	function()
+		local bar = start()
+		bar.open()
+		bar.type("speed bob 30")
+		bar.press("Return")
+		bar.world:run(0.5)
+		bar.open()
+		for index, wait in { 0, 0.02, 0.08, 0.03 } do
+			local key = if index == 2 then "Up" elseif index == 4 then "Right" else "Tab"
+			bar.write("kic")
+			bar.world:run(0.5)
+			local old = bar.part("Caret").Position.X.Offset
+			bar.press(key)
+			if wait > 0 then
+				bar.world:run(wait)
+			end
+			bar.client:placeCaret(bar.box(), 4)
+			bar.world:run(0.6)
+			local text = bar.text()
+			expect(text, if key == "Up" then "speed bob 30" else "kick ", `what {key} fills in`)
+			expect(bar.box().CursorPosition, #text + 1, `where {key} leaves the caret after {wait} s`)
+			if key ~= "Up" then
+				assert(bar.part("Caret").Position.X.Offset > old + 5, `the drawn caret stayed after {wait} s`)
+			end
+			-- Then it is the player's again.
+			bar.client:placeCaret(bar.box(), 2)
+			bar.world:run(0.3)
+			expect(bar.box().CursorPosition, 2, "a caret that the player moved")
+		end
+		-- Also at once, when they are quicker than that.
+		bar.write("kic")
+		bar.press("Tab")
+		bar.press("Left")
+		bar.world:run(0.4)
+		expect(bar.box().CursorPosition, 5, "one to the left of the end")
+	end
+)
+
 test("Right at the end of the line completes, and elsewhere only moves the caret", function()
 	local bar = start()
 	bar.open()

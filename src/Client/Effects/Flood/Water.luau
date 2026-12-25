@@ -13,10 +13,8 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.Effects.Disaster.Kit)
-local Look = require(script.Parent.Look)
 local Scope = require(Client.Core.Scope)
 local Stage = require(script.Parent.Stage)
-local Timeline = require(Client.Parent.Shared.FloodTimeline)
 
 --- Studs that a piece is thick, and how much longer than its place it is. More would stand out over the next one, and be seen
 --- by whoever swims right over it.
@@ -59,8 +57,7 @@ local function rule(cell: number, near: number, far: number): { number }
 end
 
 return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: number) -> ()
-	local tier, flood = stage.Tier, stage.Flood
-	local crest, speed = Timeline.crest(flood), Timeline.speed(flood)
+	local tier, surge, Look = stage.Tier, stage.Surge, stage.Look
 	local ends = rule(tier.Cell, tier.Near, tier.Far)
 	local last = #ends
 	--- Heights at those ends.
@@ -113,6 +110,8 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 	end
 
 	local frame = stage.Frame
+	--- Studs per second at which the wave comes, and whether it has done so all the time.
+	local speed, isEven = surge.Speed(surge.Warn + 1), false
 	--- Where the camera's strips are, up to where they reach ahead, and how high they are there.
 	local base, edge, over = 0, -math.huge, 0
 	--- Studs that all of it is moved up or down to keep away from the camera.
@@ -142,8 +141,8 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 	stage.Drawn = function(x, z)
 		-- The front is only asked for near it, since that takes longer.
 		local since = (stage.Front - x) / speed
-		if math.abs(since) < 1.2 or stage.T < Timeline.WARN + 1 then
-			since = Timeline.since(flood, x, z, stage.T)
+		if math.abs(since) < 1.2 or not isEven then
+			since = surge.Since(x, z, stage.T)
 		end
 		if since < 0 then
 			return Stage.DRY, 0, since
@@ -204,7 +203,8 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 			end
 		end
 		base = math.round(stage.Eye.X / tier.Cell) * tier.Cell
-		local isOut = t > Timeline.WARN
+		local isOut = t > surge.Warn
+		isEven = t > surge.Warn + 1 and surge.Speed(t) == speed
 		edge = -math.huge
 		for index, offset in ends do
 			tops[index] = stage.Height(base + offset)
@@ -214,7 +214,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 		end
 		-- What is closer to the camera than the nearest that it can see looks cut open. So the water keeps away from it a
 		-- little, and only goes over it at once, and not at every ripple.
-		over = if edge > -math.huge then stage.Height(edge) else crest
+		over = if edge > -math.huge then stage.Height(edge) else stage.Crest
 		moved = 0
 		stage.Under = 0
 		local wasBelow = isBelow
@@ -233,6 +233,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 				stage.Under = shift - high
 			end
 		end
+		stage.Over = over
 		over += moved
 		side = if isBelow then THICK / 2 else -THICK / 2
 		if isBelow ~= wasBelow then
@@ -285,10 +286,8 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 			local x0, x1, z0, z1 = place[1], place[2], place[3], place[4]
 			local middle = stage.Middle + (z0 + z1) / 2
 			local begins = base + x0
-			local to = math.min(
-				base + x1,
-				if z0 < 0 and z1 > 0 then first else Timeline.front(flood, middle, t) - Timeline.long(flood)
-			)
+			local to =
+				math.min(base + x1, if z0 < 0 and z1 > 0 then first else surge.Front(middle, t) - surge.Long)
 			local own = slabs[index]
 			local y = Stage.DRY
 			if isOut and to - begins > 1 then

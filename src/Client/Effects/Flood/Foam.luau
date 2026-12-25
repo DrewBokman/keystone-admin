@@ -12,7 +12,6 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.Effects.Disaster.Kit)
-local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
 local Stage = require(script.Parent.Stage)
@@ -68,6 +67,7 @@ type Layer = { Count: number, Spread: number, Ahead: number, Wells: number, Ripp
 
 --- Lays patches of one kind on the water, and returns what moves them.
 local function newLayer(scope: Scope.Scope, stage: Stage.Stage, layer: Layer): (camera: Camera) -> ()
+	local Look = stage.Look
 	local count = math.floor(math.sqrt(layer.Count))
 	local spread = layer.Spread
 	local cell = spread / count
@@ -108,10 +108,10 @@ local function newLayer(scope: Scope.Scope, stage: Stage.Stage, layer: Layer): (
 	local X, Y, Z = frame.XVector, frame.YVector, frame.ZVector
 	local origin = frame.Position
 
-	local seed = stage.Flood.Seed % 1000 + 0.37
+	local seed = stage.Surge.Seed % 1000 + 0.37
 	--- Gives a patch the look of a place in the water.
 	local function dress(patch: Patch, row: number, column: number)
-		local random = Random.new(row * 7919 + column * 104729 + stage.Flood.Seed)
+		local random = Random.new(row * 7919 + column * 104729 + stage.Surge.Seed)
 		local isDirt = random:NextNumber() < layer.Wells
 		local best = -math.huge
 		for _ = 1, if isDirt then 1 else TRIES do
@@ -222,7 +222,7 @@ local function newLayer(scope: Scope.Scope, stage: Stage.Stage, layer: Layer): (
 end
 
 return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: number) -> ()
-	local frame = stage.Frame
+	local frame, Look = stage.Frame, stage.Look
 	local layers = {
 		newLayer(scope, stage, {
 			Count = stage.Tier.Foam,
@@ -256,7 +256,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 		ZOffset = 0.3,
 		Parent = spot,
 	})
-	local random = Random.new(stage.Flood.Seed + 8)
+	local random = Random.new(stage.Surge.Seed + 8)
 	local owed = 0
 	--- Lets the sun glitter on the slopes of waves that lie between it and the camera.
 	local function glitter(dt: number)

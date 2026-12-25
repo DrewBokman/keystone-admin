@@ -192,6 +192,16 @@ function Checks.WhyNotText(author: Player, steps: { string }): string?
 	return "Roblox's text filter doesn't allow these words together. Change them."
 end
 
+--- Whether a word is one that an argument for a player takes instead of a person, such as a side of the map.
+local function isOption(spec: Types.ArgSpec, raw: string): boolean
+	for _, option in spec.Options or {} do
+		if string.lower(option) == string.lower(raw) then
+			return true
+		end
+	end
+	return false
+end
+
 --- Calls visit with each player who is named in a step, and not chosen by a word such as "all" or typed for a
 --- placeholder. Only where a command acts on them. Stops at the first thing it returns.
 local function eachNamed(
@@ -201,7 +211,7 @@ local function eachNamed(
 ): string?
 	return eachArgument(step, command, function(spec, raw)
 		local isPlayer = spec.Type == "player" or spec.Type == "players" or spec.Type == "user"
-		if not raw or not isPlayer or spec.Scope == "any" then
+		if not raw or not isPlayer or spec.Scope == "any" or isOption(spec, raw) then
 			return nil
 		end
 		for _, piece in if spec.Type == "user" then { raw } else string.split(raw, ",") do
@@ -282,7 +292,7 @@ function Checks.WhyNotAlone(steps: { string }): string?
 			local isPlayer = spec.Type == "player" or spec.Type == "players"
 			if spec.Type == "user" and raw and string.lower(raw) == "me" then
 				return checkWho(raw)
-			elseif not isPlayer then
+			elseif not isPlayer or (raw and isOption(spec, raw)) then
 				return nil
 			elseif not raw or raw == "" then
 				return if spec.Default and checkWho(spec.Default)

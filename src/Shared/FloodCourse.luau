@@ -201,6 +201,11 @@ function Course.hasGround(cast: Cast, place: Vector3, flow: Vector3, deep: numbe
 	return cast(place + ahead, Vector3.new(0, -deep, 0)) ~= nil
 end
 
+--- Whether something solid is between somebody and what is so many studs over them.
+function Course.isCovered(cast: Cast, place: Vector3, high: number): boolean
+	return high > 0 and cast(place, Vector3.new(0, high, 0)) ~= nil
+end
+
 --- Whether somebody under water is right below a ceiling. Some air is always left there, so nobody drowns in a room without a way
 --- up, only because they were indoors.
 function Course.isPocket(cast: Cast, place: Vector3): boolean

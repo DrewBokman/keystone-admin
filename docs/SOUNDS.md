@@ -1,7 +1,7 @@
 # Sounds
 
 Keystone plays sounds for announcements, polls, countdowns, `;explode`, `;rocket`, `;launch`, `;confetti`, `;jail`,
-`;nuke`, `;meteors`, `;volcano`, `;earthquake`, `;flood`, `;blackhole`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
+`;nuke`, `;meteors`, `;volcano`, `;earthquake`, `;flood`, `;tsunami`, `;avalanche`, `;blackhole`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
 there is nothing to upload or credit. The volumes are a first choice from measurements: listen to them in your own
 experience and change what doesn't fit.
 
@@ -33,7 +33,7 @@ loaded ahead are tried once more after half a minute, and the others whenever th
 line of its own about each attempt in the console.
 
 At most 12 play at once, besides those that go on, such as rain and music. When there are more, the bang of a
-nuke, a giant meteor, a volcano or a flood, announcements, notices and warnings stay and others give way. What would be very loud together is held back a little.
+nuke, a giant meteor, a volcano, a flood or an avalanche, announcements, notices and warnings stay and others give way. What would be very loud together is held back a little.
 
 Music in an experience can lead to claims against videos that people make of it, which is why it is off. With it on,
 only those near the lights hear it, and not while `;music` plays.
@@ -192,6 +192,27 @@ The lightning staff has the thunder of the weather. Carrying something is silent
 | FloodGasp | Somebody comes up out of the water | 9114554782 Gasp Deep Inhale And Exhale 2 (SFX) |
 | FloodCough | Somebody nearly ran out of air | 9113948417 Cough Human Male Reflex 1 (SFX)<br>9113948416 Cough Dry 3 (SFX) |
 | FloodRunsOff | The water runs off | 9120583776 Water Spill Interior Floor 1 (SFX) |
+
+### Tsunami
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| TsunamiSiren | A siren behind the houses, before the wave | 9113073742 Air Raid Siren Old Fashioned 1 (SFX) |
+| TsunamiDrains | The sea draws back over the sand | 9120583776 Water Spill Interior Floor 1 (SFX) |
+
+### Avalanche
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| AvalancheCrack | The slab breaks off | 9125401684 Boom Impact Deep Distant Thumping Hits Boomi (SFX)<br>9125401226 Boom Impact Deep Distant Thumping Hits Boomi (SFX) |
+| AvalancheRumble | The ground shakes under the snow | 9112775181 Earthquake Rumble 2 (SFX) |
+| AvalancheRoar | The roar of the snow | 9114034724 Debris Rain 1 (SFX) |
+| AvalancheWind | The wind in the cloud of powder | 9113203785 Attic Wind Whistley Cold Hollow 1 (SFX) |
+| AvalancheGust | The air ahead of the snow hits somebody | 9120769456 Wind Whoosh Sonic Boom Low End Impact 2 (SFX) |
+| AvalancheTumble | The snow tumbles somebody | 9120704346 Whoosh Deep Booming Blast Reversed At Tail 1 (SFX) |
+| AvalancheThud | The snow throws somebody against something | 9114086424 Dirt Explosion 2 (SFX)<br>9114087096 Dirt Explosion 3 (SFX) |
+| AvalancheDig | Somebody digs in the snow | 9125611312 Ice Freeze Large Piece Crackles Liquid Nitro (SFX)<br>9125611419 Ice Freeze Large Piece Crackles Liquid Nitro (SFX) |
+| AvalancheDug | Somebody is out of the snow | 9114086424 Dirt Explosion 2 (SFX) |
 
 ### Music at a disco or party
 

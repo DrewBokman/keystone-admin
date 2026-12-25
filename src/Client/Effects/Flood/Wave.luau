@@ -1,6 +1,6 @@
 --!strict
 --[[
-	The wave: a steep front of brown water that tumbles over itself all the time. It is built in columns next to one another
+	The wave: a steep front of water, or of snow, that tumbles over itself all the time. It is built in columns next to one another
 	that belong to places on the map, close ones near the camera and wide ones further out, up to where nobody can tell.
 
 	Each has a round body, broad falls of foam that run down over its front and hide it, foam that tumbles over its top and
@@ -11,7 +11,6 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.Effects.Disaster.Kit)
-local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
 local Stage = require(script.Parent.Stage)
@@ -30,6 +29,11 @@ local ROLLS = {
 local INSIDE = 0.7
 --- Studs from the camera at which a roll isn't drawn.
 local CLOSE = 3
+--- Studs from the camera at which the body of one of loose heaps is clear, and from which on it is all there, and how much
+--- farther that is for each stud that it is high.
+local BARE, BARE_HIGH = NumberRange.new(45, 90), NumberRange.new(3, 6)
+--- Parts of its usual height below which there is nothing, and by which rolls grow and shrink at once.
+local LEAST, STEP = 0.06, 0.05
 
 type Column = {
 	Index: number,
@@ -44,15 +48,34 @@ type Column = {
 	IsOn: boolean,
 	--- How much of its falls is hidden.
 	Folded: number,
+	--- How clear its body is.
+	Bare: number,
 }
 
-return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: number) -> ()
-	local tier, flood = stage.Tier, stage.Flood
-	local crest = Timeline.crest(flood)
+--- How else it can be, for what isn't a wave of a flood all the time.
+export type Options = {
+	--- Studs that it is made for, which its foam is as large as. It gets as high as the surge says where it is.
+	Crest: number?,
+	--- 0 to 1: how much of it is there right now. The water still ends where it would be.
+	Share: ((t: number) -> number)?,
+	--- How much more or less foam it throws up.
+	Rate: number?,
+	--- Whether its body is left out close to the camera, for what is made of heaps there, since a roll looks like a pipe.
+	IsLoose: boolean?,
+}
+
+return function(scope: Scope.Scope, stage: Stage.Stage, options: Options?): (camera: Camera, dt: number) -> ()
+	local tier, surge, Look = stage.Tier, stage.Surge, stage.Look
+	local crest = (options and options.Crest) or surge.Crest
+	local shareOf, foams = options and options.Share, (options and options.Rate) or 1
+	local isLoose = options ~= nil and options.IsLoose == true
+	local bareFrom, bareTo = BARE.Min + BARE_HIGH.Min * crest, BARE.Max + BARE_HIGH.Max * crest
+	--- What is left out right in front of the camera, where a few pieces of the foam of a very high one fill the screen.
+	local spares = if options then 0.75 * Timeline.smooth(18, 60, crest) else 0
 	--- Studs from the foot of the wave to its top.
-	local long = Timeline.long(flood)
+	local long = 1.25 * crest + 5
 	local parts: { BasePart }, frames: { CFrame } = {}, {}
-	local random = Random.new(flood.Seed + 5)
+	local random = Random.new(surge.Seed + 5)
 	local columns: { Column } = {}
 	--- The pieces of its body with their colors, and whether they are the ones for a camera under water.
 	local bodies: { { Part: BasePart, Color: Color3 } } = {}
@@ -92,7 +115,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 			Parent = stage.Base,
 		})
 		-- It is only ever placed, so what it throws up has to be told that it moves, or that would stay behind.
-		holder.AssemblyLinearVelocity = frame.XVector * Timeline.speed(flood)
+		holder.AssemblyLinearVelocity = frame.XVector * surge.Speed(surge.Warn + 1)
 		local foot: BasePart = Kit.part(scope, "Part", {
 			Name = "Foot",
 			Transparency = 1,
@@ -144,7 +167,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 				Parent = holder,
 			})
 		end
-		local spray = tier.Spray * set.Rate
+		local spray = tier.Spray * set.Rate * foams
 		local gravity = Vector3.new(0, -1, 0)
 		local function emitter(rate: number, parent: BasePart, properties: { [string]: any })
 			local made = Kit.emitter(scope, properties)
@@ -281,6 +304,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 				Falls = falls,
 				Place = { Z = 0, Wide = wide, Inside = 0, IsThere = false },
 				IsOn = false,
+				Bare = 0,
 				Folded = 0,
 			} :: Column
 		)
@@ -310,18 +334,27 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 		stage.Columns[index] = column.Place
 	end
 
-	--- The middle of each roll on the line between two columns.
+	--- How high it is there, as a part of what it is made for, how much of that is there now, and how high the ground is.
+	local function tallOf(front: number, z: number, t: number): (number, number, number)
+		local high = surge.At(front, z).Crest
+		local tall = if high then high / crest else 1
+		local ground = if surge.Ground then surge.Ground(front, z) else 0
+		return tall, if shareOf then tall * shareOf(t) else tall, ground
+	end
+
+	--- The middle of each roll on the line between two columns, and how high it is there.
 	local function edge(z: number, t: number, grown: number): { Vector3 }
 		-- A little smoother than the wave is, since round pieces show every bend.
-		local front = 0.5 * Timeline.front(flood, z, t)
-			+ 0.25 * (Timeline.front(flood, z - 9, t) + Timeline.front(flood, z + 9, t))
+		local front = 0.5 * surge.Front(z, t) + 0.25 * (surge.Front(z - 9, t) + surge.Front(z + 9, t))
+		local _, tall, ground = tallOf(front, z, t)
+		local high = crest * tall
 		local knots = {}
 		for number, roll in ROLLS do
-			local rough = math.noise(z / 42, 0.9 * t, number * 7.3 + flood.Seed)
-			local bulge = math.noise(z / 70 + 40, 1.1 * t, number * 3.1 + flood.Seed)
+			local rough = math.noise(z / 42, 0.9 * t, number * 7.3 + surge.Seed)
+			local bulge = math.noise(z / 70 + 40, 1.1 * t, number * 3.1 + surge.Seed)
 			knots[number] = Vector3.new(
-				front - crest * (roll.Back + roll.Thick / 2 + 0.14 * bulge),
-				crest * (grown * (roll.Top + roll.Rough * rough) - roll.Thick / 2),
+				front - high * (roll.Back + roll.Thick / 2 + 0.14 * bulge),
+				ground + high * (grown * (roll.Top + roll.Rough * rough) - roll.Thick / 2),
 				z
 			)
 		end
@@ -331,9 +364,9 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 	return function(_, _)
 		local t = stage.T
 		local eye = stage.Eye
-		local isThere = t > Timeline.WARN - 0.3 and stage.Front < flood.Reach + 900
+		local isThere = t > surge.Warn - 0.3 and stage.Front < surge.Ends + 900
 		-- It rises out of the ground where it begins, and collapses when somebody stops it.
-		local grown = Timeline.grown(t) * stage.Left
+		local grown = surge.Grown(t) * stage.Left
 		-- From below, some light comes through it.
 		if isBelow ~= (stage.Under > 0) then
 			isBelow = not isBelow
@@ -353,8 +386,18 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 			local aside = math.abs(z - eye.Z)
 			local first = column.First
 			column.Place.IsThere = isThere and aside >= set.Hole - 0.5 * wide
-			if column.IsOn ~= column.Place.IsThere then
-				column.IsOn = not column.IsOn
+			local z0, z1 = place * wide, (place + 1) * wide
+			local front0, front1, whole, tall, ground = 0, 0, 0, 0, 0
+			if column.Place.IsThere then
+				front0, front1 = fronts[z0] or surge.Front(z0, t), fronts[z1] or surge.Front(z1, t)
+				fronts[z0], fronts[z1] = front0, front1
+				whole, tall, ground = tallOf((front0 + front1) / 2, z, t)
+				column.Place.Z = z
+				column.Place.Inside = math.min(front0, front1) - INSIDE * crest * whole
+			end
+			local isOn = column.Place.IsThere and tall > LEAST
+			if column.IsOn ~= isOn then
+				column.IsOn = isOn
 				for _, fall in column.Falls do
 					fall.Enabled = column.IsOn
 				end
@@ -368,22 +411,31 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 				end
 				continue
 			end
-			local z0, z1 = place * wide, (place + 1) * wide
 			local left, right = edges[z0] or edge(z0, t, grown), edges[z1] or edge(z1, t, grown)
 			edges[z0], edges[z1] = left, right
-			local front0 = fronts[z0] or Timeline.front(flood, z0, t)
-			local front1 = fronts[z1] or Timeline.front(flood, z1, t)
-			fronts[z0], fronts[z1] = front0, front1
-			column.Place.Z = z
-			column.Place.Inside = math.min(front0, front1) - INSIDE * crest
+			local distance = math.sqrt(((front0 + front1) / 2 - eye.X) ^ 2 + aside ^ 2)
+			local bare = if isLoose
+				then math.round((1 - Timeline.smooth(bareFrom, bareTo, distance)) * 10) / 10
+				else 0
+			if bare ~= column.Bare then
+				column.Bare = bare
+				for index = first, first + 2 * #ROLLS - 1 do
+					parts[index].Transparency = bare
+				end
+			end
+			local high = crest * tall
+			local stepped = crest * math.ceil(tall / STEP) * STEP
 			for number, roll in ROLLS do
 				local a, b = left[number], right[number]
 				local index = first + 2 * (number - 1)
 				-- Every stud is close enough: the balls between them cover the ends.
 				local size = Vector3.new(math.round((b - a).Magnitude), 1, 1)
-					* Vector3.new(1, roll.Thick * crest, roll.Thick * crest)
+					* Vector3.new(1, roll.Thick * stepped, roll.Thick * stepped)
 				if parts[index].Size ~= size then
 					parts[index].Size = size
+				end
+				if parts[index + 1].Size.X ~= size.Y then
+					parts[index + 1].Size = Vector3.one * size.Y
 				end
 				local along = (b - a).Unit
 				frames[index] = frame
@@ -391,26 +443,27 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 				frames[index + 1] = frame * CFrame.new(b)
 				-- Whoever is in it only sees white water, and no roll from the inside.
 				local middle = (a + b) / 2
-				local isAround = math.abs(middle.X - eye.X) < 0.5 * roll.Thick * crest + CLOSE
-					and eye.Y < middle.Y + 0.5 * roll.Thick * crest + 1
-				if isAround and aside < wide + CLOSE then
+				local isAround = math.abs(middle.X - eye.X) < 0.5 * roll.Thick * high + CLOSE
+					and eye.Y < middle.Y + 0.5 * roll.Thick * high + 1
+				if bare >= 1 or isAround and aside < wide + CLOSE then
 					frames[index], frames[index + 1] = AWAY, AWAY
 				end
 			end
 			local front = (front0 + front1) / 2
 			local turn = CFrame.Angles(0, math.atan((front1 - front0) / wide), 0)
 			local at = CFrame.new(front, 0, z) * turn
-			local top = (left[1].Y + right[1].Y) / 2 + ROLLS[1].Thick * crest / 2
-			frames[first + 2 * #ROLLS] = frame * at * CFrame.new(-0.6 * crest, top - 0.05 * crest, 0)
-			frames[first + 2 * #ROLLS + 1] = frame * at * CFrame.new(0, 0.06 * crest, 0)
-			local distance = math.sqrt((front - eye.X) ^ 2 + aside ^ 2)
+			local top = (left[1].Y + right[1].Y) / 2 + ROLLS[1].Thick * high / 2
+			frames[first + 2 * #ROLLS] = frame * at * CFrame.new(-0.6 * high, top - 0.05 * high, 0)
+			frames[first + 2 * #ROLLS + 1] = frame * at * CFrame.new(0, ground + 0.06 * high, 0)
 			-- The most where it is best seen: not right in front of the camera, where little fills the screen, and less
 			-- once it runs away, when mostly its back is seen.
 			local much = stage.Strain
+				* math.min(tall, 1.3)
 				* (0.9 + 0.6 * Timeline.smooth(8, 45, distance))
 				* (1 - 0.35 * Timeline.smooth(60, 130, distance))
 				* (1 - 0.7 * Timeline.smooth(200, 700, distance))
 				* (if front > eye.X then 1 - 0.7 * Timeline.smooth(100, 260, distance) else 1)
+				* (1 - spares * (1 - Timeline.smooth(0.3 * crest, 1.5 * crest, distance)))
 			-- Lumps with a clear edge look wrong right in front of the camera, so what is there is soft.
 			local clear = Timeline.smooth(18, 60, distance)
 			-- Falls are bands that turn to the camera. Right next to it one would see them fold.

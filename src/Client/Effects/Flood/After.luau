@@ -8,7 +8,6 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.Effects.Disaster.Kit)
-local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
 local Stage = require(script.Parent.Stage)
@@ -78,9 +77,10 @@ local function sideOf(part: BasePart, normal: Vector3, line: number): (CFrame?, 
 end
 
 return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: number) -> ()
-	local flood, frame = stage.Flood, stage.Frame
-	local random = Random.new(flood.Seed + 909)
-	local _, ebb, gone = Timeline.times(flood)
+	local surge, frame, Look = stage.Surge, stage.Frame, stage.Look
+	local random = Random.new(surge.Seed + 909)
+	local ebb, gone = surge.Ebb, surge.Gone
+	local drain, dries = gone - ebb, surge.Over - gone
 	local stains: { Stain } = {}
 	local nextStain = 1
 	--- Sides of walls that have a film.
@@ -94,16 +94,16 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 	local function place(stain: Stain, isWall: boolean)
 		local angle, out = random:NextNumber(0, 2 * math.pi), math.sqrt(random:NextNumber(0.02, 1)) * AROUND
 		local x, z = stage.Eye.X + math.cos(angle) * out, stage.Eye.Z + math.sin(angle) * out
-		if Timeline.since(flood, x, z, stage.T) < 0 then
+		if surge.Since(x, z, stage.T) < 0 then
 			return
 		end
 		if isWall then
-			local tall = flood.Height * random:NextNumber(0.75, 0.95)
+			local tall = surge.Mark(x, z) * random:NextNumber(0.75, 0.95)
 			local from = frame * Vector3.new(x, 0.5 * tall, z)
 			local way = CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0).LookVector
 			local hit = Workspace:Raycast(from, way * 60, params)
 			if hit and math.abs(hit.Normal.Y) < 0.2 and hit.Instance.Anchored then
-				local line = frame.Position.Y + flood.Height
+				local line = frame.Position.Y + surge.Mark(x, z)
 				local side, size = sideOf(hit.Instance :: BasePart, hit.Normal, line)
 				if side then
 					if not ids[hit.Instance] then
@@ -131,12 +131,10 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 			end
 			return
 		end
-		local hit = Workspace:Raycast(
-			frame * Vector3.new(x, flood.Height, z),
-			Vector3.new(0, -DOWN - flood.Height, 0),
-			params
-		)
-		if hit and hit.Normal.Y > 0.7 and hit.Position.Y < frame.Position.Y + flood.Height then
+		local high = surge.Mark(x, z)
+		local hit =
+			Workspace:Raycast(frame * Vector3.new(x, high, z), Vector3.new(0, -DOWN - high, 0), params)
+		if hit and hit.Normal.Y > 0.7 and hit.Position.Y < frame.Position.Y + high then
 			local wide = random:NextNumber(8, 22)
 			stain.Part.Size = Vector3.new(wide * random:NextNumber(1.1, 1.8), 0.05, wide)
 			stain.Part.CFrame =
@@ -147,7 +145,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 
 	return function()
 		local t = stage.T
-		if t < ebb + 0.45 * Timeline.DRAIN then
+		if t < ebb + 0.45 * drain then
 			return
 		end
 		if #stains == 0 then
@@ -186,7 +184,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 			end
 			nextStain = nextStain % #stains + 1
 		end
-		local dry = 1 - smooth(gone + 0.25 * Timeline.DRIES, gone + Timeline.DRIES - 0.2, t)
+		local dry = 1 - smooth(gone + 0.25 * dries, gone + dries - 0.2, t)
 		for _, stain in stains do
 			local opacity = if stain.IsPlaced
 				then stain.Opacity * dry * stage.Left * smooth(0, 1.5, t - stain.Since)

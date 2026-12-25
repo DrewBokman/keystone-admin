@@ -1,9 +1,10 @@
 --!strict
---- What all parts of a flood know about the one that is there. Places are in its frame, see Shared/FloodTimeline.
+--- What all parts of a flood, or of something else that rolls over the map, know about the one that is there. Places are in its
+--- frame, see Shared/Surge.
 
 local Client = script.Parent.Parent.Parent
+local Surge = require(Client.Parent.Shared.Surge)
 local Tiers = require(script.Parent.Tiers)
-local Timeline = require(Client.Parent.Shared.FloodTimeline)
 
 --- A piece of the front of the wave, which belongs to a place on the map for now.
 export type Column = {
@@ -16,7 +17,9 @@ export type Column = {
 }
 
 export type Stage = {
-	Flood: Timeline.Flood,
+	Surge: Surge.Surge,
+	--- Its colors, as in Look.
+	Look: { [string]: any },
 	Tier: Tiers.Tier,
 	--- Whether it can hurt anybody.
 	Deadly: boolean,
@@ -39,14 +42,18 @@ export type Stage = {
 	Level: number,
 	Current: number,
 	Drift: number,
+	--- Studs that the wave is high where the camera is.
+	Crest: number,
+	--- Studs over the ground at which the water right behind the wave is drawn.
+	Over: number,
 	--- 0 to 1: how much it is night. It follows the time of day.
 	Night: number,
 	--- What is left of the particles on a device that is too slow, or next to another large show.
 	Strain: number,
 	--- 0 to 1: falls to nothing when somebody stops it.
 	Left: number,
-	--- Studs over the ground of calm water where the wave came through so many seconds ago.
-	LevelOf: (since: number) -> number,
+	--- Studs over the ground of calm water at a place where the wave came through so many seconds ago.
+	LevelOf: (x: number, z: number, since: number) -> number,
 	--- Studs per second at which the water runs at a place.
 	CurrentAt: (x: number, z: number) -> number,
 	--- The same for how fast it takes people along.

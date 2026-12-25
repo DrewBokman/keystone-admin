@@ -1,13 +1,14 @@
 --!strict
 --[[
-	What the flood does to this player's character. Roblox only knows swimming in water that is part of the terrain, so a
-	constraint moves them, and this decides where to:
+	What a flood, or something else that rolls over the map, does to this player's character. Roblox only knows swimming in
+	water that is part of the terrain, so a constraint moves them, and this decides where to:
 
 	  wades      Water at the legs slows them, running water pushes them along, and enough of it takes their feet away.
 	  tumbles    The wave hits them: for a moment they are turned over and dragged under and can't do anything.
 	  swims      Over the chest the water carries them. In the rush behind the wave they can only steer to the side a bit and
 	             reach for something to hold on to, and it tires. In calm water they swim, dive, and jump out onto a roof.
 	  lies       It has dropped them on the ground. They slide while it still pulls, and then get up.
+	  digs       Snow doesn't run off. When it stops, whoever it has is stuck in it up to the chest, see Buried.
 
 	The water takes them around what stands in it, see Shared/FloodCourse, and what it does to a body is in Shared/FloodBody. The
 	server knows the same rules, watches where they get to, and decides alone what it costs.
@@ -22,6 +23,7 @@ local Workspace = game:GetService("Workspace")
 local Client = script.Parent.Parent.Parent
 local Body = require(Client.Parent.Shared.FloodBody)
 local Breath = require(script.Parent.Breath)
+local Buried = require(script.Parent.Buried)
 local Carry = require(script.Parent.Carry)
 local Course = require(Client.Parent.Shared.FloodCourse)
 local EffectRunner = require(Client.EffectRunner)
@@ -33,6 +35,7 @@ local Scope = require(Client.Core.Scope)
 local Shake = require(Client.Shake)
 local Sounds = require(Client.Sounds)
 local Stage = require(script.Parent.Stage)
+local Surge = require(Client.Parent.Shared.Surge)
 local Timeline = require(Client.Parent.Shared.FloodTimeline)
 local Tumble = require(Client.Parent.Shared.FloodTumble)
 
@@ -83,6 +86,12 @@ local TRIPS = 1.1
 local BELOW, VOID = 14, 300
 --- Speed that the spray of the wave gives whoever stands higher up, to the side and up.
 local SHOVE, SHOVE_UP = 13, 7
+--- What the air ahead of an avalanche does, and how high it is, as a part of the wave.
+local BLOWS, BLOWS_UP, BLOWN = 26, 22, 1.8
+--- Studs per second of snow from which on it is still, and studs that feet can be over the ground for it to hold them.
+local STILL, HELD_OVER = 3, 3
+--- Seconds of the way that they would be thrown on which there has to be ground, and what is left of it without.
+local FLUNG, AT_THE_EDGE = 0.6, 0.12
 --- Studs per second from which on a wall is felt.
 local THUD = 9
 --- How much faster than somebody who falls they flail.
@@ -121,9 +130,9 @@ local function rays(stage: Stage.Stage): Course.Cast
 end
 
 return function(scope: Scope.Scope, stage: Stage.Stage)
-	local flood = stage.Flood
+	local surge = stage.Surge
 	local along = stage.Frame.XVector
-	local breath, reel = Breath(scope, stage), Reel(scope)
+	local breath, reel, buried = Breath(scope, stage), Reel(scope), Buried(scope, stage)
 	local cast = rays(stage)
 
 	scope:Add(LocalCharacter.Watch(function(own): () -> ()
@@ -138,8 +147,12 @@ return function(scope: Scope.Scope, stage: Stage.Stage)
 		--- Until when they lie there, and when they came to lie.
 		local liesUntil: number?, lay = nil, 0
 		local tired = 0
+		--- Whether the front has had them, so that snow holds them when it stops, even if they got up in it before that.
+		local isCaught = false
 		--- Whether the wave is still to come where they are.
-		local isAhead = Timeline.since(flood, stage.Eye.X, stage.Eye.Z, stage.T) < 0
+		local isAhead = surge.Since(stage.Eye.X, stage.Eye.Z, stage.T) < 0
+		--- The same for the air ahead of it.
+		local isCalm = surge.Since(stage.Eye.X, stage.Eye.Z, stage.T + surge.Gust) < 0
 		--- What isn't looked at in every frame.
 		local sensedAt, shade, isMap = -math.huge, 1, true
 		local health = humanoid.Health
@@ -147,7 +160,18 @@ return function(scope: Scope.Scope, stage: Stage.Stage)
 		local function leave()
 			tumble, liesUntil = nil, nil
 			reel(0)
+			buried.Leave()
 			carry.Leave()
+		end
+
+		--- How high the ground is under a place, over the ground of the start, and how much it falls or rises along the way.
+		local function groundAt(place: Vector3): (number, number)
+			local ground = surge.Ground
+			if not ground then
+				return 0, 0
+			end
+			local here = ground(place.X, place.Z)
+			return here, (ground(place.X + 2, place.Z) - here) / 2
 		end
 
 		--- Whether something else moves or holds them.
@@ -178,7 +202,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage)
 			end
 			thudAt = stage.T
 			local hard = math.clamp(speed / 40, 0.15, 1)
-			mine:Add(Sounds.Play("FloodSlam", { Volume = hard }))
+			mine:Add(Sounds.Play(if surge.IsSnow then "AvalancheThud" else "FloodSlam", { Volume = hard }))
 			Shake.Hit("Crash", { Way = from, Strength = hard, IsHere = true, Owner = mine })
 		end
 
@@ -193,14 +217,20 @@ return function(scope: Scope.Scope, stage: Stage.Stage)
 				From = root.CFrame.Rotation,
 				To = Tumble.settled(direction, isShallow),
 				Way = direction,
-				Seed = (flood.Seed + (Players.LocalPlayer :: Player).UserId) % 997 + 10 * (stage.T % 7),
+				Seed = (surge.Seed + (Players.LocalPlayer :: Player).UserId) % 997 + 10 * (stage.T % 7),
 				IsCalm = stage.Reduced,
 			}
 			liesUntil = nil
+			isCaught = true
 			carry.Take(State.Physics)
 			carry.Flail(FLAILS)
 			reel(if isShallow then 0.4 * strength else 0.45 + 0.55 * strength)
-			mine:Add(Sounds.Play("FloodTumble", { Volume = 0.4 + 0.6 * strength }))
+			mine:Add(
+				Sounds.Play(
+					if surge.IsSnow then "AvalancheTumble" else "FloodTumble",
+					{ Volume = 0.4 + 0.6 * strength }
+				)
+			)
 		end
 
 		--- Lets the water run around what is in the way, and stops them where they hit it.
@@ -235,15 +265,35 @@ return function(scope: Scope.Scope, stage: Stage.Stage)
 		end
 
 		--- The wave gets to them.
-		local function meet(feet: number)
-			local share, isSpray = Body.reach(flood, feet)
+		local function meet(feet: number, place: Vector3)
+			local front = surge.At(place.X, place.Z)
+			local share, isSpray = Body.reach(front, feet - (groundAt(place)))
+			-- Nobody is thrown off the map.
+			local kept = if Course.hasGround(cast, root.Position, along * Body.SWEPT * FLUNG, VOID)
+				then 1
+				else AT_THE_EDGE
 			local hit = share * Course.lee(cast, root.Position, along)
 			if hit > Body.SPRAY then
-				velocity = along * Body.SWEPT * (0.4 + 0.6 * hit)
-				begin(Body.tumbles(flood, hit), math.clamp(hit, 0, 1), false, along)
+				local speed = math.min(Body.SWEPT, 1.2 * surge.Speed(stage.T))
+				velocity = along * speed * (0.4 + 0.6 * hit) * kept
+				begin(Body.tumbles(front, hit), math.clamp(hit, 0, 1), false, along)
 			elseif isSpray and share < 1 then
-				root.AssemblyLinearVelocity += along * SHOVE + Vector3.new(0, SHOVE_UP, 0)
+				root.AssemblyLinearVelocity += along * SHOVE * kept + Vector3.new(0, SHOVE_UP, 0)
 				Shake.Hit("Crash", { Way = along, Strength = 0.4, IsHere = true, Owner = mine })
+			end
+		end
+
+		--- The air ahead of it pushes them.
+		local function blow(feet: number, place: Vector3)
+			local front = surge.At(place.X, place.Z)
+			local up = (feet - (groundAt(place))) / (BLOWN * math.max(Timeline.crest(front), 1))
+			local hard = (1 - smooth(0.4, 1, up)) * Course.lee(cast, root.Position, along)
+			if hard > 0.1 then
+				local blows = if Course.hasGround(cast, root.Position, along * BLOWS * FLUNG, VOID)
+					then BLOWS
+					else BLOWS * AT_THE_EDGE
+				root.AssemblyLinearVelocity += (along * blows + Vector3.new(0, BLOWS_UP, 0)) * hard
+				Shake.Hit("Crash", { Way = along, Strength = 0.35 * hard, IsHere = true, Owner = mine })
 			end
 		end
 
@@ -265,7 +315,8 @@ return function(scope: Scope.Scope, stage: Stage.Stage)
 				if ground then
 					goal = math.max(goal, place.Y - ground.Distance + ROOM)
 				end
-				local up = math.clamp(5 * (goal - place.Y), -DRAGGED, THROWN)
+				local _, slope = groundAt(place)
+				local up = slope * velocity:Dot(along) + math.clamp(5 * (goal - place.Y), -DRAGGED, THROWN)
 				carry.Move(velocity * LEVEL + Vector3.new(0, up, 0))
 				velocity = velocity * LEVEL + Vector3.new(0, up, 0)
 			end
@@ -371,14 +422,40 @@ return function(scope: Scope.Scope, stage: Stage.Stage)
 			if goal.Y > 0 and over < FLOATS then
 				goal = goal * LEVEL + Vector3.new(0, 3 * (over - FLOATS), 0)
 			end
+			if surge.Ground then
+				-- It runs down a slope, and takes them down with it.
+				local _, slope = groundAt(stage.Frame:PointToObjectSpace(root.Position))
+				goal += Vector3.new(0, slope * goal:Dot(along), 0)
+			end
 			follow(goal, GRIP, dt)
 			carry.Move(velocity)
+		end
+
+		--- It has stopped with them in it: they stand in it up to the chest until they are out.
+		local function digs(place: Vector3, ground: RaycastResult, dt: number)
+			local goal = place.Y - ground.Distance + standingOf(own)
+			tumble, liesUntil = nil, nil
+			reel(0)
+			carry.Flail(nil)
+			carry.Take(State.Physics)
+			local shakes = if stage.Reduced then CFrame.identity else buried.Struggle()
+			carry.Turn(Tumble.settled(buried.Facing, false) * shakes)
+			velocity = Vector3.new(0, math.clamp(6 * (goal - place.Y), -DRAGGED, THROWN), 0)
+			carry.Move(velocity)
+			if buried.Step(own, dt) then
+				steadyUntil = stage.T + STEADY
+				carry.Turn(nil)
+				carry.Leave()
+				root.AssemblyLinearVelocity = Vector3.new(0, 14, 0)
+				mine:Add(Sounds.Play("AvalancheDug"))
+			end
 		end
 
 		local function wades(depth: number, stream: Vector3, dt: number)
 			local now = stage.T
 			local walks = humanoid.MoveDirection * humanoid.WalkSpeed
-			local slows = Body.slows(depth)
+			-- Nobody sinks far into snow that lies there.
+			local slows = Body.slows(if surge.IsSnow then math.min(depth, 1.7) else depth)
 			local load = Body.load(depth, stream, walks * slows)
 			-- It is never the same twice how much somebody can take.
 			local most = Body.TOPPLES * (1 + 0.25 * math.noise(1.1 * now, root.Position.X * 0.1))
@@ -405,25 +482,57 @@ return function(scope: Scope.Scope, stage: Stage.Stage)
 			local state = humanoid:GetState()
 			local place = stage.Frame:PointToObjectSpace(root.Position)
 			local surface, _, _, since = stage.Surface(place.X, place.Z, 3)
+			local isCovered = Course.isCovered(cast, root.Position, Surge.over(surge, place))
+			if isCovered then
+				-- It runs over the roof.
+				surface, since = Stage.DRY, -1
+			end
 			local over = surface - place.Y
 			local isStuck = isHeld or root.Anchored or state == State.Dead
 			breath.Step(
-				not isStuck and over > Body.HEAD and not Course.isPocket(cast, root.Position),
+				not surge.IsSnow
+					and not isStuck
+					and over > Body.HEAD
+					and not Course.isPocket(cast, root.Position),
 				humanoid.Health / math.max(humanoid.MaxHealth, 1),
 				dt
 			)
 
-			local wasAhead = isAhead
+			local wasAhead, wasCalm = isAhead, isCalm
 			isAhead = since < 0
+			isCalm = surge.Gust > 0 and (isCovered or surge.Since(place.X, place.Z, now + surge.Gust) < 0)
 			if isStuck or humanoid.Sit or state == State.Seated then
 				leave()
 				return
 			end
 			local feet = feetOf(place)
+			if surge.Gust > 0 and wasCalm and not isCalm and isAhead and stage.Left == 1 then
+				blow(feet, place)
+			end
 			if wasAhead and since >= 0 and since < 1 and stage.Left == 1 then
 				local ground = cast(root.Position, Vector3.new(0, -BELOW, 0))
-				meet(Body.feet(feet, if ground then place.Y - ground.Distance else nil))
+				meet(Body.feet(feet, if ground then place.Y - ground.Distance else nil), place)
 				state = humanoid:GetState()
+			end
+			if surge.IsSnow and stage.Left == 1 then
+				local isStill = math.abs(surge.Speed(now)) < STILL
+				-- It only holds somebody whom the ground holds as well. Others fall first, and nobody hangs in the air.
+				local ground = if buried.IsIn() or (isStill and isCaught and since > 0)
+					then cast(root.Position, Vector3.new(0, -standingOf(own) - HELD_OVER, 0))
+					else nil
+				if buried.IsIn() then
+					if ground then
+						digs(place, ground, dt)
+					else
+						leave()
+					end
+					return
+				elseif ground and surface - feet > Body.KNOCKS then
+					if buried.Begin(root.CFrame.LookVector, surface - feet) then
+						digs(place, ground, dt)
+						return
+					end
+				end
 			end
 			local current = tumble
 			-- Whoever has jumped out is left alone until they come down on the water again.
@@ -444,6 +553,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage)
 				elseif liesUntil or Body.load(depth, stream, Vector3.zero) < Body.UNSTEADY then STANDS_IN_CALM
 				else STANDS
 			local isDeep = depth - standingOf(own) > least
+				and not (surge.IsSnow and math.abs(surge.Speed(now)) < STILL)
 			if current then
 				tumbles(current, surface, place, stream, dt)
 			elseif liesUntil and not isDeep then

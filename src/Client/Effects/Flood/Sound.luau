@@ -26,9 +26,8 @@ return function(
 	stage: Stage.Stage,
 	isIndoors: () -> boolean
 ): (camera: Camera, dt: number) -> ()
-	local flood = stage.Flood
-	local crest = Timeline.crest(flood)
-	local _, ebb, gone = Timeline.times(flood)
+	local surge = stage.Surge
+	local ebb, gone = surge.Ebb, surge.Gone
 	scope:Add(Sounds.Preload({
 		"FloodRumble",
 		"FloodWave",
@@ -65,11 +64,11 @@ return function(
 	local hasBroken = stage.Since > 0.5
 	local hasRunOff = stage.T > ebb + 2
 	local wasUnder = stage.Under > 0
-	local random = Random.new(flood.Seed + 5)
+	local random = Random.new(surge.Seed + 5)
 	local nextSurge = 0
 
 	return function(camera)
-		local t = stage.T
+		local t, crest = stage.T, stage.Crest
 		local isUnder = stage.Under > 0
 		if isUnder and not wasUnder and stage.Left == 1 then
 			scope:Add(
@@ -108,11 +107,11 @@ return function(
 		isInside = isIndoors() and not isUnder
 		local share = stage.Left * (if isInside then INSIDE else 1)
 		local dull = if isUnder then DROWNED elseif isInside then DULL else 0
-		local front = Timeline.front(flood, stage.Eye.Z, t)
+		local front = surge.Front(stage.Eye.Z, t)
 		local away = math.sqrt((front - stage.Eye.X) ^ 2 + (0.6 * math.max(stage.Eye.Y - crest, 0)) ^ 2)
 		-- What runs away from somebody is heard less than what comes towards them.
 		local passed = if front > stage.Eye.X then 0.75 else 1
-		local comes = smooth(0, Timeline.WARN, t) * (1 - smooth(ebb - 3, ebb, t))
+		local comes = smooth(0, surge.Warn, t) * (1 - smooth(ebb - 3, ebb, t))
 		local close = 1 - smooth(30, FAR, away)
 		local wave = comes * passed * (0.12 * (1 - smooth(FAR, SILENT, away)) + 0.88 * close * close)
 		set("FloodWave", wave * share, 0.86 + 0.12 * close, math.max(dull, 0.7 * smooth(60, FAR, away)))

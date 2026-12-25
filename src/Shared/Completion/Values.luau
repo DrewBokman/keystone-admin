@@ -288,7 +288,14 @@ end
 function Values.Suggest(place: Place, spec: ArgSpec): { Suggestion }
 	local kind = spec.Type
 	if kind == "players" or kind == "player" then
-		return People.Suggest(place, spec)
+		local suggestions = People.Suggest(place, spec)
+		if spec.Options then
+			-- People come first, since there can be somebody with that name.
+			for _, suggestion in suggestChoices(place, spec, "option", readOptions(spec)) do
+				table.insert(suggestions, suggestion)
+			end
+		end
+		return suggestions
 	elseif kind == "team" then
 		return People.SuggestTeams(place)
 	elseif kind == "boolean" then
@@ -426,6 +433,11 @@ function Values.Check(
 ): Check
 	local kind = spec.Type
 	if kind == "players" or kind == "player" then
+		for _, option in spec.Options or {} do
+			if string.lower(option) == string.lower(text) then
+				return { Text = option }
+			end
+		end
 		return People.Check(catalog, world, spec, text)
 	elseif kind == "user" then
 		return People.CheckUser(catalog, world, spec, text)

@@ -22,7 +22,7 @@ Keystone gives you the tools, but it is your game, and this page lists what Robl
 
 ## The maturity questionnaire
 
-Answer for the most extreme thing that a player can see, also when only your staff can cause it. These commands are violence against people, even if the rest of your game has none: `;kill`, `;damage`, `;explode`, `;smite`, `;volcano`, `;flood`, `;blackhole`, `;rocketlauncher` and `;lightningtool`, and `;nuke`, `;tornado` and `;meteors` with harm turned on.
+Answer for the most extreme thing that a player can see, also when only your staff can cause it. These commands are violence against people, even if the rest of your game has none: `;kill`, `;damage`, `;explode`, `;smite`, `;volcano`, `;flood`, `;blackhole`, `;rocketlauncher` and `;lightningtool`, and `;nuke`, `;tornado`, `;meteors`, `;tsunami` and `;avalanche` with harm turned on.
 
 If you don't want that in your game, turn them off in `Config`:
 

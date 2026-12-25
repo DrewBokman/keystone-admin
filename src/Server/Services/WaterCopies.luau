@@ -1,13 +1,13 @@
 --!strict
 --[[
-	What a flood does to clones and bots: the same as to people, only that the server moves them. The wave knocks them over and
-	tumbles them, the water carries them around houses, they tread water or float on their back, are pulled back in the end, lie
-	in the mud, and get up.
+	What a flood, a tsunami or an avalanche does to clones and bots: the same as to people, only that the server moves them. The
+	wave knocks them over and tumbles them, the water carries them around houses, they tread water or float on their back, are
+	pulled back in the end, lie in the mud, and get up.
 
-	There can be hundreds of them. So each is only looked at when something can have changed: the later, the longer it takes until the
-	wave gets there. Those in the water are moved in turns, a few in every step, so with many of them each is moved
-	less often but as smoothly, since constraints do the way in between. Whoever has no place in the water is only pushed, again and
-	again, and that goes for most bots when there are many, because only so many of them can have a body at once.
+	There can be hundreds of them. So each is only looked at when something can have changed: the later, the longer it takes
+	until the wave gets there. Those in the water are moved in turns, a few in every step, so with many of them each is moved
+	less often but as smoothly, since constraints do the way in between. Whoever has no place in the water is only pushed, again
+	and again, and that goes for most bots when there are many, because only so many of them can have a body at once.
 
 	Everything goes through Services/Copies, so a bot whose own legs have it again simply walks on.
 ]]
@@ -20,10 +20,11 @@ local Copies = require(script.Parent.Copies)
 local Course = require(Server.Parent.Shared.FloodCourse)
 local Readings = require(script.Parent.Readings)
 local Timeline = require(Server.Parent.Shared.FloodTimeline)
+local Surge = require(Server.Parent.Shared.Surge)
 local Tumble = require(Server.Parent.Shared.FloodTumble)
 
 export type Options = {
-	Flood: Timeline.Flood,
+	Surge: Surge.Surge,
 	--- Whether it hurts those whose maker doesn't rank above this level.
 	Deadly: boolean,
 	Level: number,
@@ -58,6 +59,8 @@ local FASTEST, PULL, TORQUE = 75, 2500, 1500
 local TREADS, BACK, ON_BACK = 0.35, -1.2, 0.35
 --- Seconds that they lie in the mud, and that getting up takes.
 local LIES, RISES = 0.9, 0.6
+--- Studs per second of snow from which on it is still, and seconds in which they dig themselves out then, at least and at most.
+local STILL, DIGS = 3, NumberRange.new(3, 9)
 --- Studs per second to the sides and up that somebody is pushed whom shallow water knocks over, and seconds until the next time.
 local TRIPS, TRIPS_UP, STEADY = 20, 12, 4
 --- The same for the wave, for whoever has no place in the water.
@@ -82,6 +85,8 @@ type Drifter = {
 	LayAt: number?,
 	RoseAt: number?,
 	SlammedAt: number,
+	--- When it is out of the snow that has stopped around it.
+	DugAt: number?,
 }
 --- What is known about one that isn't, or not yet.
 type Known = { NextAt: number, LastAt: number, IsMet: boolean, SteadyAt: number, Under: number }
@@ -91,14 +96,18 @@ local function cast(from: Vector3, way: Vector3): RaycastResult?
 end
 
 function WaterCopies.new(options: Options): Swarm
-	local flood = options.Flood
-	local frame = Timeline.frame(flood)
+	local surge = options.Surge
+	local frame = surge.Frame
 	local along = frame.XVector
-	local swells = Timeline.swells(flood)
-	local base = flood.Position.Y
+	local base = frame.Position.Y
 	local drifters: { Drifter } = {}
 	local known: { [Copies.Copy]: Known } = setmetatable({}, { __mode = "k" }) :: any
 	local turn, start = 0, 0
+
+	--- Whether it is snow that has stopped.
+	local function isStill(t: number): boolean
+		return surge.IsSnow and surge.Speed(t) < STILL
+	end
 
 	local function hurt(copy: Copies.Copy, share: number)
 		if options.Deadly and options.Level >= copy.Level and share > 0 then
@@ -121,7 +130,7 @@ function WaterCopies.new(options: Options): Swarm
 	end
 
 	--- The water has it from now on, tumbling if there is a hit.
-	local function take(copy: Copies.Copy, hit: number, t: number)
+	local function take(copy: Copies.Copy, front: Surge.Front, hit: number, t: number)
 		local drifter: Drifter
 		local release = Copies.Hold(copy, true, function()
 			local index = table.find(drifters, drifter)
@@ -152,7 +161,7 @@ function WaterCopies.new(options: Options): Swarm
 		turner.Parent = attachment
 		attachment.Parent = root
 		local chance =
-			math.noise(root.Position.X * 0.37 + 0.2, root.Position.Z * 0.41 + 0.3, flood.Seed % 100)
+			math.noise(root.Position.X * 0.37 + 0.2, root.Position.Z * 0.41 + 0.3, surge.Seed % 100)
 		local made: Drifter = {
 			Copy = copy,
 			Attachment = attachment,
@@ -160,7 +169,7 @@ function WaterCopies.new(options: Options): Swarm
 			Turn = turner,
 			Release = release,
 			Place = root.Position,
-			Velocity = along * Body.SWEPT * hit,
+			Velocity = along * math.min(Body.SWEPT, surge.Speed(t)) * hit,
 			Way = Course.new(),
 			At = t,
 			Facing = 6 * chance,
@@ -171,7 +180,7 @@ function WaterCopies.new(options: Options): Swarm
 		if hit > 0 then
 			made.Tumble = {
 				Began = t,
-				Seconds = Body.tumbles(flood, hit),
+				Seconds = Body.tumbles(front, hit),
 				Strength = math.clamp(hit, 0, 1),
 				IsShallow = false,
 				From = root.CFrame.Rotation,
@@ -190,14 +199,17 @@ function WaterCopies.new(options: Options): Swarm
 		about.LastAt = t
 		local position = Copies.PlaceOf(copy)
 		local place = frame:PointToObjectSpace(position)
-		local since = Timeline.since(flood, place.X, place.Z, t)
+		local since = if Course.isCovered(cast, position, Surge.over(surge, place))
+			then -1
+			else surge.Since(place.X, place.Z, t)
 		if since < 0 then
 			about.NextAt = t + math.clamp(-since * SHARE, SOON, LATE)
 			return
 		end
 		about.NextAt = t + 0.4
 		local isHeld, isFree = Copies.IsHeld(copy), hasPlace(copy)
-		local surface = Timeline.level(flood, since, t)
+		local surface = surge.Level(place.X, place.Z, since, t)
+		local front = surge.At(place.X, place.Z)
 		local feet = place.Y - copy.Foot
 		local depth, over = surface - feet, surface - place.Y
 		local isFirst = not about.IsMet
@@ -215,21 +227,23 @@ function WaterCopies.new(options: Options): Swarm
 			about.Under = 0
 		end
 		if isFirst and since < 1.5 then
-			local hit = Body.reach(flood, feet) * Course.lee(cast, position, along)
+			local ground = if surge.Ground then surge.Ground(place.X, place.Z) else 0
+			local hit = Body.reach(front, feet - ground) * Course.lee(cast, position, along)
 			if hit > Body.SPRAY then
 				if isFree then
-					take(copy, hit, t)
+					take(copy, front, hit, t)
 				else
 					Copies.Push(copy, along * THROWS * hit + Vector3.new(0, THROWS_UP * hit, 0))
 				end
-				hurt(copy, Body.blow(flood, hit) * Body.luck(flood, 1000 * math.abs(place.Z)))
+				hurt(copy, Body.blow(front, hit) * Body.luck(front, 1000 * math.abs(place.Z)))
 				return
 			end
 		end
-		if over > 0.3 and isFree then
-			take(copy, 0, t)
+		-- Snow that lies there takes nobody. They stand in it.
+		if over > 0.3 and isFree and not isStill(t) then
+			take(copy, front, 0, t)
 		elseif depth > Body.KNOCKS and t > about.SteadyAt then
-			local stream = along * Timeline.stream(flood, since, t)
+			local stream = along * surge.Stream(place.X, place.Z, since, t)
 			if Body.load(depth, stream, Vector3.zero) > Body.TOPPLES and Copies.Stands(copy) then
 				about.SteadyAt = t + STEADY
 				Copies.Push(copy, stream.Unit * TRIPS + Vector3.new(0, TRIPS_UP, 0))
@@ -247,9 +261,9 @@ function WaterCopies.new(options: Options): Swarm
 		drifter.At = t
 		local place = drifter.Place
 		local inside = frame:PointToObjectSpace(place)
-		local since = Timeline.since(flood, inside.X, inside.Z, t)
-		local surface = base + Timeline.level(flood, since, t)
-		local stream = along * Timeline.stream(flood, since, t)
+		local since = surge.Since(inside.X, inside.Z, t)
+		local surface = base + if since < 0 then -DEPTH else surge.Level(inside.X, inside.Z, since, t)
+		local stream = along * if since < 0 then 0 else surge.Stream(inside.X, inside.Z, since, t)
 		local below = cast(place + Vector3.new(0, 0.5, 0), Vector3.new(0, -DEPTH, 0))
 		local ground = if below then below.Position.Y else -math.huge
 		local depth = surface - ground
@@ -257,6 +271,28 @@ function WaterCopies.new(options: Options): Swarm
 			-- The end of the map.
 			stream = Vector3.zero
 			drifter.Velocity = Vector3.zero
+		end
+
+		if below and isStill(t) then
+			-- It stands in the snow like everybody else, and is out of it after a while.
+			local first = drifter.DugAt
+			local dug = first
+				or t
+					+ DIGS.Min
+					+ (DIGS.Max - DIGS.Min) * (math.noise(place.X * 0.31, place.Z * 0.23) + 0.5)
+			drifter.DugAt = dug
+			drifter.Tumble = nil
+			drifter.Velocity = Vector3.zero
+			if not first then
+				local looks = drifter.Turn.CFrame.LookVector * LEVEL
+				looks = if looks.Magnitude > 0.1 then looks else along
+				drifter.Facing = math.atan2(-looks.X, -looks.Z)
+			end
+			drifter.Place = Vector3.new(place.X, ground + copy.Foot, place.Z)
+			drifter.Pull.Position = drifter.Place
+			drifter.Turn.CFrame = CFrame.Angles(0, drifter.Facing, 0)
+				* CFrame.Angles(0.12 * math.sin(7 * t + drifter.Facing), 0.2 * math.sin(4.7 * t), 0)
+			return t < dug
 		end
 
 		local isOut = depth < Body.HEAD + 0.5 or drifter.RoseAt ~= nil
@@ -322,8 +358,8 @@ function WaterCopies.new(options: Options): Swarm
 			rotation = Tumble.rotation(current, t + dt)
 			up = math.max(surface - Tumble.depth(current, t + dt), ground + OVER)
 		else
-			local rough = Timeline.rough(flood, since, t)
-			local wave = rough * Timeline.wave(swells, inside.X, inside.Z, t + dt, 2)
+			local rough = surge.Rough(inside.X, inside.Z, since, t)
+			local wave = rough * Timeline.wave(surge.Swells, inside.X, inside.Z, t + dt, 2)
 			drifter.LayAt = nil
 			drifter.Facing += 0.5 * dt * math.noise(index * 7.3, 0.2 * t) * rough
 			rotation = frame.Rotation

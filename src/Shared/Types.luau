@@ -35,7 +35,7 @@ export type ArgSpec = {
 	Optional: boolean?,
 	--- Used when the argument is left out. Parsed exactly like typed input, so it is written as text.
 	Default: string?,
-	--- Allowed values for the "option" type.
+	--- Allowed values for the "option" type, and words that a "player" can be instead of a person.
 	Options: { string }?,
 	--- Other ways to write an option, in lower case, and which one is meant. For the "option" type.
 	Also: { [string]: string }?,

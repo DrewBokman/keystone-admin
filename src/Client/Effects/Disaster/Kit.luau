@@ -156,6 +156,8 @@ local LARGE = {
 	Disguise.Get("KeystoneEarthquake"),
 	Disguise.Get("KeystoneBlackhole"),
 	Disguise.Get("KeystoneFlood"),
+	Disguise.Get("KeystoneTsunami"),
+	Disguise.Get("KeystoneAvalanche"),
 }
 
 --- Whether another large show is there besides the one that holds itself in this part.

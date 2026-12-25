@@ -1,7 +1,7 @@
 --!strict
 --[[
-	What a flood does to people and to clones and bots, on the side of the server: it finds the ground that it stands on, tells
-	bots to run, and lets WaterPeople and WaterCopies do the rest, a small step at a time.
+	What a flood, a tsunami or an avalanche does to people and to clones and bots, on the side of the server: it finds the ground
+	that it stands on, tells bots to run, and lets WaterPeople and WaterCopies do the rest, a small step at a time.
 
 	MOVES PLAYERS. The water is only there on their own devices, where characters are simulated, and those let it carry them,
 	see Client/Effects/Flood/Swim. An anti-cheat has to know that whoever is in the water, or jumps out of it, has no ground
@@ -19,6 +19,8 @@ local WaterCopies = require(script.Parent.WaterCopies)
 local WaterPeople = require(script.Parent.WaterPeople)
 
 export type Options = WaterPeople.Options
+--- The same for a flood, which is told by what devices get of it.
+export type FloodOptions = { Flood: Timeline.Flood, Deadly: boolean, Owner: Player, Level: number }
 export type Water = {
 	--- Does everything that is due so many seconds after the beginning. Call it every TICK seconds.
 	Step: (self: Water, t: number) -> (),
@@ -81,26 +83,36 @@ function Water.Spread(middle: Vector3): number
 	return spread
 end
 
-function Water.new(options: Options): Water
-	local flood = options.Flood
-	local frame = Timeline.frame(flood)
-	local ahead = AHEAD * Timeline.speed(flood)
-	local _, _, gone = Timeline.times(flood)
+--- For anything that rolls over the map.
+function Water.Over(options: Options): Water
+	local surge = options.Surge
 	local people = WaterPeople.new(options)
-	local swarm = WaterCopies.new({ Flood = flood, Deadly = options.Deadly, Level = options.Level })
+	local swarm = WaterCopies.new({ Surge = surge, Deadly = options.Deadly, Level = options.Level })
 	local before = 0
 
 	local water: Water = {
 		Step = function(_, t)
 			local dt = math.clamp(t - before, 0, 1)
 			before = t
-			local comes = Timeline.front(flood, 0, t)
-			if comes < flood.Reach + 120 then
+			local comes, wide = surge.Front(0, t), surge.Wide
+			if wide then
+				-- Those who are beside it are safe, and the others run there. It is as high as the ground is below it.
+				if t < surge.Ebb and surge.Speed(t) > 0 then
+					local ground = surge.Ground
+					local function on(x: number): Vector3
+						local along = math.min(x, surge.Ends)
+						return surge.Frame * Vector3.new(along, if ground then ground(along, 0) else 0, 0)
+					end
+					local place = on(comes)
+					local way = on(comes + AHEAD * surge.Speed(t)) - place
+					Dangers.Note(surge.Name, place, wide, 3 * Water.TICK, way)
+				end
+			elseif comes < surge.Ends + 120 and (t < surge.Warn or surge.Speed(t) > 0) then
 				-- Half of a plane, as far as a ball can be one.
 				Dangers.Note(
-					"Flood",
-					frame * Vector3.new(comes - BEHIND, 0, 0),
-					BEHIND + ahead,
+					surge.Name,
+					surge.Frame * Vector3.new(comes - BEHIND, 0, 0),
+					BEHIND + AHEAD * surge.Speed(t),
 					3 * Water.TICK
 				)
 			end
@@ -110,14 +122,14 @@ function Water.new(options: Options): Water
 					people.Look(player, parts, t, dt)
 				end
 			end
-			if t > gone + 1 then
+			if t > surge.Gone + 1 then
 				swarm.Drop()
-			elseif t >= Timeline.WARN then
+			elseif t >= surge.Warn then
 				swarm.Step(t)
 			end
 		end,
 		Stop = function()
-			Dangers.Forget("Flood")
+			Dangers.Forget(surge.Name)
 			swarm.Drop()
 			for _, player in Players:GetPlayers() do
 				local parts = Characters.Get(player)
@@ -128,6 +140,15 @@ function Water.new(options: Options): Water
 		end,
 	}
 	return water
+end
+
+function Water.new(options: FloodOptions): Water
+	return Water.Over({
+		Surge = Timeline.surge(options.Flood),
+		Deadly = options.Deadly,
+		Owner = options.Owner,
+		Level = options.Level,
+	})
 end
 
 return Water

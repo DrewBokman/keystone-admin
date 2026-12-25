@@ -37,6 +37,8 @@ local function configure(config)
 			"earthquake",
 			"blackhole",
 			"flood",
+			"tsunami",
+			"avalanche",
 			"hideandseek",
 			"tag",
 			"race",

@@ -67,6 +67,8 @@ local function open(options)
 				"earthquake",
 				"blackhole",
 				"flood",
+				"tsunami",
+				"avalanche",
 			}
 		do
 			config.Commands[name] = { Cooldown = 0 }
@@ -250,6 +252,8 @@ local PRANKS = {
 	"earthquake 9 WHO",
 	"blackhole WHO",
 	"flood 18 10",
+	"tsunami 2 WHO",
+	"avalanche 2 WHO",
 	"unbounce WHO",
 	"moongravity WHO",
 	"unmoongravity WHO",
@@ -627,6 +631,69 @@ test("nobody is blamed for being swept away and swimming in a flood, but for the
 		end
 	end
 end)
+
+for _, name in { "Tsunami", "Avalanche" } do
+	test(`nobody is blamed for what the {string.lower(name)} does to them`, function()
+		local place = open()
+		local owner = join(place, "Olga", OWNER)
+		local people = {}
+		for index, net in { "good", "bad" } do
+			people[index] = join(place, `Person{index}`, 40 + index, NETS[net])
+		end
+		live(place, 6)
+		table.clear(place.devices)
+		local Body = place.world:require(place.world.root.proxy.Shared.FloodBody)
+		local Water = place:module("Services.Water")
+		local over = Water.Over
+		local surge = nil
+		Water.Over = function(options)
+			surge = options.Surge
+			return over(options)
+		end
+		local ok, message = run(place, owner, `{string.lower(name)} 4 me`)
+		Water.Over = over
+		assert(ok, message)
+		local workspace = place.world.game.Workspace
+		local at = workspace:GetServerTimeNow()
+		local frame = surge.Frame
+		local places, speeds, heights, furthest = {}, {}, { 3, 3 }, 0
+		local blown = {}
+		for index, player in people do
+			places[index] = frame * Vector3.new(-30, 0, 20 * index)
+			speeds[index] = 0
+			place:module("Characters").Teleport(player, CFrame.new(places[index] + Vector3.new(0, 3, 0)))
+		end
+		-- The air blows them forward, then they go where it carries them, at the surface or on the ground.
+		while true do
+			local t = workspace:GetServerTimeNow() - at
+			if t > surge.Gone + 1 then
+				break
+			end
+			for index, player in people do
+				local own = frame:PointToObjectSpace(places[index])
+				local since = surge.Since(own.X, own.Z, t)
+				local level = if since < 0 then 0 else math.max(surge.Level(own.X, own.Z, since, t), 0)
+				if since > 0 and since < 0.1 then
+					speeds[index] = math.min(Body.SWEPT, 1.2 * surge.Speed(t))
+				elseif since > 0 then
+					speeds[index] += (surge.Stream(own.X, own.Z, since, t) - speeds[index]) * 2.4 * FRAME
+				elseif since > -surge.Gust and surge.Gust > 0 then
+					-- It gets them off the ground for a moment, once.
+					blown[index] = blown[index] or t
+					speeds[index] = if t - blown[index] < 0.25 then 26 else 0
+				end
+				places[index] += frame.XVector * speeds[index] * FRAME
+				furthest = math.max(furthest, own.X)
+				local goal = math.max(level - 0.9, 3)
+				heights[index] += math.clamp(goal - heights[index], -20 * FRAME, 14 * FRAME)
+				place.world:moveCharacter(player, places[index] + Vector3.new(0, heights[index], 0))
+			end
+			place.world:step(FRAME)
+		end
+		assert(furthest > 30, `it only carries them to {furthest}`)
+		needClean(place, `in the {string.lower(name)}`)
+	end)
+end
 
 test("a flood is no excuse for hovering over it, or for being faster than the water", function()
 	for _, how in { "hovers", "races", "stays up" } do

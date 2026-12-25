@@ -13,7 +13,6 @@ local SoundService = game:GetService("SoundService")
 local Client = script.Parent.Parent.Parent
 local EffectRunner = require(Client.EffectRunner)
 local Kit = require(Client.Effects.Disaster.Kit)
-local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
 local Shake = require(Client.Shake)
@@ -21,7 +20,7 @@ local Stage = require(script.Parent.Stage)
 local Timeline = require(Client.Parent.Shared.FloodTimeline)
 
 local smooth = Timeline.smooth
-local WHITE = Look.WHITE
+local WHITE = require(script.Parent.Look).WHITE
 --- Studs from the wave in which the ground shakes, and how strongly right in front of it.
 local FELT, ROLL = 420, 0.5
 --- Seconds after which being in or out of the water has faded over.
@@ -36,7 +35,7 @@ local FAR = 36
 local OVER = { From = -0.3, To = 0.75 }
 
 return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: number) -> ()
-	local tier, flood = stage.Tier, stage.Flood
+	local tier, surge, Look = stage.Tier, stage.Surge, stage.Look
 	-- Only this player sees it there, and commands don't look there. A new camera gets a new one.
 	local lens = scope:Child()
 	local grade: ColorCorrectionEffect
@@ -45,7 +44,6 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 	local roll = Shake.Rumble(scope, "Roll")
 	local wet = 0
 	local hasHit = stage.Since > 0
-	local crest = Timeline.crest(flood)
 
 	local room: BasePart = Kit.part(scope, "Part", {
 		Name = "Murk",
@@ -179,10 +177,8 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 		grade.Enabled = not isFull
 		blur.Enabled = wet > 0 and not isFull and tier.Name ~= "low"
 
-		local _, ebb = Timeline.times(flood)
-		local gloom = smooth(1, Timeline.WARN + 4, t)
-			* (1 - smooth(ebb, ebb + Timeline.DRAIN, t))
-			* stage.Left
+		local ebb, crest = surge.Ebb, stage.Crest
+		local gloom = smooth(1, surge.Warn + 4, t) * (1 - smooth(ebb, surge.Gone, t)) * stage.Left
 		local depth = math.clamp(stage.Under / DEEP, 0, 1)
 		local dark = 0.12 + 0.88 * depth
 		grade.TintColor = WHITE:Lerp(Look.GLOOM, 0.75 * gloom * day)
@@ -251,8 +247,8 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 		end
 
 		-- The wave is felt before it is here, and in the back of the crowd as well.
-		local away = math.abs(Timeline.front(flood, stage.Eye.Z, t) - stage.Eye.X)
-		local comes = smooth(0.5, Timeline.WARN + 2, t) * (1 - 0.85 * smooth(0, 9, stage.Since))
+		local away = math.abs(surge.Front(stage.Eye.Z, t) - stage.Eye.X)
+		local comes = smooth(0.5, surge.Warn + 2, t) * (1 - 0.85 * smooth(0, 9, stage.Since))
 		local heavy = 0.7 + 0.5 * math.min(crest / 20, 1)
 		roll(
 			ROLL * comes * heavy * Shake.Falloff(away, 40, FELT) * stage.Left * (1 - smooth(ebb - 2, ebb, t))

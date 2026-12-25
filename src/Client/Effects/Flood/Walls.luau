@@ -10,7 +10,6 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.Effects.Disaster.Kit)
-local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
 local Stage = require(script.Parent.Stage)
@@ -100,11 +99,10 @@ local function outline(part: BasePart, frame: CFrame, level: number): { Vector3 
 end
 
 return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: number) -> ()
-	local tier, flood, frame = stage.Tier, stage.Flood, stage.Frame
-	local crest = Timeline.crest(flood)
+	local tier, surge, frame, Look = stage.Tier, stage.Surge, stage.Frame, stage.Look
 	local parts: { BasePart }, frames: { CFrame } = {}, {}
 	local walls: { Wall } = {}
-	local random = Random.new(flood.Seed + 77)
+	local random = Random.new(surge.Seed + 77)
 
 	--- A band of foam. Without studs that its picture is stretched by, that fills all of it, so its ends are as soft as its sides.
 	local function strip(name: string, across: number, stretched: number?): Strip
@@ -210,7 +208,8 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 	--- Gives the most noticeable parts in the water a wall each. Those that have one keep it.
 	local function lookAround(camera: Camera)
 		local place = camera.CFrame.Position
-		local middle = Vector3.new(place.X, frame.Position.Y + math.max(stage.Level, 0.6 * crest), place.Z)
+		local middle =
+			Vector3.new(place.X, frame.Position.Y + math.max(stage.Level, 0.6 * stage.Crest), place.Z)
 		local wanted: { [BasePart]: number } = {}
 		local list: { Noticed } = {}
 		for _, part in Workspace:GetPartBoundsInBox(CFrame.new(middle), Vector3.new(SEES, 1.5, SEES), params) do
@@ -282,7 +281,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 		local t = stage.T
 		if t >= nextLook then
 			nextLook = t + LOOKS
-			if t > Timeline.WARN then
+			if t > surge.Warn then
 				lookAround(camera)
 			end
 		end
@@ -295,7 +294,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 				-- From when it gets to the side that faces the wave.
 				local way = part.CFrame:VectorToObjectSpace(frame.XVector) * part.Size
 				begins = at.X - (math.abs(way.X) + math.abs(way.Y) + math.abs(way.Z)) / 2
-				since = Timeline.since(flood, begins, at.Z, t)
+				since = surge.Since(begins, at.Z, t)
 			end
 			-- Where the water stands at it, and how fast it runs there.
 			local level = if since > 0 then (stage.Drawn(begins, at.Z)) else -1
@@ -313,7 +312,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 				end
 				continue
 			end
-			local current = Timeline.current(flood, since, t)
+			local current = surge.Current(begins, at.Z, since, t)
 			local rush = math.clamp(math.abs(current) / 26, 0, 1)
 			local near = 1 - smooth(0.6 * ENDS, ENDS, Vector3.new(at.X - eye.X, 0, at.Z - eye.Z).Magnitude)
 			local shown = wall.Grown * near
@@ -384,7 +383,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 			for _, emitter in wall.Emitters do
 				emitter.Enabled = rate > 0.4
 				emitter.Rate = rate
-				emitter.Speed = NumberRange.new(9 * strong, (16 + 1.9 * crest) * strong)
+				emitter.Speed = NumberRange.new(9 * strong, (16 + 1.9 * stage.Crest) * strong)
 			end
 		end
 		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)

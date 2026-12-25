@@ -16,7 +16,7 @@ local HOME = "https://github.com/DrewBokman/keystone-admin"
 local COMMANDS = "docs/COMMANDS.md"
 --- Bytes that one picture may have, and all of them together.
 local MAX_IMAGE = 1_800_000
-local MAX_IMAGES = 15_000_000
+local MAX_IMAGES = 18_000_000
 
 local problems: { string } = {}
 

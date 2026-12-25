@@ -1059,6 +1059,30 @@ test("the view rolls while they are tumbled, is level afterwards, and still with
 	end
 end)
 
+test("nobody looks elsewhere after being tumbled", function()
+	local map = FloodMap.new()
+	local bob = map.join(map.people.bob, -60, 70)
+	map.flood("flood 18 20 no")
+	map.liveTo(map.arrival(bob.Root().Position) - 0.5)
+	local pitch, most = 0, 0
+	bob.Client:run(function()
+		local RunService = map.world.game:GetService("RunService")
+		local camera = map.world.game.Workspace.CurrentCamera
+		camera.CameraType = Enum.CameraType.Custom
+		camera.CFrame = CFrame.lookAlong(bob.Root().Position, Vector3.xAxis)
+		-- As Roblox's camera scripts do: it follows the player and goes on from where it looks.
+		RunService:BindToRenderStep("TestCamera", Enum.RenderPriority.Camera.Value, function()
+			local look = camera.CFrame.LookVector
+			pitch = math.deg(math.asin(math.clamp(look.Y, -1, 1)))
+			most = math.max(most, math.abs(pitch))
+			camera.CFrame = CFrame.lookAlong(bob.Root().Position, look)
+		end)
+	end)
+	map.live(6)
+	assert(most < 0.1, `the camera is turned by up to {most} degrees, and by {pitch} afterwards`)
+	map.world:shutdown()
+end)
+
 ------------------------------------------------------------------------------------------------- air
 
 --- What the sign for the air says, or nil while there is none.

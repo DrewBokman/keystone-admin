@@ -1,7 +1,8 @@
 --!strict
 --[[
-	What moving water does to a body, for the devices, which move their own player, and for the server, which decides who gets
-	hurt. Both ask here, so that what somebody feels and what it costs them fit together. Nothing here knows of instances.
+	What moving water, or snow that runs like it, does to a body, for the devices, which move their own player, and for the
+	server, which decides who gets hurt. Both ask here, so that what somebody feels and what it costs them fit together. Nothing
+	here knows of instances.
 
 	The rules are those of real floods, in studs, where a person is five high:
 
@@ -13,6 +14,7 @@
 ]]
 
 local FloodTimeline = require(script.Parent.FloodTimeline)
+local Surge = require(script.Parent.Surge)
 
 local Body = {
 	--- Depth times speed, in square studs per second, from which on water moves whoever stands in it, and from which on
@@ -103,19 +105,19 @@ end
 
 --- How much of the wave hits somebody whose feet are so many studs over the ground, from 1 at its foot to 0. The second result
 --- is whether the spray gets there at least.
-function Body.reach(flood: FloodTimeline.Flood, feet: number): (number, boolean)
+function Body.reach(flood: Surge.Front, feet: number): (number, boolean)
 	local up = math.max(feet, 0) / FloodTimeline.crest(flood)
 	return 1 - smooth(FULL, WEAK, up), up < OVER
 end
 
 --- Seconds for which the wave tumbles somebody whom it hits that much.
-function Body.tumbles(flood: FloodTimeline.Flood, hit: number): number
+function Body.tumbles(flood: Surge.Front, hit: number): number
 	local size = math.min(FloodTimeline.crest(flood) / LARGE, 1)
 	return SHORTEST + (LONGEST - SHORTEST) * math.clamp(size * hit, 0, 1)
 end
 
 --- Part of someone's health that the wave takes when it hits them that much.
-function Body.blow(flood: FloodTimeline.Flood, hit: number): number
+function Body.blow(flood: Surge.Front, hit: number): number
 	return HITS * (FRONT * flood.Height / USUAL) ^ STEEPER * hit
 end
 
@@ -141,7 +143,7 @@ function Body.breathe(air: number, isUnder: boolean, dt: number, health: number)
 end
 
 --- What makes one person luckier than another in the same flood, around 1.
-function Body.luck(flood: FloodTimeline.Flood, id: number): number
+function Body.luck(flood: Surge.Front, id: number): number
 	return 1
 		+ 0.3
 			* math.clamp(math.noise(0.37 * (id % 1000) + 0.21, 0.61 * (flood.Seed % 1000) + 0.4), -0.5, 0.5)

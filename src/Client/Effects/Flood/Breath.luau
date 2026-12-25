@@ -7,20 +7,16 @@
 	it, and where nobody can drown there is no sign.
 ]]
 
-local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Body = require(Client.Parent.Shared.FloodBody)
-local Device = require(Client.Core.Device)
 local EffectRunner = require(Client.EffectRunner)
-local Fade = require(Client.Components.Fade)
-local Label = require(Client.Components.Label)
-local Meter = require(Client.Components.Meter)
 local Motion = require(Client.Theme.Motion)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
 local Shape = require(Client.Components.Shape)
+local Sign = require(script.Parent.Sign)
 local Sounds = require(Client.Sounds)
 local Stage = require(script.Parent.Stage)
 local State = require(Client.Core.State)
@@ -36,10 +32,6 @@ local SHOWS = 0.04
 local GASPS, COUGHS = 0.85, 0.5
 --- Seconds after coming up at which they cough.
 local COUGH_AT = { 1.3, 2.9 }
---- Pixels of the bar, and from the lower edge of the screen to the sign: over the tools that somebody carries, and on phones
---- over the jump button as well.
-local BAR, HIGH, HIGH_ON_PHONES = Vector2.new(132, 6), 104, 98
-local HEIGHT = 36
 --- How much darker and paler the picture gets.
 local DIMS, PALES = 0.2, 0.75
 --- Times per second that the sign breathes when it is urgent.
@@ -61,84 +53,6 @@ local function bubbles(scope: Scope.Scope, color: State.State<Color3>): Frame
 		})
 	end
 	return holder
-end
-
---- Builds the sign. Share is how much of the breath is left, and words what it says next to it, if anything.
-local function sign(
-	scope: Scope.Scope,
-	share: State.State<number>,
-	words: State.State<string>,
-	isShown: State.State<boolean>
-)
-	local gui = (Players.LocalPlayer :: Player):FindFirstChildOfClass("PlayerGui")
-	if not gui then
-		return
-	end
-	local layer: ScreenGui = New(scope, "ScreenGui", {
-		Name = "KeystoneBreath",
-		-- Below everything else of Keystone.
-		DisplayOrder = 900,
-		Parent = gui,
-	})
-	local opacity = Motion.fade(scope, 0)
-	local shown = Motion.spring(scope, 0, Motion.Open)
-	scope:Add(isShown:observe(function(is)
-		opacity:To(if is then 1 else 0)
-		shown:To(if is then 1 else 0, if is then Motion.Open else Motion.Close)
-	end))
-	local color = Motion.follow(
-		scope,
-		State.computed(
-			scope,
-			{ share, Theme.color("Accent"), Theme.color("Warning"), Theme.color("Danger") },
-			function(left, calm, warning, danger): Color3
-				return if left < 0.2 then danger elseif left < LOW then warning else calm
-			end
-		),
-		Motion.Hover
-	)
-	local root: Frame = New(scope, "Frame", {
-		Name = "Breath",
-		AnchorPoint = Vector2.new(0.5, 1),
-		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, HEIGHT),
-		Position = State.computed(scope, { shown.Value, Device.Compact }, function(value, isCompact)
-			return UDim2.new(0.5, 0, 1, -(if isCompact then HIGH_ON_PHONES else HIGH) + 14 * (1 - value))
-		end),
-		BackgroundColor3 = Theme.color("Base"),
-		BackgroundTransparency = Theme.token("Surface", "Solid"),
-		Visible = State.computed(scope, { opacity.Value }, function(value)
-			return value > 0
-		end),
-		Parent = layer,
-	}, {
-		Shape.corner(scope, "Round"),
-		Shape.stroke(scope),
-		Shape.padding(scope, 0, 4),
-		Shape.row(scope, 2.5),
-		bubbles(scope, color) :: Instance,
-		Label(scope, {
-			Text = State.computed(scope, { words }, function(text)
-				return if text == "" then "Air" else text
-			end),
-			Color = State.computed(
-				scope,
-				{ words, Theme.color("Secondary"), Theme.color("Text") },
-				function(text, calm, loud)
-					return if text == "" then calm else loud
-				end
-			),
-			Font = "Medium",
-			Props = { LayoutOrder = 2 },
-		}) :: Instance,
-		Meter(scope, {
-			Content = State.computed(scope, { share, color }, function(left, tint): Meter.Content
-				return { Id = "air", Max = 1, Parts = { { Key = "air", Value = left, Color = tint } } }
-			end),
-			Props = { Size = UDim2.fromOffset(BAR.X, BAR.Y), LayoutOrder = 3 },
-		}) :: Instance,
-	})
-	Fade(scope, root, opacity.Value)
 end
 
 export type Breath = {
@@ -191,7 +105,28 @@ return function(scope: Scope.Scope, stage: Stage.Stage): Breath
 			wasLow = (wasLow and left < 1 - SHOWS) or (isUnder and left < LOW)
 			if stage.Deadly and not isBuilt and left < 1 - SHOWS then
 				isBuilt = true
-				sign(scope, share, words, isShown)
+				local color = Motion.follow(
+					scope,
+					State.computed(
+						scope,
+						{ share, Theme.color("Accent"), Theme.color("Warning"), Theme.color("Danger") },
+						function(full, calm, warning, danger): Color3
+							return if full < 0.2 then danger elseif full < LOW then warning else calm
+						end
+					),
+					Motion.Hover
+				)
+				Sign(scope, {
+					Name = "Breath",
+					Usual = "Air",
+					Icon = function(own)
+						return bubbles(own, color)
+					end,
+					Color = color,
+					Share = share,
+					Words = words,
+					IsShown = isShown,
+				})
 			end
 			if isBuilt then
 				-- Not in every frame: nobody sees a hundredth of it.

@@ -11,6 +11,8 @@
 	Places are told in the frame of the flood: x is how far along the way of the wave, z to its right, and y over the ground.
 ]]
 
+local Surge = require(script.Parent.Surge)
+
 export type Flood = {
 	--- A place on the ground in the middle, and the way that the wave takes, as an angle around Y.
 	Position: Vector3,
@@ -21,6 +23,8 @@ export type Flood = {
 	--- Studs before the middle at which the wave begins. It is felt to be over as far behind it.
 	Reach: number,
 	Seed: number,
+	--- Studs that its wave is high, if that doesn't follow from the height.
+	Crest: number?,
 }
 
 local Timeline = {}
@@ -49,7 +53,7 @@ local CALMS = 5.5
 --- What pulls the waves down, in studs per second squared. Less than gravity, so they are slow and look large.
 local GRAVITY = 30
 
-export type Swell = { X: number, Z: number, Beat: number, Tall: number, Shift: number }
+export type Swell = Surge.Swell
 
 local function smooth(from: number, to: number, x: number): number
 	local u = math.clamp((x - from) / (to - from), 0, 1)
@@ -67,9 +71,9 @@ function Timeline.speed(flood: Flood): number
 	return math.clamp(2 * flood.Reach / CROSSES, SPEED.Min, SPEED.Max)
 end
 
---- Studs that the wave is high.
-function Timeline.crest(flood: Flood): number
-	return math.min(FIRST * flood.Height, HIGHEST)
+--- Studs that the wave is high. The front of something else says that itself.
+function Timeline.crest(flood: { Height: number, Crest: number? }): number
+	return flood.Crest or math.min(FIRST * flood.Height, HIGHEST)
 end
 
 --- 0 to 1: how much of the wave has come out of the ground at its beginning.
@@ -149,7 +153,7 @@ function Timeline.rough(flood: Flood, since: number, t: number): number
 end
 
 --- The waves of a flood, from long and high to short and low. Each goes its own way.
-function Timeline.swells(flood: Flood): { Swell }
+function Timeline.swells(flood: { Seed: number }): { Swell }
 	local random = Random.new(flood.Seed + 11)
 	local swells: { Swell } = {}
 	for index, kind in
@@ -193,6 +197,59 @@ function Timeline.wave(
 		dz += along * swell.Z
 	end
 	return y, dx, dz
+end
+
+--- The same flood as what everything that rolls over the map can tell, see Shared/Surge.
+function Timeline.surge(flood: Flood): Surge.Surge
+	local speed = Timeline.speed(flood)
+	local _, ebb, gone, over = Timeline.times(flood)
+	return {
+		Name = "Flood",
+		Doing = "in a flood",
+		Frame = Timeline.frame(flood),
+		Seed = flood.Seed,
+		IsSnow = false,
+		Gust = 0,
+		Warn = Timeline.WARN,
+		Ebb = ebb,
+		Gone = gone,
+		Over = over,
+		Begins = -flood.Reach,
+		Ends = flood.Reach,
+		Long = Timeline.long(flood),
+		Wide = nil,
+		Crest = Timeline.crest(flood),
+		Grown = Timeline.grown,
+		Front = function(z, t)
+			return Timeline.front(flood, z, t)
+		end,
+		Speed = function()
+			return speed
+		end,
+		Since = function(x, z, t)
+			return Timeline.since(flood, x, z, t)
+		end,
+		At = function()
+			return flood :: any
+		end,
+		Ground = nil,
+		Level = function(_, _, since, t)
+			return Timeline.level(flood, since, t)
+		end,
+		Mark = function()
+			return flood.Height
+		end,
+		Current = function(_, _, since, t)
+			return Timeline.current(flood, since, t)
+		end,
+		Stream = function(_, _, since, t)
+			return Timeline.stream(flood, since, t)
+		end,
+		Rough = function(_, _, since, t)
+			return Timeline.rough(flood, since, t)
+		end,
+		Swells = Timeline.swells(flood),
+	}
 end
 
 return Timeline

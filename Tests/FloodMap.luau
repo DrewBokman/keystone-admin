@@ -9,6 +9,8 @@
 		map.flood("flood")
 		map.live(30, function(t) ... end)
 
+	`map.show("tsunami 3 east", "Tsunami")` does the same with whatever else rolls over a map, and gives its Shared/Surge.
+
 	The wave runs to +X, from far out in -X. There are, along its way (x) and to its right (z):
 
 		a house 26 studs wide and 22 high                               (0, 0)
@@ -228,7 +230,7 @@ end
 --- Options are those of ShowWorld.start, and town, which is false for an empty map.
 function FloodMap.new(options)
 	options = options or {}
-	options.cooldowns = { "flood" }
+	options.cooldowns = { "flood", "tsunami", "avalanche" }
 	options.floor = options.floor or 1000
 	local build = options.build
 	options.build = function(world)
@@ -260,9 +262,16 @@ function FloodMap.new(options)
 
 	--- Starts one whose wave runs to +X.
 	function map.flood(line, by)
-		ShowWorld.succeed(world, by or people.owner, line or "flood")
-		local updates = ShowWorld.told(world, people.owner, "Flood")
+		map.show(line or "flood", "Flood", by)
+		return map.params
+	end
+
+	--- The same for anything that rolls over the map, named like its effect.
+	function map.show(line, effect, by)
+		ShowWorld.succeed(world, by or people.owner, line)
+		local updates = ShowWorld.told(world, people.owner, effect)
 		map.params = updates[#updates].Params
+		map.surge = world:require(world.root.proxy.Shared[`{effect}Timeline`]).surge(map.params)
 		-- What it looks like takes long and is tested elsewhere.
 		for _, body in map.bodies do
 			body.Client:run(function()
@@ -275,7 +284,7 @@ function FloodMap.new(options)
 				end
 			end)
 		end
-		return map.params
+		return map.surge
 	end
 
 	function map.now()
@@ -284,9 +293,9 @@ function FloodMap.new(options)
 
 	--- Seconds at which the wave is somewhere.
 	function map.arrival(place)
-		local at = map.Timeline.frame(map.params):PointToObjectSpace(place)
+		local at = map.surge.Frame:PointToObjectSpace(place)
 		for t = 0, 60, 0.02 do
-			if map.Timeline.since(map.params, at.X, at.Z, t) > 0 then
+			if map.surge.Since(at.X, at.Z, t) > 0 then
 				return t
 			end
 		end

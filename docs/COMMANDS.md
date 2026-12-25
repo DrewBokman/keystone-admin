@@ -239,6 +239,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 
 | Command | What it does | Other names | Permission | Who |
 | --- | --- | --- | --- | --- |
+| `;avalanche [strength] [target] [deadly]` | Sends an avalanche down a slope nearby, or over flat ground without one. It sweeps people along and buries them to the chest. Asks first. | `snowslide` | `fun.avalanche` | Admin |
 | `;balloon [players] [color]` | Gives players a balloon on a string. |  | `fun.balloon` | Admin |
 | `;bighead [players]` | Gives players a big head. |  | `fun.bighead` | Admin |
 | `;blackhole [target] [seconds]` | Opens a black hole that pulls in loose things and people below your role. They come back at a spawn. Asks first. | `hole` | `fun.blackhole` | Admin |
@@ -264,7 +265,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;face [players]` | Gives players their face back after noface. | `unnoface` | `fun.face` | Admin |
 | `;fire [players]` | Surrounds players with harmless fire. |  | `fun.fire` | Admin |
 | `;fireworks [target] [length] [style]` | Shows fireworks in the sky, for everyone to see. |  | `fun.fireworks` | Admin |
-| `;flood [height] [seconds] [deadly]` | Lets a wave flood the whole map. It sweeps people away, they swim, and the water runs off again. Asks first. | `tsunami` | `fun.flood` | Admin |
+| `;flood [height] [seconds] [deadly]` | Lets a wave flood the whole map. It sweeps people away, they swim, and the water runs off again. Asks first. |  | `fun.flood` | Admin |
 | `;freezeray [players] [seconds]` | Gives players a ray that freezes people in a block of ice. | `icegun` | `fun.freezeray` | Admin |
 | `;giant [players]` | Makes players three times as big. |  | `fun.giant` | Admin |
 | `;gravitygun [players]` | Gives players a gun that carries and throws loose things and people. | `gravgun`, `physgun` | `fun.gravitygun` | Admin |
@@ -294,6 +295,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;sparkles [players]` | Makes players sparkle. |  | `fun.sparkles` | Admin |
 | `;spin <players> [speed]` | Makes players spin. |  | `fun.spin` | Admin |
 | `;startgame` | Starts the game that people are being asked for, without waiting for the others. |  | `fun.startgame` | Admin |
+| `;stopavalanche` | Lets the snow of an avalanche vanish right away, and frees whoever is in it. | `unavalanche` | `fun.stopavalanche` | Admin |
 | `;stopblackhole` | Lets a black hole fade right now. Everybody and everything that it took comes back. | `unblackhole`, `stophole` | `fun.stopblackhole` | Admin |
 | `;stopearthquake` | Lets an earthquake calm down right now, and the ground close. | `unearthquake`, `stopquake` | `fun.stopearthquake` | Admin |
 | `;stopfireworks` | Ends the fireworks, which fade within a moment. | `unfireworks` | `fun.stopfireworks` | Admin |
@@ -302,6 +304,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;stopmeteors` | Lets a meteor shower fade away right now. | `unmeteors` | `fun.stopmeteors` | Admin |
 | `;stopnuke` | Ends a nuke at once and cleans up after it. | `unnuke` | `fun.stopnuke` | Admin |
 | `;stoptornado` | Ends a tornado at once and cleans up after it. | `untornado` | `fun.stoptornado` | Admin |
+| `;stoptsunami` | Lets a tsunami run off right away. | `untsunami` | `fun.stoptsunami` | Admin |
 | `;stopvolcano` | Lets a volcano sink back into the ground right away. | `unvolcano` | `fun.stopvolcano` | Admin |
 | `;swap <first> [second]` | Makes two players trade places. |  | `fun.swap` | Admin |
 | `;tag [players] [minutes] [mode] [when]` | Asks players to play tag. In freeze tag friends free each other, and an infection spreads. |  | `fun.tag` | Admin |
@@ -309,6 +312,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;title <players> <text>` | Shows a text above players, filtered by Roblox. |  | `fun.title` | Admin |
 | `;tornado [strength] [target] [deadly]` | Sends a tornado over the map. People are only thrown around, unless deadly is on. Asks first. | `twister` | `fun.tornado` | Admin |
 | `;trail [players] [color]` | Leaves a colored trail behind players. |  | `fun.trail` | Admin |
+| `;tsunami [strength] [target] [deadly]` | Sends one huge wave over the map that everyone sees coming. It carries people away and pulls back out. Asks first. | `tidalwave` | `fun.tsunami` | Admin |
 | `;unballoon [players]` | Removes balloon. |  | `fun.unballoon` | Admin |
 | `;unbounce [players]` | Stops players from bouncing. |  | `fun.unbounce` | Admin |
 | `;unbubbles [players]` | Removes bubbles. |  | `fun.unbubbles` | Admin |

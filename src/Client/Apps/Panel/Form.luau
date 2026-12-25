@@ -93,6 +93,9 @@ local function valuesFor(
 		for _, person in world.People do
 			table.insert(items, { Id = `@{person.Name}`, Label = person.DisplayName })
 		end
+		for _, value in arg.Options or {} do
+			table.insert(items, { Id = value, Label = (string.gsub(value, "^%l", string.upper)) })
+		end
 	else
 		local values = arg.Options
 			or (if arg.Type == "boolean" then { "on", "off" } else catalog.Lists[arg.Type])

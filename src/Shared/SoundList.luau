@@ -29,6 +29,8 @@ export type Entry = {
 		| "Earthquake"
 		| "Blackhole"
 		| "Flood"
+		| "Tsunami"
+		| "Avalanche"
 		| "Music",
 	--- With several, each time another one plays.
 	Files: { { Id: number, Title: string } },
@@ -1006,6 +1008,118 @@ local List: { Entry } = {
 		Group = "Flood",
 		Files = { { Id = 9120583776, Title = "Water Spill Interior Floor 1 (SFX)" } },
 		Volume = 0.5,
+	},
+
+	-- The tsunami. Everything else of it sounds like the flood
+	{
+		Name = "TsunamiSiren",
+		Use = "A siren behind the houses, before the wave",
+		Group = "Tsunami",
+		Files = { { Id = 9113073742, Title = "Air Raid Siren Old Fashioned 1 (SFX)" } },
+		Volume = 0.16,
+		Overlap = 1.5,
+	},
+	{
+		Name = "TsunamiDrains",
+		Use = "The sea draws back over the sand",
+		Group = "Tsunami",
+		Files = { { Id = 9120583776, Title = "Water Spill Interior Floor 1 (SFX)" } },
+		Volume = 0.4,
+		Speed = 0.7,
+		Overlap = 0.8,
+	},
+
+	-- The avalanche
+	{
+		Name = "AvalancheCrack",
+		Use = "The slab breaks off",
+		Group = "Avalanche",
+		Files = {
+			{ Id = 9125401684, Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)" },
+			{ Id = 9125401226, Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)" },
+		},
+		Volume = 0.9,
+		Speed = 1.25,
+		IsImportant = true,
+	},
+	{
+		Name = "AvalancheRumble",
+		Use = "The ground shakes under the snow",
+		Group = "Avalanche",
+		Files = { { Id = 9112775181, Title = "Earthquake Rumble 2 (SFX)" } },
+		Volume = 0.6,
+		Overlap = 1,
+	},
+	{
+		Name = "AvalancheRoar",
+		Use = "The roar of the snow",
+		Group = "Avalanche",
+		Files = { { Id = 9114034724, Title = "Debris Rain 1 (SFX)" } },
+		Volume = 0.7,
+		Overlap = 1.5,
+	},
+	{
+		Name = "AvalancheWind",
+		Use = "The wind in the cloud of powder",
+		Group = "Avalanche",
+		Files = { { Id = 9113203785, Title = "Attic Wind Whistley Cold Hollow 1 (SFX)" } },
+		Volume = 0.5,
+		Overlap = 1.5,
+	},
+	{
+		Name = "AvalancheGust",
+		Use = "The air ahead of the snow hits somebody",
+		Group = "Avalanche",
+		Files = { { Id = 9120769456, Title = "Wind Whoosh Sonic Boom Low End Impact 2 (SFX)" } },
+		Volume = 0.7,
+		IsImportant = true,
+	},
+	{
+		Name = "AvalancheTumble",
+		Use = "The snow tumbles somebody",
+		Group = "Avalanche",
+		Files = { { Id = 9120704346, Title = "Whoosh Deep Booming Blast Reversed At Tail 1 (SFX)" } },
+		Volume = 0.5,
+		Vary = 0.1,
+		Most = 1,
+	},
+	{
+		Name = "AvalancheThud",
+		Use = "The snow throws somebody against something",
+		Group = "Avalanche",
+		Files = {
+			{ Id = 9114086424, Title = "Dirt Explosion 2 (SFX)" },
+			{ Id = 9114087096, Title = "Dirt Explosion 3 (SFX)" },
+		},
+		Volume = 0.4,
+		Speed = 0.8,
+		Vary = 0.1,
+		Most = 2,
+	},
+	{
+		Name = "AvalancheDig",
+		Use = "Somebody digs in the snow",
+		Group = "Avalanche",
+		Files = {
+			{ Id = 9125611312, Title = "Ice Freeze Large Piece Crackles Liquid Nitro (SFX)" },
+			{ Id = 9125611419, Title = "Ice Freeze Large Piece Crackles Liquid Nitro (SFX)" },
+		},
+		Volume = 0.22,
+		Speed = 0.8,
+		Near = 8,
+		Far = 60,
+		Vary = 0.15,
+		Most = 2,
+	},
+	{
+		Name = "AvalancheDug",
+		Use = "Somebody is out of the snow",
+		Group = "Avalanche",
+		Files = { { Id = 9114086424, Title = "Dirt Explosion 2 (SFX)" } },
+		Volume = 0.3,
+		Speed = 1.3,
+		Vary = 0.05,
+		Most = 1,
 	},
 
 	-- Music, only when Config.Sounds.PartyMusic is on

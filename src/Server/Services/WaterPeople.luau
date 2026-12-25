@@ -1,7 +1,7 @@
 --!strict
 --[[
-	What a flood means for people, on the side of the server. Their own devices move them, see Client/Effects/Flood/Swim, and
-	nothing that those say about it is believed:
+	What a flood, a tsunami or an avalanche means for people, on the side of the server. Their own devices move them, see
+	Client/Effects/Flood/Swim, and nothing that those say about it is believed:
 
 	  Who gets hurt     is decided from where people are and get to, with rays of the server and the rules of Shared/FloodBody.
 	                    The wave hits whoever is in its way. Whoever is thrown against a wall is hurt by how fast they were.
@@ -27,10 +27,10 @@ local Holders = require(Server.Parent.Shared.FloodHolders)
 local Landing = require(script.Parent.Landing)
 local Lift = require(script.Parent.Lift)
 local Readings = require(script.Parent.Readings)
-local Timeline = require(Server.Parent.Shared.FloodTimeline)
+local Surge = require(Server.Parent.Shared.Surge)
 
 export type Options = {
-	Flood: Timeline.Flood,
+	Surge: Surge.Surge,
 	--- Whether it hurts people.
 	Deadly: boolean,
 	Owner: Player,
@@ -83,6 +83,8 @@ local PIT, OVER = 30, 7
 local SIDES, WAITS = 12, 6
 --- How upright somebody has to be to stand.
 local UPRIGHT = 0.7
+--- Studs per second of snow from which on it doesn't hold anybody over nothing any more.
+local STILL = 3
 --- Studs over where somebody was before from which on they can't have got up there without the water.
 local HIGHER = 9
 
@@ -159,10 +161,9 @@ local function letOut(player: Player, parts: Characters.Parts, home: CFrame)
 end
 
 function WaterPeople.new(options: Options): People
-	local flood = options.Flood
-	local frame = Timeline.frame(flood)
+	local surge = options.Surge
+	local frame, ebb = surge.Frame, surge.Ebb
 	local along = frame.XVector
-	local _, ebb = Timeline.times(flood)
 	local swimmers: { [Player]: Swimmer } = setmetatable({}, { __mode = "k" }) :: any
 
 	--- Takes part of somebody's health, if it may.
@@ -178,6 +179,11 @@ function WaterPeople.new(options: Options): People
 		end
 	end
 
+	--- Studs over the ground of its start at which what it runs on is.
+	local function groundAt(place: Vector3): number
+		return if surge.Ground then surge.Ground(place.X, place.Z) else 0
+	end
+
 	--- Tells the anti-cheat what the water does with somebody right now, or doesn't.
 	local function allow(
 		player: Player,
@@ -187,13 +193,14 @@ function WaterPeople.new(options: Options): People
 		feet: number,
 		t: number
 	)
-		local since = Timeline.since(flood, place.X, place.Z, t + EARLY)
+		-- The air that comes ahead of it pushes as well.
+		local since = surge.Since(place.X, place.Z, t + EARLY + surge.Gust)
 		if since < 0 then
 			return
 		end
-		local surface = Timeline.level(flood, since, t)
-		local waves = WAVES * Timeline.rough(flood, since, t)
-		if surface - feet > DEEP - waves and surface > DEEP then
+		local surface = surge.Level(place.X, place.Z, since, t)
+		local waves = WAVES * surge.Rough(place.X, place.Z, since, t)
+		if surface - feet > DEEP - waves and surface > DEEP + groundAt(place) then
 			swimmer.SwamAt = t
 		end
 		local isDeep = t - swimmer.SwamAt < 1
@@ -202,7 +209,7 @@ function WaterPeople.new(options: Options): People
 		end
 		local speed = if since < SWEEPS
 			then Body.SWEPT
-			else math.ceil(math.abs(Timeline.stream(flood, since, t)) / STEPS) * STEPS
+			else math.ceil(math.abs(surge.Stream(place.X, place.Z, since, t)) / STEPS) * STEPS
 		local told = `{speed} {isDeep}`
 		if told == swimmer.Told and t - swimmer.ToldAt < RENEWS then
 			return
@@ -212,9 +219,9 @@ function WaterPeople.new(options: Options): People
 		if isDeep then
 			limits.Speed = speed + MARGIN + Body.STROKE * parts.Humanoid.WalkSpeed
 			limits.FreeAir = true
-			limits.Rise = math.ceil(surface / STEPS) * STEPS + LEAP
+			limits.Rise = math.ceil(math.max(surface - groundAt(place), 0) / STEPS) * STEPS + LEAP
 		end
-		Allowances.Allow(player, "Flood", limits, "in a flood", ALLOWED)
+		Allowances.Allow(player, surge.Name, limits, surge.Doing, ALLOWED)
 	end
 
 	--- What the water and what is in it do to somebody whom nothing else holds.
@@ -222,25 +229,27 @@ function WaterPeople.new(options: Options): People
 		player: Player,
 		parts: Characters.Parts,
 		swimmer: Swimmer,
+		own: Vector3,
 		feet: number,
 		since: number,
 		velocity: Vector3,
 		t: number,
 		dt: number
 	)
-		local place, surface = parts.Root.Position, Timeline.level(flood, since, t)
+		local place, surface = parts.Root.Position, surge.Level(own.X, own.Z, since, t)
 		-- The wave itself, once.
 		if swimmer.Place and swimmer.Since < 0 and since < 1.5 then
 			local ground = cast(place, Vector3.new(0, -20, 0))
 			local under = if ground then frame:PointToObjectSpace(ground.Position).Y else nil
-			local share = Body.reach(flood, Body.feet(feet, under))
+			local front = surge.At(own.X, own.Z)
+			local share = Body.reach(front, Body.feet(feet, under) - groundAt(own))
 			local hit = share * Course.lee(cast, place, along)
 			if hit > Body.SPRAY then
-				hurt(player, parts, Body.blow(flood, hit) * Body.luck(flood, player.UserId))
+				hurt(player, parts, Body.blow(front, hit) * Body.luck(front, player.UserId))
 			end
 			return
 		end
-		local stream = along * Timeline.stream(flood, since, t)
+		local stream = along * surge.Stream(own.X, own.Z, since, t)
 		if surface - feet < DRIFTS then
 			return
 		end
@@ -330,8 +339,9 @@ function WaterPeople.new(options: Options): People
 			}
 		swimmers[player] = swimmer
 		local feet = place.Y - Readings.StandingHeight(parts)
-		local since = Timeline.since(flood, place.X, place.Z, t)
-		local surface = if since < 0 then -math.huge else Timeline.level(flood, since, t)
+		local isCovered = Course.isCovered(cast, root.Position, Surge.over(surge, place))
+		local since = if isCovered then -1 else surge.Since(place.X, place.Z, t)
+		local surface = if since < 0 then -math.huge else surge.Level(place.X, place.Z, since, t)
 		local last = swimmer.Place
 		local velocity = Vector3.zero
 		if last and last ~= root.Position then
@@ -358,16 +368,16 @@ function WaterPeople.new(options: Options): People
 			swimmer.Home, swimmer.OutAt = nil, nil
 		end
 		local isFree = isLoose(player, parts)
-		allow(player, parts, swimmer, place, feet, t)
+		if not isCovered then
+			allow(player, parts, swimmer, place, feet, t)
+		end
 
-		if
-			not ground
-			and isFree
-			and swimmer.Safe
-			and swimmer.WetAt > -math.huge
-			and t > ebb
-			and surface < LOW * flood.Height
-		then
+		-- Water holds somebody for as long as it is there, and snow only while it runs.
+		local base = groundAt(place)
+		local isLeft = if surge.IsSnow
+			then t > surge.Warn and surge.Speed(t) < STILL
+			else t > ebb and surface - base < LOW * (surge.Mark(place.X, place.Z) - base)
+		if not ground and isFree and swimmer.Safe and swimmer.WetAt > -math.huge and isLeft then
 			-- Where nothing is below them they would fall out of the map with the water.
 			Characters.Teleport(player, swimmer.Safe)
 			swimmer.Place = nil
@@ -379,7 +389,7 @@ function WaterPeople.new(options: Options): People
 			swimmer.OutAt = nil
 			swimmer.IsFalling = false
 			if isFree and not parts.Humanoid.Sit then
-				batter(player, parts, swimmer, feet, since, velocity, t, dt)
+				batter(player, parts, swimmer, place, feet, since, velocity, t, dt)
 			end
 		else
 			swimmer.Exposed = 0
@@ -390,7 +400,7 @@ function WaterPeople.new(options: Options): People
 				local home = swimmer.Home
 				-- Whoever only jumps out of the water comes down on it again.
 				local drop = math.min(ground or 0, feet - surface)
-				if drop > HIGHER and home and place.Y > home.Y + HIGHER and isFree then
+				if drop > HIGHER and home and root.Position.Y > home.Y + HIGHER and isFree then
 					-- The water got them up there, and they come down without it.
 					if not swimmer.IsFalling then
 						swimmer.IsFalling = true
@@ -405,7 +415,10 @@ function WaterPeople.new(options: Options): People
 		-- Whoever is held can't come up for air, so theirs lasts.
 		if isFree then
 			local health = parts.Humanoid.Health / math.max(parts.Humanoid.MaxHealth, 1)
-			local isUnder = surface - place.Y > Body.HEAD and not Course.isPocket(cast, root.Position)
+			-- Snow buries nobody deeper than to the chest, so nobody chokes in it.
+			local isUnder = not surge.IsSnow
+				and surface - place.Y > Body.HEAD
+				and not Course.isPocket(cast, root.Position)
 			swimmer.Air = if isUnder
 				then math.max(swimmer.Air - dt, 0)
 				else math.min(
@@ -441,7 +454,7 @@ function WaterPeople.new(options: Options): People
 			local safe, home = swimmer.Safe, swimmer.Home
 			local place = frame:PointToObjectSpace(parts.Root.Position)
 			-- Also whoever has just jumped out of it.
-			if place.Y > 0 and safe and not swimmer.OutAt then
+			if place.Y > groundAt(place) and safe and not swimmer.OutAt then
 				Landing.Watch(player, parts.Character, safe, Landing.Shield(parts))
 			end
 			if home then

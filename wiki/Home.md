@@ -39,7 +39,7 @@ More: [Panel](Panel.md)
 
 <p align="center"><img src="images/volcano.gif" width="49%" alt="A volcano erupting at night in the preview"> <img src="images/freeze-ray.gif" width="49%" alt="Somebody frozen in a block of ice, which bursts, in the preview"></p>
 
-Tornadoes, volcanoes, floods, black holes, meteor showers, fireworks, dancing clones, bots, hide and seek, races and capes that move like cloth. See [Disasters and effects](Disasters-and-Effects.md), [Tools, clones and bots](Tools-Clones-and-Bots.md) and [Games](Games.md).
+Tornadoes, volcanoes, floods, a tsunami, avalanches, black holes, meteor showers, fireworks, dancing clones, bots, hide and seek, races and capes that move like cloth. See [Disasters and effects](Disasters-and-Effects.md), [Tools, clones and bots](Tools-Clones-and-Bots.md) and [Games](Games.md).
 
 ## All pages
 
@@ -57,7 +57,7 @@ Tornadoes, volcanoes, floods, black holes, meteor showers, fireworks, dancing cl
 - [Choosing players](Choosing-Players.md): `all`, `%red`, `nearest`, `-bob` and more
 - [Moderation](Moderation.md): kick, ban, warn and mute, and what to know about appeals
 - [Reports and replays](Reports-and-Replays.md): hear from players, and look at what somebody did
-- [Disasters and effects](Disasters-and-Effects.md): nukes, storms, floods, black holes and fireworks
+- [Disasters and effects](Disasters-and-Effects.md): nukes, storms, floods, avalanches, black holes and fireworks
 - [Tools, clones and bots](Tools-Clones-and-Bots.md): things to hand out, and company to bring
 - [Games](Games.md): hide and seek, tag and races
 - [Films and photos](Films-and-Photos.md): flights of the camera for a trailer, and photo mode

@@ -19,6 +19,8 @@ local OTHERS = {
 	Disguise.Get("KeystoneEarthquake"),
 	Disguise.Get("KeystoneBlackhole"),
 	Disguise.Get("KeystoneFlood"),
+	Disguise.Get("KeystoneTsunami"),
+	Disguise.Get("KeystoneAvalanche"),
 }
 local BESIDE = 0.6
 --- What is left on a device that is too slow.

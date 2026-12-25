@@ -321,7 +321,7 @@ is decided when they start, so many can be planned ahead. Everything has to work
 be turned off, replaced, or taken out of the Creator Store. `Tests/Sounds.spec.luau` checks when and where they play; how
 they sound has to be heard in Studio.
 
-**A show for everyone**, such as `;nuke`, `;tornado`, `;meteors`, `;volcano`, `;earthquake`, `;flood` or `;blackhole`. The server decides everything that matters and sends one
+**A show for everyone**, such as `;nuke`, `;tornado`, `;meteors`, `;volcano`, `;earthquake`, `;flood`, `;tsunami`, `;avalanche` or `;blackhole`. The server decides everything that matters and sends one
 message with a place, a server time and a seed. `Client/Effects/<Name>` works out every frame from the shared clock, so
 all devices show the same and whoever joins late sees the right moment. What both sides have to know, such as when a
 tornado is where, is in `Shared/<Name>Timeline.luau`. Tell late players from `Players.PlayerAdded`. `Services/Ground`
@@ -376,7 +376,24 @@ taken, for this and for `;earthquake`.
 
 **The water of `;flood`** is no terrain and is on no server: `Shared/FloodTimeline.luau` says for any place and time how high it
 stands, how it slopes and how fast it runs, and each device lays pieces of water on that around its camera. So the size of
-the map doesn't matter. Something new that swims or floats should ask `FloodTimeline` as well.
+the map doesn't matter.
+
+**What rolls over a map and takes people along**, which `;tsunami`, `;avalanche` and `;flood` do, is a `Shared/Surge`: a table of
+functions that say when the front is where, how high and fast everything is there, and whether it is snow. Each has a
+timeline that makes one from the few numbers that the server chose, and all that carries people, draws water or helps bots only
+asks that. So a new one needs a timeline, a look, and no code for people. Something new that swims or floats should ask it too.
+
+- `Shared/FrontRun` lets a front come at one speed and stop evenly, and says when it was anywhere.
+- `Services/Surges` runs one at a time, since two of them would pull at the same people. It tells everyone, also who joins
+  late, and ends it. `Services/Land` finds where the sea is and where a slope is, by rays, once when the command is used.
+- `Effects/Flood/Show` plays one from parts, such as `Wave`, `Swim` or `Debris`, that take what they need from the surge.
+  `Effects/Tsunami` and `Effects/Avalanche` reuse those and add their own.
+- The avalanche runs on the ground of the map. The server looks how high that is along its way and sends the list, so every
+  device lays the snow and moves people on the same ground. It has two sides, and whoever is beside it isn't touched. Nobody
+  below a roof that it runs over is in it either, which `Surge.over` and `FloodCourse.isCovered` say. Snow only holds somebody
+  who has ground below them, so nobody hangs in the air where the map ends.
+- `Effects/Flood/Buried` counts how far somebody has dug themselves out of the snow. The device alone decides that, and nothing is
+  gained by cheating there: whoever is out just stands in the snow.
 
 **What the water does to people** is decided by modules that devices and the server share, so that what somebody feels and
 what it costs them fit together. `Shared/FloodBody` has the rules: running water takes the feet away by depth times speed, the
@@ -599,11 +616,12 @@ and look for `KeystoneBots ways`, `KeystoneBots step`, `KeystoneBots send` and `
 are next to them, so that also shows whether something else is slow.
 
 `Services/Dangers` tells bots what goes off where. A new command that hurts or throws whoever is near calls
-`Dangers.Note` and they run from it. `Tests/BotMap.luau` is a small map with everything that can be in the way, and
-`Tests/BotCourse.luau` a course for a thousand of them that measures how wide they walk, who is too near to whom, and
-what a frame needs. `Tests/BotTools.spec.luau` lets disasters, tools and a real client loose on hundreds.
-`BOT_MINUTES=10 lune run Tests/Bots.spec.luau minutes` lets 15 of them walk around for longer than the usual test, and
-`BOT_CROWD=300 lune run Tests/BotCrowd.spec.luau` takes that many instead of 1000.
+`Dangers.Note` and they run from it, or to the side when it is given how far something long goes on. `Tests/BotMap.luau`
+is a small map with everything that can be in the way, and `Tests/BotCourse.luau` a course for a thousand of them that
+measures how wide they walk, who is too near to whom, and what a frame needs. `Tests/BotTools.spec.luau` lets disasters,
+tools and a real client loose on hundreds. `BOT_MINUTES=10 lune run Tests/Bots.spec.luau minutes` lets 15 of them walk
+around for longer than the usual test, and `BOT_CROWD=300 lune run Tests/BotCrowd.spec.luau` takes that many instead of
+1000.
 
 **Reports.** `Services/Reports` keeps them, limits who can send how many, and decides who sees which: staff with a higher role
 than whom it is about. The button sends the request `report` and the command calls the same function, so both have the

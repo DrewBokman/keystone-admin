@@ -8,7 +8,6 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.Effects.Disaster.Kit)
-local Look = require(script.Parent.Look)
 local Scope = require(Client.Core.Scope)
 local Stage = require(script.Parent.Stage)
 local Timeline = require(Client.Parent.Shared.FloodTimeline)
@@ -19,34 +18,35 @@ local AROUND, LOOKS = 120, 0.4
 --- Steps in which it fades when everything dries.
 local STEPS = 20
 
-type Kind = { Size: Vector3, Material: Enum.Material, Color: Color3, Deep: number, Shape: Enum.PartType? }
+--- Color is a name in the colors of the stage.
+type Kind = { Size: Vector3, Material: Enum.Material, Color: string, Deep: number, Shape: Enum.PartType? }
 local KINDS: { Kind } = {
-	{ Size = Vector3.new(9, 0.4, 1.3), Material = Enum.Material.WoodPlanks, Color = Look.WOOD, Deep = 0.1 },
-	{ Size = Vector3.new(5.5, 0.35, 1), Material = Enum.Material.Wood, Color = Look.PALEWOOD, Deep = 0.1 },
-	{ Size = Vector3.new(12, 1, 1), Material = Enum.Material.Wood, Color = Look.WOOD, Deep = 0.35 },
+	{ Size = Vector3.new(9, 0.4, 1.3), Material = Enum.Material.WoodPlanks, Color = "WOOD", Deep = 0.1 },
+	{ Size = Vector3.new(5.5, 0.35, 1), Material = Enum.Material.Wood, Color = "PALEWOOD", Deep = 0.1 },
+	{ Size = Vector3.new(12, 1, 1), Material = Enum.Material.Wood, Color = "WOOD", Deep = 0.35 },
 	{
 		Size = Vector3.new(3.2, 3, 3.2),
 		Material = Enum.Material.WoodPlanks,
-		Color = Look.PALEWOOD,
+		Color = "PALEWOOD",
 		Deep = 0.9,
 	},
 	{
 		Size = Vector3.new(6, 0.35, 4.5),
 		Material = Enum.Material.WoodPlanks,
-		Color = Look.WETWOOD,
+		Color = "WETWOOD",
 		Deep = 0.1,
 	},
 	{
 		Size = Vector3.new(11, 1.5, 1.5),
 		Material = Enum.Material.Wood,
-		Color = Look.WETWOOD,
+		Color = "WETWOOD",
 		Deep = 0.5,
 		Shape = Enum.PartType.Cylinder,
 	},
 	{
 		Size = Vector3.new(4, 0.2, 5.5),
 		Material = Enum.Material.CorrodedMetal,
-		Color = Look.METAL,
+		Color = "METAL",
 		Deep = 0.05,
 	},
 }
@@ -65,9 +65,9 @@ type Piece = {
 }
 
 return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: number) -> ()
-	local flood, frame = stage.Flood, stage.Frame
-	local random = Random.new(flood.Seed + 303)
-	local long = Timeline.long(flood)
+	local surge, frame, Look = stage.Surge, stage.Frame, stage.Look
+	local random = Random.new(surge.Seed + 303)
+	local long, dries = surge.Long, surge.Over - surge.Gone
 	local pieces: { Piece } = {}
 	local parts: { BasePart }, frames: { CFrame } = {}, {}
 	for index = 1, stage.Tier.Debris do
@@ -76,7 +76,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 			Name = "Debris",
 			Shape = kind.Shape,
 			Size = kind.Size * random:NextNumber(0.75, 1.2),
-			Color = kind.Color:Lerp(Look.WAVE, random:NextNumber(0, 0.45)),
+			Color = (Look[kind.Color] :: Color3):Lerp(Look.WAVE, random:NextNumber(0, 0.45)),
 			Material = kind.Material,
 			CastShadow = true,
 			CFrame = AWAY,
@@ -101,7 +101,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 	local function newPlace(isFirst: boolean): Vector3?
 		local eye, t = stage.Eye, stage.T
 		local z = eye.Z + random:NextNumber(-0.8, 0.8) * AROUND
-		local front = Timeline.front(flood, z, t)
+		local front = surge.Front(z, t)
 		local x
 		if math.abs(front - eye.X) < AROUND and random:NextNumber() < 0.75 then
 			x = front - long * random:NextNumber(0.35, 1.5)
@@ -121,16 +121,16 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 	local X, Y, Z = frame.XVector, frame.YVector, frame.ZVector
 	local origin = frame.Position
 	local isFirst = true
-	local _, _, gone = Timeline.times(flood)
+	local gone = surge.Gone
 	local faded = 0
 	return function(_, dt)
 		local t = stage.T
 		dt = math.min(dt, 0.1)
-		if t < Timeline.WARN then
+		if t < surge.Warn then
 			return
 		end
 		-- What lies about when the water is gone fades with the mud.
-		local fade = Timeline.smooth(gone + 0.45 * Timeline.DRIES, gone + Timeline.DRIES - 0.2, t)
+		local fade = Timeline.smooth(gone + 0.45 * dries, gone + dries - 0.2, t)
 		fade = math.round(fade * STEPS) / STEPS
 		if fade ~= faded then
 			faded = fade
@@ -150,7 +150,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 				if place then
 					piece.Speed = X
 						* 0.8
-						* Timeline.current(flood, Timeline.since(flood, place.X, place.Z, t), t)
+						* surge.Current(place.X, place.Z, surge.Since(place.X, place.Z, t), t)
 				end
 			end
 			if not place then
@@ -160,15 +160,18 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 			local y, slope, since = stage.Drawn(place.X, place.Z)
 			if y < 0.4 or since < 0 then
 				-- There is no water any more, and mud and wreckage are left where they are.
-				if y < 0.4 and since > 1 and t > Timeline.WARN + 3 and frames[index] ~= AWAY then
+				if y < 0.4 and since > 1 and t > surge.Warn + 3 and frames[index] ~= AWAY then
 					continue
 				end
 				frames[index] = AWAY
 				piece.Place = nil
 				continue
 			end
-			local wanted =
-				Vector3.new(Timeline.current(flood, since, t), 0, 2.2 * math.noise(piece.Seed, 0.15 * t))
+			local wanted = Vector3.new(
+				surge.Current(place.X, place.Z, since, t),
+				0,
+				2.2 * math.noise(piece.Seed, 0.15 * t)
+			)
 			if t >= piece.NextLook then
 				piece.NextLook = t + LOOKS * random:NextNumber(0.8, 1.3)
 				local from = frame * Vector3.new(place.X, y, place.Z)
@@ -193,7 +196,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera, dt: nu
 			piece.Speed = piece.Speed:Lerp(wanted, 1 - math.exp(-2.2 * dt))
 			place += piece.Speed * dt
 			piece.Place = place
-			local rough = Timeline.rough(flood, since, t)
+			local rough = surge.Rough(place.X, place.Z, since, t)
 			piece.Turn += piece.Spin * rough * dt
 			local up = (Y - X * slope).Unit
 			local along = X * math.cos(piece.Turn) + Z * math.sin(piece.Turn)

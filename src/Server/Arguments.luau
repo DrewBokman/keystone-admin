@@ -177,8 +177,15 @@ Arguments.Define("players", {
 	end,
 })
 
+-- With Options it can be one of those words instead, for a place that isn't a person. Then the value is the word. Only a whole word
+-- counts, so somebody whose name begins like one is still found.
 Arguments.Define("player", {
 	Parse = function(executor, text, spec)
+		for _, option in spec.Options or {} do
+			if string.lower(option) == string.lower(text) then
+				return true, option
+			end
+		end
 		local resolution, problem = Targets.Resolve(executor, text, spec.Scope or "manage")
 		if not resolution then
 			return false, problem

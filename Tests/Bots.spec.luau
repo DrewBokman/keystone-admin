@@ -348,6 +348,53 @@ test("two that stop in the same place don't stand in each other", function()
 	map.world:assertNoErrors()
 end)
 
+test("no body goes through the corner of a crate, however it is sent past it or over it", function()
+	local map = BotMap.new({ furniture = false })
+	BotMap.part(map.world, "Crate", Vector3.new(12, 1.5, -45), Vector3.new(6, 3, 6))
+	local parts = map.world.root.proxy.Server.Services.Bots
+	local legs, mind = map.world:require(parts.Legs), map.world:require(parts.Mind)
+	local all, make = {}, legs.new
+	legs.new = function(copy)
+		local made = make(copy)
+		table.insert(all, made)
+		return made
+	end
+	-- They only go where this test sends them.
+	mind.Think = function() end
+	mind.IsTrapped = function()
+		return false
+	end
+	run(map, "bot me 15")
+	map.live(0.5)
+	math.randomseed(7)
+	for _ = 1, 8 do
+		for _, one in all do
+			local from = math.random() * 2 * math.pi
+			local to = from + math.pi + math.random() * 1.4 - 0.7
+			one.Mode, one.Leap = "stands", nil
+			one.Place = Vector3.new(12 + math.cos(from) * 6.5, 3, -45 + math.sin(from) * 6.5)
+			legs.Stop(one)
+			local place = Vector3.new(12 + math.cos(to) * 14, 0, -45 + math.sin(to) * 14)
+			legs.Go(one, { { Place = place, How = "walk" } }, if math.random() < 0.5 then 17 else 8)
+		end
+		map.live(4, function()
+			for _, one in all do
+				one.Others = {}
+				local offset = one.Place - Vector3.new(12, 0, -45)
+				local x, z = math.max(math.abs(offset.X) - 3, 0), math.max(math.abs(offset.Z) - 3, 0)
+				local studs = math.sqrt(x * x + z * z)
+				-- Its feet are 3 studs below its middle, so it stands on the crate at 6.
+				local least = if one.Mode == "jumps" then 0.25 else 0.5
+				assert(
+					offset.Y > 5.5 or studs > least,
+					`one that {one.Mode} is {studs} studs from the crate at {one.Place}`
+				)
+			end
+		end)
+	end
+	map.world:assertNoErrors()
+end)
+
 test("one that stays gets back to its place, wherever it was put", function()
 	local map = BotMap.new()
 	run(map, "bot me 1 stay")

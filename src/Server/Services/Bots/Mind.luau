@@ -73,6 +73,8 @@ export type Bot = {
 	Legs: Legs.Legs?,
 	Poses: Poses.Poses?,
 	Plan: Plan,
+	--- From when on it may look for a seat again. Whoever gets up has sat enough for a while.
+	SitsAgainAt: number?,
 	--- Takes back the request for a way.
 	Unask: (() -> ())?,
 	--- Whom it has greeted, by their user ID, and when.
@@ -440,6 +442,9 @@ end
 
 local function sit(bot: Bot): boolean
 	local legs = bot.Legs :: Legs.Legs
+	if os.clock() < (bot.SitsAgainAt or 0) then
+		return false
+	end
 	local seats = Places.FindSeats(legs.Place, SEATS)
 	random:Shuffle(seats)
 	for index = 1, math.min(#seats, 3) do
@@ -458,7 +463,9 @@ local function sit(bot: Bot): boolean
 				rest(bot, between(0.3, 1))
 				return
 			end
-			begin(bot, { Kind = "sits", Until = os.clock() + between(14, 45), Seat = seat, Next = 0 })
+			local ends = os.clock() + between(14, 45)
+			bot.SitsAgainAt = ends + between(20, 60)
+			begin(bot, { Kind = "sits", Until = ends, Seat = seat, Next = 0 })
 			taken[seat] = bot
 			local top = seat.CFrame * Vector3.new(0, seat.Size.Y / 2 + SEAT_HEIGHT * legs.Scale, 0)
 			Legs.Slide(legs, top, Legs.AngleOf(ahead), SEAT_SECONDS, true)

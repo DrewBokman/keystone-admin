@@ -53,7 +53,8 @@ local DEADLY =
 local DEADLY_WORDS = { "kill", "void", "trap" }
 --- Studs up to which a part that waits for a touch is taken for a pad or something worse. The ground of a whole map isn't.
 local PAD = 200
---- How many kinds of parts that somebody has stood on are remembered, and how many seconds they have to stand there unhurt for that.
+--- How many kinds of parts that somebody has stood on are remembered, and how many seconds they have to stand there unhurt
+--- for that.
 local MOST_SAFE, SURE = 300, 2.5
 --- Studs that the feet of somebody who stands may be over the ground.
 local STANDS = 0.7
@@ -64,8 +65,8 @@ local ABOVE, FLOOR_ABOVE, UPSTAIRS = 6, 22, 0.12
 
 local random = Random.new()
 
---- What somebody has stood on unhurt, so nothing can be wrong with it. Whatever looks the same is meant as well, or bots would
---- never get off the first of many tiles.
+--- What somebody has stood on unhurt, so nothing can be wrong with it. Whatever looks the same is meant as well, or bots
+--- would never get off the first of many tiles.
 local safe: { [string]: boolean } = {}
 local safeCount = 0
 --- Whoever stands on something that looks bad right now, and since when.

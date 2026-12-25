@@ -4,8 +4,9 @@
 
 	It isn't Roblox's: the ground is looked at every 2 studs, and ways are straightened and get a waypoint every few studs
 	afterwards. What it keeps from the real one is what code has to deal with: agents have a size, so narrow gaps are closed for
-	them; steps up to 2.2 studs are walked, higher ones and gaps need a jump, trusses are labeled "Climb"; Costs count for materials
-	and the labels of modifiers; characters aren't in the way, doors are; the answer takes time; and there may be no way.
+	them and they keep a stud from edges; steps up to 2.2 studs are walked, higher ones and gaps need a jump, trusses are labeled
+	"Climb"; Costs count for materials and the labels of modifiers; characters aren't in the way, doors are; the answer takes
+	time; and there may be no way.
 
 	world.failing["Path.ComputeAsync"] = true lets every request fail, and world.paths counts them. Path.Blocked never fires.
 ]]
@@ -20,7 +21,8 @@ local read = Instances.read
 local Walk, Jump = Enum.PathWaypointAction.Walk, Enum.PathWaypointAction.Jump
 
 --- Studs between places that are looked at, that can be stepped up, jumped up, dropped, and jumped over.
-local CELL, STEP, HIGH, DROP, FAR = 2, 2.2, 7, 16, 8
+local CELL, STEP, HIGH, DROP, FAR = 2, 2.2, 7, 16, 10
+local SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 --- Places after which it gives up, as Roblox does.
 local MOST_NODES = 20000
 --- Parts are sorted into squares of this size.
@@ -215,6 +217,16 @@ local function levelsAt(map, agent, x, z)
 				end
 			end
 		end
+		-- Agents keep off edges that they could fall from. A crack between two parts is no edge.
+		for _, side in SIDES do
+			local holds = false
+			for studs = 1, if isFree then 2 else 0 do
+				for _, other in columnAt(map, x + side[1] * studs, z + side[2] * studs) do
+					holds = holds or (other[2] >= y - STEP and other[1] < y + agent.Height)
+				end
+			end
+			isFree = isFree and holds
+		end
 		if isFree then
 			local cost = costAt(map, agent, x, y, z, ground[4].material)
 			if cost < math.huge then
@@ -293,15 +305,13 @@ local function eachNext(map, agent, node, visit)
 				do
 					if math.abs(level.y - node.y) <= 3 and length * studs <= FAR + 0.1 then
 						local free = true
-						for step = 1, studs - 1 do
+						local higher = math.max(node.y, level.y)
+						-- At every stud, or walls would be missed. What an agent mustn't enter can't be jumped through either.
+						for step = 1, studs * CELL - 1 do
+							local x, z = node.x + way[1] * step, node.z + way[2] * step
 							free = free
-								and isOpen(
-									map,
-									node.x + way[1] * CELL * step,
-									node.z + way[2] * CELL * step,
-									node.y - 0.5,
-									node.y + agent.Height + 2
-								)
+								and isOpen(map, x, z, higher + 0.1, higher + agent.Height)
+								and costAt(map, agent, x, node.y, z, "") < math.huge
 						end
 						if free then
 							visit(level, length * studs * level.cost + 12, "jump")

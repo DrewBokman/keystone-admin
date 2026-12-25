@@ -21,7 +21,17 @@ local Routes = require(script.Parent.Routes)
 --- "stands", "walks", "jumps", "falls", "climbs" or "glides", which is onto a seat and off it.
 export type Mode = string
 
-type Leap = { From: Vector3, To: Vector3, Up: number, Gravity: number, Takes: number, Since: number }
+type Leap = {
+	From: Vector3,
+	To: Vector3,
+	Up: number,
+	Gravity: number,
+	Takes: number,
+	--- Seconds after which it goes to the side, and after which it has got there.
+	Goes: number,
+	Comes: number,
+	Since: number,
+}
 type Glide = {
 	From: Vector3,
 	To: Vector3,
@@ -89,6 +99,8 @@ local ROOM = 1.3
 local SHOULDERS = 1.2
 --- The same for its shoulder while it walks, and studs per second that it steps to the side when that isn't free.
 local SHOULDER, SIDEWAYS = 0.9, 9
+--- Studs around its middle that never get into a wall.
+local HIPS = 0.7
 --- Studs per second from which on it runs.
 local RUNS = 12
 --- Ground that is steeper is a wall.
@@ -97,6 +109,8 @@ local STEEP = 0.5
 local PASSED, REACHED = 1.1, 0.35
 --- The same for places on the way that it doesn't get nearer to for some seconds.
 local NEAR_ENOUGH, NEAR_ENOUGH_AFTER = 2.6, 0.35
+--- Studs below a place on its way from which on it isn't up there yet.
+local HALF_UP = 0.6
 --- Studs over a place on its way, or below it, from which on it isn't there.
 local OFF_WAY = 3.5
 --- Seconds in which it has to come so many studs, whatever it tries.
@@ -106,8 +120,12 @@ local HIGHEST_DROP = 16
 --- The least studs per second that it goes up and down on steps, beside its pace.
 local STEPS = 9
 local CLIMBS = 7
+--- Studs from an edge to a ladder that leads down from there.
+local TO_LADDER = 6
 --- Studs that a jump gets it up, and how fast it flies at most.
 local JUMP, JUMP_CLEARS, FASTEST_JUMP = 6.8, 1.4, 24
+--- The share of the height of what it jumps over that it is up before it goes to the side.
+local CLEARED = 0.8
 --- Studs to the side that it can jump. It walks nearer first when that is farther away.
 local FARTHEST_JUMP = 14
 local LEAST_GRAVITY = 25
@@ -243,20 +261,50 @@ end
 
 ------------------------------------------------------------------------------------- in the air
 
---- Begins a jump to a middle. The faster it has to go there, the higher it jumps.
-local function leap(legs: Legs, to: Vector3)
+--- Begins a jump to a middle. The faster it has to go there, the higher it jumps. Over is how many studs what lies between
+--- is higher than where it stands.
+local function leap(legs: Legs, to: Vector3, over: number?)
 	local from = legs.Place
 	local gravity = math.max(Workspace.Gravity, LEAST_GRAVITY)
 	local rise = to.Y - from.Y
-	local top = math.max(rise, 0) + JUMP_CLEARS * legs.Scale
+	local top = math.max(rise, over or 0, 0) + JUMP_CLEARS * legs.Scale
 	local up = math.sqrt(2 * gravity * top)
 	local takes = (up + math.sqrt(math.max(up * up - 2 * gravity * rise, 0))) / gravity
 	local far = ((to - from) * FLAT).Magnitude
+	-- It is mostly over what is in the way before it goes to the side, and until it comes down behind that.
+	local clears = math.max(over or 0, 0) * CLEARED
+	if clears > 0 then
+		local half = math.sqrt(2 * gravity * (top - clears)) / gravity
+		local goes = up / gravity - half
+		local comes = if rise > clears then takes else up / gravity + half
+		legs.Leap = {
+			From = from,
+			To = to,
+			Up = up,
+			Gravity = gravity,
+			Takes = takes,
+			Goes = goes,
+			Comes = comes,
+			Since = 0,
+		}
+		setMode(legs, "jumps")
+		legs.Speed = far / (comes - goes)
+		return
+	end
 	if far / takes > FASTEST_JUMP then
 		takes = far / FASTEST_JUMP
 		up = (rise + gravity * takes * takes / 2) / takes
 	end
-	legs.Leap = { From = from, To = to, Up = up, Gravity = gravity, Takes = takes, Since = 0 }
+	legs.Leap = {
+		From = from,
+		To = to,
+		Up = up,
+		Gravity = gravity,
+		Takes = takes,
+		Goes = 0,
+		Comes = takes,
+		Since = 0,
+	}
 	setMode(legs, "jumps")
 	legs.Speed = far / takes
 end
@@ -313,7 +361,8 @@ local function flyOn(legs: Legs, delta: number): string?
 			return nil
 		end
 		local height = jump.Up * time - jump.Gravity * time * time / 2
-		legs.Place = jump.From + flat * (time / jump.Takes) + Vector3.new(0, height, 0)
+		local share = math.clamp((time - jump.Goes) / (jump.Comes - jump.Goes), 0, 1)
+		legs.Place = jump.From + flat * share + Vector3.new(0, height, 0)
 		return nil
 	end
 	legs.Up -= math.max(Workspace.Gravity, LEAST_GRAVITY) * delta
@@ -351,6 +400,17 @@ local function sidestep(legs: Legs, way: Vector3): boolean
 	return false
 end
 
+--- Whether there is room for its shoulders around a middle.
+local function hasRoom(legs: Legs, middle: Vector3): boolean
+	for _, way in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		if Workspace:Raycast(middle, way * SHOULDERS * legs.Scale, Readings.SolidParams()) then
+			return false
+		end
+	end
+	-- Between those rays could be a corner.
+	return not Places.IsInside(middle, legs.Scale)
+end
+
 --- Jumps over or onto something low right ahead, if there is room behind it. Returns false when that isn't possible.
 local function hop(legs: Legs, way: Vector3): boolean
 	local params = Readings.SolidParams()
@@ -366,23 +426,21 @@ local function hop(legs: Legs, way: Vector3): boolean
 		local ground = Places.Below(to + over, JUMP * legs.Scale + legs.Foot + Places.STEP)
 		if ground and ground.Normal.Y > 0.8 and not Places.IsBad(ground) then
 			local middle = ground.Position + Vector3.new(0, legs.Foot, 0)
-			if middle.Y - legs.Place.Y < JUMP * legs.Scale - 1 and not Places.IsDeadly(ground.Position) then
-				leap(legs, middle)
+			if
+				middle.Y - legs.Place.Y < JUMP * legs.Scale - 1
+				and not Places.IsDeadly(ground.Position)
+				and hasRoom(legs, middle)
+			then
+				-- What is in the way counts too, or its legs would go through it.
+				local between = legs.Place + way * math.min(ROOM + 0.4, studs / 2) * legs.Scale
+				local down = Vector3.new(0, -JUMP * legs.Scale - legs.Foot, 0)
+				local top = Workspace:Spherecast(between + over, SHOULDER * legs.Scale, down, params)
+				leap(legs, middle, if top then top.Position.Y + legs.Foot - legs.Place.Y else nil)
 				return true
 			end
 		end
 	end
 	return false
-end
-
---- Whether there is room for its shoulders around a middle.
-local function hasRoom(legs: Legs, middle: Vector3): boolean
-	for _, way in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
-		if Workspace:Raycast(middle, way * SHOULDERS * legs.Scale, Readings.SolidParams()) then
-			return false
-		end
-	end
-	return true
 end
 
 --- Jumps off an edge, to where it doesn't scrape down along it.
@@ -495,13 +553,15 @@ local function walkOn(legs: Legs, now: number, delta: number): string?
 	end
 	-- A place right next to a wall can't be reached, and doesn't have to.
 	local passed = if now - legs.NearestAt > NEAR_ENOUGH_AFTER then NEAR_ENOUGH else PASSED
+	-- It has to be up on a step before it goes on to the next one, or it would cut the corner and end up beside them.
+	local isUnder = middle.Y - legs.Place.Y > HALF_UP * scale
 	if
 		distance < (if isLast then REACHED else passed * scale)
 		and (
 			isLast
 			or distance < REACHED
 			or passed == NEAR_ENOUGH
-			or isClearTo(legs, legs.Route[legs.Index + 1].Place)
+			or (not isUnder and isClearTo(legs, legs.Route[legs.Index + 1].Place))
 		)
 	then
 		-- Right over or below it isn't there. One that is high above it means that it walks next to stairs instead of on them.
@@ -555,11 +615,12 @@ local function walkOn(legs: Legs, now: number, delta: number): string?
 	legs.Turn += 1
 	local sign = if legs.Turn % 2 == 0 then 1 else -1
 	local wall = isWallAhead(legs, way, studs, if legs.Turn % 4 < 2 then Places.HEAD else Places.KNEE, 0)
-	if not wall and isWallAhead(legs, way, studs, Places.KNEE, sign * SHOULDER) then
+	local shoulder = if wall then nil else isWallAhead(legs, way, studs, Places.KNEE, sign * SHOULDER)
+	if shoulder then
 		-- Only a shoulder is in the way, so it goes past it on the other side.
 		local free = Vector3.new(-way.Z, 0, way.X) * -sign
 		if isWallAhead(legs, free, studs, Places.KNEE, 0) then
-			wall = isWallAhead(legs, way, studs, Places.KNEE, sign * SHOULDER)
+			wall = shoulder
 		else
 			way = (way * 0.35 + free).Unit
 			studs = math.min(studs, SIDEWAYS * scale * delta)
@@ -594,12 +655,27 @@ local function walkOn(legs: Legs, now: number, delta: number): string?
 		way = (way - side * (0.7 + math.max(SHOULDER - beside.Distance / scale, 0) * 1.5)).Unit
 	end
 
+	-- Corners are between those rays, so something as wide as its hips goes first. Steps are below that.
+	local corner =
+		Workspace:Spherecast(legs.Place, HIPS * scale, way * (studs + 0.05), Readings.SolidParams())
+	if corner and corner.Normal.Y < STEEP then
+		legs.Speed = 0
+		legs.BlockedFor += delta
+		return if legs.BlockedFor > BLOCKED then struggle(legs, way) else nil
+	end
+
 	-- Ground: nothing goes where there is none.
 	local next = legs.Place + way * studs
 	local knee = Vector3.new(0, Places.KNEE * scale, 0)
 	local reach = legs.Foot + (Places.KNEE + Places.STEP) * scale
 	local ground = Places.Below(next + knee, reach)
 	if not ground then
+		local after = legs.Route[legs.Index + 1]
+		if after and after.How == "climb" and distance < TO_LADDER * scale then
+			-- The top of a ladder is beside the roof that it leads to.
+			leap(legs, middle)
+			return nil
+		end
 		local below = Places.Below(next, legs.Foot + HIGHEST_DROP * scale)
 		if below and middle.Y < legs.Place.Y - 1.5 and not Places.IsBad(below) then
 			hopOff(legs, way)
@@ -621,7 +697,8 @@ local function walkOn(legs: Legs, now: number, delta: number): string?
 		legs.BlockedFor += delta
 		return if legs.BlockedFor > BLOCKED then struggle(legs, way) else nil
 	end
-	legs.BlockedFor = 0
+	-- Whoever only gets on in fits and starts is in front of something too.
+	legs.BlockedFor = math.max(legs.BlockedFor - delta / 4, 0)
 	local steps = math.max(STEPS, legs.Speed * 1.6) * delta
 	legs.Place = Vector3.new(next.X, legs.Place.Y + math.clamp(rise, -steps, steps), next.Z)
 	return nil

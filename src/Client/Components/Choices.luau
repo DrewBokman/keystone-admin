@@ -78,7 +78,8 @@ local function pill(
 		LayoutOrder = entry.Index,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = State.computed(scope, { width, Theme.Control }, function(least, height)
-			return UDim2.fromOffset(least, height)
+			-- A finger needs as much sideways.
+			return UDim2.fromOffset(math.max(least, height), height)
 		end),
 		SelectionImageObject = Shape.selection(scope, "Control"),
 		On = {

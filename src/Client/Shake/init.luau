@@ -44,7 +44,7 @@ export type Options = {
 }
 
 --- Effects that move the camera by themselves.
-local OWN_CAMERA = { "Freecam", "Replay" }
+local OWN_CAMERA = { "Freecam", "Replay", "Film", "FilmShow", "Photo" }
 --- Seconds that something may take to get here. What takes longer is too far away to be felt anyway.
 local LONGEST = 8
 

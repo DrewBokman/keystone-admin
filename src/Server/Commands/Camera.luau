@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
+local Cameras = require(Server.Services.Cameras)
 local Effects = require(Server.Effects)
 local Format = require(Server.Format)
 local Network = require(Server.Network)
@@ -75,10 +76,13 @@ local function startView(viewer: Player, target: Player)
 	Effects.StartOnClient(viewer, "View", { UserId = target.UserId }, true)
 end
 
--- One thing at a time has the camera.
-Replay.Starting:Connect(function(viewer)
-	stopView(viewer)
+Cameras.Register("View", stopView)
+Cameras.Register("Freecam", function(viewer)
 	Effects.Stop(viewer, "Freecam")
+end)
+Cameras.Register("Replay", Replay.Stop)
+Replay.Starting:Connect(function(viewer)
+	Cameras.Take(viewer, "Replay")
 end)
 
 Visibility.Changed:Connect(function()
@@ -137,8 +141,7 @@ local definitions: { Registry.Definition } = {
 			elseif not Visibility.CanFind(context.Executor, target) then
 				context:Fail(`You can't view {target.DisplayName} right now.`)
 			end
-			Effects.Stop(context.Executor, "Freecam")
-			Replay.Stop(context.Executor)
+			Cameras.Take(context.Executor, "View")
 			startView(context.Executor, target)
 			return `Viewing {target.DisplayName}. Use unview to go back.`
 		end,
@@ -161,8 +164,7 @@ local definitions: { Registry.Definition } = {
 		Category = "Camera",
 		Description = "Moves the camera on its own while your character stays put.",
 		Run = function(context: Context)
-			stopView(context.Executor)
-			Replay.Stop(context.Executor)
+			Cameras.Take(context.Executor, "Freecam")
 			Effects.StartOnClient(context.Executor, "Freecam")
 			return "Hold the right mouse button to look around. WASD, Q and E move, Shift is faster and Control slower. Use unfreecam to stop."
 		end,

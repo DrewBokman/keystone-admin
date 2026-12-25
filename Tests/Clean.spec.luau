@@ -591,6 +591,8 @@ local CHAOS = {
 	"xray",
 	"view WHO",
 	"freecam",
+	"film",
+	"photo",
 	"fullbright",
 }
 local CHAOS_STEPS = 160

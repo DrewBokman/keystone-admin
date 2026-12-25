@@ -314,6 +314,37 @@ Instances.define("getters", "ContentProvider", {
 	end,
 })
 
+--------------------------------------------------------------------------------------------- pictures
+
+--- World.captureResult is the name of what comes of a picture, and World.captures has one entry for each, with the mode
+--- and what was asked for with it. World.savesCaptures is what the player answers, true unless it is false.
+Instances.define("methods", "CaptureService", {
+	TakeScreenshotCaptureAsync = function(_, world, onReady, params)
+		local result = Enum.ScreenshotCaptureResult[world.captureResult or "Success"]
+		local entry = { mode = params and params.UICaptureMode, asked = {} }
+		world.captures = world.captures or {}
+		table.insert(world.captures, entry)
+		world.scheduler:delay(Context.side, 0.1, function()
+			local capture = if result == Enum.ScreenshotCaptureResult.Success
+				then Instances.create(world, "ScreenshotCapture", Context.side).proxy
+				else nil
+			onReady(result, capture)
+		end)
+	end,
+	PromptSaveCapturesToGallery = function(_, world, captures, onAnswer)
+		if type(captures) ~= "table" or #captures == 0 or type(onAnswer) ~= "function" then
+			throw("PromptSaveCapturesToGallery needs captures and a callback")
+		end
+		table.insert(world.captures[#world.captures].asked, "save")
+		world.scheduler:delay(Context.side, 0.1, function()
+			onAnswer({ [captures[1]] = world.savesCaptures ~= false })
+		end)
+	end,
+	PromptShareCapture = function(_, world)
+		table.insert(world.captures[#world.captures].asked, "share")
+	end,
+})
+
 -------------------------------------------------------------------------------- policies and the like
 
 Instances.define("methods", "PolicyService", {

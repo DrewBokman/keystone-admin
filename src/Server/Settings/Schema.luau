@@ -150,9 +150,9 @@ Schema.Groups = {
 	},
 	{
 		Id = "games",
-		Label = "Games",
+		Label = "Games and photos",
 		Icon = "People",
-		Explain = "Hide and seek, tag and races, which staff start for everyone.",
+		Explain = "Hide and seek, tag and races, which staff start for everyone, and photo mode.",
 	},
 	{ Id = "dex", Label = "Dex", Icon = "List", Explain = "The explorer that the dex command opens." },
 	{
@@ -1079,6 +1079,36 @@ add("games", "Games", {
 	Rule = { Kind = "boolean" },
 	Default = true,
 	Keywords = "hide seek tag race minigame win celebration",
+})
+
+add("games", "Photo mode", {
+	Path = "Photo.ForEveryone",
+	Label = "Photo mode for every player",
+	Explain = "Players stop the moment on their own screen with the photo command, fly around it and take a picture. "
+		.. "Staff can always use it if their role allows the camera commands.",
+	Rule = { Kind = "boolean" },
+	Default = false,
+	Keywords = "photo picture screenshot camera filter blur pose everyone",
+})
+add("games", "Photo mode", {
+	Path = "Photo.Range",
+	Label = "How far players can fly the camera",
+	Explain = "From their character, and never through walls. Staff can go anywhere.",
+	Rule = { Kind = "number", Min = 10, Max = 200, Unit = "studs" },
+	Default = 40,
+	Step = 10,
+	When = "Counts from the next time that somebody opens it.",
+	Keywords = "photo camera distance limit free",
+})
+add("games", "Photo mode", {
+	Path = "Photo.Safe",
+	Label = "Players are safe in photo mode",
+	Explain = "They stand still and can't be hurt, for three minutes at most. They can't open it right after they were "
+		.. "hurt, or while they fall. When this is off, photo mode ends as soon as something hits them.",
+	Rule = { Kind = "boolean" },
+	Default = false,
+	When = "Counts from the next time that somebody opens it.",
+	Keywords = "photo protect god force field invulnerable fight",
 })
 
 ---------------------------------------------------------------------------------------------------- dex

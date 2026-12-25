@@ -29,7 +29,7 @@ local HOLDS = { 3, 5, 10 }
 --- Studs that someone who is held can be from the spot before somebody else must have moved them.
 local MOVED = 12
 --- Effects that already keep a player where they are.
-local HOLDING = { "Jail", "Freeze", "Ice", "Stun" }
+local HOLDING = { "Jail", "Freeze", "Ice", "Stun", "Refuge" }
 
 --- A good place, relative to what they stood on when that can move.
 type Spot = { At: number, Floor: BasePart?, Pivot: CFrame, Root: Vector3 }

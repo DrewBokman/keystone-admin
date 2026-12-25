@@ -174,19 +174,27 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | Command | What it does | Other names | Permission | Who |
 | --- | --- | --- | --- | --- |
 | `;esp [players] [style]` | Shows everyone else, or the players you name, through walls with their name, health, tool and distance. Only you see it. |  | `camera.esp` | Helper |
+| `;film [film]` | Makes a flight of the camera: set a few points, and it goes smoothly through them. Only you see it. | `cinematic`, `cinema` | `camera.film` | Helper |
+| `;films` | Lists every saved film of this place. |  | `camera.films` | Helper |
 | `;fov <degrees>` | Sets your field of view. The usual value is 70. |  | `camera.fov` | Helper |
 | `;freecam` | Moves the camera on its own while your character stays put. | `fc` | `camera.freecam` | Helper |
 | `;fullbright` | Lights up everything on your own screen. | `fb` | `camera.fullbright` | Helper |
 | `;hitboxes [players]` | Shows the real size of everyone else's body parts, or of the players you name, and which ones are enlarged. Only you see it. |  | `camera.hitboxes` | Helper |
 | `;inspect <player>` | Shows a small card with a player's speed, height, health, ping and more, as the server sees them. |  | `camera.inspect` | Helper |
+| `;photo` | Stops the moment on your screen, so you can fly around it, choose a look and take a picture. | `photomode` | `camera.photo` | Helper |
+| `;playfilm <film> [players] [about]` | Shows a saved film to players. They stand still and are safe meanwhile, and can skip it. Asks first for a group. | `showfilm` | `fun.playfilm` | Admin |
+| `;removefilm <film>` | Deletes a saved film. Whoever may use this may also save films. | `delfilm` | `camera.removefilm` | Helper |
 | `;resetfov` | Puts your field of view back to what it was. | `unfov` | `camera.resetfov` | Helper |
+| `;stopfilm [players]` | Ends the film that players are shown. | `unplayfilm` | `fun.playfilm` | Admin |
 | `;trace <player> [seconds]` | Draws the path a player takes, to spot flying, teleporting and walking through walls. Only you see it. |  | `camera.trace` | Helper |
 | `;track <players>` | Marks players with an outline, their name and how far away they are, and points to those out of view. Only you see it. |  | `camera.track` | Helper |
 | `;unesp` | Stops showing players through walls. |  | `camera.unesp` | Helper |
+| `;unfilm` | Closes the film that you are making. Its points are still there the next time. | `uncinematic` | `camera.unfilm` | Helper |
 | `;unfreecam` | Puts the camera back on your character after freecam. | `unfc` | `camera.unfreecam` | Helper |
 | `;unfullbright` | Shows normal lighting on your screen again. | `unfb` | `camera.unfullbright` | Helper |
 | `;unhitboxes` | Stops showing hitboxes. |  | `camera.unhitboxes` | Helper |
 | `;uninspect` | Closes the card of inspect. |  | `camera.uninspect` | Helper |
+| `;unphoto` | Leaves photo mode and puts everything back. | `unphotomode` | `camera.photo` | Helper |
 | `;untrace` | Removes the path drawn by trace. |  | `camera.untrace` | Helper |
 | `;untrack` | Removes the marks from tracked players. |  | `camera.untrack` | Helper |
 | `;unview` | Puts the camera back on your character. | `unspectate`, `unwatch` | `camera.unview` | Helper |

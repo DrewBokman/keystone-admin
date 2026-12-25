@@ -3,11 +3,14 @@
 
 local Workspace = game:GetService("Workspace")
 
+local Keep = require(script.Parent.Lens.Keep)
+
 return function(params: { [string]: any }): () -> ()
 	local camera = Workspace.CurrentCamera
-	local original = camera.FieldOfView
-	camera.FieldOfView = params.Degrees
+	-- A film or a photo can have a zoom of its own meanwhile.
+	local original = Keep.GetReal(camera, "FieldOfView")
+	Keep.SetReal(camera, "FieldOfView", params.Degrees)
 	return function()
-		camera.FieldOfView = original
+		Keep.SetReal(camera, "FieldOfView", original)
 	end
 end

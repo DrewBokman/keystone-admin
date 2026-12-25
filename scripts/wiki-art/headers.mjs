@@ -201,6 +201,27 @@ const PAGES = {
 		return [0, 1, 2].map((i) => art.box(14, 8 + i * 36, 206, 32, { radius: 8, fill: Hover })).join("") + flag + runners.join("") + win;
 	}],
 
+	"films-and-photos": ["Films and photos", "Camera", "The camera flies along points that you set, and photo mode stops the moment.", (art) => {
+		// Around somebody in the middle, always turned towards them.
+		const [middle, wide, tall] = [[135, 62], 104, 40];
+		const spots = [...Array(17).keys()].map((i) => {
+			const turn = Math.PI * (0.9 + i * 0.075);
+			return [middle[0] + Math.cos(turn) * wide, middle[1] - 6 - Math.sin(turn) * tall];
+		});
+		const way = `M${spots.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}`;
+		const each = 0.25;
+		const track = (list) => [list[0], ...list.slice(1).map((value, i) => [1.2 + i * each, value, each]), [7.6, list[0], Glide]];
+		const angles = spots.map(([x, y]) => (Math.atan2(middle[1] - y, middle[0] - x) * 180) / Math.PI);
+		const camera = art.box(-9, -6, 13, 12, { radius: 3, fill: Text }) + `<path d="M5 0l7 -5v10z" fill="${Text}"/>`;
+		const points = [0, 8, 16].map((i) => art.circle(spots[i][0], spots[i][1], 5, { fill: color.Base, stroke: Accent, width: 2 }));
+		return (
+			art.ellipse(middle[0], 100, 60, 9, { fill: art.glow(Accent, 0.25) }) + figure(art, middle[0], 100, Me, { unit: 13 }) +
+			`<path d="${way}" fill="none" stroke="${Pressed}" stroke-width="2.5" stroke-dasharray="1 7" stroke-linecap="round"/>` +
+			stroke(art, way, [0, [1.2, 1, each * 16], [7.6, 0, Glide]], { width: 2.5 }) + points.join("") +
+			art.move(art.move(camera, { around: [0, 0], rotate: track(angles) }), { x: track(spots.map(([x]) => x)), y: track(spots.map(([, y]) => y)) })
+		);
+	}],
+
 	automation: ["Automation", "Clock", "Put commands on a key, under one name, or on a clock.", (art) => {
 		const box = (x, y, width, icon, name) => row(art, x, y, width, art.icon(icon, x + 17, y + 16, 14, Accent) + mono(art, name, x + 30, y + 20, { size: 12 }), { height: 32 });
 		const wire = (d, from) => art.path(d, { stroke: Line, width: 2 }) + stroke(art, d, [0, [from, 1, 0.45], [6.6, 0, Fade]], { width: 2 });

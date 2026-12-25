@@ -13,6 +13,8 @@ local Workspace = game:GetService("Workspace")
 
 local EffectRunner = require(script.Parent.EffectRunner)
 
+--- Effects with a camera that the player flies, or that flies by itself.
+local FLYING_CAMERAS = { "Freecam", "Film", "FilmShow", "Photo" }
 local GAMEPAD = Enum.UserInputType.Gamepad1
 --- Stick positions smaller than this are noise.
 local DEAD_ZONE = 0.15
@@ -43,9 +45,14 @@ local function getControls(): any
 	return controls
 end
 
---- Whether freecam has the controls, in which case the character must not react to them.
+--- Whether a camera that flies on its own has the controls, in which case the character must not react to them.
 function MoveInput.IsTaken(): boolean
-	return EffectRunner.Has("Freecam")
+	for _, name in FLYING_CAMERAS do
+		if EffectRunner.Has(name) then
+			return true
+		end
+	end
+	return false
 end
 
 --- Whether the player is writing something, in which case keys mean letters.

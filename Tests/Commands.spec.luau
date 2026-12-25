@@ -116,6 +116,11 @@ local LINES = {
 	"unview",
 	"freecam",
 	"unfreecam",
+	"film",
+	"unfilm",
+	"films",
+	"photo",
+	"unphoto",
 	"fov 90",
 	"resetfov",
 	"track bob",
@@ -340,8 +345,16 @@ local LINES = {
 	"shutdown Maintenance",
 }
 
---- These need another server, which Summon.spec.luau has. Here it is only whether somebody may.
-local ELSEWHERE = { "joinreport 5", "joinplayer Offline", "lastserver" }
+--- These need another server, which Summon.spec.luau has, or a film that was saved, see Film.spec.luau. Here it is only
+--- whether somebody may.
+local ELSEWHERE = {
+	"joinreport 5",
+	"joinplayer Offline",
+	"lastserver",
+	"playfilm trailer",
+	"stopfilm",
+	"removefilm trailer",
+}
 
 local function configure(config)
 	local users = { owner = OWNER, admin = ADMIN, moderator = MODERATOR, helper = HELPER }

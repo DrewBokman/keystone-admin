@@ -5,8 +5,9 @@
 	  Request (RemoteFunction)  client -> server: "hello", "run", "query" and "dex", "code" from devices
 	                            that run code, when that is turned on, "settings" from the creator, "strike",
 	                            "grab", "freeze" and "rocket" from whoever has the tool for it, "report"
-	                            from players who report somebody, and "find" from seekers in a game of hide
-	                            and seek
+	                            from players who report somebody, "find" from seekers in a game of hide
+	                            and seek, "film" from whoever makes one or is shown one, and "photo" from
+	                            whoever is in photo mode
 	  Push    (RemoteEvent)     server -> client: messages, effects and updates
 	  Stream  (UnreliableRemoteEvent)  server -> client: where bots are, several times a second, see Shared/HordeWire
 
@@ -48,6 +49,8 @@ local COSTS: { [string]: number } = {
 	freeze = 1,
 	rocket = 1,
 	find = 1,
+	film = 1,
+	photo = 1,
 	report = 1,
 }
 
@@ -67,6 +70,9 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 	freeze = { Burst = 8, Rate = 4, MaxActive = 2 },
 	rocket = { Burst = 8, Rate = 4, MaxActive = 2 },
 	find = { Burst = 8, Rate = 4, MaxActive = 2 },
+	-- Presses of somebody who makes a film or skips one, and who leaves photo mode.
+	film = { Burst = 10, Rate = 1, MaxActive = 3 },
+	photo = { Burst = 4, Rate = 1, MaxActive = 2 },
 	-- Whoever carries something says up to 12 times a second where they aim, see Client/Effects/GravityGun.
 	grab = { Burst = 40, Rate = 20, MaxActive = 8 },
 }

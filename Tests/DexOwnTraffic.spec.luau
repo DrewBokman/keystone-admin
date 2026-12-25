@@ -359,6 +359,23 @@ test("what others typed, and what only they may know, isn't passed on", function
 	assert(has(textOf(rows(world, builder)), "mine-1 words"))
 end)
 
+test(
+	"the names of films and whom a camera follows aren't passed on, and neither is what somebody opened",
+	function()
+		local world, builder = watched("builder")
+		local owner = join(world, "admin")
+		world:run(2)
+		table.clear(world.traffic)
+		request(world, owner, "run", "film")
+		request(world, owner, "film", { Do = "save", Name = "rude-1", Film = {} })
+		request(world, owner, "film", { Do = "subject", UserId = 90 })
+		request(world, owner, "run", "playfilm rude-2 all")
+		local text = textOf(rows(world, builder))
+		assert(not has(text, "rude"), text)
+		assert(has(text, '"save"') and has(text, '"subject"') and not has(text, "UserId = 90"), text)
+	end
+)
+
 test("nobody sees keys of code on devices, or who can't be found", function()
 	local world, owner, guest = watched()
 	local Network = module(world, "Network")

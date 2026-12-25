@@ -465,6 +465,35 @@ says who is what and what happens at each step. There is one round at a time in 
 - Seekers are blind only on their own screen while the others hide. Somebody who changes their client can look, as they
   could see through walls in any game.
 
+**The camera of a player**, for `;film`, `;playfilm`, `;photo` and `;freecam`. `Services/Cameras` sees to it that one thing at
+a time has it. **Something new that takes the camera calls `Cameras.Register` and `Cameras.Take`.** On the device everything
+is made of the parts in `Client/Effects/Lens`:
+
+- `FreeCamera` flies, `Reel` plays a film, and `Curtain` takes the interface away.
+- `Keep` holds properties, such as the zoom or the time of day, and puts them back. Whoever holds one last decides, and what
+  others set meanwhile counts in the end. **Never hold a property in another way**: two that change it back would never end.
+  Effects that change one of these for good and put it back later, such as the zoom of `;fov`, use `Keep.GetReal` and
+  `Keep.SetReal`.
+- `Unseen` tells who hides. The server turns the names of staff who hide off. If a name is already held off on a device then,
+  nothing tells the device, so whatever holds names, signs or lights of people gives `Keep` a function from there.
+- `Careful` starts an effect in a scope, so that one that fails halfway leaves nothing behind.
+
+`Shared/FilmPath` is the flight as plain numbers. The curve goes through all points, and each part of it is measured, so the
+speed is even or changes without jerks. Directions are turned along with their neighbors and take the short way. Where the
+way itself has a sharp corner, such as there and back, the camera slows down for it, also with an even speed. The server
+uses it to check what is saved and how long a film takes.
+
+- A device sends points when a film is saved, whom it wants to follow, and which areas it is about to see. The last is
+  limited to a dozen areas at a time, and only for whoever has `;film` open.
+- Viewers of a film and staff in photo mode are held and protected by the effect `Refuge`. The anti-cheat and everything that
+  moves people know it from its name. The server ends a film by itself if a device doesn't say that it is over.
+- Photo mode stops nothing but copies: each character that can be seen is copied as it stands, and the real one is hidden
+  through `LocalTransparencyModifier`. So nothing has to be put back on the characters themselves.
+- Who may be hidden is decided before: whoever can't be seen isn't copied. Players have a limit that is measured with a ball
+  on the way from their character, so the camera can't get through walls. It is kept on the device. Somebody who changes
+  their client can fly the camera anywhere, as in any game, and gets nothing from here that they didn't have.
+- With `Photo.Safe`, `Photos` refuses whoever was just hurt or is falling, since it would be a way out of a fight.
+
 **Bots that walk around**, with `;bot`. `Services/Bots` owns them, up to `Limits.Bots` in a server, which is 1000 unless
 a server says something else and can be 3000. They touch and block nobody, use nothing of the game, and stay until
 `;clearbots` or for a time, also when their maker leaves. No effect belongs to them, so `;refresh` leaves them alone.

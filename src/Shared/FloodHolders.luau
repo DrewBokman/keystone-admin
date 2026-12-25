@@ -18,6 +18,7 @@ local Holders = {
 		"Jail",
 		"Launch",
 		"Noclip",
+		"Refuge",
 		"Stun",
 		"Whirl",
 	},

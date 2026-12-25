@@ -157,6 +157,17 @@ Config.Games = {
 	Fireworks = true,
 }
 
+--- Photo mode, which ;photo opens. Staff with the permission "camera.photo" always have it, without a limit.
+Config.Photo = {
+	--- Lets every player use it.
+	ForEveryone = false,
+	--- Studs that players can fly the camera away from their character, from 10 to 200. It can't go through walls.
+	Range = 40,
+	--- Whether players can't be hurt meanwhile. They can't open it in a fight or a fall then, and not for longer than
+	--- three minutes. Otherwise it ends as soon as somebody hits them.
+	Safe = false,
+}
+
 --- The mesh of capes: the number in the MeshId of the MeshPart that Studio makes when you import assets/Cape.glb.
 --- The ID of the imported model is another one and doesn't work. With 0 the server makes the mesh itself, which
 --- needs "Allow Mesh / Image APIs" in Experience Settings, Security, and an ID-verified owner. docs/CAPES.md has the

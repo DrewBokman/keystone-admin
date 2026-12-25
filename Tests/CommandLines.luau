@@ -29,6 +29,7 @@ local VALUES = {
 	theme = "paper",
 	tool = "sword",
 	warp = "home",
+	film = "trailer",
 	steps = "night && day",
 	clone = "bob",
 	bot = "bob",
@@ -41,6 +42,7 @@ local EVENT = 'saveevent new 0 tester "every 600" no night && day'
 --- Lines for commands whose arguments mean more than their type.
 local LINES = {
 	help = "help kick",
+	film = "film",
 	time = "time 18:30",
 	music = "music 1837",
 	offset = "offset 1 0 1",
@@ -204,8 +206,8 @@ CommandLines.AFTER = {
 --- Bodies of the older kind can't be stretched.
 CommandLines.ONLY_R15 = { width = true, unwidth = true, paper = true, unpaper = true }
 
---- These send people or the whole server away, or are about a question, a report or a replay that first has to come up.
---- Commands.spec.luau, AntiCheatStaff.spec.luau, Reports.spec.luau, Replay.spec.luau and Summon.spec.luau run them.
+--- These send people or the whole server away, or are about a question, a report, a replay or a film that first has to
+--- come up. Commands.spec.luau, Film.spec.luau, AntiCheatStaff.spec.luau, Reports.spec.luau, Replay.spec.luau and Summon.spec.luau run them.
 CommandLines.AWAY = {
 	kick = true,
 	place = true,
@@ -220,6 +222,9 @@ CommandLines.AWAY = {
 	joinreport = true,
 	joinplayer = true,
 	lastserver = true,
+	playfilm = true,
+	stopfilm = true,
+	removefilm = true,
 }
 
 --- Puts the number of the latest report in the place of {report} and that of a replay of somebody in that of {replay},

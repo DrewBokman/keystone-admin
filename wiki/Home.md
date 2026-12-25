@@ -60,6 +60,7 @@ Tornadoes, volcanoes, floods, black holes, meteor showers, fireworks, dancing cl
 - [Disasters and effects](Disasters-and-Effects.md): nukes, storms, floods, black holes and fireworks
 - [Tools, clones and bots](Tools-Clones-and-Bots.md): things to hand out, and company to bring
 - [Games](Games.md): hide and seek, tag and races
+- [Films and photos](Films-and-Photos.md): flights of the camera for a trailer, and photo mode
 - [Automation](Automation.md): shortcuts, your own commands and events that run by themselves
 - [Look and feel](Look-and-Feel.md): themes, sounds, capes, phones and less motion
 - [Discord alerts](Discord-Alerts.md): tell your staff's channel what happens

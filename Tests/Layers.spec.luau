@@ -51,9 +51,13 @@ local EXEMPT = {
 	["Effects/Fireworks/Look"] = true,
 	["Effects/Fullbright"] = true,
 	["Effects/Horde/Look"] = true,
+	["Effects/Lens/Look"] = true,
 	["Effects/Lightning/Look"] = true,
 	["Effects/Meteors/Look"] = true,
 	["Effects/Nuke/Look"] = true,
+	["Effects/Photo/Filters"] = true,
+	-- Emotes of Roblox.
+	["Effects/Photo/Poses"] = true,
 	["Effects/Replay/Look"] = true,
 	["Effects/Tornado/Look"] = true,
 	["Effects/Volcano/Look"] = true,

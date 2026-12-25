@@ -58,7 +58,7 @@ local PUSHED: { [string]: { string } } = {
 local ANSWERED: { [string]: boolean } = { bans = true, people = true, profile = true, roles = true }
 
 --- Types of arguments that are names which somebody made up. Each reader is shown those filtered, see Warps.Label.
-local NAMES: { [string]: boolean } = { warp = true, script = true }
+local NAMES: { [string]: boolean } = { warp = true, script = true, film = true }
 
 --- Only some fields of a table, and a note when there are others. What isn't a table is hidden.
 local function pick(value: any, fields: { string }): any
@@ -117,6 +117,11 @@ local function describeRequest(viewer: Player, player: Player, arguments: Table)
 		return table.pack(kind, pick(payload, { "Origin", "Direction" }))
 	elseif kind == "grab" then
 		return table.pack(kind, pick(payload, { "Do", "Origin", "Direction", "Distance" }))
+	elseif kind == "film" then
+		-- The name of a film isn't filtered yet, and whom a camera follows is nobody's business.
+		return table.pack(kind, pick(payload, { "Do", "Places" }))
+	elseif kind == "photo" then
+		return table.pack(kind, pick(payload, { "Do" }))
 	elseif kind == "query" and type(payload) == "table" then
 		local params: Table = {}
 		for name, value in if type(payload.Params) == "table" then payload.Params else {} do
@@ -226,6 +231,13 @@ local function describePush(viewer: Player, player: Player, kind: string, payloa
 	elseif kind == "code" then
 		-- Of code that the receiver started, which the page about code shows to the same people.
 		return if Permissions.Has(viewer, SEE_CODE) then payload else HIDDEN
+	elseif
+		(kind == "effect" or kind == "effectData")
+		and type(payload) == "table"
+		and payload.Name == "Film"
+	then
+		-- The names of films were filtered for whoever makes one.
+		return pick(payload, { "Name", "Enabled" })
 	end
 	return pick(payload, PUSHED[kind] or {})
 end

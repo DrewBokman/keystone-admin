@@ -15,6 +15,7 @@
 <img src="images/tile-disasters-and-effects.svg" width="18" align="absmiddle" alt=""> [Disasters and effects](Disasters-and-Effects.md)<br>
 <img src="images/tile-tools-clones-and-bots.svg" width="18" align="absmiddle" alt=""> [Tools, clones and bots](Tools-Clones-and-Bots.md)<br>
 <img src="images/tile-games.svg" width="18" align="absmiddle" alt=""> [Games](Games.md)<br>
+<img src="images/tile-films-and-photos.svg" width="18" align="absmiddle" alt=""> [Films and photos](Films-and-Photos.md)<br>
 <img src="images/tile-automation.svg" width="18" align="absmiddle" alt=""> [Automation](Automation.md)<br>
 <img src="images/tile-look-and-feel.svg" width="18" align="absmiddle" alt=""> [Look and feel](Look-and-Feel.md)<br>
 <img src="images/tile-discord-alerts.svg" width="18" align="absmiddle" alt=""> [Discord alerts](Discord-Alerts.md)<br>

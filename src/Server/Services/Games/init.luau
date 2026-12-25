@@ -120,6 +120,8 @@ local UNFAIR: { [string]: string } = {
 	MoonGravity = "have the moon's gravity",
 	Jail = "are in jail",
 	Freeze = "are frozen",
+	Photo = "are in photo mode",
+	FilmShow = "are watching a film",
 }
 --- And those that would show where people hide.
 local SEES: { [string]: boolean } = {
@@ -129,6 +131,7 @@ local SEES: { [string]: boolean } = {
 	Trace = true,
 	View = true,
 	Freecam = true,
+	Film = true,
 	Hitboxes = true,
 	Inspect = true,
 }

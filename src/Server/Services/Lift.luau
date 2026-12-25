@@ -32,7 +32,7 @@ export type Launch = {
 }
 
 --- Effects that hold or move someone in a way that a push would break or be useless against.
-local HOLDING = { "Jail", "Freeze", "Ice", "Stun", "Fly", "Launch", "Carry", "GameHold" }
+local HOLDING = { "Jail", "Freeze", "Ice", "Stun", "Fly", "Launch", "Carry", "GameHold", "Refuge" }
 
 --- Seconds between looks at where someone is.
 local TICK = 0.1

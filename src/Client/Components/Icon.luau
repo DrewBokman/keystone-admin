@@ -55,6 +55,11 @@ export type Name =
 	| "Pinned"
 	| "Chat"
 	| "Bolt"
+	| "Camera"
+	| "Film"
+	| "Orbit"
+	| "Trash"
+	| "Undo"
 
 export type Options = {
 	Name: Name,
@@ -369,6 +374,56 @@ local DRAW: { [string]: (pen: Pen) -> () } = {
 		pen.Line(12, 11.5, 13.5, 8)
 		pen.Line(13.5, 8, 13.5, 3.75)
 		pen.Line(13.5, 3.75, 8, 1.75)
+	end,
+	Camera = function(pen)
+		pen.Outline(1, 4, 14, 10, 2)
+		pen.Line(5.25, 4, 6.25, 2.25)
+		pen.Line(6.25, 2.25, 9.75, 2.25)
+		pen.Line(9.75, 2.25, 10.75, 4)
+		pen.Outline(5, 6, 6, 6, 3)
+	end,
+	Film = function(pen)
+		pen.Outline(1.5, 2, 13, 12, 2)
+		pen.Line(4.75, 2.5, 4.75, 13.5)
+		pen.Line(11.25, 2.5, 11.25, 13.5)
+		pen.Line(4.75, 8, 11.25, 8)
+		for _, y in { 5, 8, 11 } do
+			pen.Line(2.5, y, 4.5, y)
+			pen.Line(11.5, y, 13.5, y)
+		end
+	end,
+	Orbit = function(pen)
+		pen.Fill(6, 6, 4, 4)
+		pen.Line(13.75, 8, 12.75, 4.5)
+		pen.Line(12.75, 4.5, 9.5, 2.25)
+		pen.Line(9.5, 2.25, 5.75, 2.5)
+		pen.Line(5.75, 2.5, 2.75, 5)
+		pen.Line(2.75, 5, 2.25, 8.75)
+		pen.Line(2.25, 8.75, 4, 12)
+		pen.Line(4, 12, 7.5, 13.75)
+		pen.Line(7.5, 13.75, 11, 12.75)
+		pen.Line(11, 12.75, 11, 10.25)
+		pen.Line(11, 12.75, 8.75, 11.75)
+	end,
+	Trash = function(pen)
+		pen.Line(2.5, 4, 13.5, 4)
+		pen.Line(6, 4, 6, 2)
+		pen.Line(6, 2, 10, 2)
+		pen.Line(10, 2, 10, 4)
+		pen.Line(3.75, 4, 4.5, 14)
+		pen.Line(4.5, 14, 11.5, 14)
+		pen.Line(11.5, 14, 12.25, 4)
+		pen.Line(6.75, 7, 6.75, 11)
+		pen.Line(9.25, 7, 9.25, 11)
+	end,
+	Undo = function(pen)
+		pen.Line(5.5, 2.5, 2.5, 5.75)
+		pen.Line(2.5, 5.75, 5.5, 9)
+		pen.Line(2.5, 5.75, 10, 5.75)
+		pen.Line(10, 5.75, 13, 7.5)
+		pen.Line(13, 7.5, 13, 11)
+		pen.Line(13, 11, 10, 13)
+		pen.Line(10, 13, 5.5, 13)
 	end,
 	More = function(pen)
 		for _, x in { 1.5, 6.75, 12 } do

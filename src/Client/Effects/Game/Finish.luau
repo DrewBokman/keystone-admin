@@ -26,6 +26,8 @@ local STEP_WIDTH, AVATAR = 84, 40
 local HONOR, HONORS_TOP, HONORS_LATE = 24, 9, 0.95
 --- Pixels that the card leaves free on a low screen: the top bar of Roblox, and a little at both ends.
 local SPARE = 76
+--- The smallest that a line at the top gets for a long name.
+local LEAST_TEXT = 9
 local COLORS = { "Warning", "Text", "Secondary" }
 
 return function(
@@ -84,8 +86,9 @@ return function(
 		Parent = card.Root,
 	})
 
+	-- Long names make the text smaller, or what they did wouldn't fit after them.
 	local function line(name: string, text: string, size: string, font: string, color: string, y: number)
-		Label(scope, {
+		local label = Label(scope, {
 			Text = text,
 			Size = size,
 			Font = font,
@@ -95,8 +98,14 @@ return function(
 				Position = UDim2.fromOffset(16, y),
 				Size = UDim2.new(1, -32, 0, 24),
 				TextXAlignment = Enum.TextXAlignment.Center,
+				TextScaled = true,
 				Parent = card.Body,
 			},
+		})
+		New(scope, "UITextSizeConstraint", {
+			MinTextSize = LEAST_TEXT,
+			MaxTextSize = Theme.textSize(size),
+			Parent = label,
 		})
 	end
 	line("Title", result.Title, "Title", "SemiBold", "Text", 16)
@@ -179,7 +188,8 @@ return function(
 	end
 	if own then
 		local score = if view.Kind == "zombies"
-			then `alive for {Say.Time(own.Time or own.Score)}`
+			-- Whoever was a zombie all along has no time, and their score is how many they caught.
+			then if own.Time then `alive for {Say.Time(own.Time)}` else `{own.Score} caught`
 			else Say.Score(view, own, 0) .. if view.Mode == "freeze" then " points" else ""
 		line(
 			"Own",

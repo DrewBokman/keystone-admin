@@ -19,6 +19,7 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent.Parent
 local Bots = require(Server.Services.Bots)
+local Characters = require(Server.Characters)
 local Effects = require(Server.Effects)
 local GameTypes = require(Server.Parent.Shared.GameTypes)
 local Heap = require(script.Heap)
@@ -77,22 +78,31 @@ local MOST_LOOKS = 8
 --- Studs between the middles of a zombie and somebody that it touches, to the side and up and down, and for how long it has to, on top
 --- of the ping of that person up to so much of it: on their own screen they are ahead of where the server sees them.
 local REACH, REACH_UP, TOUCHES, MOST_PING = 3.2, 4, 0.35, 0.3
+--- How fast a touch is forgotten, as a share of the time without one. Whoever gets away for a blink is still nearly caught.
+local FORGETS = 0.5
+--- Studs above the ground, on top of their legs, in which somebody only jumps. Zombies get hold of their feet then.
+local JUMPS = 8
 --- Seconds in which somebody who was caught falls and gets up, and after which they can catch others.
 local GETS_UP, WAITS = 2.6, 3.5
+--- Studs below somebody's feet in which there still is the floor that they stand on.
+local STANDS = 0.8
 --- Seconds of play in which somebody new is still one of the living, and those that have to be left for joining.
 local EARLY, LATEST = 20, 30
 --- Seconds without a way to somebody after which something is done about it, with and without zombies that looked for one in vain.
 local NO_WAY, NOBODY_CAME, IN_VAIN = 4, 13, 3
---- Studs in which somebody is still in the same place, the step of danger that counts as somebody having come, and seconds there without.
-local SAME, CLOSE, ALONE = 10, 3, 22
---- Studs that somebody gets away from a heap until it falls apart, and up or down.
-local LEAVES, LEAVES_UP = 6, 4
---- How many rise on the floor of somebody whom no other way leads to, and seconds to move for somebody whom nothing gets to.
-local NEXT_TO, MOVE_SECONDS = 4, 15
+--- Studs in which somebody is still in the same place, and seconds there without being touched after which there can be no way.
+local SAME, ALONE = 10, 22
+--- Studs that somebody gets away from a heap until it falls apart, and up or down. After so many of them there won't be another one.
+local LEAVES, LEAVES_UP, MOST_HEAPS = 6, 4, 3
+--- How many rise on the floor of somebody whom no other way leads to, how many more come after so many seconds while that person stays
+--- up there, and the most of them. Seconds to move for somebody whom nothing gets to.
+local NEXT_TO, MORE_AFTER, MOST_NEXT_TO, MOVE_SECONDS = 4, 6, 24, 15
 --- Studs to the nearest zombie at which a heart beats faster and faster.
 local DANGERS = { 38, 24, 14, 7 }
 --- Studs of ground below somebody that count as standing, on top of their legs.
 local HIGH = 6.5
+--- Studs up or down that are still the same floor.
+local LEVEL = 5
 --- Seconds between two groans.
 local LEAST_GROAN, MOST_GROAN = 1.6, 3.8
 --- How many fall apart at the end. The others are just gone.
@@ -145,7 +155,12 @@ local function finish(round: Round, title: string, detail: string)
 		end
 	end
 	local last, second = alive[1], caught[1]
-	if last then
+	if last and alive[2] then
+		table.insert(
+			honors,
+			{ Label = "Survived", Name = Round.Names(alive), Value = clockOf(last.Row.Time or 0) }
+		)
+	elseif last then
 		honor("Last alive", last, clockOf(last.Row.Time or 0))
 	end
 	if second then
@@ -405,7 +420,9 @@ local function watch(round: Round, state: State, now: number)
 				MarkAt = os.clock(),
 				WayAt = os.clock(),
 				Misses = 0,
+				FeelsAt = 0,
 				Heap = nil,
+				HeapsLeft = 0,
 				IsGone = false,
 			}
 		if not state.Preys[member] then
@@ -417,7 +434,7 @@ local function watch(round: Round, state: State, now: number)
 			-- Nobody had the time to come yet.
 			prey.WayAt, prey.MarkAt = os.clock(), os.clock()
 		end
-		if (place - prey.Mark).Magnitude > SAME or (member.Notes.Danger or 0) >= CLOSE then
+		if (place - prey.Mark).Magnitude > SAME or (member.Notes.TouchedFor or 0) > 0 then
 			prey.Mark, prey.MarkAt = place, os.clock()
 		end
 		prey.Feet = if below then below.Position else place - Vector3.new(0, foot, 0)
@@ -434,6 +451,18 @@ local function watch(round: Round, state: State, now: number)
 	end
 end
 
+--- Lets a few rise on the same floor as somebody. Returns how many.
+local function riseNextTo(state: State, prey: Hunt.Prey, feet: Vector3): number
+	local count = 0
+	for _ = 1, NEXT_TO do
+		local spot = if #state.Looks > 0 then Rise.FindNextTo(feet) else nil
+		if spot and enlist(state, spot, prey.Place) then
+			count += 1
+		end
+	end
+	return count
+end
+
 --- Sees to those whom no way leads to.
 local function reachOut(round: Round, state: State, member: Member, prey: Hunt.Prey)
 	local parts = member.Parts
@@ -443,14 +472,25 @@ local function reachOut(round: Round, state: State, member: Member, prey: Hunt.P
 	local clock = os.clock()
 	local feet = prey.Place - Vector3.new(0, 3 * parts.Character:GetScale(), 0)
 	local heap = prey.Heap
+	local notes = member.Notes
 	if heap then
 		local way = feet - heap.At
 		if math.abs(way.Y) > LEAVES_UP or Vector3.new(way.X, 0, way.Z).Magnitude > LEAVES then
-			prey.Heap, prey.WayAt, prey.Misses = nil, clock, 0
+			-- That there is no way to them is as true as before.
+			prey.Heap = nil
+			prey.HeapsLeft += 1
+			notes.ReachesAt = clock + 1
 		end
 		return
 	end
-	local notes = member.Notes
+	local floor = notes.Floor :: { Y: number, At: number, Count: number }?
+	if floor and math.abs(feet.Y - floor.Y) > LEVEL then
+		notes.Floor = nil
+	elseif floor and clock - floor.At > MORE_AFTER and floor.Count < MOST_NEXT_TO and Bots.LendRays() then
+		-- The few that are up there would have to do for all of the horde.
+		floor.At = clock
+		floor.Count += riseNextTo(state, prey, feet)
+	end
 	local since = clock - prey.WayAt
 	-- Whatever Roblox and rays say about ways: when nobody has come all this time, there is none.
 	local isAlone = clock - prey.MarkAt > ALONE
@@ -466,24 +506,26 @@ local function reachOut(round: Round, state: State, member: Member, prey: Hunt.P
 		return
 	end
 	notes.ReachesAt = clock + 2
-	local found, isSure = Heap.Find(feet, state.Troop.Count)
-	if found then
-		prey.Heap, notes.WarnedAt = found, nil
-		return
-	elseif not isSure then
-		notes.ReachesAt = clock
-		return
-	end
-	local count = 0
-	for _ = 1, NEXT_TO do
-		local spot = if #state.Looks > 0 then Rise.FindNextTo(feet) else nil
-		if spot and enlist(state, spot, prey.Place) then
-			count += 1
+	-- Whoever runs away from one heap after the other has room to do that, and so have zombies.
+	local isRestless = prey.HeapsLeft > 0
+	local count = if isRestless then riseNextTo(state, prey, feet) else 0
+	if count == 0 and prey.HeapsLeft < MOST_HEAPS then
+		local found, isSure = Heap.Find(feet, state.Troop.Count)
+		if found then
+			prey.Heap, notes.WarnedAt = found, nil
+			return
+		elseif not isSure then
+			notes.ReachesAt = clock
+			return
 		end
+	end
+	if count == 0 and not isRestless then
+		count = riseNextTo(state, prey, feet)
 	end
 	if count > 0 then
 		-- They need a moment to get up.
-		prey.WayAt, prey.MarkAt, prey.Misses = clock, clock, 0
+		prey.WayAt, prey.MarkAt, prey.Misses, prey.HeapsLeft = clock, clock, 0, 0
+		notes.Floor, notes.WarnedAt = { Y = feet.Y, At = clock, Count = count }, nil
 	elseif not notes.WarnedAt then
 		notes.WarnedAt = clock
 		Round.Call(
@@ -496,8 +538,14 @@ local function reachOut(round: Round, state: State, member: Member, prey: Hunt.P
 end
 
 --- Whether a zombie touches somebody right now, through no wall.
-local function isTouched(state: State, place: Vector3): boolean
+local function isTouched(state: State, parts: Characters.Parts, prey: Hunt.Prey?): boolean
 	local clock = os.clock()
+	local place = parts.Root.Position
+	local stands = if prey then prey.Feet.Y + 3 * parts.Character:GetScale() else place.Y
+	if place.Y > stands and place.Y - stands <= JUMPS then
+		-- Jumping on the spot is no way to stay alive.
+		place = Vector3.new(place.X, stands, place.Z)
+	end
 	for index = 1, zombiesNear(state, place, REACH) do
 		local bot = near[index]
 		local legs = bot.Legs
@@ -573,13 +621,13 @@ local function catchAll(round: Round, state: State, now: number)
 		end
 		if by then
 			catch(round, by, member)
-		elseif isTouched(state, parts.Root.Position) then
+		elseif isTouched(state, parts, state.Preys[member]) then
 			notes.TouchedFor = (notes.TouchedFor or 0) + passed
 			if notes.TouchedFor >= TOUCHES + math.min(member.Player:GetNetworkPing(), MOST_PING) then
 				catch(round, nil, member)
 			end
 		else
-			notes.TouchedFor = 0
+			notes.TouchedFor = math.max((notes.TouchedFor or 0) - passed * FORGETS, 0)
 		end
 		if round.View.Phase ~= "play" then
 			return
@@ -596,9 +644,13 @@ local function getUp(round: Round, now: number)
 		elseif now >= at then
 			member.Notes.GetsUpAt = nil
 			Round.Release(member)
-		elseif parts and not Round.IsHeld(member) and parts.Humanoid.FloorMaterial ~= Enum.Material.Air then
-			-- Not in the air, or they would hang there.
-			Round.Hold(member)
+		elseif parts and not Round.IsHeld(member) then
+			-- Not in the air, or they would hang there. The server looks for itself: what a humanoid says of the floor is only known
+			-- to the device that moves it.
+			local reach = Readings.StandingHeight(parts) + STANDS
+			if Workspace:Raycast(parts.Root.Position, Vector3.new(0, -reach, 0), Readings.SolidParams()) then
+				Round.Hold(member)
+			end
 		end
 	end
 end
@@ -729,7 +781,8 @@ local Zombies: Round.Rules = {
 	end,
 
 	Died = function(round, member)
-		if round.View.Phase == "play" and member.Row.Role == "alive" and Round.Now() >= member.Immune then
+		-- Also right after they were put somewhere, or whoever resets over and over is never caught.
+		if round.View.Phase == "play" and member.Row.Role == "alive" then
 			catch(round, nil, member, "The dead come back as one of them. Catch the others.")
 		end
 	end,

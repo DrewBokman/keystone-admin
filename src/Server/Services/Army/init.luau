@@ -107,7 +107,10 @@ local FLAT = Vector3.new(1, 0, 1)
 --- Studs between two in a rank, between two ranks, and between the armies: at least, and with a hundred or more on each side.
 local ABREAST, BEHIND, APART, APART_MANY = 4, 4.6, 48, 72
 --- The most in a rank, and how many there are for one that has a banner.
-local WIDEST, PER_BANNER = 36, 25
+local WIDEST, PER_BANNER = 48, 25
+--- How many times more stand next to each other than behind each other, and that again for places without so much width. With few
+--- ranks most of them have somebody to fight. With it the share of the place that has to be open.
+local SHAPES = { { Wider = 4.5, Least = 0.8 }, { Wider = 2.2, Least = 0.55 } }
 --- How much more place is looked for than they need, because of trees and the like.
 local SPARE = 1.2
 --- Seconds that they stand there, and when the horn sounds in that.
@@ -121,16 +124,26 @@ local SLOWEST, FASTEST = 15, 19
 --- Studs in which a sword hits, from which one goes on, and in which others are seen.
 local REACH, LETS_GO, SEES = 3.5, 4.6, 14
 --- Seconds between two strikes, the share of them that hits, and how often somebody can be hit, at least and at most.
-local LEAST_PAUSE, MOST_PAUSE, HITS, LEAST_HEARTS, MOST_HEARTS = 0.7, 1.2, 0.6, 2, 4
+local LEAST_PAUSE, MOST_PAUSE, HITS, LEAST_HEARTS, MOST_HEARTS = 0.7, 1.2, 0.85, 2, 3
 --- The share of the beaten who sit down instead of falling apart, and how many fall apart in a second at most.
-local SITS, BREAKS = 0.35, 16
+local SITS, BREAKS = 0.25, 16
 --- How many others somebody without a foe compares to find the nearest.
 local SAMPLES = 24
---- Studs that everybody counts who fights a foe already, and that a stud to the side counts for whoever only looks where to go. With
---- that a front stays as wide as it was, and doesn't end up in one heap.
-local TAKEN, SIDEWAYS = 4, 2.5
---- Studs that they keep from each other while they fight, and while they run.
-local ROOM, ROOM_RUNNING = 3.4, 3
+--- Studs that everybody counts who fights a foe already, those that count on top when that is enough of them, how many are, and
+--- those that a stud to the side counts for whoever only looks where to go. With that a front stays as wide as it was, and doesn't end
+--- up in one heap.
+local TAKEN, FULL, ENOUGH, SIDEWAYS = 4, 10, 2, 2.5
+--- Studs that they keep from each other, so that everybody has room for a sword and single fights can be seen, and those at which
+--- somebody stops behind another one. That has to be nearer than a sword reaches.
+local ROOM, STOPS = 3.4, 3
+--- Studs per second that somebody makes room with when another one is as near as can be, and the least that is worth a step.
+local GIVES_WAY, LEAST_STEP = 7, 1.6
+--- How much of its speed whoever is behind others goes around them with.
+local GOES_AROUND = 0.5
+--- Studs to a foe from which on somebody only goes straight at them.
+local FACES = 7
+--- How fast others who push against somebody stop them. With 3 a third of a full push is enough.
+local HOLDS_UP = 3
 --- Seconds between two sounds of swords.
 local LEAST_CLASH, MOST_CLASH = 0.12, 0.4
 --- Seconds that the winners cheer, and in which all of them go then.
@@ -265,7 +278,10 @@ local function lookAround(battle: Battle, bot: Mind.Bot, own: Own)
 		local theirs: Own = other.Own
 		if theirs.Side ~= own.Side and not theirs.IsBeaten and other.Legs then
 			local away = ((other.Legs.Place - place) * FLAT).Magnitude
-				+ (if other == own.Foe then 0 else theirs.Foes * TAKEN)
+			-- Nobody runs past one whose sword reaches them.
+			if other ~= own.Foe and away > LETS_GO then
+				away += theirs.Foes * TAKEN + (if theirs.Foes >= ENOUGH then FULL else 0)
+			end
 			if away < least then
 				best, least = other, away
 			end
@@ -331,6 +347,23 @@ local function go(battle: Battle, bot: Mind.Bot, way: Vector3, studs: number): V
 	return nil
 end
 
+--- Which way somebody has to go to make room for others, and how fast, and how fast they can go without running into whoever is in
+--- front of them. Way is where they want to go.
+local function roomFor(bot: Mind.Bot, way: Vector3, delta: number): (Vector3, number)
+	local pushX, pushZ, most = Apart.Feel(Legs.Grid, bot.Id, ROOM, STOPS, way.X, way.Z, Legs.Tick, delta)
+	return Vector3.new(pushX, 0, pushZ) * GIVES_WAY, most
+end
+
+--- How free a way is for somebody whom others push like that, from 0 to 1.
+local function freeIn(gives: Vector3, way: Vector3): number
+	return math.clamp(1 + gives:Dot(way) / GIVES_WAY * HOLDS_UP, 0, 1)
+end
+
+--- Tells others which way somebody goes, and how fast. Whoever stands there goes no way, and is in the way of everybody.
+local function noteWay(bot: Mind.Bot, way: Vector3, speed: number)
+	Apart.SetWay(Legs.Grid, bot.Id, way.X, way.Z, speed, Legs.Tick)
+end
+
 local function step(battle: Battle, bot: Mind.Bot, now: number, delta: number): (Vector3?, number?, number?)
 	local own: Own, legs, field = bot.Own, bot.Legs, battle.Field
 	if not legs or not field then
@@ -373,11 +406,11 @@ local function step(battle: Battle, bot: Mind.Bot, now: number, delta: number): 
 			elseif now >= own.StrikesAt then
 				hit(battle, bot, foe, now)
 			end
-			-- A little sideways where many are in one place.
-			local pushX, pushZ = Apart.Feel(Legs.Grid, bot.Id, ROOM, ROOM, way.X, way.Z, Legs.Tick, delta)
-			if pushX * pushX + pushZ * pushZ > 0.2 then
-				local push = Vector3.new(pushX, 0, pushZ)
-				place = go(battle, bot, push.Unit, 3 * delta) or place
+			-- Aside where many are in one place.
+			local gives = roomFor(bot, way, delta)
+			noteWay(bot, Vector3.zero, 0)
+			if gives.Magnitude > LEAST_STEP then
+				place = go(battle, bot, gives.Unit, gives.Magnitude * delta) or place
 			end
 			-- Small turns aren't worth telling anybody.
 			local turned = math.abs((facing - legs.Facing + math.pi) % (2 * math.pi) - math.pi)
@@ -388,25 +421,38 @@ local function step(battle: Battle, bot: Mind.Bot, now: number, delta: number): 
 	end
 	own.StrikesAt = 0
 
-	-- Not through those of its own side who are in front of it, but around them or behind them.
-	local pushX, pushZ =
-		Apart.Feel(Legs.Grid, bot.Id, ROOM_RUNNING, ROOM_RUNNING, way.X, way.Z, Legs.Tick, delta)
-	local push = Vector3.new(pushX, 0, pushZ)
-	local against = -push:Dot(way)
-	if against > 0.35 then
-		way += Vector3.new(way.Z, 0, -way.X) * own.Bias * math.min(against, 1.4)
+	-- Not through those who are in front of it, but around them or behind them.
+	local gives, most = roomFor(bot, way, delta)
+	local pace: number = math.min(own.Pace, math.max(away - 1, 0.5) / delta)
+	if foe and away < FACES then
+		-- Two who go for each other don't step around each other.
+		local closes = (away - STOPS) * 5
+		most, pace = math.max(most, closes), math.min(pace, closes)
 	end
-	local moved = way + push * 0.8
-	local share = math.min(moved.Magnitude, 1)
-	if share < 0.25 then
+	-- Whoever comes the other way doesn't count for that, but nobody can run through them either.
+	local ahead = math.min(most, pace) * freeIn(gives, way)
+	local aside = Vector3.new(way.Z, 0, -way.X) * own.Bias
+	local isAsideFree = freeIn(gives, aside)
+	if isAsideFree == 0 then
+		-- Then rather past them on the other side.
+		own.Bias = -own.Bias
+	end
+	local moved = way * ahead + aside * (pace - ahead) * GOES_AROUND * isAsideFree + gives
+	local speed = moved.Magnitude
+	if speed < LEAST_STEP then
+		noteWay(bot, Vector3.zero, 0)
 		return place, facing, Pose.Stands
 	end
-	local to = go(battle, bot, moved.Unit, math.min(own.Pace * share * delta, math.max(away - 1, 0.5)))
+	local heading = moved / speed
+	speed = math.min(speed, own.Pace)
+	noteWay(bot, heading, speed)
+	local to = go(battle, bot, heading, speed * delta)
 	if not to then
 		own.Bias = -own.Bias
 		return place, facing, Pose.Stands
 	end
-	return to, Legs.AngleOf(moved), Pose.Walks
+	-- Whoever only makes room goes on looking at the others.
+	return to, if heading:Dot(way) > 0.5 then Legs.AngleOf(heading) else facing, Pose.Walks
 end
 
 local function think(battle: Battle, bot: Mind.Bot)
@@ -673,10 +719,18 @@ function Army.Start(options: Options): (string?, number?)
 	local apart = if options.Count >= 100
 		then APART_MANY
 		else APART + (APART_MANY - APART) * options.Count / 100
-	local columns = math.clamp(math.ceil(math.sqrt(options.Count * 2.6)), 2, WIDEST)
-	local ranks = math.ceil(math.ceil(options.Count / columns) * SPARE)
-	local wide, deep = (columns + 2) * ABREAST, apart + 2 * (ranks + 1) * BEHIND
-	local field = Field.Find(ground.Position, parts.Root.CFrame.LookVector, wide, deep, isOver)
+	local columns = 0
+	local found: Field.Field? = nil
+	for _, shape in SHAPES do
+		columns = math.clamp(math.ceil(math.sqrt(options.Count * shape.Wider)), 2, WIDEST)
+		local ranks = math.ceil(math.ceil(options.Count / columns) * SPARE)
+		local wide, deep = (columns + 2) * ABREAST, apart + 2 * (ranks + 1) * BEHIND
+		found = Field.Find(ground.Position, parts.Root.CFrame.LookVector, wide, deep, shape.Least, isOver)
+		if found or isOver() then
+			break
+		end
+	end
+	local field = found
 	if isOver() then
 		return fail("The armies were stopped before they stood there.")
 	elseif not field then

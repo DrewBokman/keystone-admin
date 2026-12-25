@@ -512,7 +512,10 @@ says who is what and what happens at each step. There is one round at a time in 
 - **Zombies** are bots in a `Troop`, see below. In `Games/Zombies`, `init` has the rules and decides by place who is caught,
   `Hunt` moves the zombies, `Rise` finds where they come out of the ground, and `Heap` is how they climb on each other when no
   way leads to somebody. A route only counts when it ends at the person: PathfindingService also gives ways to the nearest
-  place that it knows. Who gets past all of that on a high place is told to move, and turned if they don't.
+  place that it knows. Grabbing somebody through a wall doesn't count either. Whoever moves about on a roof gets some who rise
+  up there, and who gets past all of that is told to move, and turned if they don't.
+- The time of a touch goes down slowly between two touches, and somebody who jumps counts as standing below. Otherwise
+  jumping on the spot or flickering away would be enough.
 - `Services/Undead` gives somebody who was caught the look, as a layer of `Looks`, and `Client/Effects/Shamble` the walk.
   Nothing of it is in their character for good, so whatever else changes their look meanwhile is still right afterwards.
 - Seekers are blind only on their own screen while the others hide. Somebody who changes their client can look, as they
@@ -615,10 +618,12 @@ and how it is made differs. `Rig` makes the simpler bodies from the avatar's mod
   Whoever leads them gives `Think` and `Step`, which are called in the turn of each bot within the usual budget, and hears when
   one is gone. They aren't in the list of people that bots look like, have no tag, and don't come back by themselves. Everything
   else is the same: tools, disasters, `Limits.Bots` and `;clearbots`, after which `IsOver` says that there must be no new ones.
+  Finding places needs `Bots.LendRays`. After it said no, bots leave some rays in the next frame.
   A look can have a gait, "undead" or "soldier". `Client/Effects/Horde/Gaits` draws those on every level of detail, and
   adds no traffic: the same poses only look different.
 - **`Services/Army`** is the other troop, for `;army`. `Field` looks at the ground once, as a grid of heights, and after that
-  soldiers need no rays. Those who fight stand still and swing until something changes, so nothing is sent about them.
+  soldiers need no rays. Those who fight stand still and swing until something changes, so nothing is sent about them. They keep
+  room for their swords with `Bots/Apart`, which everybody who walks uses. The beaten who sit there aren't in it.
 - **`Looks`** has one model for each avatar, which devices draw their bots with. **`Poses`** knows Roblox's own
   animations and those of the avatar, and holds the tag of a real body.
 

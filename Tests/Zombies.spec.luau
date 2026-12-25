@@ -5,6 +5,7 @@
 
 local G = require("./GamesWorld")
 local Harness = require("./Harness")
+local Instances = require("./Harness/Instances")
 
 local CFrame, Vector3 = G.CFrame, G.Vector3
 local test, expect, near, says = G.test, G.expect, G.near, G.says
@@ -513,6 +514,185 @@ test("where nothing gets to, somebody is told to move and turns if they don't", 
 	world:assertNoErrors()
 end)
 
+--- Moves somebody along a way of seconds until they are caught, as a client can. Returns the seconds it took, or nil.
+local function follow(world, player, seconds, place)
+	for step = 1, seconds * 20 do
+		player.Character:PivotTo(CFrame.new(place(step / 20)))
+		world:run(1 / 20)
+		if roleOf(world, player) ~= "alive" then
+			return step / 20
+		end
+	end
+	return nil
+end
+
+test("neither jumping on the spot nor flickering away for a blink keeps them off", function()
+	for name, place in
+		{
+			jumping = function(time)
+				local into = time % 0.6
+				return Vector3.new(0, 3 + math.max(50 * into - 98 * into * into, 0), -500)
+			end,
+			flickering = function(time)
+				return Vector3.new(if time % 0.35 < 0.06 then 12 else 0, 3, -500)
+			end,
+		}
+	do
+		local world, people = start({ count = 1 })
+		begin(world, people, "zombies me 60 5 now")
+		local took = follow(world, people.owner, 15, place)
+		assert(took and took > 1, `{name}: it took {took}`)
+		world:assertNoErrors()
+	end
+end)
+
+test("a closet that they only feel into through the wall is no place to stay", function()
+	local world, people = start({ count = 1 })
+	begin(world, people, "zombies me 40 5 now")
+	room(world, Vector3.new(0, 0, -500), 4.5)
+	local took = follow(world, people.owner, 45, function()
+		return Vector3.new(0, 3, -500)
+	end)
+	assert(took and took > 12, `it took {took}`)
+	world:assertNoErrors()
+end)
+
+test("whoever runs in circles on a roof gets company there", function()
+	local world, people = start({ count = 1 })
+	wall(world, Vector3.new(0, 8, -500), Vector3.new(60, 16, 60))
+	begin(world, people, "zombies me 60 5 now")
+	follow(world, people.owner, 45, function(time)
+		return Vector3.new(math.cos(time * 0.7) * 22, 19, -500 + math.sin(time * 0.7) * 22)
+	end)
+	local up = 0
+	for _, at in horde(world) do
+		up += if at.Y > 17 then 1 else 0
+	end
+	assert(up >= 8 or roleOf(world, people.owner) == "zombie", `only {up} are up there`)
+	world:assertNoErrors()
+end)
+
+test("nobody lasts by flying in circles or by hopping between two roofs", function()
+	for name, place in
+		{
+			flying = function(time)
+				return Vector3.new(math.cos(time * 0.5) * 30, 25, -470 + math.sin(time * 0.5) * 30)
+			end,
+			hopping = function(time)
+				return Vector3.new(if time % 12 < 6 then 0 else 16, 27, -500)
+			end,
+		}
+	do
+		local world, people = start({ count = 1 })
+		if name == "hopping" then
+			wall(world, Vector3.new(0, 12, -500), Vector3.new(10, 24, 10))
+			wall(world, Vector3.new(16, 12, -500), Vector3.new(10, 24, 10))
+		end
+		begin(world, people, "zombies me 60 5 now")
+		local took = follow(world, people.owner, 60, place)
+		assert(took and took > 10, `{name}: it took {took}`)
+		world:assertNoErrors()
+	end
+end)
+
+test("nobody lasts by dying before it begins and in every moment without harm after it", function()
+	local world, people = start({ count = 1 })
+	run(world, people.owner, "zombies me 20 1 now")
+	world:run(9)
+	local deaths = 0
+	for _ = 1, 30 do
+		local character = people.owner.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			-- As soon as the game has seen the new body.
+			world:run(0.7)
+			humanoid.Health = 0
+			deaths += 1
+		end
+		if roleOf(world, people.owner) == "zombie" then
+			break
+		end
+		world:run(0.5)
+	end
+	expect(roleOf(world, people.owner), "zombie", "what somebody is who died again and again")
+	assert(deaths >= 2, `died {deaths} times`)
+	world:assertNoErrors()
+end)
+
+test("whoever is caught lies there also when the server doesn't know what they stand on", function()
+	local world, people = start({ count = 3 })
+	begin(world, people, "zombies all 5 4 now")
+	put(people.admin, 0, -500)
+	put(people.owner, 170, -430)
+	put(people.bob, 170, -570)
+	-- The server only knows that of those whom it moves itself.
+	Instances.define("getters", "Humanoid", {
+		FloorMaterial = function()
+			return Harness.types.Enum.Material.Air
+		end,
+	})
+	local took = waitFor(world, 30, function()
+		return roleOf(world, people.admin) == "zombie"
+	end)
+	assert(took, "nobody caught them")
+	assert(
+		waitFor(world, 1, function()
+			return has(world, people.admin, "GameHold")
+		end),
+		"they could run on right away"
+	)
+	assert(
+		waitFor(world, 6, function()
+			return not has(world, people.admin, "GameHold")
+		end),
+		"they never get up"
+	)
+	world:assertNoErrors()
+end)
+
+test("the eyes hang on the face by an attachment, and nothing of them is left", function()
+	for _, hasFront in { true, false } do
+		local world, people = start()
+		local character = people.admin.Character
+		local head = character.Head
+		local front = head:FindFirstChild("FaceFrontAttachment")
+		if front and not hasFront then
+			front:Destroy()
+		elseif hasFront and not front then
+			G.create(world, "Attachment", {
+				Name = "FaceFrontAttachment",
+				CFrame = CFrame.new(0, 0, -0.6),
+				Parent = head,
+			})
+		end
+		local before = {}
+		for _, instance in character:GetDescendants() do
+			before[instance] = true
+		end
+		local Undead = server(world, "Services.Undead")
+		Undead.Turn(people.admin, 0)
+		world:run(0.5)
+		local eyes = 0
+		for _, accessory in character:GetChildren() do
+			if accessory:IsA("Accessory") and not before[accessory] then
+				local own = accessory.Handle:FindFirstChildOfClass("Attachment")
+				local hook = own and head:FindFirstChild(own.Name)
+				assert(hook, "Roblox would put it on top of the head")
+				local off = (hook.WorldPosition - own.WorldPosition).Magnitude
+				assert(off < 0.01, `it would move by {off}`)
+				eyes += 1
+			end
+		end
+		expect(eyes, 2, "how many eyes there are")
+		Undead.Return(people.admin)
+		world:run(0.5)
+		for _, instance in character:GetDescendants() do
+			assert(before[instance], `{instance.Name} is left`)
+		end
+		world:assertNoErrors()
+	end
+end)
+
 test("they don't rise on roofs while there is ground next to those who are down there", function()
 	local world, people = start({ count = 1 })
 	-- Half of all places around the owner are on top of blocks.
@@ -784,6 +964,30 @@ test("devices stretch out the arms of whoever was turned, and give the joints ba
 	world:run(0.5)
 	assert(get():FuzzyEq(identity, 1e-3), "the arm is still like that")
 	world:assertNoErrors()
+end)
+
+test("on a slow server they keep coming, though those who are there need all of the rays", function()
+	local world, people = start({ count = 2 })
+	server(world, "Services.Bots").IsUp = function()
+		return false
+	end
+	run(world, people.owner, "zombies all 1000 1 now")
+	local time = 0
+	local function wait(seconds)
+		for _ = 1, seconds * 20 do
+			time += 1 / 20
+			for index, player in { people.owner, people.admin } do
+				local away = 50 * (index + 1)
+				local angle = time * 16 / away + index * math.pi
+				put(player, math.cos(angle) * away, -500 + math.sin(angle) * away)
+			end
+			world:step(1 / 20)
+		end
+	end
+	wait(22)
+	local before = count(world)
+	wait(5)
+	assert(count(world) > before + 15, `there were {before}, and 5 seconds later {count(world)}`)
 end)
 
 test("the first hundreds of a horde of a thousand stay within the rays of a frame", function()

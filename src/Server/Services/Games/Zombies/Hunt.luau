@@ -15,6 +15,7 @@ local Joins = require(Server.Services.Bots.Joins)
 local Legs = require(Server.Services.Bots.Legs)
 local Mind = require(Server.Services.Bots.Mind)
 local Places = require(Server.Services.Bots.Places)
+local Rays = require(Server.Services.Bots.Rays)
 local HordeWire = require(Server.Parent.Shared.HordeWire)
 
 type Bot = Mind.Bot
@@ -37,7 +38,11 @@ export type Prey = {
 	--- When somebody last had a way to them, and how often one looked for a way since and found none.
 	WayAt: number,
 	Misses: number,
+	--- When one that grabs at them may look again whether there is a wall in between.
+	FeelsAt: number,
 	Heap: Heap.Heap?,
+	--- How many heaps they have got away from since somebody had a way to them.
+	HeapsLeft: number,
 	IsGone: boolean,
 }
 
@@ -82,6 +87,8 @@ export type Own = {
 local Hunt = {}
 
 local FLAT = Vector3.new(1, 0, 1)
+--- From the ground to where nothing low is in the way.
+local CHEST = Vector3.new(0, 3, 0)
 local Pose = HordeWire.Pose
 
 --- Seconds between two looks for somebody nearer, and studs that one has to be nearer than the one it hunts already.
@@ -96,8 +103,11 @@ local ASKS, MANY = { { 40, 0.7 }, { 120, 1.4 }, { math.huge, 2.5 } }, 250
 local MOVED, MOVED_SHARE = 3, 0.15
 --- The share of zombies that run to where somebody will be, and the most seconds that they look ahead.
 local CLEVER, AHEAD = 0.45, 1.1
---- Studs from somebody at which it stands and grabs, and from which it goes on.
-local GRABS, LETS_GO = 2.1, 2.9
+--- Studs from somebody at which it stands and grabs, and from which it goes on, and seconds between two looks whether that is
+--- through a wall.
+local GRABS, LETS_GO, FEELS = 2.1, 2.9, 0.3
+--- Studs from somebody at which a way ends right there. From farther away one has to see them from its end.
+local EXACT = 1
 --- Studs per second without anybody to hunt, and of those climbing on others.
 local ROAMS, CLIMBS = 6, 9
 --- Seconds that one sniffs, and studs that it walks after that.
@@ -320,14 +330,38 @@ end
 local function noteWay(prey: Prey, own: Own)
 	own.Fails = 0
 	if not prey.IsHigh then
-		prey.WayAt, prey.Misses = os.clock(), 0
+		prey.WayAt, prey.Misses, prey.HeapsLeft = os.clock(), 0, 0
+	end
+end
+
+--- Whether nothing is between two places on the ground, at the height of a chest. Nil when nobody can look right now.
+local function isOpen(from: Vector3, to: Vector3): boolean?
+	if not Rays.HasAny(1) then
+		return nil
+	end
+	return Rays.Cast(from + CHEST, to - from) == nil
+end
+
+--- The same for one that is right next to somebody. That doesn't count through a wall, or a thin one would be the best place to be.
+local function noteGrab(prey: Prey, own: Own, feet: Vector3)
+	local now = os.clock()
+	if now - prey.WayAt < 1 or now < prey.FeelsAt then
+		return
+	end
+	prey.FeelsAt = now + FEELS
+	if isOpen(feet, prey.Feet) then
+		noteWay(prey, own)
 	end
 end
 
 --- Whether a way ends where it should. Roblox may know one that only leads as near as it gets.
 local function leadsTo(route: { Joins.Leg }, goal: Vector3): boolean
 	local last = route[#route]
-	return last ~= nil and awayFrom(last.Place, goal) < 6 and math.abs(last.Place.Y - goal.Y) < 4
+	if not last or math.abs(last.Place.Y - goal.Y) >= 4 then
+		return false
+	end
+	local away = awayFrom(last.Place, goal)
+	return away <= EXACT or away < 6 and isOpen(last.Place, goal) ~= false
 end
 
 --- Runs after somebody.
@@ -336,14 +370,15 @@ local function chase(horde: Horde, bot: Bot, own: Own, legs: Legs.Legs, prey: Pr
 	local far = awayFrom(prey.Feet, feet)
 	local isLevel = math.abs(prey.Feet.Y - feet.Y) < 3.5
 	if far < GRABS and isLevel then
-		noteWay(prey, own)
+		noteGrab(prey, own, feet)
 		grab(bot, legs, prey)
 		return
 	elseif not Legs.IsFree(legs) or now < own.LooksAt then
 		return
 	end
 	own.LooksAt = now + LOOKS * random:NextNumber(0.8, 1.2)
-	local isFree = Mind.IsStraightTo(bot, goalOf(bot, prey, feet, pace), STRAIGHT)
+	local goal = goalOf(bot, prey, feet, pace)
+	local isFree = Mind.IsStraightTo(bot, goal, STRAIGHT)
 	if isFree == nil and own.IsDirect then
 		-- Nobody could look, so it goes on.
 		return
@@ -352,22 +387,25 @@ local function chase(horde: Horde, bot: Bot, own: Own, legs: Legs.Legs, prey: Pr
 			bot.Unask()
 			bot.Unask = nil
 		end
-		noteWay(prey, own)
-		own.IsDirect, own.Goal = true, nil
+		-- Where they will be can be on the other side of a wall.
+		if awayFrom(goal, prey.Feet) <= EXACT then
+			noteWay(prey, own)
+		end
+		own.Fails, own.IsDirect, own.Goal = 0, true, nil
 		return
 	end
 	own.IsDirect = false
 	if own.Fails > 0 then
 		besiege(bot, own, legs, prey, far, pace, now)
 	end
-	local goal = own.Goal
+	local before = own.Goal
 	if
 		now < own.AsksAt
 		or bot.Unask
-		or goal
+		or before
 			and legs.Mode == "walks"
-			and awayFrom(goal, prey.Feet) < math.max(MOVED, far * MOVED_SHARE)
-			and math.abs(goal.Y - prey.Feet.Y) < 3
+			and awayFrom(before, prey.Feet) < math.max(MOVED, far * MOVED_SHARE)
+			and math.abs(before.Y - prey.Feet.Y) < 3
 	then
 		return
 	end

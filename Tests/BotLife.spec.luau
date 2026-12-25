@@ -6,6 +6,7 @@
 ]]
 local BotMap = require("./BotMap")
 local Harness = require("./Harness")
+local HordeSender = require("./HordeSender")
 
 local Types = Harness.types
 local CFrame, Vector3 = Types.CFrame, Types.Vector3
@@ -56,17 +57,26 @@ local function start(options)
 		computer = world:bootClient(map.owner),
 		phone = world:bootClient(map.bob, { platform = "touch", viewport = Types.Vector2.new(844, 390) }),
 	}
+	map.made = {}
+	for _, device in map.devices do
+		map.made[device] = HordeSender.watch(world, device)
+	end
 	world:run(1)
 	return map
 end
 
---- What a device draws of light bots: where each one is, and its model.
+--- What a device draws of light bots: where each one is, and its model. Without those that only stay for a moment where another one
+--- took over.
 local function drawn(map, device)
 	local list = {}
 	device:run(function()
 		local folder = map.world.game.Workspace:FindFirstChild(Harness.nameOf(map.world, "KeystoneBots"))
 		for _, model in if folder then folder:GetChildren() else {} do
 			local part = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Torso")
+			local body = map.made[device][model]
+			if body and body.IsLeaving then
+				continue
+			end
 			if part and part.Position.Y < 5e4 then
 				table.insert(list, { Place = part.Position, Model = model })
 			end

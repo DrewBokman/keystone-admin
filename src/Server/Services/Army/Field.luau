@@ -2,7 +2,7 @@
 --[[
 	A battlefield: a free and nearly level piece of the map next to somebody, and what is known of its ground.
 
-		local field = Field.Find(feet, look, wide, deep, isOver)
+		local field = Field.Find(feet, look, wide, deep, least, isOver)
 		local height = Field.HeightAt(field, x, z)
 
 	It is looked at once, before the armies are there: a grid of cells with the height of the ground in each, or nothing where nobody can
@@ -47,8 +47,8 @@ local UP, DOWN = 7, 12
 local STEP, KNEE, HEAD = 2.4, 1.2, 5
 --- Headings that are tried, and studs that the middle is farther away in later tries.
 local HEADINGS, FARTHER = 8, { 0, 45, 100 }
---- The share of a site that is good enough to stop looking, and the least that will do.
-local GOOD, LEAST = 0.97, 0.55
+--- The share of a site that is good enough to stop looking.
+local GOOD = 0.97
 --- Rays that are needed for one more place, so that a frame has some for others.
 local ENOUGH = 40
 local FLAT = Vector3.new(1, 0, 1)
@@ -158,8 +158,16 @@ local function read(site: Site, wide: number, deep: number, isOver: () -> boolea
 end
 
 --- Finds one next to somebody, as wide and deep as that, on the side that they look at if possible. Feet is the ground below them.
---- IsOver tells whether nobody needs it any more. Yields. Nil when there is no place for it.
-function Field.Find(feet: Vector3, look: Vector3, wide: number, deep: number, isOver: () -> boolean): Field?
+--- Least is the share of it that has to be open. IsOver tells whether nobody needs it any more. Yields. Nil when there is no place
+--- for it.
+function Field.Find(
+	feet: Vector3,
+	look: Vector3,
+	wide: number,
+	deep: number,
+	least: number,
+	isOver: () -> boolean
+): Field?
 	local ahead = look * FLAT
 	ahead = if ahead.Magnitude > 0.05 then ahead.Unit else Vector3.zAxis
 	local best: Site? = nil
@@ -191,11 +199,11 @@ function Field.Find(feet: Vector3, look: Vector3, wide: number, deep: number, is
 			break
 		end
 	end
-	if not best or best.Share < LEAST then
+	if not best or best.Share < least then
 		return nil
 	end
 	local field = read(best, wide, deep, isOver)
-	return if field and field.Free >= LEAST then field else nil
+	return if field and field.Free >= least then field else nil
 end
 
 --- The height of the ground at a place, between the cells around it. Nil where nobody can walk, and outside.

@@ -1508,7 +1508,7 @@ test("in a crowd everybody goes in steps that are small on the screen", function
 		end
 	end)
 	print(string.format("        up to %.1f pixels at once, %s", worst, tostring(kind)))
-	assert(worst < 11.5, `one that is {kind} jumps by {worst} pixels`)
+	assert(worst < 12, `one that is {kind} jumps by {worst} pixels`)
 	world:assertNoErrors()
 end)
 

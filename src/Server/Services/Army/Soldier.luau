@@ -77,6 +77,13 @@ local function add(
 	weld.Part0, weld.Part1 = to, handle
 	weld.C0 = place
 	weld.Parent = handle
+	-- Roblox hangs up what is worn by an attachment that both have, and puts it on the head when there is none.
+	local hook, own = Instance.new("Attachment"), Instance.new("Attachment")
+	hook.Name = Disguise.Draw("Hook")
+	hook.CFrame = place
+	hook.Parent = to
+	own.Name = hook.Name
+	own.Parent = handle
 	handle.Parent = accessory
 	accessory.Parent = body.Character
 end

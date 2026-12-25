@@ -133,8 +133,8 @@ function Undead.Changes(
 	return changes
 end
 
---- Makes two glowing eyes that hang on a head, and returns them. They are something worn, of a kind that devices leave away from
---- afar. Nil without a head.
+--- Makes two glowing eyes that hang on a head, and returns everything that was added for that. They are something worn, of a kind
+--- that devices leave away from afar. Nothing without a head.
 function Undead.AddEyes(parts: Characters.Parts): { Instance }
 	local head = parts.Character:FindFirstChild("Head")
 	if not head or not head:IsA("BasePart") then
@@ -145,7 +145,17 @@ function Undead.AddEyes(parts: Characters.Parts): { Instance }
 	local tall = head.Size.Y * if mesh and mesh.MeshType == Enum.MeshType.Head then mesh.Scale.Y else 1
 	local front = head:FindFirstChild("FaceFrontAttachment")
 	local deep = if front and front:IsA("Attachment") then math.abs(front.Position.Z) else tall / 2
-	local eyes: { Instance } = {}
+	local added: { Instance } = {}
+	-- Roblox hangs up what is worn by an attachment that both have. Without one it would put it on top of the head.
+	local hook: Attachment
+	if front and front:IsA("Attachment") then
+		hook = front
+	else
+		hook = Instance.new("Attachment")
+		hook.Name = Disguise.Draw("Hook")
+		hook.Parent = head
+		table.insert(added, hook)
+	end
 	for _, side in { -1, 1 } do
 		local accessory = Instance.new("Accessory")
 		accessory.Name = Disguise.Draw("Eye")
@@ -169,11 +179,15 @@ function Undead.AddEyes(parts: Characters.Parts): { Instance }
 		weld.Part0, weld.Part1 = head, handle
 		weld.C0 = at
 		weld.Parent = handle
+		local own = Instance.new("Attachment")
+		own.Name = hook.Name
+		own.CFrame = at:Inverse() * hook.CFrame
+		own.Parent = handle
 		handle.Parent = accessory
 		accessory.Parent = parts.Character
-		table.insert(eyes, accessory)
+		table.insert(added, accessory)
 	end
-	return eyes
+	return added
 end
 
 --- Turns a body into one of them for good.

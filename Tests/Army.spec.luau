@@ -243,17 +243,70 @@ test(
 	end
 )
 
-test("on a small roof there is no battle, and it says why", function()
-	local world, people = start()
-	wall(world, Vector3.new(0, 59, -500), Vector3.new(60, 2, 60))
-	put(people.owner, 0, -500, 63)
-	says(try(world, people.owner, "army red blue 50"), "There is no open place", "a battle on a roof")
-	put(people.owner, 5000, 5000, 63)
-	says(try(world, people.owner, "army red blue 50"), "There is no ground below", "a battle in the air")
-	expect(server(world, "Services.Army").IsOn(), false, "whether there is a battle")
-	expect(server(world, "Services.Bots").Count(), 0, "how many soldiers there are")
+test("they fight side by side with room for their swords, not in one heap", function()
+	local world, people = start({ count = 1 })
+	run(world, people.owner, "army red blue 60")
+	local battle = battleOf(world)
+	assert(
+		waitFor(world, 15, function()
+			return #battle.Up[1] + #battle.Up[2] < 116
+		end),
+		"they don't fight"
+	)
+	local field = battle.Field
+	for second = 1, 6 do
+		world:run(1)
+		local places = {}
+		for _, list in battle.Up do
+			for _, bot in list do
+				table.insert(places, bot.Legs.Place)
+			end
+		end
+		local rooms, left, right = {}, math.huge, -math.huge
+		for index, place in places do
+			local least = math.huge
+			for other, at in places do
+				least = if other == index then least else math.min(least, (at - place).Magnitude)
+			end
+			table.insert(rooms, least)
+			local across = (place - field.Middle):Dot(field.Across)
+			left, right = math.min(left, across), math.max(right, across)
+		end
+		table.sort(rooms)
+		local middle, tenth = rooms[#rooms // 2], rooms[math.max(#rooms // 10, 1)]
+		assert(middle > 1.9, `half of them have {middle} studs of room after {second} s`)
+		assert(tenth > 0.8, `a tenth of them have {tenth} studs of room after {second} s`)
+		assert(right - left > 30, `the front is {right - left} studs wide after {second} s`)
+	end
+	assert(
+		waitFor(world, 50, function()
+			return battle.Phase == "cheers"
+		end),
+		"it takes too long"
+	)
 	world:assertNoErrors()
 end)
+
+test(
+	"on a small roof there is no battle, and it says why, and on a narrow one there are more ranks",
+	function()
+		local world, people = start()
+		wall(world, Vector3.new(0, 59, -500), Vector3.new(60, 2, 60))
+		put(people.owner, 0, -500, 63)
+		says(try(world, people.owner, "army red blue 50"), "There is no open place", "a battle on a roof")
+		-- Too narrow for as wide a front as they like, so there are more ranks.
+		wall(world, Vector3.new(0, 159, -502), Vector3.new(190, 2, 90))
+		put(people.owner, 0, -463, 163)
+		run(world, people.owner, "army red blue 90")
+		expect(server(world, "Services.Bots").Count(), 180, "how many are on a long roof")
+		run(world, people.owner, "stoparmy")
+		put(people.owner, 5000, 5000, 63)
+		says(try(world, people.owner, "army red blue 50"), "There is no ground below", "a battle in the air")
+		expect(server(world, "Services.Army").IsOn(), false, "whether there is a battle")
+		expect(server(world, "Services.Bots").Count(), 0, "how many soldiers there are")
+		world:assertNoErrors()
+	end
+)
 
 test("teams of the game fight in their colors, and red is the color unless a team is called that", function()
 	local world, people = start()
@@ -300,7 +353,7 @@ test(
 		local battle = battleOf(world)
 		expect(seen[people.bob], nil, "whether anybody looks like Bob, who is invisible")
 		assert(seen.nobody and #battle.Looks >= 4, "all look the same")
-		local banners = 0
+		local banners, held = 0, 0
 		for _, list in battle.Up do
 			for _, bot in list do
 				local model = bot.Look.Body.Character
@@ -312,6 +365,20 @@ test(
 					assert(not child:IsA("Shirt"), "somebody still has a shirt over the uniform")
 				end
 				assert(longest > 2.5, "one has nothing in its hand")
+				-- Without an attachment that both have Roblox would hang it on top of the head.
+				for _, child in model:GetChildren() do
+					local own = child:IsA("Accessory")
+						and child:FindFirstChild("Handle")
+						and child.Handle:FindFirstChildOfClass("Attachment")
+					local weld = own and child.Handle:FindFirstChild("AccessoryWeld")
+					if weld and child.Handle.Size.Z > 2.5 then
+						local hook = weld.Part0:FindFirstChild(own.Name)
+						assert(hook, "nothing holds the sword in the hand")
+						local off = (hook.WorldPosition - own.WorldPosition).Magnitude
+						assert(off < 0.01, `it would move by {off}`)
+						held += 1
+					end
+				end
 				banners += if longest > 6 then 1 else 0
 				local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
 				local wanted = if bot.Own.Side == 1 then RED else BLUE
@@ -319,6 +386,7 @@ test(
 			end
 		end
 		expect(banners, 4, "how many have a banner")
+		assert(held >= 60, `only {held} hold something that stays where it is`)
 		world:assertNoErrors()
 	end
 )

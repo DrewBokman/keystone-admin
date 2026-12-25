@@ -242,6 +242,8 @@ local nextToThink = 1
 local steppedAt = 0
 --- Whether there were too few rays for those who walked in this tick.
 local isShort = false
+--- Whether somebody who looks for places got no rays in this frame, so that the bots leave some in the next one.
+local isWaitedFor = false
 --- What went wrong already and was told.
 local told: { [string]: boolean } = {}
 
@@ -747,7 +749,12 @@ local function move(bot: Bot, now: number, delta: number)
 			return
 		elseif at and facing and pose then
 			legs.Place, legs.Facing, legs.Towards = at, facing, facing
-			Apart.Set(Legs.Grid, bot.Id, at.X, at.Z, at.Y)
+			if pose == Pose.Sits then
+				-- Whoever sits on the ground is in nobody's way, or the beaten would be a wall between two armies.
+				Apart.Remove(Legs.Grid, bot.Id)
+			else
+				Apart.Set(Legs.Grid, bot.Id, at.X, at.Z, at.Y)
+			end
 			Copies.Walk(copy, at, facing)
 			show(bot, at, facing, pose, 0, 0, legs.Foot)
 			return
@@ -904,6 +911,9 @@ local function step()
 	local budget, spent = Bots.Budget, Bots.Spent
 	local now = os.clock()
 	Rays.Used, Rays.Until = 0, budget.WaysRays
+	-- With many bots and slow frames nobody else would ever get any.
+	local most = Rays.MOST - (if isWaitedFor then SEARCH else THOUGHT)
+	isWaitedFor = false
 	lookAround(now)
 	local at = os.clock()
 	spent.Rest = at - now
@@ -929,7 +939,7 @@ local function step()
 	end
 	if not isSent then
 		debug.profilebegin("KeystoneBots step")
-		Rays.Until = Rays.Used + budget.StepRays
+		Rays.Until = math.min(Rays.Used + budget.StepRays, most)
 		Copies.Rays = budget.FlightRays
 		-- Spread over the frames of a tick, so that there are rays for all of them.
 		local share = math.min((now - tickAt + (now - steppedAt)) / TICK * 1.1, 1)
@@ -953,7 +963,7 @@ local function step()
 
 	debug.profilebegin("KeystoneBots think")
 	-- One thought can take some more than there are.
-	Rays.Until = math.min(Rays.Used + budget.ThinkRays, Rays.MOST - THOUGHT)
+	Rays.Until = math.min(Rays.Used + budget.ThinkRays, most)
 	if Rays.Has(ENOUGH) then
 		thinkOn(now, at + budget.Think)
 	end
@@ -1450,6 +1460,7 @@ function Bots.LendRays(): boolean
 		Rays.Used = Rays.MOST - APPEAR_RAYS
 	end
 	Rays.Until = Rays.MOST
+	isWaitedFor = isWaitedFor or not Rays.HasAny(SEARCH)
 	return Rays.HasAny(SEARCH)
 end
 

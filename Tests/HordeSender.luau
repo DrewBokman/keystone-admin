@@ -107,6 +107,20 @@ local function toR6(world, model)
 	model.Humanoid.HipHeight = 0
 end
 
+--- Puts the joints of a newer body where Roblox has them: at the shoulder, the elbow and so on. In the harness all are in the middle
+--- of their parts, which nothing but drawing by joints would see.
+local function toRealJoints(model)
+	for _, motor in model:GetDescendants() do
+		if motor:IsA("Motor6D") then
+			local part, to = motor.Part1, motor.Part0
+			-- At the upper end, where trunk and head have it at the lower one.
+			local up = if part.Name == "Head" or part.Name:find("Torso") then -0.5 else 0.5
+			local pivot = part.CFrame * CFrame.new(0, part.Size.Y * up, 0)
+			motor.C0, motor.C1 = to.CFrame:ToObjectSpace(pivot), part.CFrame:ToObjectSpace(pivot)
+		end
+	end
+end
+
 --- Changes the joints of a body to those that newer avatars have.
 local function toConstraints(world, model)
 	for _, joint in model:GetDescendants() do
@@ -121,8 +135,155 @@ local function toConstraints(world, model)
 				constraint[`Attachment{index - 1}`] = attachment
 			end
 			constraint.Parent = joint.Parent
+			-- It has one of these next to it for when it isn't kinematic.
+			local ball = Instances.new(world, "BallSocketConstraint").proxy
+			ball.Attachment0, ball.Attachment1 = constraint.Attachment0, constraint.Attachment1
+			ball.Parent = joint.Parent
 			joint:Destroy()
 		end
+	end
+end
+
+--- What an avatar can wear, for HordeSender.Avatar: the part that it hangs on, how large it is, and where it is from there.
+local WORN = {
+	Hair = { "Head", Vector3.new(1.5, 1, 1.5), Vector3.new(0, 0.35, 0.1), "HairAttachment" },
+	Hat = { "Head", Vector3.new(1.7, 1.5, 1.7), Vector3.new(0, 1.2, 0), "HatAttachment" },
+	Face = { "Head", Vector3.new(1.2, 0.4, 0.3), Vector3.new(0, 0.1, -0.6), "FaceFrontAttachment" },
+	Back = { "UpperTorso", Vector3.new(3.2, 2.2, 0.3), Vector3.new(0, 0.3, 0.7), "BodyBackAttachment" },
+	Waist = { "LowerTorso", Vector3.new(0.4, 0.8, 0.4), Vector3.new(1.1, -0.2, 0), "WaistCenterAttachment" },
+	Shoulder = { "UpperTorso", Vector3.new(0.6, 0.7, 0.6), Vector3.new(1.2, 1, 0), "RightCollarAttachment" },
+	Jacket = { "UpperTorso", Vector3.new(2.3, 1.9, 1.3), Vector3.zero, "BodyFrontAttachment" },
+	LeftShoe = { "LeftFoot", Vector3.new(1.1, 0.5, 1.2), Vector3.zero, "LeftFootAttachment" },
+	Eyebrow = { "Head", Vector3.new(0.9, 0.2, 0.1), Vector3.new(0, 0.3, -0.6), "FaceCenterAttachment" },
+}
+--- What of it is made like clothes.
+local LAYERED = { Jacket = true, LeftShoe = true, Eyebrow = true }
+
+--- Turns a newer body into an avatar like those that people have, for more.change of Look: other proportions, a head that is a mesh,
+--- clothes, all kinds of things worn, and everything that comes with an avatar and isn't seen. Style: Tall and Wide are shares of
+--- the usual size, Head that of the head, Worn a list of names of WORN, How the way they are held: "Weld", "Constraint" or
+--- "Attachment". Shirt and Pants are templates, Textured puts a picture on the body, Skin, Color of what is worn, and Meshes gives
+--- meshes by the name of a part or of what is worn. IsPlain leaves away what sparkles and shines.
+function HordeSender.Avatar(world, style)
+	local meshes, worn = style.Meshes or {}, style.Worn or { "Hair", "Hat" }
+	local tall, wide, big = style.Tall or 1, style.Wide or 1, style.Head or 1
+	local skin = style.Skin or Datatypes.Color3.fromRGB(150, 98, 66)
+	local function new(class, props, parent)
+		local instance = Instances.new(world, class).proxy
+		for name, value in props do
+			instance[name] = value
+		end
+		instance.Parent = parent
+		return instance
+	end
+	--- No script can do that, but the avatars come with it.
+	local function setMesh(part, id)
+		Instances.record(part).props.MeshId = id
+	end
+	return function(model)
+		local root = model.HumanoidRootPart
+		-- From the joints, as the places of the parts follow from them.
+		for _, motor in model:GetDescendants() do
+			if motor:IsA("Motor6D") then
+				local function stretched(frame, part)
+					local share = if part.Name == "Head"
+						then Vector3.one * big
+						else Vector3.new(wide, tall, wide)
+					return frame.Rotation + frame.Position * share
+				end
+				motor.C0, motor.C1 = stretched(motor.C0, motor.Part0), stretched(motor.C1, motor.Part1)
+			end
+		end
+		for _, part in model:GetChildren() do
+			if part:IsA("BasePart") then
+				part.Size *= if part.Name == "Head" then Vector3.one * big else Vector3.new(wide, tall, wide)
+				part.Color = skin
+				-- What Roblox puts into each part of a body.
+				new("Vector3Value", { Name = "OriginalSize", Value = part.Size }, part)
+				new("Attachment", { Name = `{part.Name}Attachment` }, part)
+				new("WrapTarget", {}, part)
+				if meshes[part.Name] then
+					setMesh(part, meshes[part.Name])
+				end
+				if style.Textured and part.Name ~= "Head" and part ~= root then
+					part.TextureID = style.Textured
+				end
+			end
+		end
+		if meshes.UpperTorso then
+			local shape = model:FindFirstChildOfClass("Humanoid"):FindFirstChildOfClass("HumanoidDescription")
+			for _, name in { "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" } do
+				shape[name] = 7000
+			end
+		end
+		model.Hair:Destroy()
+		local places = { HumanoidRootPart = root.CFrame }
+		local moved = true
+		while moved do
+			moved = false
+			for _, motor in model:GetDescendants() do
+				if motor:IsA("Motor6D") and places[motor.Part0.Name] and not places[motor.Part1.Name] then
+					places[motor.Part1.Name] = places[motor.Part0.Name] * motor.C0 * motor.C1:Inverse()
+					moved = true
+				end
+			end
+		end
+		for name, place in places do
+			model[name].CFrame = place
+		end
+		if style.MeshHead then
+			local old = model.Head
+			local head =
+				new("MeshPart", { Name = "Head", Size = old.Size, Color = skin, CFrame = old.CFrame }, nil)
+			head.TextureID = style.MeshHead
+			setMesh(head, meshes.Head or "rbxassetid://9100")
+			for _, child in old:GetChildren() do
+				if not child:IsA("Decal") then
+					child.Parent = head
+				end
+			end
+			head.Parent = model
+			for _, motor in model:GetDescendants() do
+				if motor:IsA("Motor6D") and motor.Part1 == old then
+					motor.Part1 = head
+				end
+			end
+			new("FaceControls", {}, head)
+			old:Destroy()
+		end
+		model:FindFirstChildOfClass("Shirt").ShirtTemplate = style.Shirt or ""
+		model:FindFirstChildOfClass("Pants").PantsTemplate = style.Pants or ""
+		for _, name in worn do
+			local to, size, at, attachment = table.unpack(WORN[name])
+			local part = model[to]
+			local share = if to == "Head" then Vector3.one * big else Vector3.new(wide, tall, wide)
+			size, at = size * share, CFrame.new(at * share)
+			local accessory = new("Accessory", { Name = name }, model)
+			accessory.AccessoryType = Datatypes.Enum.AccessoryType[name]
+			local handle = new("MeshPart", { Name = "Handle", Size = size, CFrame = part.CFrame * at }, nil)
+			setMesh(handle, meshes[name] or `rbxassetid://{9000 + #name}`)
+			handle.Color = (style.Colors or {})[name] or Datatypes.Color3.new(1, 1, 1)
+			handle.TextureID = (style.Textures or {})[name] or ""
+			local own = new("Attachment", { Name = attachment }, handle)
+			local other = part:FindFirstChild(attachment)
+				or new("Attachment", { Name = attachment, CFrame = at }, part)
+			if style.How == "Constraint" then
+				new("RigidConstraint", { Attachment0 = own, Attachment1 = other }, handle)
+			elseif style.How ~= "Attachment" then
+				new("Weld", { Name = "AccessoryWeld", Part0 = handle, Part1 = part, C1 = at }, handle)
+			end
+			if LAYERED[name] then
+				new("WrapLayer", {}, handle)
+			end
+			if not style.IsPlain then
+				new("ParticleEmitter", {}, handle)
+				new("Sound", {}, handle)
+				new("PointLight", {}, handle)
+			end
+			handle.Parent = accessory
+		end
+		new("Script", { Name = "Animate" }, model)
+		new("NumberValue", { Name = "Something" }, model)
 	end
 end
 
@@ -182,11 +343,11 @@ function HordeSender.new(world, options)
 		local model = character:Clone()
 		character.Archivable = false
 		model.Name = Disguise.Draw("Body")
+		if not world.options.newJoints then
+			toRealJoints(model)
+		end
 		if more.IsR6 then
 			toR6(world, model)
-		end
-		if more.HasConstraints then
-			toConstraints(world, model)
 		end
 		if more.NoWaist then
 			model.UpperTorso.Waist:Destroy()
@@ -194,13 +355,16 @@ function HordeSender.new(world, options)
 		if more.change then
 			more.change(model)
 		end
+		if more.HasConstraints then
+			toConstraints(world, model)
+		end
 		model:SetAttribute(Disguise.Get("Size"), #model:GetDescendants())
 		local look = {
 			Index = index,
 			Body = model.Name,
 			IsR15 = not more.IsR6,
 			Scale = more.Scale or 1,
-			Foot = 3 * (more.Scale or 1),
+			Foot = more.Foot or 3 * (more.Scale or 1),
 			Tag = more.Tag or "Bot",
 			Set = more.Set or SET,
 		}
@@ -376,6 +540,91 @@ function HordeSender.world(options)
 	owner.Character:PivotTo(CFrame.new(0, 200, 0))
 	world:run(0.2)
 	return world, owner, client
+end
+
+--- By part, where everything of a body is from its root, as its joints and what else holds parts together say. That is where Roblox
+--- draws it. IsAtRest leaves out what the joints do.
+function HordeSender.places(model, isAtRest: boolean?)
+	local places = { [model.HumanoidRootPart] = CFrame.identity }
+	local ways = {}
+	for _, joint in model:GetDescendants() do
+		local isWeld = joint:IsA("Weld")
+		local isConstraint = joint:IsA("AnimationConstraint") or joint:IsA("RigidConstraint")
+		if joint:IsA("Motor6D") or isWeld then
+			local turn = if isWeld or isAtRest then CFrame.identity else joint.Transform
+			table.insert(ways, { joint.Part0, joint.Part1, joint.C0 * turn * joint.C1:Inverse() })
+		elseif isConstraint and joint.Attachment0 and joint.Attachment1 then
+			local first, second = joint.Attachment0, joint.Attachment1
+			local isMoved = joint:IsA("AnimationConstraint") and not isAtRest
+			local turn = if isMoved then joint.Transform else CFrame.identity
+			table.insert(ways, { first.Parent, second.Parent, first.CFrame * turn * second.CFrame:Inverse() })
+		end
+	end
+	local moved = true
+	while moved do
+		moved = false
+		for _, way in ways do
+			local first, second, between = table.unpack(way)
+			if places[first] and not places[second] then
+				places[second], moved = places[first] * between, true
+			elseif places[second] and not places[first] then
+				places[first], moved = places[second] * between:Inverse(), true
+			end
+		end
+	end
+	return places
+end
+
+--- Has every body with an Animator move in what it plays, on one device. Pose is a function with the id of an animation, how far it
+--- is in that from 0 to 1, and the name of a joint, and returns the CFrame of that.
+function HordeSender.animate(world, client, pose)
+	client:run(function()
+		world:service("RunService").PreAnimation:Connect(function(delta)
+			local folder = world.game.Workspace:FindFirstChild("KeystoneBots")
+			for _, animator in if folder then folder:GetDescendants() else {} do
+				if not animator:IsA("Animator") then
+					continue
+				end
+				for _, track in animator:GetPlayingAnimationTracks() do
+					local time = track.TimePosition + track.Speed * delta
+					track.TimePosition = if track.Looped then time % track.Length else time
+					for _, joint in animator.Parent.Parent:GetDescendants() do
+						if joint:IsA("Motor6D") or joint:IsA("AnimationConstraint") then
+							joint.Transform = pose(
+								track.Animation.AnimationId,
+								track.TimePosition / track.Length,
+								joint.Name
+							)
+						end
+					end
+				end
+			end
+		end)
+	end)
+end
+
+--- By its model, every body that a device makes for bots, as the modules of the effect know it. From when this is called.
+function HordeSender.watch(world, client)
+	local bodies = {}
+	-- When Keystone hides, the modules have other names.
+	local effects = Harness.tree(world).Client:FindFirstChild("Effects")
+	local horde = effects and effects.Horde
+	if not horde then
+		return bodies
+	end
+	for _, name in { "Puppet", "Full" } do
+		if not horde:FindFirstChild(name) then
+			continue
+		end
+		local module = client:require(horde[name])
+		local new = module.new
+		module.new = function(...)
+			local body = new(...)
+			bodies[body.Instance] = body
+			return body
+		end
+	end
+	return bodies
 end
 
 --- Puts the camera of a device somewhere, looking at a place.

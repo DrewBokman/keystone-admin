@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Colours of what stands for a bot from afar, and the tag over those that are near.
+	The tag over the bots that are near, and the colour of one that nobody knows yet.
 ]]
 
 local Client = script.Parent.Parent.Parent
@@ -9,15 +9,8 @@ local Disguise = require(Client.Parent.Shared.Disguise)
 local rgb = Color3.fromRGB
 
 local Look = {
-	--- One whose look isn't known yet.
+	--- One whose look isn't there yet.
 	UNKNOWN = rgb(138, 142, 150),
-	--- Clothes whose colours a script can't see: those with a picture on them, and layered ones.
-	SHIRT = rgb(82, 92, 112),
-	PANTS = rgb(52, 58, 74),
-	--- For a body that doesn't say.
-	SKIN = rgb(214, 172, 140),
-	--- The face of a simple head. It comes with Roblox.
-	FACE = "rbxasset://textures/face.png",
 }
 
 --- Studs from which the tag can be read, in a crowd and otherwise: a hundred of them over each other say nothing. Then its height, and its width: for each letter, at both ends, at least and at most.

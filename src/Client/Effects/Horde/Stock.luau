@@ -6,28 +6,27 @@
 
 local Client = script.Parent.Parent.Parent
 local Disguise = require(Client.Parent.Shared.Disguise)
-local Figure = require(script.Parent.Figure)
+local Clips = require(script.Parent.Clips)
 local Full = require(script.Parent.Full)
 local Kit = require(script.Parent.Kit)
 local Levels = require(script.Parent.Levels)
-local Speck = require(script.Parent.Speck)
+local Puppet = require(script.Parent.Puppet)
+local Rig = require(script.Parent.Rig)
 local Wire = require(Client.Parent.Shared.HordeWire)
 
 type Body = Kit.Body
 
---- What makes and shows the bodies of a level.
-type Maker = {
-	Prepare: (model: any, look: any) -> Model,
-	new: (template: Model, look: any, parent: Instance) -> Body,
-	Rest: (body: Body) -> (),
-}
-
 --- A look and what is there for it.
 type Known = {
 	Look: Wire.Look,
-	--- By level, what bodies are copied from, and those that wait.
-	Templates: { [number]: Model },
+	--- By level, what bodies are copied from, and those that wait. Full ones have a model of their own.
+	Templates: { [number]: Rig.Template },
+	FullModel: Model?,
+	--- What its joints do, as soon as its model is there.
+	Clips: Clips.Set?,
 	Free: { { Body } },
+	--- How many times the work of a simple body it is to make one. Roblox fits layered clothes to each.
+	Cost: number,
 	--- How many parts and other things its model had when it was last looked at, and when that was.
 	Count: number,
 	LookedAt: number,
@@ -40,8 +39,11 @@ export type Stock = {
 	--- Finds the folder of the server with the models.
 	FindModels: () -> Instance?,
 	Looks: { [number]: Known },
-	--- Gray specks that wait, and what they are copied from.
-	Gray: Model?,
+	--- What the joints of all of them do.
+	Clips: Clips.Clips,
+	--- Gray ones that wait, and what they are copied from.
+	Gray: Rig.Template?,
+	GraySet: Clips.Set?,
 	GrayFree: { Body },
 	--- By level, how many there are, how many of those wait, and since when that is more than it should be.
 	Made: { number },
@@ -54,11 +56,16 @@ local SPARE = 1.25
 --- Seconds between two looks for a model that isn't there, and without the number of things in it that the server writes on it.
 local LOOKS = 0.1
 --- Of those that wait, how many may, as a share of those in use and at least. The rest goes after some seconds, a few at once.
-local MAY_WAIT, MAY_WAIT_LEAST, IDLE, AT_ONCE = 0.25, 6, 15, 3
+local MAY_WAIT, MAY_WAIT_LEAST, IDLE, AT_ONCE = 0.25, 6, 15, 8
 --- The attribute of a model with the number of its descendants, which arrive piece by piece.
 local SIZE = "Size"
 
-local MAKERS: { Maker } = { Speck :: any, Figure :: any, Full :: any }
+--- How many simple bodies one with layered clothes counts as.
+local LAYERED = 3
+--- The level of full ones.
+local FULL = 4
+--- What moves a gray one: the sketches of Walk, in the size of an older body.
+local GRAY: Wire.Look = { Index = 0, Body = "", IsR15 = false, Scale = 1, Foot = 3, Tag = "", Set = {} }
 
 local Stock = {}
 
@@ -67,10 +74,11 @@ function Stock.new(folder: Instance, findModels: () -> Instance?): Stock
 		Folder = folder,
 		FindModels = findModels,
 		Looks = {},
+		Clips = Clips.new(folder),
 		GrayFree = {},
-		Made = { 0, 0, 0 },
-		Waiting = { 0, 0, 0 },
-		IdleSince = { 0, 0, 0 },
+		Made = { 0, 0, 0, 0 },
+		Waiting = { 0, 0, 0, 0 },
+		IdleSince = { 0, 0, 0, 0 },
 	}
 end
 
@@ -80,6 +88,18 @@ local function destroy(stock: Stock, body: Body)
 	body.Instance:Destroy()
 end
 
+local function dropTemplates(stock: Stock, known: Known)
+	for _, template in known.Templates do
+		template.Model:Destroy()
+	end
+	if known.FullModel then
+		known.FullModel:Destroy()
+	end
+	if known.Clips then
+		Clips.Remove(stock.Clips, known.Clips)
+	end
+end
+
 local function drop(stock: Stock, known: Known)
 	for level, free in known.Free do
 		stock.Waiting[level] -= #free
@@ -87,9 +107,7 @@ local function drop(stock: Stock, known: Known)
 			destroy(stock, body)
 		end
 	end
-	for _, template in known.Templates do
-		template:Destroy()
-	end
+	dropTemplates(stock, known)
 end
 
 --- Takes in what bots with an index look like. Returns whether another look had it before, so that its bodies are of no use.
@@ -104,7 +122,8 @@ function Stock.SetLook(stock: Stock, look: Wire.Look): boolean
 	stock.Looks[look.Index] = {
 		Look = look,
 		Templates = {},
-		Free = { {}, {}, {} },
+		Free = { {}, {}, {}, {} },
+		Cost = 1,
 		Count = -1,
 		LookedAt = -math.huge,
 		IsReady = false,
@@ -128,23 +147,37 @@ local function isReady(known: Known, model: Instance?): boolean
 	return isWhole
 end
 
---- What bodies of a level are copied from, or nil when the model isn't there yet.
-local function templateOf(stock: Stock, known: Known, level: number, now: number): Model?
-	local template = known.Templates[level]
-	if template then
-		return template
-	elseif not known.IsReady and now - known.LookedAt < LOOKS then
+--- The model of a look, or nil when it isn't there yet.
+local function modelOf(stock: Stock, known: Known, now: number): Model?
+	if not known.IsReady and now - known.LookedAt < LOOKS then
 		return nil
 	end
 	known.LookedAt = now
 	local models = stock.FindModels()
 	local model = if models then models:FindFirstChild(known.Look.Body) else nil
-	known.IsReady = isReady(known, model)
-	if not known.IsReady then
+	if model and (known.IsReady or isReady(known, model)) then
+		if not known.IsReady then
+			known.IsReady = true
+			known.Cost = if model:FindFirstChildWhichIsA("WrapLayer", true) then LAYERED else 1
+		end
+		return model :: Model
+	end
+	return nil
+end
+
+--- What bodies of a level below the full ones are copied from, or nil when the model isn't there yet.
+local function templateOf(stock: Stock, known: Known, level: number, now: number): Rig.Template?
+	local template = known.Templates[level]
+	if template then
+		return template
+	end
+	local model = modelOf(stock, known, now)
+	if not model then
 		return nil
 	end
-	template = MAKERS[level].Prepare(model, known.Look)
+	template = Rig.Prepare(model, known.Look, level)
 	known.Templates[level] = template
+	known.Clips = known.Clips or Clips.Add(stock.Clips, known.Look, model)
 	return template
 end
 
@@ -180,7 +213,7 @@ local function makeRoom(stock: Stock, level: number): boolean
 			return true
 		end
 	end
-	local gray = if level == 1 then table.remove(stock.GrayFree) else nil
+	local gray = if level == Rig.DOLL then table.remove(stock.GrayFree) else nil
 	if gray then
 		stock.Waiting[1] -= 1
 		destroy(stock, gray)
@@ -188,35 +221,60 @@ local function makeRoom(stock: Stock, level: number): boolean
 	return gray ~= nil
 end
 
---- Makes one more body of a level, or returns nil when its model isn't there yet or there are as many as there can be. It waits
---- where nobody sees it.
-function Stock.Make(stock: Stock, index: number, level: number, details: Levels.Step, now: number): Body?
-	local known = stock.Looks[index]
-	local template = if known then templateOf(stock, known, level, now) else nil
-	if not known or not template then
-		return nil
-	elseif
-		stock.Made[level] >= math.ceil(details.Kinds[level].Most * SPARE) and not makeRoom(stock, level)
-	then
-		return nil
-	end
-	stock.Made[level] += 1
-	return MAKERS[level].new(template, known.Look, stock.Folder)
+--- Whether there can be one more body of a level. One that waits may have to go for it.
+local function hasRoom(stock: Stock, level: number, details: Levels.Step): boolean
+	return stock.Made[level] < math.ceil(details.Kinds[level].Most * SPARE) or makeRoom(stock, level)
 end
 
---- A gray speck, for one whose look isn't there yet.
-function Stock.TakeGray(stock: Stock, details: Levels.Step): Body?
+--- Makes one more body of a level, or returns nil when its model isn't there yet or there are as many as there can be. It waits
+--- where nobody sees it. The second is how much work that was, compared with a simple one.
+function Stock.Make(
+	stock: Stock,
+	index: number,
+	level: number,
+	details: Levels.Step,
+	now: number
+): (Body?, number)
+	local known = stock.Looks[index]
+	if not known then
+		return nil, 0
+	elseif level == FULL then
+		local model = known.FullModel
+		if not model then
+			local source = modelOf(stock, known, now)
+			model = if source then Full.Prepare(source, known.Look) else nil
+			known.FullModel = model
+		end
+		if not model or not hasRoom(stock, level, details) then
+			return nil, 0
+		end
+		stock.Made[level] += 1
+		return Full.new(model, known.Look, stock.Folder, now), known.Cost
+	end
+	local template = templateOf(stock, known, level, now)
+	if not template or not hasRoom(stock, level, details) then
+		return nil, 0
+	end
+	stock.Made[level] += 1
+	local set = known.Clips :: Clips.Set
+	return Puppet.new(template, level, known.Look, stock.Folder, stock.Clips, set, now), known.Cost
+end
+
+--- A gray one, for somebody whose look isn't there yet.
+function Stock.TakeGray(stock: Stock, details: Levels.Step, now: number): Body?
+	local level = Rig.DOLL
 	local body = table.remove(stock.GrayFree)
 	if body then
-		stock.Waiting[1] -= 1
+		stock.Waiting[level] -= 1
 		return body
-	elseif stock.Made[1] >= math.ceil(details.Kinds[1].Most * SPARE) and not makeRoom(stock, 1) then
+	elseif not hasRoom(stock, level, details) then
 		return nil
 	end
-	local template = stock.Gray or Speck.Prepare(nil, nil)
-	stock.Gray = template
-	stock.Made[1] += 1
-	return Speck.new(template, nil, stock.Folder)
+	local template = stock.Gray or Rig.Gray()
+	local set = stock.GraySet or { Look = GRAY, Model = template.Model, Axes = {}, Clips = {} }
+	stock.Gray, stock.GraySet = template, set
+	stock.Made[level] += 1
+	return Puppet.new(template, level, nil, stock.Folder, stock.Clips, set, now)
 end
 
 --- Takes a body back that nobody needs now. Whoever had it moves it out of sight.
@@ -227,36 +285,57 @@ function Stock.Give(stock: Stock, body: Body)
 		destroy(stock, body)
 		return
 	end
-	MAKERS[level].Rest(body)
+	if level == FULL then
+		Full.Rest(body)
+	else
+		Puppet.Rest(body)
+	end
 	stock.Waiting[level] += 1
 	table.insert(if known then known.Free[level] else stock.GrayFree, body)
 end
 
---- Forgets looks that the server took away and that no bot has any more, and gets those ready to fall apart that never were
---- figures. Uses is how many bots there are by the index of their look. Once in a second or so.
-function Stock.Tidy(stock: Stock, uses: { [number]: number })
+--- Forgets looks that the server took away and that no bot has any more. Also prepares what is needed for the levels that a look
+--- doesn't have yet, and one body for each that can fall apart, or it would have to be made in the moment when that happens. Uses
+--- is how many bots there are by the index of their look. Once in a second or so.
+function Stock.Tidy(stock: Stock, uses: { [number]: number }, details: Levels.Step, now: number)
 	local models = stock.FindModels()
+	local hasMade = false
 	for index, known in stock.Looks do
 		local model = if models then models:FindFirstChild(known.Look.Body) else nil
-		if model and known.IsReady and not known.Templates[2] then
-			known.Templates[2] = Figure.Prepare(model :: Model, known.Look)
-		elseif not model and known.IsReady and not uses[index] then
+		if not model and known.IsReady and not uses[index] then
 			drop(stock, known)
 			stock.Looks[index] = nil
+		elseif model and known.IsReady and uses[index] and not hasMade then
+			for level = Rig.NEAR, Rig.DOLL, -1 do
+				if not known.Templates[level] then
+					templateOf(stock, known, level, now)
+					hasMade = true
+					break
+				end
+			end
+			local isWanted = stock.Waiting[Rig.NEAR] < MAY_WAIT_LEAST
+				and stock.Made[Rig.NEAR] < details.Kinds[Rig.NEAR].Most
+			if not hasMade and isWanted and #known.Free[Rig.NEAR] == 0 then
+				local body = Stock.Make(stock, index, Rig.NEAR, details, now)
+				if body then
+					Stock.Give(stock, body)
+					hasMade = true
+				end
+			end
 		end
 	end
 end
 
 --- Takes some of those away that wait for too long. Once in a second or so.
 function Stock.Trim(stock: Stock, details: Levels.Step, now: number)
-	for level = 1, 3 do
+	for level = Rig.DOLL, FULL do
 		local made, waiting = stock.Made[level], stock.Waiting[level]
 		local most = math.ceil(details.Kinds[level].Most * SPARE)
 		local isOver = made > most
 		if not isOver and waiting <= MAY_WAIT * (made - waiting) + MAY_WAIT_LEAST then
 			stock.IdleSince[level] = now
 		elseif isOver or now - stock.IdleSince[level] > IDLE then
-			for _ = 1, AT_ONCE * level do
+			for _ = 1, AT_ONCE do
 				if not makeRoom(stock, level) then
 					break
 				end
@@ -268,13 +347,12 @@ end
 --- Destroys what isn't in the folder. That has to go with its own owner.
 function Stock.Clear(stock: Stock)
 	for _, known in stock.Looks do
-		for _, template in known.Templates do
-			template:Destroy()
-		end
+		dropTemplates(stock, known)
 	end
 	if stock.Gray then
-		stock.Gray:Destroy()
+		stock.Gray.Model:Destroy()
 	end
+	Clips.Clear(stock.Clips)
 	table.clear(stock.Looks)
 end
 

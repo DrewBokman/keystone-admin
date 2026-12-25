@@ -7,21 +7,24 @@ local Wire = require(Client.Parent.Shared.HordeWire)
 
 --- Something that can be drawn for a bot. It is used again for others with the same look.
 export type Body = {
-	--- 3 is full, 2 a figure and 1 a speck.
+	--- Which of the levels it is for, see Levels.
 	Level: number,
-	--- What it looks like, or nil for the gray speck of one whose look isn't there yet.
+	--- What it looks like, or nil for the gray one of somebody whose look isn't there yet.
 	Look: Wire.Look?,
 	Instance: Instance,
-	--- What is moved, and where each is from the root. All others hang on these by joints.
-	Parts: { BasePart },
-	Offsets: { CFrame },
+	--- What is moved. All else hangs on it by joints.
+	Root: BasePart,
 	--- Where it waits while nobody needs it. Moving it there is cheaper than taking it out of the world.
 	Away: CFrame,
+	--- When it was made. Roblox puts clothes on a body in the moments after that.
+	MadeAt: number,
 	--- When it was last changed.
 	ShownAt: number,
 	--- When it was last noted to be moved, and where in the list of what is.
 	Flush: number,
-	First: number,
+	Place: number,
+	--- Whether it does nothing that a script has to change, as long as its bot stands still.
+	IsAtRest: boolean,
 	--- What only its own module knows.
 	Own: any,
 }
@@ -46,7 +49,7 @@ function Kit.Quiet(part: BasePart)
 	part.CanQuery = false
 end
 
---- A plain part for a figure or a speck.
+--- A plain part.
 function Kit.Part(name: string, size: Vector3, color: Color3): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -74,8 +77,5 @@ end
 function Kit.Name(): string
 	return Disguise.Get("KeystoneBot")
 end
-
---- The colours of head, torso, arms and legs, seen from afar. Clothes with a picture have one that could be anybody's.
-export type Colors = { Head: Color3, Torso: Color3, Arms: Color3, Legs: Color3 }
 
 return Kit

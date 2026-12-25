@@ -1,18 +1,21 @@
 --!strict
 --[[
-	Bots that fall apart: the six parts of a figure fly off, land flat, and fade. Only so many do that at once, further ones just
-	fade where they are, and with reduced motion all do.
+	Bots that fall apart: head, trunk, arms and legs fly off, land flat, and sink into the ground. Only so many do that at once,
+	further ones just sink where they stand, and with reduced motion all do.
 
-	The parts stay on their joints, which are only moved apart, so clothes stay on and nothing has to be made for it.
+	The limbs stay on their joints, which are only moved apart, so clothes, hair and hats stay on and nothing has to be made for it.
+	Nothing of how they look is changed either, not even to fade them: Roblox puts a whole body together again for that, and it can
+	be gone for a frame each time, which would flicker.
 ]]
 
 local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Device = require(Client.Core.Device)
-local Figure = require(script.Parent.Figure)
-local Full = require(script.Parent.Full)
+local Ground = require(script.Parent.Ground)
 local Kit = require(script.Parent.Kit)
+local Puppet = require(script.Parent.Puppet)
+local Rig = require(script.Parent.Rig)
 
 type Body = Kit.Body
 
@@ -27,22 +30,20 @@ type Piece = {
 	Lands: number,
 	Axis: Vector3,
 	Angle: number,
-	--- Seconds that it hops once more.
+	--- Seconds that it hops once more, and how deep it sinks in the end.
 	Hops: number,
+	Sinks: number,
 }
-
-type Skin = { Instance: any, Transparency: number }
 
 type Breaking = {
 	Body: Body,
 	Since: number,
 	Pieces: { Piece },
-	--- Which way its root leans and faces.
+	--- Where its root is.
 	Root: CFrame,
-	--- When it begins to fade, and in how many steps that is by now.
-	Fades: number,
-	Step: number,
-	Skins: { Skin }?,
+	--- When it begins to go, and how many studs a whole one sinks for that.
+	Leaves: number,
+	Sinks: number,
 	Tag: BillboardGui?,
 }
 
@@ -50,7 +51,7 @@ export type Bits = {
 	--- Breaks one whose root is there and which goes at a speed. Returns false when there are too many already, and then the body
 	--- is still whoever's it was.
 	Break: (body: Body, frame: CFrame, speed: Vector3, now: number) -> boolean,
-	--- Whether the next one flies apart, for which it has to be a figure.
+	--- Whether the next one flies apart, for which no Animator may have its joints.
 	CanFly: () -> boolean,
 	--- Moves all of them on.
 	Step: (now: number) -> (),
@@ -58,17 +59,24 @@ export type Bits = {
 	Count: () -> number,
 }
 
---- The most that fly apart, and the most that only fade.
-local FLY, FADE_ONLY = 20, 40
+--- The most that fly apart, and the most that only sink.
+local FLY, SINK_ONLY = 20, 40
 --- How fast parts fly off to the sides and up, and the least of that share.
 local SCATTER, SCATTER_UP, LEAST_UP = 14, 16, 0.4
---- Seconds that they lie around, and in which they fade after that.
-local LIES, FADES, STEPS = 2.4, 0.7, 7
+--- Seconds that they lie around, and in which they sink after that. How deep pieces sink in studs, and how deep a body does that
+--- stands, for one of the usual size.
+local LIES, GOES, SINKS, SINKS_WHOLE = 2.4, 0.7, 3, 7
 --- The least gravity for them, and how far below there can be ground.
 local LEAST_GRAVITY, DEEP = 25, 60
 --- What is left of their speed after they land, up and to the sides, and how quickly they slide to a stop.
 local HOPS, SLIDES, STOPS = 0.28, 0.45, 5
 local PI2 = 2 * math.pi
+
+--- The joints between limbs. All others stay as they are in one that stands.
+local BREAKS: { [number]: boolean } = {}
+for _, name in { "Root", "Neck", "LeftShoulder", "RightShoulder", "LeftHip", "RightHip" } do
+	BREAKS[Rig.Key[name]] = true
+end
 
 --- release gets every body back once nothing of it can be seen.
 return function(release: (body: Body) -> ()): Bits
@@ -76,34 +84,41 @@ return function(release: (body: Body) -> ()): Bits
 	local flying = 0
 	local random = Random.new()
 
-	--- Plans the way of each part of a figure.
+	--- Plans the way of each limb.
 	local function scatter(body: Body, frame: CFrame, speed: Vector3): { Piece }
-		local own: Figure.Own = body.Own
-		local scale = own.Scale
+		local own: Puppet.Own = body.Own
+		local scale = own.Set.Look.Scale
 		local gravity = math.max(Workspace.Gravity, LEAST_GRAVITY)
-		local hit = Workspace:Raycast(frame.Position, Vector3.new(0, -DEEP, 0), Full.Rays)
-		local floor = if hit then hit.Distance else Figure.FOOT * scale
+		local hit = Workspace:Raycast(frame.Position, Vector3.new(0, -DEEP, 0), Ground.Rays)
+		local floor = if hit then hit.Distance else own.Set.Look.Foot
 		-- From here on up is up, whichever way it leans.
 		local upright = CFrame.new(frame.Position)
-		local pieces: { Piece }, places: { [string]: CFrame } = {}, {}
-		for _, limb in Figure.LIMBS do
-			local joint = own.Joints[limb.Name]
-			local to = places[limb.To] or upright:ToObjectSpace(frame)
-			local from = to * joint.C0 * joint.Transform * joint.C1:Inverse()
-			places[limb.Name] = from
-			local size = limb.Size * scale
-			local thick = math.min(size.X, size.Z) / 2 * if limb.Name == "Head" then Figure.HEAD_SCALE else 1
+		local pieces: { Piece } = {}
+		local places: { [string]: CFrame } = { HumanoidRootPart = upright:ToObjectSpace(frame) }
+		for index, bone in own.Template.Bones do
+			local joint = own.Motors[index]
+			if not BREAKS[bone.Key] then
+				joint.Transform = CFrame.identity
+			end
+			local from = places[bone.To] * joint.C0 * joint.Transform * joint.C1:Inverse()
+			places[bone.Part] = from
+			if not BREAKS[bone.Key] then
+				continue
+			end
+			local isHead = bone.Key == Rig.Key.Neck
 			local way = random:NextUnitVector()
 			local leaves = speed
 				+ way * Vector3.new(1, 0, 1) * SCATTER
 				+ Vector3.new(0, random:NextNumber(LEAST_UP, 1) * SCATTER_UP, 0)
-			local down = from.Position.Y + floor - thick
+			local down = from.Position.Y + floor - bone.Thick
 			local lands = (leaves.Y + math.sqrt(math.max(leaves.Y * leaves.Y + 2 * gravity * down, 0)))
 				/ gravity
 			lands = math.max(lands, 0.05)
 			-- It turns so that it comes down flat, after about one turn.
+			local rest = own.Template.Rests[bone.Part].Rotation
 			local flat = CFrame.Angles(0, random:NextNumber(0, PI2), 0)
-				* CFrame.Angles(if limb.Name == "Head" then 0 else math.pi / 2, 0, 0)
+				* CFrame.Angles(if isHead then 0 else math.pi / 2, 0, 0)
+				* rest
 			local axis, angle = (flat * from.Rotation:Inverse()):ToAxisAngle()
 			if axis.Magnitude < 0.5 then
 				axis = Vector3.xAxis
@@ -112,11 +127,12 @@ return function(release: (body: Body) -> ()): Bits
 				Joint = joint,
 				From = from,
 				Speed = leaves,
-				Floor = thick - floor,
+				Floor = bone.Thick - floor,
 				Lands = lands,
 				Axis = axis.Unit,
 				Angle = angle + if lands > 0.5 then PI2 else 0,
 				Hops = 2 * HOPS * math.max(gravity * lands - leaves.Y, 0) / gravity,
+				Sinks = SINKS * scale,
 			})
 		end
 		return pieces
@@ -134,40 +150,28 @@ return function(release: (body: Body) -> ()): Bits
 			local hop = math.min(passed - piece.Lands, piece.Hops)
 			height = piece.Floor + gravity / 2 * hop * (piece.Hops - hop)
 		end
+		local gone = math.clamp((passed - LIES) / GOES, 0, 1)
+		height -= gone * gone * piece.Sinks
 		return turned
 			+ Vector3.new(from.X + speed.X * (flown + slid), height, from.Z + speed.Z * (flown + slid))
 	end
 
 	local function fly(breaking: Breaking, passed: number, gravity: number)
-		local own: Figure.Own = breaking.Body.Own
+		local own: Puppet.Own = breaking.Body.Own
 		-- The root doesn't move any more, so all else follows from it.
-		local places: { [string]: CFrame } = { HumanoidRootPart = breaking.Root }
-		for index, limb in Figure.LIMBS do
-			local piece = breaking.Pieces[index]
-			local place = placeOf(piece, passed, gravity)
-			places[limb.Name] = place
-			local joint = own.Joints[limb.Name]
-			joint.Transform = joint.C0:Inverse() * places[limb.To]:Inverse() * place * joint.C1
-		end
-	end
-
-	--- Sets how much of it can be seen, from 1 to 0.
-	local function show(breaking: Breaking, share: number)
-		local skins = breaking.Skins
-		if not skins then
-			skins = {}
-			for _, instance in breaking.Body.Instance:GetDescendants() do
-				if (instance:IsA("BasePart") or instance:IsA("Decal")) and instance.Transparency < 1 then
-					table.insert(
-						skins :: { Skin },
-						{ Instance = instance, Transparency = instance.Transparency }
-					)
-				end
+		local places: { [string]: CFrame } = { HumanoidRootPart = breaking.Root.Rotation }
+		local at = 1
+		for index, bone in own.Template.Bones do
+			local piece, joint = breaking.Pieces[at], own.Motors[index]
+			local to = places[bone.To]
+			if piece and piece.Joint == joint then
+				at += 1
+				local place = placeOf(piece, passed, gravity)
+				places[bone.Part] = place
+				joint.Transform = joint.C0:Inverse() * to:Inverse() * place * joint.C1
+			else
+				places[bone.Part] = to * joint.C0 * joint.C1:Inverse()
 			end
-			breaking.Skins = skins
-		end
-		for _, skin in skins :: { Skin } do
-			skin.Instance.Transparency = 1 - (1 - skin.Transparency) * share
 		end
 	end
 
@@ -176,21 +180,27 @@ return function(release: (body: Body) -> ()): Bits
 			return flying < FLY and not Device.ReducedMotion:get()
 		end,
 		Break = function(body, frame, speed, now)
-			local canFly = body.Level == 2 and flying < FLY and not Device.ReducedMotion:get()
-			if not canFly and #all - flying >= FADE_ONLY then
+			local canFly = body.Level <= Rig.NEAR
+				and body.Look ~= nil
+				and flying < FLY
+				and not Device.ReducedMotion:get()
+			if not canFly and #all - flying >= SINK_ONLY then
 				return false
 			end
 			local tag = body.Instance:FindFirstChildWhichIsA("BillboardGui", true)
 			if tag then
 				tag.Enabled = false
 			end
+			-- It may not have been drawn for a moment.
+			body.Root.CFrame = frame
+			local pieces: { Piece } = if canFly then scatter(body, frame, speed) else {}
 			table.insert(all, {
 				Body = body,
 				Since = now,
-				Pieces = if canFly then scatter(body, frame, speed) else {},
-				Root = frame.Rotation,
-				Fades = if canFly then LIES else 0,
-				Step = 0,
+				Pieces = pieces,
+				Root = frame,
+				Leaves = if canFly then LIES else 0,
+				Sinks = SINKS_WHOLE * if body.Look then math.max(body.Look.Scale, body.Look.Foot / 3) else 1,
 				Tag = tag,
 			})
 			flying += if canFly then 1 else 0
@@ -202,13 +212,12 @@ return function(release: (body: Body) -> ()): Bits
 				local breaking = all[index]
 				local passed = now - breaking.Since
 				local isFlying = #breaking.Pieces > 0
-				if passed >= breaking.Fades + FADES then
+				if passed >= breaking.Leaves + GOES then
 					all[index] = all[#all]
 					all[#all] = nil
 					flying -= if isFlying then 1 else 0
 					-- Out of sight first, or it would stand there whole for a moment.
 					release(breaking.Body)
-					show(breaking, 1)
 					if breaking.Tag then
 						breaking.Tag.Enabled = true
 					end
@@ -216,11 +225,10 @@ return function(release: (body: Body) -> ()): Bits
 				end
 				if isFlying then
 					fly(breaking, passed, gravity)
-				end
-				local step = math.floor((passed - breaking.Fades) / FADES * STEPS + 1)
-				if step > breaking.Step then
-					breaking.Step = step
-					show(breaking, 1 - step / STEPS)
+				else
+					local share = passed / GOES
+					breaking.Body.Root.CFrame = breaking.Root
+						- Vector3.new(0, share * share * breaking.Sinks, 0)
 				end
 			end
 		end,

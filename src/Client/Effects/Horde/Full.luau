@@ -4,10 +4,10 @@
 	and its feet stand on the ground as it is here.
 ]]
 
-local Workspace = game:GetService("Workspace")
-
 local Client = script.Parent.Parent.Parent
+local Act = require(script.Parent.Act)
 local Book = require(script.Parent.Book)
+local Ground = require(script.Parent.Ground)
 local Kit = require(script.Parent.Kit)
 local Look = require(script.Parent.Look)
 local Turn = require(script.Parent.Turn)
@@ -37,62 +37,29 @@ type Own = {
 	Base: AnimationTrack?,
 	BaseName: string,
 	BaseSpeed: number,
-	--- Whether that still has to be moved away from the beginning, for which it has to be loaded.
-	IsEven: boolean,
+	--- Where in it that begins, from 0 to 1, until it is loaded and can.
+	Begins: number?,
 	Gesture: AnimationTrack?,
-	--- The pose that this belongs to, and since when it has it.
+	--- The pose that this belongs to, since when it has it, and whether the gesture still has to go to where it is by now.
 	PoseSince: number,
-	--- How fast it goes, evened out.
-	Speed: number,
+	IsLate: boolean,
 	Neck: Joint?,
 	Waist: Joint?,
 	Tag: BillboardGui?,
-	--- Studs that the ground here is higher than the server says, what that follows, what the last ray said, and when that was.
-	Ground: number,
-	GroundPull: number,
-	GroundGoal: number,
-	GroundAt: number,
 }
 
---- Studs per second at which an animation looks right when it is played as it is.
-local WALK_SPEED, RUN_SPEED, R6_SPEED, CLIMB_SPEED = 6.4, 12.8, 14.5, 5
---- From this speed on it runs, below that one it walks again, and below the last it stands.
-local RUNS, WALKS, STANDS = 13, 12, 0.8
---- Seconds in which one thing turns into another.
-local FADE, GESTURE_FADE = 0.2, 0.25
 --- A speed has to change by this share before the animation does.
 local NOTICED = 0.12
---- How fast it plays its fall while it flies, which looks like it flails.
-local FLAILS = 1.7
---- Seconds in which a gesture still begins that this device heard of late, or that a new body has to show.
-local LATE = 0.6
---- How quickly the speed of the animation follows, as the share of what is left in a second.
-local EVENS = 10
---- Seconds between two looks at the ground, how far from where the server has it that can be, and how quickly it gets there: with
---- a soft start, or each step of stairs would be a jerk.
-local LOOKS, NEAR_GROUND, SETTLES = 0.1, 1.5, 18
+--- Seconds after which a gesture isn't begun any more that this device heard of late, or that a new body has to show.
+local LATE = 2
+--- Seconds between two looks at the ground.
+local LOOKS = 0.1
+--- Seconds that one waits for its animations before it is shown without them.
+local LOADS = 2
 --- Radians that nobody sees, and how much two turns can differ that are the same.
 local NOTHING, SAME = 0.002, 1e-5
 
-local POSE = Wire.Pose
---- By pose, the animation for a gesture or dance.
-local GESTURES: { [number]: string } = {}
-for _, name in { "wave", "point", "cheer", "laugh", "dance", "dance2", "dance3" } do
-	GESTURES[(POSE :: any)[name]] = name
-end
---- Poses in which it has its feet on the ground.
-local ON_GROUND: { [number]: boolean } = { [POSE.Stands] = true, [POSE.Walks] = true }
-for pose in GESTURES do
-	ON_GROUND[pose] = true
-end
---- What to play instead when an avatar doesn't have it.
-local INSTEAD: { [string]: string } = { run = "walk", walk = "run" }
-
-local Full = {
-	--- What rays for the ground pass through. Whoever starts this keeps it up to date.
-	Rays = RaycastParams.new(),
-}
-Full.Rays.RespectCanCollide = true
+local Full = {}
 
 --- Makes what all bodies of a look are copied from.
 function Full.Prepare(model: Model, look: Wire.Look): Model
@@ -175,7 +142,7 @@ function Full.Twist(joint: Joint, yaw: number, pitch: number)
 	joint.Written = whole
 end
 
-function Full.new(template: Model, look: Wire.Look, parent: Instance): Body
+function Full.new(template: Model, look: Wire.Look, parent: Instance, now: number): Body
 	local model = template:Clone()
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
@@ -187,35 +154,30 @@ function Full.new(template: Model, look: Wire.Look, parent: Instance): Body
 		Tracks = {},
 		BaseName = "",
 		BaseSpeed = 1,
-		IsEven = false,
 		PoseSince = 0,
-		Speed = 0,
+		IsLate = false,
 		Neck = Full.FindJoint(model, "Neck"),
 		Waist = Full.FindJoint(model, "Waist"),
 		Tag = model:FindFirstChildWhichIsA("BillboardGui", true),
-		Ground = 0,
-		GroundPull = 0,
-		GroundGoal = 0,
-		GroundAt = 0,
 	}
 	return {
-		Level = 3,
+		Level = 4,
 		Look = look,
 		Instance = model,
-		Parts = { root },
-		Offsets = { CFrame.identity },
+		Root = root,
 		Away = away,
+		MadeAt = now,
 		ShownAt = 0,
 		Flush = 0,
-		First = 0,
+		Place = 0,
+		IsAtRest = false,
 		Own = own,
 	}
 end
 
 --- The track for what it does, or nil when the avatar has nothing for that.
 local function trackOf(own: Own, look: Wire.Look, name: string): AnimationTrack?
-	local ids = look.Set[name] or look.Set[INSTEAD[name] or "idle"]
-	local id = ids and ids[1]
+	local id = Act.IdOf(look, name)
 	if not id then
 		return nil
 	end
@@ -230,8 +192,8 @@ local function trackOf(own: Own, look: Wire.Look, name: string): AnimationTrack?
 	return track
 end
 
---- Shows what it does all the time, at a speed. Those with the same animation aren't in step.
-local function setBase(own: Own, look: Wire.Look, name: string, speed: number, fade: number, id: number)
+--- Shows what it does all the time, at a speed.
+local function setBase(own: Own, look: Wire.Look, name: string, speed: number, fade: number, phase: number)
 	if own.BaseName ~= name then
 		local old, track = own.Base, trackOf(own, look, name)
 		if old and old ~= track then
@@ -239,62 +201,55 @@ local function setBase(own: Own, look: Wire.Look, name: string, speed: number, f
 		end
 		own.Base, own.BaseName, own.BaseSpeed = track, name, speed
 		if track then
-			track.Looped = name ~= "jump"
+			track.Looped = Act.IsLooped(name)
 			track.Priority = Enum.AnimationPriority.Movement
 			track:Play(fade, 1, speed)
-			own.IsEven = track.Looped
+			own.Begins = phase
 		end
 	elseif own.Base and math.abs(speed - own.BaseSpeed) > own.BaseSpeed * NOTICED + 0.01 then
 		own.Base:AdjustSpeed(speed)
 		own.BaseSpeed = speed
 	end
-	local base = own.Base
-	if own.IsEven and base and base.Length > 0 then
-		own.IsEven = false
-		base.TimePosition = id * 0.37 % 1 * base.Length
+	local base, begins = own.Base, own.Begins
+	if begins and base and base.Length > 0 then
+		own.Begins = nil
+		base.TimePosition = begins * base.Length
 	end
 end
 
 --- Goes by its pose and how fast it is.
-local function animate(own: Own, look: Wire.Look, entry: Book.Entry, now: number, fade: number)
-	local pose = entry.Pose
-	local pace = own.Speed / look.Scale
-	local id = entry.Id
-	local isWalking = pace > STANDS and (pose == POSE.Walks or entry.IsArriving)
-	if pose == POSE.Sits then
-		setBase(own, look, "sit", 1, fade, id)
-	elseif pose == POSE.Jumps then
-		setBase(own, look, "jump", 1, fade, id)
-	elseif pose == POSE.Falls then
-		setBase(own, look, "fall", 1, fade, id)
-	elseif pose == POSE.Climbs then
-		setBase(own, look, "climb", pace / CLIMB_SPEED, fade, id)
-	elseif pose == POSE.Thrown or pose == POSE.Lies then
-		setBase(own, look, "fall", if pose == POSE.Thrown then FLAILS else 0, fade, id)
-	elseif isWalking then
-		local isRunning = pace > (if own.BaseName == "run" then WALKS else RUNS)
-		local usual = if not look.IsR15 then R6_SPEED elseif isRunning then RUN_SPEED else WALK_SPEED
-		setBase(own, look, if isRunning then "run" else "walk", pace / usual, fade, id)
-	else
-		setBase(own, look, "idle", 1, fade, id)
-	end
+local function animate(own: Own, look: Wire.Look, entry: Book.Entry, now: number, isAtOnce: boolean)
+	local name, speed = Act.Step(entry, look, now)
+	setBase(own, look, name, speed, if isAtOnce then 0 else Act.FADE, entry.Phase)
 
+	local gesture = own.Gesture
+	if gesture and own.IsLate and gesture.Length > 0 then
+		own.IsLate = false
+		local passed = now - entry.PoseSince
+		if gesture.Looped then
+			gesture.TimePosition = passed % gesture.Length
+		elseif passed < gesture.Length then
+			gesture.TimePosition = passed
+		else
+			gesture:Stop(0)
+		end
+	end
 	if own.PoseSince == entry.PoseSince then
 		return
 	end
 	own.PoseSince = entry.PoseSince
-	if own.Gesture then
-		own.Gesture:Stop(GESTURE_FADE)
+	if gesture then
+		gesture:Stop(Act.GESTURE_FADE)
 		own.Gesture = nil
 	end
-	local gesture = GESTURES[pose]
-	local isDance = pose >= POSE.dance
-	if gesture and (isDance or now - entry.PoseSince < LATE) and look.Set[gesture] then
-		local track = trackOf(own, look, gesture) :: AnimationTrack
+	local wanted, passed = Act.Gesture(entry, look, now)
+	local isDance = wanted ~= nil and Act.IsLooped(wanted)
+	if wanted and (isDance or passed < LATE) then
+		local track = trackOf(own, look, wanted) :: AnimationTrack
 		track.Looped = isDance
 		track.Priority = Enum.AnimationPriority.Action
-		track:Play(if fade == 0 then 0 else GESTURE_FADE)
-		own.Gesture = track
+		track:Play(if isAtOnce then 0 else Act.GESTURE_FADE)
+		own.Gesture, own.IsLate = track, true
 	end
 end
 
@@ -302,10 +257,8 @@ end
 --- although the bot didn't.
 function Full.Show(body: Body, entry: Book.Entry, now: number, isAtOnce: boolean): boolean
 	local own: Own, look = body.Own, body.Look :: Wire.Look
-	local delta = math.min(now - body.ShownAt, 0.25)
 	body.ShownAt = now
-	own.Speed += (entry.Speed - own.Speed) * if isAtOnce then 1 else math.min(EVENS * delta, 1)
-	animate(own, look, entry, now, if isAtOnce then 0 else FADE)
+	animate(own, look, entry, now, isAtOnce)
 
 	local neck, waist = own.Neck, own.Waist
 	local neckYaw, waistYaw = Turn.Split(entry.Yaw, waist ~= nil)
@@ -316,23 +269,28 @@ function Full.Show(body: Body, entry: Book.Entry, now: number, isAtOnce: boolean
 		Full.Twist(waist, waistYaw, 0)
 	end
 
-	local before = own.Ground
-	if not ON_GROUND[entry.Pose] then
-		own.GroundGoal = 0
-	elseif now - own.GroundAt >= LOOKS and not (entry.IsStill and own.GroundAt > entry.Since + 1) then
-		own.GroundAt = now
-		local reach = NEAR_GROUND * look.Scale
-		local hit = Workspace:Raycast(
-			Vector3.new(entry.X, entry.Y + reach, entry.Z),
-			Vector3.new(0, -2 * reach, 0),
-			Full.Rays
-		)
-		own.GroundGoal = if hit then hit.Position.Y - entry.Y else 0
+	return Ground.Step(entry, look.Scale, now, LOOKS)
+end
+
+--- Goes to the place in its steps where another body has the bot now.
+function Full.Follow(body: Body, entry: Book.Entry)
+	(body.Own :: Own).Begins = entry.Phase
+end
+
+--- Notes for the body that comes next how far it is in what it does.
+function Full.Leave(body: Body, entry: Book.Entry)
+	local own: Own = body.Own
+	local base = own.Base
+	if base and not own.Begins and base.Length > 0 then
+		local share = base.TimePosition / base.Length
+		entry.Phase = if base.Looped then share % 1 else math.min(share, 1)
 	end
-	local share = if isAtOnce then 1 else 1 - math.exp(-SETTLES * delta)
-	own.GroundPull += (own.GroundGoal - own.GroundPull) * share
-	own.Ground += (own.GroundPull - own.Ground) * share
-	return math.abs(own.Ground - before) > 0.001
+end
+
+--- Whether it has its animation, without which it would hold out its arms. After some seconds that has to do.
+function Full.IsReady(body: Body, since: number, now: number): boolean
+	local base = (body.Own :: Own).Base
+	return base == nil or base.Length > 0 or now - since > LOADS
 end
 
 --- Has its tag shown from afar, or only near by when there is a crowd.
@@ -351,8 +309,7 @@ function Full.Rest(body: Body)
 			track:Stop(0)
 		end
 	end
-	own.Base, own.BaseName, own.IsEven, own.Gesture, own.PoseSince = nil, "", false, nil, 0
-	own.Ground, own.GroundPull, own.GroundGoal, own.GroundAt, own.Speed = 0, 0, 0, 0, 0
+	own.Base, own.BaseName, own.Begins, own.Gesture, own.PoseSince, own.IsLate = nil, "", nil, nil, 0, false
 	for _, joint in { own.Neck, own.Waist } :: { Joint? } do
 		if joint then
 			Full.Twist(joint, 0, 0)

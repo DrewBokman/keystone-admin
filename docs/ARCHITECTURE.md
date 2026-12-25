@@ -479,6 +479,29 @@ one: `Services/Copies` moves, throws and breaks it without parts. Only what hold
 asks `Copies.Hold` for a real body, and that is gone when nobody needs it any more. So don't look for bots in Workspace,
 and take where they are from `Copies.PlaceOf`.
 
+On a device every bot is its own avatar at every distance, with its shape, clothes, hair and hats. Only how much of it moves
+and how it is made differs. `Rig` makes the simpler bodies from the avatar's model, and `Levels` says who gets which:
+
+| | What it is |
+| --- | --- |
+| full | the avatar with an `Animator`, a shadow and its tag |
+| near | all parts of the avatar, whose joints a script moves |
+| far | without tiny things that it wears, and hands and feet stay stiff. Hair, hats, glasses and clothes always stay |
+| doll | also without small things, and elbows and knees stay stiff. An avatar made of blocks gets one block for each limb, with its shirt and pants |
+
+- The tables in `Levels` say from how many pixels of height on a body gets each of these, and how many there can be, by step
+  of detail and separately for phones. They are guesses until somebody measures on real devices, and the only numbers to
+  change for that. When a game gets slow, or scripts take too long, there are fewer of the better ones. Few but even frames
+  count as slow too, when there were many more before.
+- One moves more often the larger it looks, so that all go in steps of about the same size on the screen.
+- No body changes its colour, transparency, parts or parent once it is there, also not when it falls apart, and a new one waits
+  for a moment before it is shown. Roblox puts a body with clothes together again after each such change, which costs the most and can make it flicker.
+- `Clips` finds out what the avatar's animations do with each joint: one hidden body plays each of them once. All
+  bodies without an `Animator` take their poses from there. So they walk about like those near by, and `Act` keeps the place in
+  their steps when they change into another body. The sketches in `Walk` stand in until that is done.
+- To see what it costs, press Ctrl+F6 in the game and look for `KeystoneBots` in the MicroProfiler, and for
+  `updateInvalidatedFastClusters`, which is Roblox putting bodies together. Shift+F2 shows draw calls and triangles.
+
 - **`Mind`** decides what one does next: walk somewhere, stand around, greet somebody and walk along, stand with another
   bot, sit on a free seat, dance, or run from something. It only gets to know players who can be seen. Anything else
   would tell where somebody invisible is, so don't give it a list of all players.

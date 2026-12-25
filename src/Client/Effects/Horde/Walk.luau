@@ -1,135 +1,265 @@
 --!strict
 --!native
 --[[
-	How the limbs of a figure move. Full ones play the animations of their avatar instead. Knows nothing about instances.
-
-	Legs and arms swing with the way that it goes, so its feet don't slide. All else is a pose that it eases into.
+	How bodies move that no Animator moves, as long as nobody knows what the animations of the avatar do, see Clips. Close to
+	Roblox's own ones, and worked out once for all bots. Knows nothing about instances.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Wire = require(Client.Parent.Shared.HordeWire)
+--- Where a body is at one moment, by joint. All in radians, seen from the body: Pitch is forward and up for a limb, and to the
+--- back for the trunk and the head, Yaw is to the left, and Roll is to the right side of the body. Lift is in studs for a body
+--- whose root is 3 over the ground.
+export type Turned = { Pitch: number?, Yaw: number?, Roll: number?, Lift: number? }
+export type Stance = { [string]: Turned }
 
---- Where the limbs of one are, in radians: forward and up is more than 0, and Out is to the side. Tilt is how far the body
---- leans to the front, Sway to the side, and Lift how many studs it is up.
-export type Limbs = {
-	LeftArm: number,
-	RightArm: number,
-	LeftOut: number,
-	RightOut: number,
-	LeftLeg: number,
-	RightLeg: number,
-	Tilt: number,
-	Sway: number,
-	Lift: number,
-	--- Where in a step it is, how far that swings, and how much of the pose below is there.
-	Phase: number,
-	Swing: number,
+--- One thing that it does, over and over or once.
+export type Sketch = { Seconds: number, IsLooped: boolean, Frames: { Stance } }
+
+local PI2 = 2 * math.pi
+--- Moments in a second.
+local RATE = 30
+--- How long a leg is, for how much lower somebody is whose legs are apart.
+local LEG = 2
+
+--- Legs and arms that swing. Knees bend while their leg comes forward, and elbows when their arm does.
+local function stride(
+	share: number,
+	leg: number,
+	knee: number,
+	arm: number,
+	elbow: number,
+	lean: number,
+	hop: number
+): Stance
+	local turn = share * PI2
+	local swing, comes = math.sin(turn), math.cos(turn)
+	local low = LEG * (1 - math.cos(leg * swing))
+	return {
+		Root = { Pitch = -lean, Yaw = swing * 0.08, Lift = -low + hop * math.abs(comes) },
+		Waist = { Yaw = -swing * 0.2 },
+		Neck = { Pitch = lean * 0.8, Yaw = swing * 0.1 },
+		LeftHip = { Pitch = leg * swing + lean },
+		RightHip = { Pitch = -leg * swing + lean },
+		LeftKnee = { Pitch = -0.12 - knee * math.max(comes, 0) },
+		RightKnee = { Pitch = -0.12 - knee * math.max(-comes, 0) },
+		LeftAnkle = { Pitch = 0.1 - 0.2 * math.max(-comes, 0) },
+		RightAnkle = { Pitch = 0.1 - 0.2 * math.max(comes, 0) },
+		LeftShoulder = { Pitch = -arm * swing + lean, Roll = -0.08 },
+		RightShoulder = { Pitch = arm * swing + lean, Roll = 0.08 },
+		LeftElbow = { Pitch = elbow * (1 - 0.4 * swing) },
+		RightElbow = { Pitch = elbow * (1 + 0.4 * swing) },
+	}
+end
+
+--- Arms and legs of one who has no ground under them. Wild is how much they flail.
+local function floats(share: number, wild: number): Stance
+	local turn = share * PI2
+	return {
+		LeftShoulder = { Pitch = 2.3 + math.sin(turn) * 0.4 * wild, Roll = -0.4 },
+		RightShoulder = { Pitch = 2.3 + math.sin(turn + 2) * 0.4 * wild, Roll = 0.4 },
+		LeftElbow = { Pitch = 0.3 },
+		RightElbow = { Pitch = 0.3 },
+		LeftHip = { Pitch = 0.45 + math.sin(turn + 1) * 0.3 * wild },
+		RightHip = { Pitch = 0.05 + math.sin(turn + 4) * 0.3 * wild },
+		LeftKnee = { Pitch = -0.7 },
+		RightKnee = { Pitch = -0.4 },
+	}
+end
+
+--- Stands there with its weight on both legs, and with what else is given.
+local function stands(share: number, more: Stance?): Stance
+	local breath = math.sin(share * PI2)
+	local stance: Stance = {
+		Waist = { Pitch = breath * 0.01 },
+		LeftShoulder = { Pitch = breath * 0.02, Roll = -0.07 },
+		RightShoulder = { Pitch = breath * 0.02, Roll = 0.07 },
+		LeftElbow = { Pitch = 0.12 },
+		RightElbow = { Pitch = 0.12 },
+	}
+	for name, turned in more or {} do
+		stance[name] = turned
+	end
+	return stance
+end
+
+--- Hops from one foot to the other with its arms up.
+local function dances(share: number, arm: number, sway: number): Stance
+	local turn = share * PI2 * 2
+	local beat = math.sin(turn)
+	return {
+		Root = { Roll = beat * sway, Lift = -0.1 + math.abs(beat) * 0.12 },
+		Waist = { Yaw = beat * 0.25 },
+		LeftShoulder = { Pitch = arm + beat * 0.6, Roll = -0.35 },
+		RightShoulder = { Pitch = arm - beat * 0.6, Roll = 0.35 },
+		LeftElbow = { Pitch = 0.8 },
+		RightElbow = { Pitch = 0.8 },
+		LeftHip = { Pitch = math.max(beat, 0) * 0.6, Roll = -beat * sway },
+		RightHip = { Pitch = math.max(-beat, 0) * 0.6, Roll = -beat * sway },
+		LeftKnee = { Pitch = -math.max(beat, 0) * 0.9 },
+		RightKnee = { Pitch = -math.max(-beat, 0) * 0.9 },
+	}
+end
+
+--- How far a gesture has begun or is over, from 0 to 1.
+local function shown(share: number): number
+	return math.clamp(math.min(share, 1 - share) * 8, 0, 1)
+end
+
+--- By what it does: how many seconds that takes, whether it goes on, and where the body is at a share of that.
+type Act = { Seconds: number, IsLooped: boolean, At: (share: number) -> Stance }
+local ACTS: { [string]: Act } = {
+	idle = {
+		Seconds = 4,
+		IsLooped = true,
+		At = function(share)
+			return stands(share)
+		end,
+	},
+	walk = {
+		Seconds = 1,
+		IsLooped = true,
+		At = function(share)
+			return stride(share, 0.45, 0.7, 0.4, 0.25, 0.03, 0)
+		end,
+	},
+	run = {
+		Seconds = 0.67,
+		IsLooped = true,
+		At = function(share)
+			return stride(share, 0.8, 1.2, 0.75, 1, 0.14, 0.15)
+		end,
+	},
+	jump = {
+		Seconds = 0.6,
+		IsLooped = false,
+		At = function()
+			return floats(0, 0)
+		end,
+	},
+	fall = {
+		Seconds = 0.9,
+		IsLooped = true,
+		At = function(share)
+			return floats(share, 1)
+		end,
+	},
+	climb = {
+		Seconds = 0.8,
+		IsLooped = true,
+		At = function(share)
+			local reach = math.sin(share * PI2) * 0.45
+			return {
+				LeftShoulder = { Pitch = 2.5 + reach },
+				RightShoulder = { Pitch = 2.5 - reach },
+				LeftElbow = { Pitch = 0.3 - reach },
+				RightElbow = { Pitch = 0.3 + reach },
+				LeftHip = { Pitch = 0.7 - reach },
+				RightHip = { Pitch = 0.7 + reach },
+				LeftKnee = { Pitch = -1 + reach },
+				RightKnee = { Pitch = -1 - reach },
+			}
+		end,
+	},
+	sit = {
+		Seconds = 1,
+		IsLooped = true,
+		At = function()
+			return {
+				LeftShoulder = { Pitch = 0.4 },
+				RightShoulder = { Pitch = 0.4 },
+				LeftElbow = { Pitch = 0.5 },
+				RightElbow = { Pitch = 0.5 },
+				LeftHip = { Pitch = math.pi / 2, Roll = -0.08 },
+				RightHip = { Pitch = math.pi / 2, Roll = 0.08 },
+				LeftKnee = { Pitch = -math.pi / 2 },
+				RightKnee = { Pitch = -math.pi / 2 },
+			}
+		end,
+	},
+	wave = {
+		Seconds = 2.4,
+		IsLooped = false,
+		At = function(share)
+			local up = shown(share)
+			return stands(share, {
+				RightShoulder = { Pitch = 2.6 * up, Roll = 0.07 + 0.35 * up },
+				RightElbow = { Pitch = 0.3, Roll = math.sin(share * PI2 * 4) * 0.4 * up },
+			})
+		end,
+	},
+	point = {
+		Seconds = 2.4,
+		IsLooped = false,
+		At = function(share)
+			return stands(share, { RightShoulder = { Pitch = math.pi / 2 * shown(share) } })
+		end,
+	},
+	cheer = {
+		Seconds = 2.4,
+		IsLooped = false,
+		At = function(share)
+			local up, beat = shown(share), math.sin(share * PI2 * 4)
+			return stands(share, {
+				Root = { Lift = math.abs(beat) * 0.25 * up },
+				LeftShoulder = { Pitch = (2.7 + beat * 0.25) * up, Roll = -0.25 },
+				RightShoulder = { Pitch = (2.7 - beat * 0.25) * up, Roll = 0.25 },
+			})
+		end,
+	},
+	laugh = {
+		Seconds = 2.4,
+		IsLooped = false,
+		At = function(share)
+			local up, beat = shown(share), math.sin(share * PI2 * 5)
+			return stands(share, {
+				Waist = { Pitch = (-0.18 + beat * 0.06) * up },
+				LeftShoulder = { Pitch = 0.6 * up, Roll = 0.2 * up },
+				RightShoulder = { Pitch = 0.6 * up, Roll = -0.2 * up },
+				LeftElbow = { Pitch = 0.12 + 1.2 * up },
+				RightElbow = { Pitch = 0.12 + 1.2 * up },
+			})
+		end,
+	},
+	dance = {
+		Seconds = 1.8,
+		IsLooped = true,
+		At = function(share)
+			return dances(share, 1.9, 0.1)
+		end,
+	},
+	dance2 = {
+		Seconds = 1.6,
+		IsLooped = true,
+		At = function(share)
+			return dances(share, 1.1, 0.16)
+		end,
+	},
+	dance3 = {
+		Seconds = 2,
+		IsLooped = true,
+		At = function(share)
+			return dances(share, 0.6, 0.12)
+		end,
+	},
 }
 
 local Walk = {}
 
-local POSE = Wire.Pose
-local PI2 = 2 * math.pi
---- Studs of two steps, the speed at which limbs swing all the way, and how far that is.
-local STRIDE, FULL_SPEED, SWING = 5.6, 14, 0.8
---- How fast one pose turns into another one, as the share of what is left in a second.
-local BLEND = 11
---- Seconds that a gesture takes.
-local GESTURE = 2.4
---- Studs that it goes up and down while it walks.
-local BOUNCE = 0.12
---- Radians in a second of its dances.
-local BEAT = 7
+local made: { [string]: Sketch } = {}
 
-function Walk.new(id: number): Limbs
-	return {
-		LeftArm = 0,
-		RightArm = 0,
-		LeftOut = 0,
-		RightOut = 0,
-		LeftLeg = 0,
-		RightLeg = 0,
-		Tilt = 0,
-		Sway = 0,
-		Lift = 0,
-		-- Not all of them in step.
-		Phase = id * 2.4 % PI2,
-		Swing = 0,
-	}
-end
-
---- Moves them on. Speed is in studs per second, scale that of the body, and poseFor the seconds since the pose began.
---- With isAtOnce it is in its pose right away.
-function Walk.Step(
-	limbs: Limbs,
-	pose: number,
-	poseFor: number,
-	speed: number,
-	scale: number,
-	now: number,
-	delta: number,
-	isAtOnce: boolean
-)
-	local pace = speed / scale
-	local leftArm, rightArm, leftOut, rightOut, leftLeg, rightLeg, tilt, sway, lift =
-		0, 0, 0.05, 0.05, 0, 0, 0, 0, 0
-	local swing = 0
-	limbs.Phase = (limbs.Phase + pace * delta / STRIDE * PI2) % PI2
-	if pose == POSE.Sits then
-		leftLeg, rightLeg, leftArm, rightArm = math.pi / 2, math.pi / 2, 0.5, 0.5
-	elseif pose == POSE.Jumps then
-		leftArm, rightArm, leftLeg, rightLeg = 2.6, 2.6, 0.5, -0.25
-	elseif pose == POSE.Falls then
-		leftArm, rightArm, leftOut, rightOut, leftLeg, rightLeg = 2.3, 2.3, 0.4, 0.4, 0.3, -0.2
-	elseif pose == POSE.Climbs then
-		local reach = math.sin(limbs.Phase) * 0.5
-		leftArm, rightArm, leftLeg, rightLeg = 2.6 + reach, 2.6 - reach, 0.5 - reach, 0.5 + reach
-	elseif pose == POSE.Thrown then
-		-- It flails.
-		local wild = now * 11 + limbs.Phase
-		leftArm, rightArm = 1.6 + math.sin(wild) * 0.9, 1.6 + math.sin(wild * 1.13 + 2) * 0.9
-		leftOut, rightOut = 0.7, 0.7
-		leftLeg, rightLeg = math.sin(wild * 0.9 + 1) * 0.6, math.sin(wild * 0.9 + 4) * 0.6
-	elseif pose == POSE.Lies then
-		leftArm, rightArm, leftOut, rightOut, leftLeg, rightLeg = 0.2, -0.1, 0.8, 0.6, 0.12, -0.08
-	elseif speed > 0.5 then
-		swing = SWING * math.min(pace / FULL_SPEED, 1)
-		tilt = 0.09 * math.min(pace / FULL_SPEED, 1)
-	elseif pose >= POSE.dance and pose <= POSE.dance3 then
-		local beat = now * BEAT + limbs.Phase
-		leftArm, rightArm = 2.1 + math.sin(beat) * 0.6, 2.1 - math.sin(beat) * 0.6
-		leftOut, rightOut = 0.35, 0.35
-		leftLeg, rightLeg = math.max(math.sin(beat), 0) * 0.45, math.max(-math.sin(beat), 0) * 0.45
-		sway, lift = math.sin(beat) * 0.12, math.abs(math.sin(beat)) * 0.16
-	elseif poseFor < GESTURE then
-		if pose == POSE.wave then
-			rightArm, rightOut = 2.8, 0.3 + math.sin(now * 10) * 0.35
-		elseif pose == POSE.point then
-			rightArm = math.pi / 2
-		elseif pose == POSE.cheer then
-			leftArm, rightArm = 2.8 + math.sin(now * 12) * 0.25, 2.8 - math.sin(now * 12) * 0.25
-			leftOut, rightOut, lift = 0.25, 0.25, math.abs(math.sin(now * 6)) * 0.25
-		elseif pose == POSE.laugh then
-			leftArm, rightArm, tilt = 0.7, 0.7, 0.14 + math.sin(now * 14) * 0.06
+--- What a body does for an animation with that name.
+function Walk.Sketch(name: string): Sketch
+	local act = ACTS[name] or ACTS.idle
+	local sketch = made[name]
+	if not sketch then
+		local frames: { Stance } = {}
+		local count = math.ceil(act.Seconds * RATE)
+		for index = 1, count do
+			frames[index] = act.At((index - 1) / if act.IsLooped then count else math.max(count - 1, 1))
 		end
+		sketch = { Seconds = act.Seconds, IsLooped = act.IsLooped, Frames = frames }
+		made[name] = sketch
 	end
-
-	local share = if isAtOnce then 1 else 1 - math.exp(-BLEND * delta)
-	limbs.Swing += (swing - limbs.Swing) * share
-	limbs.LeftArm += (leftArm - limbs.LeftArm) * share
-	limbs.RightArm += (rightArm - limbs.RightArm) * share
-	limbs.LeftOut += (leftOut - limbs.LeftOut) * share
-	limbs.RightOut += (rightOut - limbs.RightOut) * share
-	limbs.LeftLeg += (leftLeg - limbs.LeftLeg) * share
-	limbs.RightLeg += (rightLeg - limbs.RightLeg) * share
-	limbs.Tilt += (tilt - limbs.Tilt) * share
-	limbs.Sway += (sway - limbs.Sway) * share
-	limbs.Lift += (lift - limbs.Lift) * share
-end
-
---- How far the legs are swung now, which is added to the pose. Arms swing the other way.
-function Walk.SwingOf(limbs: Limbs): (number, number)
-	return math.sin(limbs.Phase) * limbs.Swing, limbs.Swing * BOUNCE * math.abs(math.cos(limbs.Phase))
+	return sketch
 end
 
 return Walk

@@ -81,7 +81,23 @@ export type Entry = {
 	Ring: number,
 	--- When it got its level.
 	LevelSince: number,
+	--- The size of its avatar, as far as that is known.
+	Scale: number,
+	--- What it does, how far it is in that from 0 to 1, its speed for that, evened out, and when that was worked out. See Act.
+	Act: string,
+	Phase: number,
+	Pace: number,
+	ActAt: number,
+	--- Studs that the ground here is higher than the server says, what that follows, what the last ray said, when that was, and
+	--- when this was worked out. See Ground.
+	Ground: number,
+	GroundPull: number,
+	GroundGoal: number,
+	GroundAt: number,
+	GroundSeen: number,
+	--- What draws it, and what is about to.
 	Body: any,
+	Coming: any,
 }
 
 export type Book = {
@@ -145,6 +161,8 @@ local TURNS, NOTHING = 9, 0.004
 local GONE = 3
 --- Curves aren't steeper at their ends than this many times the straight way.
 local STEEPEST = 1.5
+--- The level from which on it goes in curves, which are only seen near by.
+local CURVED = 3
 --- Less than this many seconds don't say how fast something goes.
 local BLINK = 1e-3
 
@@ -211,7 +229,7 @@ function Book.Ease(entry: Entry, now: number)
 	local isThere = passed >= takes
 	if not isThere then
 		local share = passed / takes
-		if entry.Level == 3 or entry.Pose == THROWN then
+		if entry.Level >= CURVED or entry.Pose == THROWN then
 			-- A curve that begins and ends at the speeds that it has there.
 			local toX, toY, toZ = entry.ToX - entry.FromX, entry.ToY - entry.FromY, entry.ToZ - entry.FromZ
 			local most = STEEPEST * math.sqrt(toX * toX + toY * toY + toZ * toZ)
@@ -317,7 +335,18 @@ local function add(book: Book, bot: Wire.Shown, tick: number, now: number)
 		ComesIntoView = false,
 		Ring = 0,
 		LevelSince = 0,
+		Scale = 1,
+		Act = "",
+		Phase = 0,
+		Pace = 0,
+		ActAt = 0,
+		Ground = 0,
+		GroundPull = 0,
+		GroundGoal = 0,
+		GroundAt = 0,
+		GroundSeen = 0,
 		Body = nil,
+		Coming = nil,
 	}
 	Book.Snap(entry, now)
 	table.insert(book.List, entry)

@@ -30,29 +30,34 @@ local function folderOf(world)
 	return world.game.Workspace:FindFirstChild(Harness.nameOf(world, "KeystoneBots"))
 end
 
---- What is drawn where: a list of { Kind, Model, Place, At } of everything that isn't put away. Place is where its root or trunk is.
+--- By model, the bodies that devices made, see HordeSender.watch.
+local made = {}
+local KINDS = { "doll", "far", "near", "full" }
+
+--- What is drawn where: a list of { Kind, Model, Place, At, Body } of everything that isn't put away. Place is where its root is.
 local function drawn(world)
 	local list = {}
 	local folder = folderOf(world)
 	for _, model in if folder then folder:GetChildren() else {} do
 		local root = model:FindFirstChild("HumanoidRootPart")
-		local part = root or model:FindFirstChild("Torso")
-		if part.Position.Y < 5e4 then
-			local kind = if not root
-				then "speck"
-				elseif model:FindFirstChildWhichIsA("Animator", true) then "full"
-				else "figure"
-			table.insert(
-				list,
-				{ Kind = kind, Model = model, Place = part.Position, At = part.CFrame, Root = part }
-			)
+		if root.Position.Y < 5e4 then
+			local body = made[model]
+			local kind = if not body then nil elseif body.Look then KINDS[body.Level] else "gray"
+			table.insert(list, {
+				Kind = kind,
+				Model = model,
+				Place = root.Position,
+				At = root.CFrame,
+				Root = root,
+				Body = body,
+			})
 		end
 	end
 	return list
 end
 
 local function countKinds(world)
-	local counts = { full = 0, figure = 0, speck = 0, all = 0 }
+	local counts = { full = 0, near = 0, far = 0, doll = 0, gray = 0, all = 0 }
 	for _, one in drawn(world) do
 		counts[one.Kind] += 1
 		counts.all += 1
@@ -65,6 +70,7 @@ local function start(options, more)
 	local world, owner, client = HordeSender.world(options)
 	local sender = HordeSender.new(world, options and options.sender)
 	local look = sender.Look(owner, more)
+	made = HordeSender.watch(world, client)
 	HordeSender.look(world, client, Vector3.new(0, 10, 20), Vector3.new(0, 3, -30))
 	return world, owner, client, sender, look
 end
@@ -95,6 +101,9 @@ local function modules()
 		Levels = world:require(horde.Levels),
 		Turn = world:require(horde.Turn),
 		Walk = world:require(horde.Walk),
+		Rig = world:require(horde.Rig),
+		Clips = world:require(horde.Clips),
+		Act = world:require(horde.Act),
 	}
 end
 
@@ -277,8 +286,8 @@ for name, options in
 		["a fifth is lost"] = { Loss = 0.2 },
 		["they come late, swapped and doubled"] = { Late = 0.15, Doubles = true },
 		["all of that at once"] = { Loss = 0.2, Late = 0.15, Doubles = true },
-		["a figure and a third as many"] = { Every = 3, Loss = 0.2, Late = 0.1, Level = 2 },
-		["a speck and a tenth as many"] = { Every = 10, Loss = 0.1, Late = 0.1, Level = 1 },
+		["one farther away and a third as many"] = { Every = 3, Loss = 0.2, Late = 0.1, Level = 2 },
+		["one far away and a tenth as many"] = { Every = 10, Loss = 0.1, Late = 0.1, Level = 1 },
 	}
 do
 	test(`it walks smoothly and never back when {name}`, function()
@@ -472,13 +481,13 @@ test("a model that comes late, and in pieces, is waited for", function()
 	sender.Run(0.2)
 	expect(#drawn(world), 0, "how many there are at first")
 	sender.Run(1)
-	expect(countKinds(world).speck, 1, "a gray one that stands for it")
+	expect(countKinds(world).gray, 1, "a gray one that stands for it")
 	-- Everything but the head.
 	local head = model.Head
 	head.Parent = nil
 	bring()
 	sender.Run(0.5)
-	expect(countKinds(world).speck, 1, "a gray one that still stands for it")
+	expect(countKinds(world).gray, 1, "a gray one that still stands for it")
 	head.Parent = model
 	local lowest = math.huge
 	sender.Run(1, nil, function()
@@ -588,7 +597,7 @@ end)
 
 ---------------------------------------------------------------------------------- falling apart
 
-test("one that falls apart flies off in pieces, fades and doesn't come back", function()
+test("one that falls apart flies off in pieces, sinks and doesn't come back", function()
 	local world, owner, _, sender, look = start()
 	for id = 1, 3 do
 		sender.Put(id, { X = id * 6 - 12, Z = -12, Look = look })
@@ -599,7 +608,7 @@ test("one that falls apart flies off in pieces, fades and doesn't come back", fu
 	sender.Run(0.3)
 	local broken = at(world, 0, -12)
 	assert(broken, "nothing is left of it at once")
-	expect(broken.Kind, "figure", "what flies apart")
+	expect(broken.Kind, "near", "what flies apart")
 	local far = 0
 	for _, joint in broken.Model:GetDescendants() do
 		if joint:IsA("Motor6D") then
@@ -611,18 +620,19 @@ test("one that falls apart flies off in pieces, fades and doesn't come back", fu
 	sender.Gone({ 2 })
 	sender.Run(1)
 	expect(#drawn(world), 3, "how many there are meanwhile")
-	sender.Run(2.2)
+	-- Nothing of how it looks may change, also not while it goes: Roblox puts a body together again each time.
+	sender.Run(2.2, nil, function()
+		for _, part in broken.Model:GetDescendants() do
+			if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+				expect(part.Transparency, 0, `how much {part.Name} can be seen through`)
+			end
+		end
+	end)
 	local list = drawn(world)
 	expect(#list, 2, "how many are left after that")
 	assert(not at(world, 0, -12), "it came back")
 	sender.Run(3)
 	expect(#drawn(world), 2, "how many are left much later")
-	-- The body that flew apart is whole for the next one.
-	for _, joint in broken.Model:GetDescendants() do
-		if joint:IsA("BasePart") and joint.Name ~= "HumanoidRootPart" then
-			expect(joint.Transparency, 0, `how much {joint.Name} can be seen through`)
-		end
-	end
 	world:assertNoErrors()
 end)
 
@@ -641,18 +651,26 @@ test("a hundred that fall apart at once leave nothing", function()
 	world:assertNoErrors()
 end)
 
-test("with reduced motion it only fades", function()
+test("with reduced motion it only sinks, and nothing flickers", function()
 	local world, owner, client, sender, look = start()
 	client:require(Harness.tree(world).Client.Core.Device).ReducedMotion:set(true)
 	sender.Put(1, { X = 0, Z = -12, Look = look })
 	sender.Start(owner)
 	sender.Run(1)
 	sender.Put(1, { Pose = sender.Pose.Broken })
-	sender.Run(0.3)
-	local one = at(world, 0, -12)
-	assert(one, "it is gone at once")
-	near(one.Place, Vector3.new(0, 3, -12), 0.1, "where it is while it fades")
-	assert(one.Model.Head.Transparency > 0.1, "it doesn't fade")
+	local last = 3
+	sender.Run(0.6, nil, function()
+		local one = at(world, 0, -12)
+		assert(one, "it is gone at once")
+		assert(one.Place.Y <= last, "it comes up again")
+		last = one.Place.Y
+		-- Roblox takes a body away for a frame when that changes, which would be some flashes in a second.
+		expect(one.Model.Head.Transparency, 0, "how much its head can be seen through")
+		for _, joint in one.Model:GetDescendants() do
+			assert(not joint:IsA("Motor6D") or joint.Transform.Position.Magnitude < 0.5, "it flies apart")
+		end
+	end)
+	assert(last < 0, `it is still {last} studs high`)
 	sender.Run(1)
 	expect(#drawn(world), 0, "how many are left")
 	world:assertNoErrors()
@@ -674,11 +692,12 @@ local function crowd(count, apart)
 			Want = 0,
 			LevelSince = -10,
 			IsStale = false,
+			Scale = 1,
 		})
 	end
 	return list
 end
-local NORTH = { X = 0, Y = 8, Z = 10, LookX = 0, LookY = 0, LookZ = -1, Edge = 0.5, Zoom = 1 }
+local NORTH = { X = 0, Y = 8, Z = 10, LookX = 0, LookY = 0, LookZ = -1, Edge = 0.5, Tall = 771 }
 
 test("the nearest get the most, and never more than the step allows", function()
 	local Levels = modules().Levels
@@ -687,7 +706,7 @@ test("the nearest get the most, and never more than the step allows", function()
 			for _, count in { 1, 10, 200, 3000 } do
 				local list, queue = crowd(count, 4), {}
 				local total = Levels.Assign(Levels.NewState(), list, NORTH, details, 1, 0, queue)
-				local counts, nearest, farthest = { 0, 0, 0 }, {}, {}
+				local counts, nearest, farthest = { 0, 0, 0, 0 }, {}, {}
 				for _, entry in list do
 					local want = entry.Want
 					if want > 0 then
@@ -696,7 +715,7 @@ test("the nearest get the most, and never more than the step allows", function()
 					end
 					nearest[want] = math.min(nearest[want] or math.huge, entry.Ring)
 				end
-				for level = 1, 3 do
+				for level = 1, 4 do
 					local most = details.Kinds[level].Most
 					assert(counts[level] <= most, `{counts[level]} have level {level}, not {most}`)
 					for lower = 0, level - 1 do
@@ -706,12 +725,12 @@ test("the nearest get the most, and never more than the step allows", function()
 						)
 					end
 				end
-				expect(total, counts[1] + counts[2] + counts[3], "how many need a body")
+				expect(total, counts[1] + counts[2] + counts[3] + counts[4], "how many need a body")
 				for index = 2, total do
 					assert(queue[index].Ring >= queue[index - 1].Ring - 8, "the nearest don't come first")
 				end
 				if count <= 1 then
-					expect(counts[3], 1, "full ones of a single bot")
+					expect(counts[4], 1, "full ones of a single bot")
 				end
 			end
 		end
@@ -785,6 +804,11 @@ test("a camera that flies through a crowd never finds one missing, doubled or ju
 	sender.Run(3)
 	expect(#drawn(world), COUNT, "how many there are at first")
 	local last, changes, kinds = {}, 0, {}
+	--- By body, when it was made, since Roblox puts clothes on it in the moments after that.
+	local madeAt, youngest = {}, math.huge
+	for _, model in folderOf(world):GetChildren() do
+		madeAt[model] = -math.huge
+	end
 	local function key(place)
 		return `{math.round(place.X / 7)} {math.round((place.Z + 5) / 7)}`
 	end
@@ -800,7 +824,11 @@ test("a camera that flies through a crowd never finds one missing, doubled or ju
 		local from = Vector3.new(math.sin(now * 2) * 40, 8, 20 - now * 40)
 		HordeSender.look(world, client, from, from + Vector3.new(math.sin(turn), -0.1, -math.cos(turn)))
 		local seen, count = {}, 0
+		for _, model in folderOf(world):GetChildren() do
+			madeAt[model] = madeAt[model] or now
+		end
 		for _, one in drawn(world) do
+			youngest = math.min(youngest, now - madeAt[one.Model])
 			local where = key(one.Place - Vector3.new(math.sin(math.max(walks - 0.1, 0)) * 2, 0, 0))
 			assert(not seen[where], `two are at {where} after {now} s`)
 			seen[where] = one
@@ -814,15 +842,647 @@ test("a camera that flies through a crowd never finds one missing, doubled or ju
 					moved.Magnitude < 0.7,
 					`after {now} s it jumps {moved.Magnitude} studs from {before.Kind} {before.Place} to {one.Kind} {one.Place}`
 				)
-				-- Simple ones bounce while they walk.
-				near(one.Place.Y, before.Place.Y, 0.31, "its height")
+				near(one.Place.Y, before.Place.Y, 0.01, "its height")
 			end
 		end
 		expect(count, COUNT, `how many are drawn after {now} s`)
 		last = seen
 	end)
 	assert(changes > 100, `only {changes} changed their level`)
-	assert(kinds.full and kinds.figure and kinds.speck, "not every level was there")
+	assert(youngest >= 0.23, `one was shown {youngest} s after it was made, without clothes`)
+	assert(kinds.full and kinds.near and kinds.far and kinds.doll, "not every level was there")
+	world:assertNoErrors()
+end)
+
+--------------------------------------------------------------------------------- the same avatar
+
+--- Lets a device draw everybody in one way.
+local function onlyLevel(world, client, level: number)
+	local Levels = client:require(Harness.tree(world).Client.Effects.Horde.Levels)
+	for _, steps in { Levels.Computer, Levels.Touch } do
+		for _, details in steps do
+			for index, kind in details.Kinds do
+				kind.Most, kind.Least = if index == level then 2000 else 0, 0.001
+			end
+		end
+	end
+end
+
+local BODY_MESHES = { Head = "rbxassetid://7400" }
+for index, name in
+	{
+		"LowerTorso",
+		"UpperTorso",
+		"LeftUpperArm",
+		"LeftLowerArm",
+		"LeftHand",
+		"RightUpperArm",
+		"RightLowerArm",
+		"RightHand",
+		"LeftUpperLeg",
+		"LeftLowerLeg",
+		"LeftFoot",
+		"RightUpperLeg",
+		"RightLowerLeg",
+		"RightFoot",
+	}
+do
+	BODY_MESHES[name] = `rbxassetid://{7100 + index}`
+end
+local SHIRT, PANTS = "rbxassetid://7510", "rbxassetid://7511"
+--- What is worn that has to be there at every level, however small.
+local KEPT = { Hair = true, Hat = true, Face = true, LeftShoe = true }
+--- Avatars that nobody mistakes for each other.
+local AVATARS = {
+	["tall and slim with a layered jacket"] = {
+		Style = {
+			Tall = 1.2,
+			Wide = 0.8,
+			Head = 0.9,
+			Shirt = SHIRT,
+			Pants = PANTS,
+			Meshes = BODY_MESHES,
+			MeshHead = "rbxassetid://7600",
+			Worn = { "Hair", "Hat", "Back", "Waist", "Shoulder", "Jacket" },
+			Textures = { Hat = "rbxassetid://7703", Jacket = "rbxassetid://7707" },
+		},
+		More = { HasConstraints = true, Foot = 3.6 },
+	},
+	["short and wide without hair"] = {
+		Style = {
+			Tall = 0.8,
+			Wide = 1.25,
+			Head = 1.1,
+			Shirt = SHIRT,
+			Pants = PANTS,
+			Meshes = BODY_MESHES,
+			Worn = { "Back" },
+			How = "Constraint",
+		},
+		More = { Foot = 2.4 },
+	},
+	["blocks"] = {
+		Style = { Tall = 1.05, Shirt = SHIRT, Pants = PANTS, Worn = { "Hair", "Face" }, How = "Attachment" },
+		More = { Foot = 3.15 },
+		IsBlocks = true,
+	},
+	["a picture on the body"] = {
+		Style = { Textured = "rbxassetid://7800", Worn = { "Hair" } },
+		More = {},
+	},
+	["no clothes at all"] = { Style = { Worn = {} }, More = {}, IsBlocks = true },
+	["a block with layered shoes and a pet"] = {
+		Style = { Shirt = SHIRT, Pants = PANTS, Worn = { "LeftShoe", "Shoulder", "Face", "Eyebrow" } },
+		More = {},
+	},
+}
+
+--- What can be seen of a body: a list of { Name, Part, At } without what is hidden.
+local function seenOf(model)
+	local list, places = {}, HordeSender.places(model, true)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			-- What only has an attachment for its place lies there already.
+			local place = places[part] or model.HumanoidRootPart.CFrame:ToObjectSpace(part.CFrame)
+			table.insert(list, { Name = part.Name, Part = part, At = place })
+		end
+	end
+	return list
+end
+
+--- What a part looks like, in one text.
+local function lookOf(part)
+	local texts = { tostring(part.Color), tostring(part.Material) }
+	if part:IsA("MeshPart") then
+		table.insert(texts, `{part.MeshId} {part.TextureID}`)
+	end
+	for _, child in part:GetChildren() do
+		if child:IsA("Decal") then
+			table.insert(texts, child.Texture)
+		elseif child:IsA("SpecialMesh") then
+			table.insert(texts, `{child.MeshId} {child.TextureId}`)
+		end
+	end
+	return table.concat(texts, " ")
+end
+
+--- The corners of the box around some parts.
+local function boxOf(list, isIn)
+	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, one in list do
+		if isIn(one.Name) then
+			local half = one.Part.Size / 2
+			low, high = low:Min(one.At.Position - half), high:Max(one.At.Position + half)
+		end
+	end
+	return low, high
+end
+
+for name, avatar in AVATARS do
+	test(`from afar it is the same avatar as near by: {name}`, function()
+		local world, owner, client, sender = start({ viewport = Harness.types.Vector2.new(1920, 1080) })
+		local more = table.clone(avatar.More)
+		more.change = HordeSender.Avatar(world, avatar.Style)
+		local index, _, model = sender.Look(owner, more)
+		sender.Put(1, { X = 0, Z = -20, Look = index })
+		sender.Start(owner)
+		for level = 4, 1, -1 do
+			onlyLevel(world, client, level)
+			sender.Run(1.5)
+			local list = drawn(world)
+			expect(#list, 1, "how many are drawn")
+			expect(list[1].Kind, KINDS[level], "how it is drawn")
+			local drawnModel = list[1].Model
+			near(list[1].Place.Y, more.Foot or 3, 0.02, `how high its root is when {KINDS[level]}`)
+			local seen, left = seenOf(drawnModel), {}
+			for _, one in seen do
+				left[one] = true
+			end
+			local isBlocky = level == 1 and avatar.IsBlocks
+			for _, wanted in seenOf(model) do
+				local part, isWorn = wanted.Part, wanted.Name == "Handle"
+				local size = math.max(part.Size.X, part.Size.Y, part.Size.Z)
+				local found = nil
+				for one in left do
+					if
+						(one.At.Position - wanted.At.Position).Magnitude < 0.02
+						and (one.Part.Size - part.Size).Magnitude < 0.01
+						and lookOf(one.Part) == lookOf(part)
+						and one.At.Rotation:FuzzyEq(wanted.At.Rotation, 1e-3)
+					then
+						found = one
+						break
+					end
+				end
+				if found then
+					left[found] = nil
+				elseif isBlocky and not isWorn and wanted.Name ~= "Head" then
+					-- That is part of a block now, see below.
+					continue
+				else
+					local what = if isWorn then part.Parent.Name else wanted.Name
+					local isSmall = size < 0.5 or level == 1 and size < 1.6
+					assert(
+						isWorn
+							and level <= 2
+							and (isSmall and not KEPT[what] or what == "Eyebrow")
+							and not part:FindFirstChildOfClass("SpecialMesh"),
+						`{what} is missing when it is {KINDS[level]}`
+					)
+				end
+			end
+			if isBlocky then
+				local isArm = function(part)
+					return part:find("Arm") ~= nil or part:find("Hand$") ~= nil
+				end
+				local isTrunk = function(part)
+					return part:find("Torso") ~= nil
+				end
+				local isLeg = function(part)
+					return part:find("Leg") ~= nil or part:find("Foot") ~= nil
+				end
+				for _, isIn in { isArm, isTrunk, isLeg } do
+					local low, high = boxOf(seen, isIn)
+					local wantedLow, wantedHigh = boxOf(seenOf(model), isIn)
+					near(low, wantedLow, 0.02, "where its limbs begin")
+					near(high, wantedHigh, 0.02, "where its limbs end")
+				end
+			else
+				assert(next(left) == nil, "it has something that the avatar doesn't have")
+			end
+			-- Without a Humanoid Roblox doesn't draw them.
+			for class, property in { Shirt = "ShirtTemplate", Pants = "PantsTemplate" } do
+				local own, worn = model:FindFirstChildOfClass(class), drawnModel:FindFirstChildOfClass(class)
+				if own[property] ~= "" then
+					expect(worn and worn[property], own[property], `its {class}`)
+					assert(drawnModel:FindFirstChildOfClass("Humanoid"), "nothing puts its clothes on")
+				end
+			end
+			local layered = model:FindFirstChild("Jacket") or model:FindFirstChild("LeftShoe")
+			expect(
+				drawnModel:FindFirstChildWhichIsA("WrapLayer", true) ~= nil,
+				layered ~= nil,
+				"whether it wears something layered"
+			)
+			if level < 4 then
+				for _, instance in drawnModel:GetDescendants() do
+					for _, class in
+						{ "Animator", "LuaSourceContainer", "ParticleEmitter", "Sound", "Light", "ValueBase" }
+					do
+						assert(not instance:IsA(class), `it has a {instance.ClassName}`)
+					end
+					assert(not instance:IsA("BasePart") or not instance.CastShadow, "it casts a shadow")
+				end
+			end
+		end
+		world:assertNoErrors()
+	end)
+end
+
+--- What bodies of a level are copied from, for a look with changes of its own.
+local function templateOf(change, level, more)
+	local world, owner, client, sender = start()
+	more = more or {}
+	more.change = change(world)
+	local index, _, model = sender.Look(owner, more)
+	local Rig = client:require(Harness.tree(world).Client.Effects.Horde.Rig)
+	local template = client:run(function()
+		return Rig.Prepare(model, sender.Looks[index], level)
+	end)
+	world:assertNoErrors()
+	return template.Model
+end
+
+--- Returns a function that makes something in a world.
+local function maker(world)
+	local Instances = require("./Harness/Instances")
+	return function(class, props, parent)
+		local instance = Instances.new(world, class).proxy
+		for name, value in props do
+			instance[name] = value
+		end
+		instance.Parent = parent
+		return instance
+	end
+end
+
+test("makeup stays where it belongs, and a head that moves its face keeps its Humanoid", function()
+	for level = 3, 1, -1 do
+		local copy = templateOf(function(world)
+			local new = maker(world)
+			return function(model)
+				model.Shirt:Destroy()
+				model.Pants:Destroy()
+				new("WrapTarget", {}, model.Head)
+				new("WrapTarget", {}, model.UpperTorso)
+				local decal = new("Decal", { Name = "Lips", Texture = "rbxassetid://7900" }, model.Head)
+				new("WrapTextureTransfer", {}, decal)
+			end
+		end, level)
+		-- Roblox fits it by the cage of the head, and only that is needed.
+		assert(copy.Head:FindFirstChildWhichIsA("WrapTextureTransfer", true), "nothing fits its makeup")
+		assert(copy.Head:FindFirstChildOfClass("WrapTarget"), `its makeup has nothing to go by at {level}`)
+		local trunk = copy:FindFirstChild("UpperTorso")
+		assert(not trunk or not trunk:FindFirstChildOfClass("WrapTarget"), "something is there for clothes")
+		assert(copy:FindFirstChildOfClass("Humanoid"), "nothing puts its makeup on")
+
+		copy = templateOf(function(world)
+			local new = maker(world)
+			return function(model)
+				model.Shirt:Destroy()
+				model.Pants:Destroy()
+				new("FaceControls", {}, model.Head)
+			end
+		end, level)
+		-- That mesh has bones, which Roblox only says once it is loaded.
+		assert(copy:FindFirstChildOfClass("Humanoid"), "a head with bones is moved without a Humanoid")
+	end
+end)
+
+test("older wings stay, whose part doesn't say how large they are", function()
+	for level = 3, 1, -1 do
+		local copy = templateOf(function(world)
+			local new = maker(world)
+			return function(model)
+				local wings = new("Accessory", { Name = "Wings" }, model)
+				wings.AccessoryType = Datatypes.Enum.AccessoryType.Back
+				local handle = new("Part", { Name = "Handle", Size = Vector3.one }, wings)
+				new("SpecialMesh", {
+					MeshType = Datatypes.Enum.MeshType.FileMesh,
+					MeshId = "rbxassetid://7910",
+					Scale = Vector3.one * 5,
+				}, handle)
+				new("Weld", { Part0 = handle, Part1 = model.UpperTorso }, handle)
+			end
+		end, level)
+		local isThere = false
+		for _, instance in copy:GetDescendants() do
+			isThere = isThere or instance:IsA("SpecialMesh") and instance.MeshId == "rbxassetid://7910"
+		end
+		assert(isThere, `they are missing at level {level}`)
+	end
+end)
+
+test("limbs that don't look like one block aren't made one", function()
+	local function doll(change)
+		return templateOf(function()
+			return change
+		end, 1)
+	end
+	assert(doll(function() end):FindFirstChild("Left Arm"), "an avatar of blocks keeps all of its parts")
+	local copy = doll(function(model)
+		model.LeftHand.Color = Datatypes.Color3.new(0, 1, 0)
+	end)
+	expect(copy.LeftHand.Color, Datatypes.Color3.new(0, 1, 0), "the colour of its hand")
+	copy = doll(function(model)
+		model.LeftLowerArm.Transparency, model.LeftHand.Transparency = 1, 1
+	end)
+	expect(copy.LeftUpperArm.Transparency, 0, "how much its arm can be seen through")
+	copy = doll(function(model)
+		for _, name in { "LeftUpperArm", "LeftLowerArm", "LeftHand" } do
+			model[name].Transparency = 0.6
+		end
+	end)
+	near(copy["Left Arm"].Transparency, 0.6, 1e-4, "how much an arm like glass can be seen through")
+end)
+
+test("somebody gray stands on the ground, however tall the avatar is that is still missing", function()
+	local world, owner, _, sender = start()
+	local index = sender.Look(owner, { HasNoModel = true, Foot = 4 })
+	sender.Put(1, { X = 0, Z = -10, Look = index })
+	sender.Start(owner)
+	sender.Run(1.5)
+	local one = drawn(world)[1]
+	expect(one.Kind, "gray", "what stands for it")
+	local lowest = math.huge
+	for part, place in HordeSender.places(one.Model, true) do
+		lowest = math.min(lowest, one.Place.Y + place.Position.Y - part.Size.Y / 2)
+	end
+	near(lowest, 0, 0.05, "the height of its feet")
+	world:assertNoErrors()
+end)
+
+test("at every level its feet are on the ground as it is here", function()
+	local world, owner, client, sender, look = start({ viewport = Harness.types.Vector2.new(1920, 1080) })
+	-- A bit higher than the server says.
+	maker(world)("Part", {
+		Anchored = true,
+		Size = Vector3.new(40, 1, 40),
+		CFrame = CFrame.new(0, -0.3, -20),
+	}, world.game.Workspace)
+	sender.Put(1, { X = 0, Z = -20, Look = look })
+	sender.Start(owner)
+	-- The server is silent about those that stand, but for one word now and then.
+	sender.Run(0.5)
+	for _, level in { 4, 3, 2, 1, 4, 1, 3, 2 } do
+		onlyLevel(world, client, level)
+		sender.Run(1.8, nil, nil, 20)
+		local one = drawn(world)[1]
+		expect(one.Kind, KINDS[level], "how it is drawn")
+		near(one.Place.Y, 3.2, 0.01, `how high its root is when {one.Kind}`)
+	end
+	world:assertNoErrors()
+end)
+
+test("one that stands doesn't move when its level changes", function()
+	local world, owner, client, sender, look = start({ viewport = Harness.types.Vector2.new(1920, 1080) })
+	-- An avatar that floats up and down and swings its arms while it stands.
+	HordeSender.animate(world, client, function(_, share, joint)
+		local turn = share * 2 * math.pi
+		return if joint:find("Shoulder")
+			then CFrame.Angles(math.sin(turn), 0, 0)
+			else CFrame.Angles(0.05, 0, 0)
+	end)
+	sender.Put(1, { X = 0, Z = -20, Look = look })
+	sender.Start(owner)
+	onlyLevel(world, client, 3)
+	sender.Run(6)
+	local function armOf(one)
+		for part, place in HordeSender.places(one.Model) do
+			if part.Name == "LeftUpperArm" then
+				return math.asin(math.clamp(place.UpVector.Z, -1, 1))
+			end
+		end
+		return nil
+	end
+	local last, lastKind, changes = nil, nil, 0
+	for _, level in { 2, 3, 2, 4, 2, 3 } do
+		onlyLevel(world, client, level)
+		sender.Run(1.3, nil, function()
+			local one = drawn(world)[1]
+			local arm = armOf(one)
+			if lastKind and lastKind ~= one.Kind then
+				changes += 1
+				near(arm, last, 0.12, `its arm when it turns from {lastKind} into {one.Kind}`)
+			end
+			last, lastKind = arm, one.Kind
+		end)
+	end
+	expect(changes, 6, "how many times it was drawn in another way")
+	world:assertNoErrors()
+end)
+
+test("an animation is found out for whoever waits for it, also when the first who asked is gone", function()
+	local all = modules()
+	local Clips = all.Clips
+	local new = maker(all.World)
+	local folder = new("Folder", {}, all.World.game.Workspace)
+	local function lookOfOne(name)
+		local model = new("Model", { Name = name }, folder)
+		new("Part", { Name = "HumanoidRootPart" }, model)
+		new("Humanoid", {}, model)
+		return { Index = 1, Body = name, IsR15 = true, Scale = 1, Foot = 3, Tag = "", Set = HordeSender.SET },
+			model
+	end
+	local clips = Clips.new(folder)
+	local first, firstModel = lookOfOne("First")
+	local second, secondModel = lookOfOne("Second")
+	local one, two = Clips.Add(clips, first, firstModel), Clips.Add(clips, second, secondModel)
+	assert(
+		Clips.Get(clips, one, "walk").IsSketch and Clips.Get(clips, two, "walk").IsSketch,
+		"it is known already"
+	)
+	firstModel:Destroy()
+	Clips.Remove(clips, one)
+	all.World:await(function()
+		Clips.Step(clips, 1)
+	end)
+	assert(clips.Work, "nobody plays it for the second one, who sketches forever")
+	expect(clips.Work.Job.Set, two, "whose body plays it")
+	Clips.Clear(clips)
+end)
+
+--- What a test plays: a walk whose joints all do something of their own.
+local function strides(id, share, joint)
+	if id ~= HordeSender.SET.walk[1] then
+		return CFrame.Angles(0.05, 0, 0)
+	end
+	local turn = math.sin(share * 2 * math.pi)
+	if joint:find("Hip") or joint:find("Shoulder") then
+		return CFrame.Angles(if joint:find("Left") then turn else -turn, 0, 0)
+	elseif joint:find("Knee") or joint:find("Elbow") then
+		return CFrame.Angles(turn * 0.5 - 0.5, 0, 0)
+	elseif joint == "Root" then
+		return CFrame.new(0, turn * 0.1, 0)
+	end
+	return CFrame.identity
+end
+
+test("from afar it does what its animations do, and a change of level doesn't break its step", function()
+	local world, owner, client, sender = start({ viewport = Harness.types.Vector2.new(1920, 1080) })
+	local walk = AVATARS["short and wide without hair"]
+	local look = sender.Look(owner, { Foot = 2.4, change = HordeSender.Avatar(world, walk.Style) })
+	HordeSender.animate(world, client, strides)
+	sender.Put(1, { X = 0, Z = -20, Look = look, Pose = sender.Pose.Walks })
+	sender.Start(owner)
+	local z = -20
+	local function goes()
+		z -= 0.6
+		sender.Put(1, { Z = z })
+	end
+	-- Until its animation is known.
+	onlyLevel(world, client, 3)
+	sender.Run(4, goes)
+	local function legOf(one)
+		for part, place in HordeSender.places(one.Model) do
+			if part.Name == "LeftUpperLeg" then
+				return math.asin(math.clamp(place.UpVector.Z, -1, 1))
+			end
+		end
+		return nil
+	end
+	local last, lastKind, changes, widest = nil, nil, 0, 0
+	for _, level in { 4, 3, 2, 4, 2, 3, 4 } do
+		onlyLevel(world, client, level)
+		sender.Run(1.4, goes, function()
+			local list = drawn(world)
+			expect(#list, 1, "how many are drawn")
+			local leg = legOf(list[1])
+			widest = math.max(widest, math.abs(leg))
+			if lastKind and lastKind ~= list[1].Kind then
+				changes += 1
+				-- One that is far moves its legs 15 times in a second, and in that time they turn by up to 0.42.
+				near(leg, last, 0.5, `its leg when it turns from {lastKind} into {list[1].Kind}`)
+			end
+			last, lastKind = leg, list[1].Kind
+		end)
+	end
+	expect(changes, 7, "how many times it was drawn in another way")
+	-- The sketch that stands in at first only goes half as far.
+	near(widest, 1, 0.05, "how far its legs go")
+	world:assertNoErrors()
+end)
+
+test("how large it looks decides, on every screen and for bots of every size", function()
+	local Levels = modules().Levels
+	local function wantAt(away, tall, scale)
+		local entry = crowd(1, 0)[1]
+		entry.X, entry.Y, entry.Z, entry.Scale = 0, 5, 10 - away, scale
+		local near = Levels.Computer[3]
+		-- As one of many, or it would be full because there are few.
+		local state = Levels.NewState()
+		local list = crowd(200, 1)
+		for _, other in list do
+			other.X, other.Y, other.Z = math.random(), 5, 8
+		end
+		table.insert(list, entry)
+		local more = table.clone(near)
+		more.Kinds = table.clone(near.Kinds)
+		for level, kind in more.Kinds do
+			more.Kinds[level] = table.clone(kind)
+			more.Kinds[level].Most = if level == 4 then 150 else 1000
+		end
+		local view = table.clone(NORTH)
+		view.Tall = tall
+		Levels.Assign(state, list, view, more, 1, 0, {})
+		return entry.Want
+	end
+	local lastWant = 4
+	for _, away in { 40, 100, 250, 380 } do
+		local want = wantAt(away, 771, 1)
+		assert(want <= lastWant, "it gets better when it is farther away")
+		lastWant = want
+		expect(wantAt(away * 2, 771 * 2, 1), want, `its level at {away} studs on a screen twice as high`)
+		expect(wantAt(away * 2, 771, 2), want, `the level of one twice as large at {away} studs`)
+	end
+	expect(lastWant, 1, "the level of the farthest one")
+end)
+
+test("in a crowd everybody goes in steps that are small on the screen", function()
+	local world, owner, client, sender, look = start({ viewport = Harness.types.Vector2.new(1920, 1080) })
+	-- With enough time for all of them, or the clock of this machine would decide.
+	client:run(function()
+		local Levels = client:require(Harness.tree(world).Client.Effects.Horde.Levels)
+		for _, details in Levels.Computer do
+			details.Budget = 10
+		end
+	end)
+	for id = 1, 400 do
+		sender.Put(id, { X = (id % 20 - 10) * 4, Z = -(id // 20) * 4, Look = look, Pose = sender.Pose.Walks })
+	end
+	sender.Start(owner)
+	local function goes(now)
+		for id = 1, 400 do
+			sender.Put(id, { X = (id % 20 - 10) * 4 + now * 14 - 20 })
+		end
+	end
+	sender.Run(3, goes)
+	local view = world.game.Workspace.CurrentCamera.CFrame
+	local camera, ahead = view.Position, view.LookVector
+	local tall, last, worst, kind = 540 / math.tan(math.rad(35)), {}, 0, nil
+	sender.Run(1, function(now)
+		goes(now + 3)
+	end, function()
+		for _, one in drawn(world) do
+			local was = last[one.Model]
+			local away = (one.Place - camera).Magnitude
+			-- Not those at the edge of the screen, who only just come into view.
+			local isSeen = (one.Place - camera).Unit:Dot(ahead) > 0.77
+			if was and was.Kind == one.Kind and away > 25 and isSeen then
+				local jump = (one.Place - was.Place).Magnitude
+				-- Another one may have the same body by now.
+				if jump < 3 and jump / away * tall > worst then
+					worst, kind = jump / away * tall, one.Kind
+				end
+			end
+			last[one.Model] = one
+		end
+	end)
+	print(string.format("        up to %.1f pixels at once, %s", worst, tostring(kind)))
+	assert(worst < 11.5, `one that is {kind} jumps by {worst} pixels`)
+	world:assertNoErrors()
+end)
+
+test("few but even frames mean fewer bots when there were more frames before", function()
+	local world, owner, _, sender, look = start({ viewport = Harness.types.Vector2.new(1920, 1080) })
+	for id = 1, 120 do
+		sender.Put(id, { X = (id % 12 - 6) * 4, Z = -(id // 12) * 4, Look = look })
+	end
+	sender.Start(owner)
+	sender.Run(8)
+	local before = countKinds(world).full
+	assert(before >= 30, `only {before} are full at first`)
+	-- 33 frames in a second, one like the other, as from a graphics card that has too much to do.
+	for frame = 1, 12 * 33 do
+		if frame % 3 == 0 then
+			sender.Tick()
+		end
+		world:step(1 / 33)
+	end
+	local after = countKinds(world).full
+	assert(after <= before * 0.7, `{after} are still full of {before}`)
+	world:assertNoErrors()
+end)
+
+test("a game that gets slow draws fewer in full, also when the player asked for a lot", function()
+	local world, owner, client, sender, look = start({ viewport = Harness.types.Vector2.new(1920, 1080) })
+	for id = 1, 120 do
+		sender.Put(id, { X = (id % 12 - 6) * 4, Z = -(id // 12) * 4, Look = look })
+	end
+	sender.Start(owner)
+	local quality = client:require(Harness.tree(world).Client.Core.Device).Quality
+	client:run(function()
+		quality:set(8)
+	end)
+	sender.Run(8)
+	local before = countKinds(world).full
+	assert(before >= 30, `only {before} are full at first`)
+	-- 20 frames in a second.
+	local function crawl(seconds)
+		for frame = 1, seconds * 20 do
+			if frame % 2 == 0 then
+				sender.Tick()
+			end
+			world:step(if frame % 2 == 0 then 0.04 else 0.06)
+		end
+	end
+	crawl(12)
+	local after = countKinds(world).full
+	assert(after <= before * 0.7, `{after} are still full of {before}`)
+	expect(countKinds(world).all, 120, "how many are drawn")
+	-- It doesn't come back at once, or it would go up and down.
+	sender.Run(6)
+	assert(countKinds(world).full <= after, "it has as many again after some seconds")
 	world:assertNoErrors()
 end)
 
@@ -1000,14 +1660,14 @@ test("2000 bots on a phone keep to its numbers, and nothing is left in the end",
 		)
 		sender.Run(1.5, nil, nil, 5)
 		local counts = countKinds(world)
-		assert(counts.full <= most[3].Most, `{counts.full} are full`)
-		assert(counts.figure <= most[2].Most, `{counts.figure} are figures`)
-		assert(counts.speck <= most[1].Most, `{counts.speck} are specks`)
+		for level, kind in KINDS do
+			assert(counts[kind] <= most[level].Most, `{counts[kind]} are {kind}`)
+		end
 		assert(counts.all >= 350, `only {counts.all} are drawn`)
 		highest = math.max(highest, #folderOf(world):GetChildren())
 	end
 	assert(
-		highest <= 1.25 * (most[1].Most + most[2].Most + most[3].Most) + 3,
+		highest <= 1.25 * (most[1].Most + most[2].Most + most[3].Most + most[4].Most) + 5,
 		`there are {highest} bodies, with those that wait`
 	)
 	sender.Stop()
@@ -1094,7 +1754,10 @@ test("names say nothing when Keystone hides", function()
 end)
 
 test("a few bots are all full, stand out of step and have their tags", function()
-	local world, owner, _, sender, look = start(nil, { Tag = "Olga's bot" })
+	local world, owner, _, sender, look = start(
+		{ viewport = Harness.types.Vector2.new(1920, 1080) },
+		{ Tag = "Olga's bot" }
+	)
 	for id = 1, 15 do
 		sender.Put(id, { X = (id - 8) * 6, Z = -30, Look = look })
 	end
@@ -1102,7 +1765,7 @@ test("a few bots are all full, stand out of step and have their tags", function(
 	local worst = 0
 	sender.Run(1, nil, function(now)
 		local counts = countKinds(world)
-		worst = math.max(worst, counts.speck + counts.figure)
+		worst = math.max(worst, counts.all - counts.full)
 	end)
 	expect(countKinds(world).full, 15, "how many are full")
 	expect(worst, 0, "how many were simpler at first")

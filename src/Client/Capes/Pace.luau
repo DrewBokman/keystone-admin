@@ -63,8 +63,9 @@ function Pace.Skip(pace: Pace)
 	pace.Time, pace.Frames, pace.Changes = 0, 0, 0
 end
 
---- Notes the length of a frame. Usual is the step that a device gets with even frames, most with plenty of them.
-function Pace.Note(pace: Pace, delta: number, usual: number, most: number)
+--- Notes the length of a frame. Usual is the step that a device gets with even frames, most with plenty of them. Least is for
+--- whoever knows that so many frames in a second should be possible: fewer are too few, even or not.
+function Pace.Note(pace: Pace, delta: number, usual: number, most: number, least: number?)
 	pace.Time += delta
 	pace.Frames += 1
 	pace.Changes += math.abs(delta - pace.Last)
@@ -75,7 +76,7 @@ function Pace.Note(pace: Pace, delta: number, usual: number, most: number)
 	local rate, isEven = pace.Frames / pace.Time, pace.Changes / pace.Time < EVEN
 	Pace.Skip(pace)
 	pace.Held += 1
-	if rate < FEWEST or rate < FEW and not isEven then
+	if rate < math.max(least or 0, FEWEST) or rate < FEW and not isEven then
 		pace.Slow += 1
 		pace.Good = math.max(pace.Good - SPOILS, 0)
 		if pace.Slow >= SLOW_ENOUGH then

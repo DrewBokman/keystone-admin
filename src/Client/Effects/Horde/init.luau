@@ -8,12 +8,18 @@
 
 		Book     what is known of each, and where it is between two news
 		Levels   who is drawn how, by distance and by what the device can take
-		Stock    bodies to use again: Full with animations, Figure of six parts, Speck of three
+		Rig      what an avatar is made of, and the simpler bodies made of the same
+		Clips    what joints do in an animation, for bodies without an Animator. Walk stands in until that is known
+		Act      which animation it is, and where in it. Ground is how high the feet are. Both are the same for all levels
+		Full     a body with an Animator
+		Puppet   one without, near, far or a doll
+		Stock    bodies to use again
 		Bits     those that fall apart
 
 	One loop does it all, right before the physics, where animations have been worked out and joints can still be turned. All bodies
-	move with one call. A bot that needs another body keeps the one it has until that is there. So none is ever missing, and only
-	a few bodies are made in a frame.
+	move with one call. A bot that needs another body keeps the one it has until that is there and Roblox has had some time to put
+	clothes on it. So none is ever missing, and only a few bodies are made in a frame. Nothing about how a body looks is changed
+	later, nor is it moved to another parent. Roblox would put it together again each time, which is the slowest thing about it.
 
 	Something of the server can hold a bot. Then there is a real body with a tag and the id of the bot, and this one waits out of
 	sight while the real one is in the world.
@@ -31,15 +37,17 @@ local Book = require(script.Book)
 local Detail = require(Client.Capes.Detail)
 local Device = require(Client.Core.Device)
 local Disguise = require(Client.Parent.Shared.Disguise)
-local Figure = require(script.Figure)
+local Clips = require(script.Clips)
 local Full = require(script.Full)
+local Ground = require(script.Ground)
 local Kit = require(script.Kit)
 local Levels = require(script.Levels)
 local Net = require(Client.Stores.Net)
 local New = require(Client.Core.New)
 local Pace = require(Client.Capes.Pace)
+local Puppet = require(script.Puppet)
+local Rig = require(script.Rig)
 local Scope = require(Client.Core.Scope)
-local Speck = require(script.Speck)
 local Stock = require(script.Stock)
 local Wire = require(Client.Parent.Shared.HordeWire)
 
@@ -57,31 +65,43 @@ local COMPUTER: Usual, TOUCH: Usual = { Start = 3, Most = 4 }, { Start = 2, Most
 local ASSIGNS, LEAST_ASSIGNS = 0.25, 0.05
 --- How far the camera turns, as the cosine, and moves in studs, before that is needed.
 local TURNED, MOVED = 0.97, 10
---- Half the height of what a camera sees that isn't zoomed in, one stud away.
-local USUAL_VIEW = math.tan(math.rad(70) / 2)
---- How often specks move in a second, near by and farther than so many studs away.
-local SPECK_RATE, FAR_RATE, FAR = 20, 10, 150
+--- How often one moves in a second, so that all jump by as much on the screen: this divided by the studs to somebody of the usual
+--- size who looks as large, on a screen 1080 pixels high. No level moves more often than its own rate, and nobody less often than
+--- the second, however small. The last is for a turn that comes a little early.
+local SMOOTH, LEAST_SMOOTH, EARLY = 2000, 10, 0.95
+local USUAL_TALL = 771
 --- How often what nobody sees moves in a second, and how often all others at least, however little time there is.
 local UNSEEN_RATE, LEAST_RATE = 5, 5
---- How many bodies of a level can be made in a frame, from specks to full ones, and how many that waited can be used again for one
---- that is made.
-local MADE, REUSED = { 20, 4, 1 }, 4
---- How high a walking speck bounces in studs, how fast, and from which speed on.
-local BOUNCE, STEPS, STROLLS = 0.3, 8, 2
+--- How many bodies of a level can be made in a frame, from dolls to full ones, and of all of them together. Those with layered
+--- clothes count as several. How many that waited can be used again for one that is made. No more are begun after so many
+--- seconds in one frame.
+local MADE, REUSED, MAKING = { 6, 3, 2, 1, 6 }, 4, 0.003
+local ALL = 5
+--- Seconds that a new body waits before anybody sees it, since its clothes come a moment later.
+local SETTLES = 0.25
+--- Seconds of making bodies in which slow frames say nothing about how many bots a device can draw.
+local MAKES = 5
 --- Seconds for which one isn't drawn whose look hasn't arrived yet. After that it is gray.
 local LOOKLESS = 0.4
 --- Seconds for which a new one waits for the body that it should have, before it takes a simpler one.
-local PATIENCE = 0.35
+local PATIENCE = 0.6
 --- Bodies between two looks at the clock.
 local CLOCKED = 16
 --- Seconds between two times at which what is old is taken away.
 local TIDIES = 1
+--- The most frames in a second that count as smooth, the share of that below which the bots are too much however even they are, and
+--- how much of what was possible is forgotten in a second, since something else may be the reason.
+local SMOOTH_RATE, HEAVY, FORGETS = 60, 0.65, 0.005
 
 --- A body of the server, the id of the bot that it stands for, and where its root was in the last frame.
 type Real = { Id: number, Root: BasePart?, Place: Vector3? }
 
-local SHOW: { (body: Body, entry: Entry, now: number, isAtOnce: boolean) -> boolean } =
-	{ Speck.Show, Figure.Show, Full.Show }
+--- A body that is about to take over, since when that has been, and whether it is in step.
+type Warming = { Entry: Entry, Body: Body, Since: number, IsInStep: boolean }
+
+local FULL = 4
+--- By level, what the MicroProfiler shows.
+local LABELS = { "KeystoneBots dolls", "KeystoneBots far", "KeystoneBots near" }
 local BROKEN = Wire.Pose.Broken
 
 local function isTouch(): boolean
@@ -98,45 +118,83 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	end)
 	local book = Book.new(params.Epoch)
 	--- Those that have a body, by its level.
-	local shown: { { Entry } } = { {}, {}, {} }
-	--- Those that need another body, the nearest first, how many, and the full ones that are about to take over.
+	local shown: { { Entry } } = { {}, {}, {}, {} }
+	--- Those that need another body, the nearest first, how many, and those that are about to take over.
 	local queue: { Entry }, queued = {}, 0
-	local warming: { { Entry: Entry, Body: Body } } = {}
+	local warming: { Warming } = {}
 	--- What is moved at the end of a frame, where to, how many of those there are, and how many times that happened.
 	local parts: { BasePart }, frames: { CFrame }, moved, flushes = {}, {}, 0, 1
 	local state, load = Levels.NewState(), Levels.NewLoad()
 	local usual = if isTouch() then TOUCH else COMPUTER
-	local pace = Pace.New(usual.Start)
+	--- What the smoothness of the game allows, and the quality that the player asked for when that began.
+	local pace, asked = Pace.New(usual.Start), 0
 	--- By level, where the next turn begins and how many are due.
-	local cursors, due = { 0, 0, 0 }, { 0, 0, 0 }
+	local cursors, due = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+	--- The current second and its frames, and the most frames that there were in one lately.
+	local second, inSecond, possible = 0, 0, 0
+	--- When there began to be bodies to make, or nil.
+	local makesSince: number? = nil
 	--- When everybody got a level last, and from where the camera saw them.
 	local assignedAt, tidiedAt = -math.huge, 0
 	local seenFrom = CFrame.identity
 	--- The bodies of the server.
 	local real: { [Instance]: Real } = {}
 
-	--- What this device can take now.
+	--- What this device can take now. Whoever asked for a quality gets that, but not when the game gets slow with it.
 	local function getDetails(): Levels.Step
-		local step = if Device.Quality:get() ~= 0 then Detail.GetStep() else pace.Step
-		return (if isTouch() then Levels.Touch else Levels.Computer)[step]
+		return (if isTouch() then Levels.Touch else Levels.Computer)[pace.Step]
+	end
+	--- The tables for this moment, which only change between two frames.
+	local details = getDetails()
+
+	--- Notes how long a frame took, for that.
+	local function watchPace(delta: number, now: number)
+		second += delta
+		inSecond += 1
+		if not Device.Focused:get() then
+			second, inSecond = 0, 0
+		elseif second >= 1 then
+			possible = math.clamp(inSecond / second, possible * (1 - FORGETS), SMOOTH_RATE)
+			second, inSecond = 0, 0
+		end
+		local quality = Device.Quality:get()
+		local start, most = usual.Start, usual.Most
+		if quality ~= 0 then
+			start = Detail.GetStep()
+			most = start
+		end
+		if quality ~= asked then
+			asked = quality
+			pace = Pace.New(start)
+		end
+		if queued == 0 and #warming == 0 then
+			makesSince = nil
+		else
+			makesSince = makesSince or now
+		end
+		if not Device.Focused:get() or makesSince and now - makesSince < MAKES then
+			-- Roblox draws less often without focus, and making bodies is soon over.
+			Pace.Skip(pace)
+		else
+			-- Few but even frames can be a limit that the player wants, but not when there were more a moment ago.
+			Pace.Note(pace, delta, start, most, possible * HEAVY)
+		end
+		details = getDetails()
 	end
 
 	----------------------------------------------------------------------------------- moving bodies
 
-	--- Notes where the parts of a body go. Of several places in one frame the last one counts.
-	local function put(body: Body, frame: CFrame, isAway: boolean)
-		local first = if body.Flush == flushes then body.First else moved
-		if first == moved then
-			moved += #body.Parts
-			body.Flush, body.First = flushes, first
+	--- Notes where a body goes. Of several places in one frame the last one counts.
+	local function put(body: Body, frame: CFrame)
+		if body.Flush ~= flushes then
+			moved += 1
+			body.Flush, body.Place = flushes, moved
+			parts[moved] = body.Root
 		end
-		for index, part in body.Parts do
-			parts[first + index] = part
-			frames[first + index] = if isAway then frame else frame * body.Offsets[index]
-		end
+		frames[body.Place] = frame
 	end
 	local function hide(body: Body)
-		put(body, body.Away, true)
+		put(body, body.Away)
 	end
 	--- Moves everything that was noted since the last time.
 	local function flush()
@@ -150,17 +208,11 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		flushes += 1
 	end
 
-	--- Where the root of a bot is at this moment.
-	local function frameOf(entry: Entry, body: Body, now: number): CFrame
+	--- Where the root of a bot is at this moment. The same for every body of its look, while a gray one has legs of its own.
+	local function frameOf(entry: Entry, body: Body): CFrame
 		local look = body.Look
-		local foot, scale = if look then look.Foot else Figure.FOOT, if look then look.Scale else 1
-		local height = entry.Y + Wire.RootOver(foot, scale, entry.Lean)
-		if body.Level == 3 then
-			height += body.Own.Ground
-		elseif body.Level == 1 and entry.Speed > STROLLS then
-			-- It has no limbs to swing, so only this tells that it walks.
-			height += BOUNCE * scale * math.abs(math.sin(now * STEPS + entry.Id))
-		end
+		local foot, scale = if look then look.Foot else 3, if look then look.Scale else 1
+		local height = entry.Y + Wire.RootOver(foot, scale, entry.Lean) + entry.Ground
 		return CFrame.fromOrientation(entry.Lean, entry.Facing, 0) + Vector3.new(entry.X, height, entry.Z)
 	end
 
@@ -168,16 +220,19 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	local function draw(entry: Entry, body: Body, now: number, isAtOnce: boolean)
 		local wasStill = entry.IsStill and not isAtOnce
 		Book.Ease(entry, now)
-		if wasStill and body.Level == 1 then
+		if wasStill and body.IsAtRest and entry.IsStill then
+			body.ShownAt = now
 			return
 		end
-		local hasMoved = SHOW[body.Level](body, entry, now, isAtOnce)
+		local hasMoved = if body.Level == FULL
+			then Full.Show(body, entry, now, isAtOnce)
+			else Puppet.Show(body, entry, now, isAtOnce, 1 / details.Kinds[body.Level].Limbs)
 		if entry.IsReal then
 			if isAtOnce then
 				hide(body)
 			end
 		elseif not wasStill or hasMoved then
-			put(body, frameOf(entry, body, now), false)
+			put(body, frameOf(entry, body))
 		end
 	end
 
@@ -206,7 +261,12 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	local function wear(entry: Entry, body: Body, now: number)
 		local old = release(entry)
 		if old then
+			if old.Level == FULL then
+				Full.Leave(old, entry)
+			end
 			putAway(old)
+			-- Its feet go on from there too, instead of making up for the time since they were last seen to.
+			entry.GroundSeen = now
 			Book.Ease(entry, now)
 			Book.Rejoin(entry, now)
 		end
@@ -214,7 +274,9 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		table.insert(list, entry)
 		entry.Body, entry.Level, entry.Slot, entry.LevelSince = body, body.Level, #list, now
 		entry.IsStale = not Stock.Fits(stock, entry.Look, body)
-		if body.Level == 3 then
+		-- From how high it stands, since a tall avatar has the same scale as a small one.
+		entry.Scale = if body.Look then body.Look.Foot / 3 else 1
+		if body.Level == FULL then
 			Full.SetCrowded(body, not state.AreFew)
 		end
 		draw(entry, body, now, true)
@@ -223,21 +285,41 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	--- Finds a body of a level for a bot, one that waits or a new one. Points are what may still be made in this frame, or nil when
 	--- it has to be.
 	local function find(entry: Entry, level: number, now: number, points: { number }?): Body?
-		if points and points[level] <= 0 then
+		if points and (points[level] <= 0 or points[ALL] <= 0) then
 			return nil
 		end
 		local body, cost = Stock.Take(stock, entry.Look, level), 1 / REUSED
 		if not body then
-			body, cost = Stock.Make(stock, entry.Look, level, getDetails(), now), 1
+			body, cost = Stock.Make(stock, entry.Look, level, details, now)
 		end
 		if body and points then
 			points[level] -= cost
+			points[ALL] -= cost
 		end
 		return body
 	end
 
-	--- Gives a bot the best that there is right now up to a level. Returns whether it is what it should be.
+	--- Gets a body ready that a bot gets as soon as it can be seen.
+	local function warm(entry: Entry, body: Body, now: number)
+		entry.Coming = body
+		table.insert(warming, { Entry = entry, Body = body, Since = now, IsInStep = false })
+		if body.Level == FULL then
+			Full.Wake(body, true)
+			Full.Follow(body, entry)
+			Full.Show(body, entry, now, true)
+		end
+	end
+
+	--- Whether a body that nobody has seen can be seen by now.
+	local function hasSettled(body: Body, now: number): boolean
+		return now - body.MadeAt >= SETTLES or body.Look == nil
+	end
+
+	--- Gives a bot the best that there is right now up to a level. Returns whether it is what it should be, or will be.
 	local function improve(entry: Entry, level: number, now: number, points: { number }?): boolean
+		if points and entry.Coming then
+			return true
+		end
 		for lower = level, 1, -1 do
 			if lower == entry.Level and not entry.IsStale then
 				return false
@@ -245,12 +327,9 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 				return false
 			end
 			local body = find(entry, lower, now, points)
-			if body and lower == 3 and points then
-				-- Its animations start one frame before it is seen.
-				Full.Wake(body, true)
-				Full.Show(body, entry, now, true)
-				table.insert(warming, { Entry = entry, Body = body })
-				return true
+			if body and points and (lower == FULL or not hasSettled(body, now)) then
+				warm(entry, body, now)
+				return lower == level
 			elseif body then
 				wear(entry, body, now)
 				return lower == level
@@ -260,38 +339,75 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			end
 		end
 		-- Without a look it waits a moment, since that is usually on its way. With one it only has to wait for its turn.
-		local isForNow = points ~= nil and (now - entry.FirstAt < LOOKLESS or points[1] <= 0)
+		local isForNow = points ~= nil
+			and (now - entry.FirstAt < LOOKLESS or points[1] <= 0 or points[ALL] <= 0)
 		if isForNow or Stock.IsReady(stock, entry.Look) then
 			return false
 		end
-		local gray = Stock.TakeGray(stock, getDetails())
+		local gray = Stock.TakeGray(stock, details, now)
 		if gray then
 			wear(entry, gray, now)
 		end
 		if points then
 			points[1] -= 1
+			points[ALL] -= 1
 		end
 		return false
 	end
 
-	--- Lets full bodies take over that have been ready for a frame.
+	--- Lets bodies take over that can be seen by now.
 	local function finishWarming(now: number)
-		for index = #warming, 1, -1 do
-			local entry, body = warming[index].Entry, warming[index].Body
-			warming[index] = nil
-			Full.Wake(body, false)
-			local isWanted = entry.Want == 3 and book.ById[entry.Id] == entry
-			if isWanted and entry.Pose ~= BROKEN and Stock.Fits(stock, entry.Look, body) then
+		local left = 0
+		for _, one in warming do
+			local entry, body = one.Entry, one.Body
+			local isFull = body.Level == FULL
+			local isWanted = entry.Want > 0
+				and entry.Pose ~= BROKEN
+				and book.ById[entry.Id] == entry
+				and Stock.Fits(stock, entry.Look, body)
+			-- Something else may be needed by now, or be there already. Whoever has nothing takes it anyway.
+			if
+				isWanted
+				and entry.Body
+				and not entry.IsStale
+				and (entry.Want ~= body.Level or entry.Level == body.Level)
+			then
+				isWanted = false
+			end
+			if isWanted and not one.IsInStep then
+				local isReady = hasSettled(body, now) and (not isFull or Full.IsReady(body, one.Since, now))
+				one.IsInStep = isReady
+				if isReady and isFull then
+					Full.Follow(body, entry)
+				end
+				if isFull then
+					Full.Show(body, entry, now, false)
+				end
+				if isFull or not isReady then
+					-- A full one is worked out once more before it is seen.
+					left += 1
+					warming[left] = one
+					continue
+				end
+			end
+			entry.Coming = nil
+			if isFull then
+				Full.Wake(body, false)
+			end
+			if isWanted then
 				wear(entry, body, now)
 			else
 				putAway(body)
 			end
 		end
+		for index = #warming, left + 1, -1 do
+			warming[index] = nil
+		end
 	end
 
 	--- Gives everybody a level, and notes who needs another body for that. Whoever comes into view is drawn as they are by now,
 	--- if that takes no longer than until ends.
-	local function assign(now: number, details: Levels.Step, ends: number)
+	local function assign(now: number, ends: number)
 		local camera = Workspace.CurrentCamera
 		if not camera then
 			return
@@ -309,15 +425,15 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			LookY = look.Y,
 			LookZ = look.Z,
 			Edge = 1 / math.sqrt(1 + up * up + side * side),
-			Zoom = math.min(up / USUAL_VIEW, 1),
+			Tall = size.Y / (2 * up),
 		}, details, load.Share, now, queue)
 		if state.AreFew ~= wereFew then
-			for _, entry in shown[3] do
+			for _, entry in shown[FULL] do
 				Full.SetCrowded(entry.Body, wereFew)
 			end
 		end
 		for index, entry in book.List do
-			if entry.ComesIntoView and entry.Body and entry.Level < 3 then
+			if entry.ComesIntoView and entry.Body and entry.Level < FULL then
 				draw(entry, entry.Body, now, false)
 			end
 			if index % CLOCKED == 0 and os.clock() > ends then
@@ -329,10 +445,15 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	--- Changes some of the bodies that aren't what they should be.
 	local function change(now: number)
 		local points = table.clone(MADE)
+		local ends = os.clock() + MAKING
 		local left = 0
 		for index = 1, queued do
 			local entry = queue[index]
-			if points[1] <= 0 and points[2] <= 0 and points[3] <= 0 then
+			if
+				points[ALL] <= 0
+				or points[1] <= 0 and points[2] <= 0 and points[3] <= 0 and points[FULL] <= 0
+				or os.clock() > ends
+			then
 				left += 1
 				queue[left] = entry
 				continue
@@ -364,14 +485,14 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			if not body or book.ById[entry.Id] ~= entry or entry.Pose ~= BROKEN then
 				continue
 			end
-			if body.Level == 3 and bits.CanFly() then
-				local figure = find(entry, 2, now)
-				if figure then
-					wear(entry, figure, now)
-					body = figure
+			if body.Level == FULL and bits.CanFly() then
+				local puppet = find(entry, Rig.NEAR, now)
+				if puppet then
+					wear(entry, puppet, now)
+					body = puppet
 				end
 			end
-			local frame = frameOf(entry, body :: Body, now)
+			local frame = frameOf(entry, body :: Body)
 			release(entry)
 			local speed = Vector3.new(entry.VelocityX, entry.VelocityY, entry.VelocityZ)
 			if entry.IsReal or not bits.Break(body :: Body, frame, speed, now) then
@@ -383,8 +504,16 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 
 	------------------------------------------------------------------------------------- in a frame
 
-	--- Moves some of a level on, those whose turn it is, until there is no time left.
-	local function takeTurns(level: number, rate: number, now: number, delta: number, ends: number)
+	--- Moves some of a level on, those whose turn it is, until there is no time left. Room is the studs away at which one moves once
+	--- in a second.
+	local function takeTurns(
+		level: number,
+		rate: number,
+		room: number,
+		now: number,
+		delta: number,
+		ends: number
+	)
 		local list = shown[level]
 		local count = #list
 		local left = math.min(due[level] + count * rate * delta, count)
@@ -397,10 +526,10 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			local entry = list[cursor]
 			-- Not since it was last worked out, which news do as well.
 			local passed = now - entry.Body.ShownAt
-			if
-				(entry.IsSeen or passed >= 1 / UNSEEN_RATE)
-				and (level ~= 1 or entry.Ring < FAR or passed >= 0.95 / FAR_RATE)
-			then
+			local waits = if entry.IsSeen
+				then math.min(entry.Ring / room, 1 / LEAST_SMOOTH)
+				else 1 / UNSEEN_RATE
+			if passed >= waits * EARLY then
 				draw(entry, entry.Body, now, false)
 			end
 			if done % CLOCKED == 0 and done >= least and os.clock() > ends then
@@ -421,19 +550,14 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 				one.Root, one.Place = root, root.Position
 			end
 		end
-		if not Device.Focused:get() then
-			-- Roblox draws less often then, which says nothing about the device.
-			Pace.Skip(pace)
-		elseif Device.Quality:get() == 0 then
-			Pace.Note(pace, delta, usual.Start, usual.Most)
-		end
-		local details = getDetails()
+		watchPace(delta, now)
 
 		-- Making bodies isn't counted as time, since there are few in a frame, and fewer bots wouldn't change that.
 		debug.profilebegin("KeystoneBots bodies")
 		shatter(now)
 		finishWarming(now)
 		change(now)
+		Clips.Step(stock.Clips, now)
 		debug.profileend()
 
 		local begun = os.clock()
@@ -448,21 +572,24 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 					camera.CFrame.Position - seenFrom.Position
 				).Magnitude > MOVED))
 		then
-			assign(now, details, ends)
+			assign(now, ends)
 		end
 		debug.profileend()
 
 		debug.profilebegin("KeystoneBots full")
-		for _, entry in shown[3] do
+		for _, entry in shown[FULL] do
 			draw(entry, entry.Body, now, false)
 		end
 		debug.profileend()
-		debug.profilebegin("KeystoneBots figures")
-		takeTurns(2, details.Rate, now, delta, ends)
-		debug.profileend()
-		debug.profilebegin("KeystoneBots specks")
-		takeTurns(1, SPECK_RATE, now, delta, ends)
-		debug.profileend()
+		local room = SMOOTH
+		if camera then
+			room *= camera.ViewportSize.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2)) / USUAL_TALL
+		end
+		for level = FULL - 1, 1, -1 do
+			debug.profilebegin(LABELS[level])
+			takeTurns(level, details.Kinds[level].Rate, room, now, delta, ends)
+			debug.profileend()
+		end
 		bits.Step(now)
 		debug.profilebegin("KeystoneBots move")
 		flush()
@@ -481,7 +608,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 				table.insert(characters, player.Character)
 			end
 		end
-		Full.Rays.FilterDescendantsInstances = characters
+		Ground.Rays.FilterDescendantsInstances = characters
 	end
 
 	--- Takes the bodies of some that are gone.
@@ -500,8 +627,8 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		for _, entry in book.List do
 			uses[entry.Look] = (uses[entry.Look] or 0) + 1
 		end
-		Stock.Tidy(stock, uses)
-		Stock.Trim(stock, getDetails(), os.clock())
+		Stock.Tidy(stock, uses, details, os.clock())
+		Stock.Trim(stock, details, os.clock())
 		noteCharacters()
 	end
 
@@ -564,8 +691,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		local now = os.clock()
 		if place then
 			local known = stock.Looks[entry.Look]
-			local foot, scale =
-				if known then known.Look.Foot else Figure.FOOT, if known then known.Look.Scale else 1
+			local foot, scale = if known then known.Look.Foot else 3, if known then known.Look.Scale else 1
 			Book.PutAt(entry, now, place.X, place.Y - Wire.RootOver(foot, scale, entry.ToLean), place.Z)
 		else
 			Book.Snap(entry, now)

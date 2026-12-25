@@ -76,6 +76,9 @@ local function step(budget: number, full: Kind, near: Kind, far: Kind, doll: Kin
 	return { Kinds = { doll, far, near, full }, Budget = budget / 1000 }
 end
 
+--- As many as a server can have by its settings.
+local EVERYBODY = 3000
+
 --[[
 	THE NUMBERS TO CHANGE. All of them are guesses until somebody has measured on real devices, for which there is nothing better than
 	`;bot me 1000`, the MicroProfiler (Ctrl+F6, look for KeystoneBots and updateInvalidatedFastClusters) and Shift+F2 for draw calls.
@@ -87,6 +90,9 @@ end
 	300. On a phone that is 390 high it is 1530: 31 at 50 studs and 15 at 100. So one table would do for both, but phones have less
 	to give.
 
+	There is a doll for everybody, however slow a device is. Somebody who isn't drawn is seen to be missing, and appears and
+	vanishes whenever the camera turns. So a step takes away how often dolls move, never how many there are.
+
 	Full ones cost the most: an Animator and shadows. Near and far ones are one draw call or more each, because of their clothes, and
 	what counts is how many triangles their hair, hats and bodies have. Dolls have the fewest if they are blocks, and as many as far
 	ones if not.
@@ -94,19 +100,67 @@ end
 local Levels = {
 	--         budget in ms, full                 near                  far                    doll
 	Computer = {
-		step(1.0, kind(8, 100, 60, 60), kind(16, 50, 30, 20), kind(60, 26, 20, 12), kind(350, 0, 15, 8)),
-		step(1.5, kind(16, 80, 60, 60), kind(40, 40, 30, 24), kind(140, 18, 20, 12), kind(700, 0, 15, 8)),
-		step(2.0, kind(30, 62, 60, 60), kind(80, 30, 60, 30), kind(280, 13, 30, 15), kind(1000, 0, 30, 10)),
-		step(2.5, kind(45, 50, 60, 60), kind(130, 24, 60, 30), kind(500, 10, 30, 15), kind(1000, 0, 30, 10)),
-		step(3.0, kind(60, 38, 60, 60), kind(200, 18, 60, 30), kind(800, 8, 30, 15), kind(1000, 0, 30, 10)),
+		step(
+			1.0,
+			kind(8, 100, 60, 60),
+			kind(16, 50, 30, 20),
+			kind(60, 26, 20, 12),
+			kind(EVERYBODY, 0, 10, 4)
+		),
+		step(
+			1.5,
+			kind(16, 80, 60, 60),
+			kind(40, 40, 30, 24),
+			kind(140, 18, 20, 12),
+			kind(EVERYBODY, 0, 15, 6)
+		),
+		step(
+			2.0,
+			kind(30, 62, 60, 60),
+			kind(80, 30, 60, 30),
+			kind(280, 13, 30, 15),
+			kind(EVERYBODY, 0, 30, 10)
+		),
+		step(
+			2.5,
+			kind(45, 50, 60, 60),
+			kind(130, 24, 60, 30),
+			kind(500, 10, 30, 15),
+			kind(EVERYBODY, 0, 30, 10)
+		),
+		step(
+			3.0,
+			kind(60, 38, 60, 60),
+			kind(200, 18, 60, 30),
+			kind(800, 8, 30, 15),
+			kind(EVERYBODY, 0, 30, 10)
+		),
 	},
 	--- Phones and tablets get warm and have small screens.
 	Touch = {
-		step(1.0, kind(4, 60, 60, 60), kind(8, 40, 30, 20), kind(24, 22, 20, 10), kind(160, 0, 15, 6)),
-		step(1.2, kind(8, 50, 60, 60), kind(16, 32, 30, 20), kind(50, 18, 20, 10), kind(300, 0, 15, 6)),
-		step(1.6, kind(14, 44, 60, 60), kind(30, 28, 30, 20), kind(90, 15, 20, 12), kind(450, 0, 15, 8)),
-		step(2.0, kind(20, 38, 60, 60), kind(45, 24, 30, 24), kind(140, 13, 20, 12), kind(700, 0, 15, 8)),
-		step(2.4, kind(26, 32, 60, 60), kind(60, 20, 30, 30), kind(200, 11, 20, 15), kind(1000, 0, 20, 10)),
+		step(1.0, kind(4, 60, 60, 60), kind(8, 40, 30, 20), kind(24, 22, 20, 10), kind(EVERYBODY, 0, 10, 3)),
+		step(1.2, kind(8, 50, 60, 60), kind(16, 32, 30, 20), kind(50, 18, 20, 10), kind(EVERYBODY, 0, 10, 4)),
+		step(
+			1.6,
+			kind(14, 44, 60, 60),
+			kind(30, 28, 30, 20),
+			kind(90, 15, 20, 12),
+			kind(EVERYBODY, 0, 15, 5)
+		),
+		step(
+			2.0,
+			kind(20, 38, 60, 60),
+			kind(45, 24, 30, 24),
+			kind(140, 13, 20, 12),
+			kind(EVERYBODY, 0, 15, 8)
+		),
+		step(
+			2.4,
+			kind(26, 32, 60, 60),
+			kind(60, 20, 30, 30),
+			kind(200, 11, 20, 15),
+			kind(EVERYBODY, 0, 20, 10)
+		),
 	},
 	--- How many studs high a body is.
 	BODY = 5.5,
@@ -115,6 +169,8 @@ local Levels = {
 --- Studs of a ring. Those in the same one count as equally far.
 local RING = 8
 local RINGS = 100
+--- As far as a doll counts at most, since a small one counts as farther away than it is.
+local FARTHEST = RING * RINGS - 1
 --- How much farther away one counts that isn't on the screen, and how much nearer one that has a level already. In its first
 --- moments it holds on to that even more.
 local UNSEEN, HOLDS, HOLDS_FIRST = 1.5, 1.2, 1.5
@@ -198,6 +254,9 @@ function Levels.Assign(
 				if entry.Level >= level then
 					away /= if now - entry.LevelSince < FIRST then HOLDS_FIRST else HOLDS
 				end
+				if level == 1 and entry.Pose ~= BROKEN then
+					away = math.min(away, FARTHEST)
+				end
 				if away < range then
 					counts[away // RING + 1] += 1
 				end
@@ -220,6 +279,9 @@ function Levels.Assign(
 				local away, holds = entry.Ring, entry.Level >= level
 				if holds then
 					away /= if now - entry.LevelSince < FIRST then HOLDS_FIRST else HOLDS
+				end
+				if level == 1 and entry.Pose ~= BROKEN then
+					away = math.min(away, FARTHEST)
 				end
 				if away >= range then
 					continue

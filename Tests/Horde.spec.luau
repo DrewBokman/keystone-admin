@@ -737,6 +737,31 @@ test("the nearest get the most, and never more than the step allows", function()
 	end
 end)
 
+test("everybody is drawn, however slow the device and wherever the camera turns", function()
+	local Levels = modules().Levels
+	for name, steps in { Computer = Levels.Computer, Touch = Levels.Touch } do
+		for index, details in steps do
+			local list, queue, state = crowd(1000, 5), {}, Levels.NewState()
+			-- A small one counts as farther away.
+			list[1000].Scale, list[1000].Z = 0.3, -480
+			for turn = 0, 40 do
+				local angle = turn / 40 * 2 * math.pi
+				local view = table.clone(NORTH)
+				view.Z, view.LookX, view.LookZ = -50, math.sin(angle), -math.cos(angle)
+				Levels.Assign(state, list, view, details, 0.05, turn / 10, queue)
+				local missing = 0
+				for _, entry in list do
+					missing += if entry.Want == 0 then 1 else 0
+					if entry.Want ~= entry.Level then
+						entry.Level, entry.LevelSince = entry.Want, turn / 10
+					end
+				end
+				expect(missing, 0, `how many are missing on step {index} of {name} after {turn} turns`)
+			end
+		end
+	end
+end)
+
 test("a camera that is zoomed in sees them as if they were nearer", function()
 	local world, owner, client, sender, look = start()
 	for id = 1, 40 do

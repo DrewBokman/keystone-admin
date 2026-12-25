@@ -257,8 +257,8 @@ test("loose things hop and are put back, and nothing else is touched", function(
 	expect(moving.AssemblyLinearVelocity.X, 20, "the speed of something that moved already")
 	expect(owned:GetNetworkOwner(), people.bob, "who simulates something that belongs to somebody")
 
-	-- As if it had tumbled away.
-	crate.CFrame = CFrame.new(18, 1, 33) * CFrame.Angles(0, 1, 0)
+	-- As if it had tumbled away, no further than it can have come since the last look.
+	crate.CFrame = CFrame.new(crate.Position + Vector3.new(2, 0, 1.5)) * CFrame.Angles(0, 1, 0)
 	crate.AssemblyLinearVelocity = Vector3.zero
 	local still = timesOf(world, params)
 	runTo(world, params, still + 0.5)

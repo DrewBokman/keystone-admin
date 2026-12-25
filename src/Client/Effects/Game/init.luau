@@ -143,11 +143,11 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		Field(scope, first.Middle, first.Radius, outside)
 	end
 	local giveHints: ((places: { Vector3 }) -> ())? = nil
-	local warn: ((danger: number) -> ())? = nil
+	local setDanger: ((danger: number) -> ())? = nil
 	if first.Kind == "race" then
 		Racing(scope, layer, view, mine, call)
 	elseif first.Kind == "zombies" then
-		warn = Danger(
+		setDanger = Danger(
 			scope,
 			State.computed(scope, { phase, role }, function(now, own)
 				return now == "play" and own == "alive"
@@ -223,8 +223,8 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		if update.Hints and giveHints then
 			giveHints(update.Hints)
 		end
-		if update.Danger and warn then
-			warn(update.Danger)
+		if update.Danger and setDanger then
+			setDanger(update.Danger)
 		end
 	end
 end

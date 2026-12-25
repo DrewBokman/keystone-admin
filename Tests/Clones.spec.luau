@@ -165,12 +165,19 @@ local function isTidy(world, list, height)
 	end
 end
 
+--- How many threads wait on something. It is the fewest of a few moments, because the server rereads its saved data now and
+--- then, and a thread that is in the middle of that is gone a moment later. One that never ends is in all of them.
 local function threads(world)
-	local count = 0
-	for thread in world.scheduler.waiting do
-		count += if debug.traceback(thread) ~= "" then 1 else 0
+	local fewest = math.huge
+	for _ = 1, 8 do
+		local count = 0
+		for thread in world.scheduler.waiting do
+			count += if debug.traceback(thread) ~= "" then 1 else 0
+		end
+		fewest = math.min(fewest, count)
+		world:run(1)
 	end
-	return count
+	return fewest
 end
 
 ------------------------------------------------------------------------------------------- staying

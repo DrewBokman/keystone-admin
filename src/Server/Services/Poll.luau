@@ -21,6 +21,8 @@ type Running = {
 	Question: string,
 	Options: { string },
 	From: string,
+	--- User ID of who started it. Not shown to anybody.
+	By: number?,
 	--- When it ends, on the clock that all devices share.
 	Ends: number,
 	--- Option by user ID.
@@ -103,7 +105,13 @@ function Poll.Finish(): Outcome?
 end
 
 --- Starts a poll. The texts must already be filtered. Returns false when another is running.
-function Poll.Start(from: string, question: string, options: { string }, seconds: number): boolean
+function Poll.Start(
+	from: string,
+	question: string,
+	options: { string },
+	seconds: number,
+	by: Player?
+): boolean
 	if current then
 		return false
 	end
@@ -113,6 +121,7 @@ function Poll.Start(from: string, question: string, options: { string }, seconds
 		Question = question,
 		Options = options,
 		From = from,
+		By = if by then by.UserId else nil,
 		Ends = Workspace:GetServerTimeNow() + seconds,
 		Votes = {},
 		Queued = false,
@@ -131,6 +140,11 @@ end
 
 function Poll.IsRunning(): boolean
 	return current ~= nil
+end
+
+--- Whether somebody started the poll that runs.
+function Poll.IsBy(player: Player): boolean
+	return current ~= nil and current.By == player.UserId
 end
 
 --- Counts a vote, instead of an earlier one of the same person. Returns the option's text, or nil

@@ -129,7 +129,7 @@ Schema.Groups = {
 		Id = "limits",
 		Label = "Limits",
 		Icon = "Clock",
-		Explain = "How much people can send at once. The usual values suit nearly every game.",
+		Explain = "How much people can send, and how much there can be at once. The usual values suit nearly every game.",
 	},
 	{ Id = "places", Label = "Warps and tools", Icon = "Server", Explain = "What some commands can use." },
 	{
@@ -171,7 +171,9 @@ Schema.CommandFields = {} :: { [string]: Option }
 ---   { "^Moderation%.OldName$", "Moderation.NewName" }
 ---   { "^Roles%.([%w_]+)%.OldName$", "Roles.%1.NewName" }
 ---   { "^Commands%.oldname%.(%w+)$", "Commands.newname.%1" }
-Schema.Renamed = {} :: { { string } }
+Schema.Renamed = {
+	{ "^Commands%.unclone%.(%w+)$", "Commands.clearclones.%1" },
+} :: { { string } }
 
 --- Permissions that no category gives, or that aren't those of a command, in words.
 Schema.Permissions = {
@@ -421,6 +423,32 @@ add("moderation", "Reports", {
 	Risk = whenTurned(false, "The reports in every server are deleted."),
 	Keywords = "report button staff flag complaint",
 })
+add("moderation", "Reports", {
+	Path = "Moderation.CallStaff",
+	Label = "Call staff from other servers",
+	Explain = "When nobody in a server can look into a report, staff in other servers are told, and can go there with one "
+		.. "press.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Keywords = "report summon cross server join admin help",
+})
+add("moderation", "Reports", {
+	Path = "Moderation.CallAfter",
+	Label = "Call them after",
+	Explain = "How long staff in the same server have to take a report first. Without any there, others are told at once.",
+	Rule = { Kind = "number", Min = 0, Max = 3600, IsWhole = true, Unit = "seconds", Zero = "At once" },
+	Default = 90,
+	Keywords = "report summon cross server wait delay",
+})
+add("moderation", "Reports", {
+	Path = "Moderation.ArriveInvisible",
+	Label = "Staff arrive invisible",
+	Explain = "Whoever comes from another server for a report is invisible until they use visible, so that nobody is "
+		.. "warned. Only for those who may use invisible.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Keywords = "report summon cross server vanish hide",
+})
 add("moderation", "Staff", {
 	Path = "Moderation.HideInvisibleStaff",
 	Label = "Invisible staff can't be found",
@@ -518,11 +546,20 @@ add("anticheat", "In general", {
 	Path = "AntiCheat.Replays",
 	Label = "Replays",
 	Explain = "Remembers where everyone was during the last 20 seconds, so that staff can play back what somebody did "
-		.. "before they were noticed. Nothing is saved.",
+		.. "before they were noticed. Nothing is saved for good.",
 	Rule = { Kind = "boolean" },
 	Default = true,
 	Risk = whenTurned(false, "The replays in every server are deleted."),
 	Keywords = "record recording ghost playback watch lag",
+})
+add("anticheat", "In general", {
+	Path = "AntiCheat.ReplayHours",
+	Label = "Replays for other servers",
+	Explain = "How long some replays wait where staff in every server can watch them, also when the server they are from "
+		.. "has closed.",
+	Rule = { Kind = "number", Min = 0, Max = 24, IsWhole = true, Unit = "hours", Zero = "Not at all" },
+	Default = 6,
+	Keywords = "record recording ghost playback watch cross server share",
 })
 add("anticheat", "On players' devices", {
 	Path = "AntiCheat.Client",
@@ -752,6 +789,21 @@ add("limits", nil, {
 		return if value < 500 then "Entries above this number are lost at once, also those of today." else nil
 	end,
 	Keywords = "history",
+})
+
+add("limits", nil, {
+	Path = "Limits.Clones",
+	Label = "Clones in a server",
+	Explain = "How many dancing clones there can be at once. They stay until somebody takes them away.",
+	Rule = { Kind = "number", Min = 1, Max = 1000, IsWhole = true, Unit = "clones" },
+	Default = 50,
+	Step = 10,
+	Caution = function(value)
+		return if value > 100
+			then "Every device draws and animates each of them, so this many can make the game slow on phones."
+			else nil
+	end,
+	Keywords = "clone copies dancing most maximum",
 })
 
 ----------------------------------------------------------------------------------- places and sounds

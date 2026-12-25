@@ -370,12 +370,13 @@ end
 
 local function checkNumber(spec: ArgSpec, text: string): string?
 	local value = readNumber(text)
+	local advice = if spec.Advice then ` {spec.Advice}` else ""
 	if not value then
-		return `{spec.Name} needs a number, not "{text}".`
+		return `{spec.Name} needs a number, not "{text}".{advice}`
 	elseif spec.Min and value < spec.Min then
 		return `{spec.Name} can't be lower than {spec.Min}.`
 	elseif spec.Max and value > spec.Max then
-		return `{spec.Name} can't be higher than {spec.Max}.`
+		return `{spec.Name} can't be higher than {spec.Max}.{advice}`
 	elseif spec.Type == "integer" and value % 1 ~= 0 then
 		return `{spec.Name} needs a whole number.`
 	end

@@ -388,7 +388,33 @@ Play, pause, drag on the timeline, jump from one mark to the next, and slow it d
 go a second back and on. **Free** lets you fly around while it plays. `;unreplay` closes it.
 
 Up to 15 for findings, 30 for reports and 6 that staff asked for are kept in a server, 3 of each for one player. They are gone when
-the server closes. `Config.AntiCheat.Replays = false` turns off the recording and all of this.
+the server closes, except for those that go to other servers. `Config.AntiCheat.Replays = false` turns off the recording and
+all of this.
+
+### Replays from other servers
+
+`;replay 12345`, with a user ID or a name, works for somebody in another server too. That server sends their last 20 seconds,
+after it has checked your role itself. It takes a few seconds, and after 10 Keystone gives up and says so.
+
+Keystone also keeps some where all servers find them, so you can see what somebody did before they came to yours, or in a
+server that is closed by now: those of reports that call other staff, those with a finding that counted, and those that
+staff asked for. They are in the same list as the others, with the server they are from.
+
+- **The same place:** it plays in your map, and says that the map may be different there. A door can be open here and shut there,
+  so somebody who walks through it is no proof.
+- **Another place:** its map isn't here, so you see the ghost on a plain ground with squares of 10 studs, a line down to it,
+  and their height and speed. The height is counted from where they walked lowest.
+- Places are up to 0.004 studs off and directions up to 0.0005 radians. Times, speeds, pauses and leaps are exact.
+- You see what you would see there: nobody whose role isn't below yours, by their role there and now, and no invisible staff whom
+  you may not find.
+
+**Not everything is kept.** Roblox gives all servers together 64 KB and 1.2 KB for each player, and Keystone takes at most 40 %
+of it for replays: about 5 in a game with 20 players, 150 with 2,000 and 7,000 with 100,000. When it is full, the oldest make
+room, those of reports last, and what was only found doesn't push out others for half an hour. Of a crowd the nearest are kept
+first. A server sends three at once and then one a minute.
+
+These recordings are data about players that servers share. They go after `Config.AntiCheat.ReplayHours`, 6 unless you change
+it and 24 at most. With 0 nothing leaves the server. `;eraseuser` deletes them.
 
 ## Reading ;why
 

@@ -590,7 +590,15 @@ local definitions: { Registry.Definition } = {
 				options = { "Yes", "No" }
 			end
 			-- Someone else may have been faster while the text was being checked.
-			if not Poll.Start(Format.Sender(context.Executor), question, options, POLL_SECONDS) then
+			if
+				not Poll.Start(
+					Format.Sender(context.Executor),
+					question,
+					options,
+					POLL_SECONDS,
+					context.Executor
+				)
+			then
 				Filter.TakeBack(context.Executor)
 				context:Fail("There is a poll already. Use endpoll to end it.")
 			end

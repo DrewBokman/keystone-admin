@@ -667,10 +667,39 @@ return function(scope: Scope, context: Context.Context, userId: number, parent: 
 		})
 		New(own, "Frame", { Name = "End", LayoutOrder = 9, Size = UDim2.new(1, 0, 0, 1), Parent = column })
 	end
-	scope:Add(hasDetails:observe(function(has)
-		if has then
+	--- Whether there is nothing but replays, of somebody whom another server knows.
+	local hasOnlyReplays = State.computed(scope, { query.Data }, function(data: Details?): boolean
+		return data ~= nil and data.UserId == userId and data.Problem ~= nil and #(data.Replays or {}) > 0
+	end)
+	local function fillReplays(own: Scope)
+		local top = Parts.Section(own, column, 1)
+		Parts.Note(
+			own,
+			top,
+			1,
+			"Info",
+			"Nothing is known about them in this server, but another one recorded this."
+		)
+		local kept = Parts.Section(own, column, 2, "Replays")
+		Replays(own, {
+			List = State.computed(own, { query.Data }, function(data: Details?): { Views.Replay }
+				return if data then data.Replays or {} else {}
+			end),
+			Now = context.Now,
+			Parent = kept,
+			Order = 1,
+		})
+	end
+	scope:Add(State.computed(scope, { hasDetails, hasOnlyReplays }, function(has, only)
+		return if has then "all" elseif only then "replays" else ""
+	end):observe(function(shown)
+		if shown ~= "" then
 			contents:Clear()
-			fill(contents)
+			if shown == "all" then
+				fill(contents)
+			else
+				fillReplays(contents)
+			end
 		end
 	end))
 
@@ -680,6 +709,8 @@ return function(scope: Scope, context: Context.Context, userId: number, parent: 
 			{ hasDetails, query.Data, query.Problem, query.Loading },
 			function(has, data: Details?, problem, loading): Status.Info?
 				if has then
+					return nil
+				elseif data and data.Problem and #(data.Replays or {}) > 0 then
 					return nil
 				elseif data and data.Problem then
 					return { Icon = "Person", Title = "Nothing is known about them", Text = data.Problem }

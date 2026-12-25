@@ -36,7 +36,7 @@ local INTRO = [[
 <!-- Written by scripts/commands.luau. Change the commands and run it again instead of editing this file. -->
 
 `<name>` has to be filled in and `[name]` can be left out. Players that are left out mean you, except
-for `;esp`, `;hitboxes` and `;conga`, which then take everyone else.
+for `;esp`, `;hitboxes` and `;conga`, which then take everyone else, and `;clearclones`, which takes all clones.
 "Asks first" means that the command bar and the panel ask for confirmation, and "for a group" that they
 only do so for words such as `all`.
 

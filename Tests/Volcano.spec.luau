@@ -270,6 +270,24 @@ test("whoever stands where the crater will be is put aside before it grows", fun
 	world:shutdown()
 end)
 
+test("clones where it grows are thrown off it, and none is left inside", function()
+	local world, people = start()
+	local params = erupt(world, people, "volcano 1")
+	local _, kind = shapeOf(world, params)
+	local copy = ShowWorld.clone(
+		world,
+		people.owner,
+		people.bob,
+		params.Position.X + 0.3 * kind.Radius,
+		params.Position.Z
+	)
+	ShowWorld.flow(world, { copy }, 22)
+	assert(copy.Parent, "it is gone")
+	local offset = (copy.HumanoidRootPart.Position - params.Position) * Vector3.new(1, 0, 1)
+	assert(offset.Magnitude > 0.95 * kind.Radius, `it is only {offset.Magnitude} studs from the middle`)
+	world:shutdown()
+end)
+
 test("whoever ends up inside of it is put on top, but not without end", function()
 	local world, people = start()
 	local params = erupt(world, people, "volcano 1 me no")

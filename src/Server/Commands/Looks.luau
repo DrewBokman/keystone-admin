@@ -10,13 +10,11 @@ local CapeMesh = require(Server.Services.CapeMesh)
 local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
 local Confetti = require(Server.Services.Confetti)
-local Copies = require(Server.Services.Copies)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Filter = require(Server.Filter)
 local Format = require(Server.Format)
 local Looks = require(Server.Services.Looks)
-local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Types = require(Server.Parent.Shared.Types)
 
@@ -29,14 +27,6 @@ local RAINBOW_SECONDS = 8
 local RAINBOW_STEP = 0.1
 --- With more rainbows than this, each changes less often, so that they send no more.
 local FULL_RAINBOWS = 10
-
---- Copies that can dance in the server at once, and for how many seconds: the least, the usual and the most.
-local MAX_CLONES = 10
-local LEAST_CLONE_SECONDS, CLONE_SECONDS, MOST_CLONE_SECONDS = 5, 120, 600
---- Longest wait for the avatars of copies, in seconds.
-local CLONE_TIMEOUT = 10
---- A dance that every experience may play, because Roblox's own character scripts use it.
-local DANCE = { R15 = 507771019, R6 = 182435998 }
 
 local MAX_TITLE_LENGTH = 40
 
@@ -124,18 +114,6 @@ local function explain(context: Context, remaining: { Player }, reason: string)
 		context:Fail(reason)
 	end
 	context:Reply(reason, "warning")
-end
-
---- Leaves out invisible players, for effects that stay visible where someone is.
-local function onlyVisible(context: Context, players: { Player }): { Player }
-	local visible, hidden = without(players, function(player)
-		return Effects.Has(player, "Invisible")
-	end)
-	if #hidden > 0 then
-		local verb = if #hidden == 1 then "is" else "are"
-		explain(context, visible, `{Format.Players(hidden)} {verb} invisible, and this would show where.`)
-	end
-	return visible
 end
 
 --- Leaves out whoever is too many for a limit that all players share.
@@ -816,166 +794,6 @@ local function wearHat(parts: Parts, layer: Layer, template: Accessory)
 	parts.Humanoid:AddAccessory(hat)
 end
 
--------------------------------------------------------------------------------------------- copies
-
---- Copies that exist, including those that are still being made.
-local copies = 0
-
---- Makes a copy of a character that nothing of the experience can touch or mistake for the player. Yields.
-local function buildCopy(parts: Parts): Model?
-	local scale = parts.Character:GetScale()
-	local ok, result = pcall(function()
-		local description = parts.Humanoid:GetAppliedDescription()
-		return Players:CreateHumanoidModelFromDescriptionAsync(description, parts.Humanoid.RigType)
-	end)
-	if not ok then
-		warn(`[Keystone] Could not copy an avatar: {result}`)
-		return nil
-	end
-	local model: Model = result
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	local root = model:FindFirstChild("HumanoidRootPart")
-	if not humanoid or not root or not root:IsA("BasePart") then
-		model:Destroy()
-		return nil
-	end
-
-	model.Name = Disguise.Get("KeystoneCopy")
-	for _, instance in model:GetDescendants() do
-		if instance:IsA("LuaSourceContainer") then
-			instance:Destroy()
-		elseif instance:IsA("BasePart") then
-			instance.CanCollide = false
-			instance.CanTouch = false
-			instance.CanQuery = false
-		end
-	end
-	root.Anchored = true
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-	humanoid.BreakJointsOnDeath = false
-	-- It never walks, and must not try to stand up by itself while something of Keystone moves it.
-	humanoid.EvaluateStateMachine = false
-	if scale ~= 1 then
-		model:ScaleTo(scale)
-	end
-	return model
-end
-
---- Puts a finished copy next to a character and lets it dance. Tools can play with it from then on, see Services/Copies.
---- Level is that of whoever made it.
-local function placeCopy(player: Player, model: Model, level: number, seconds: number)
-	local started = Effects.Start(player, "Clone", function(parts)
-		local _, heading = parts.Root.CFrame:ToOrientation()
-		local side = CFrame.new(parts.Root.Position)
-			* CFrame.Angles(0, heading, 0)
-			* CFrame.new(4 * parts.Character:GetScale(), 0, 0)
-		model:PivotTo(side)
-		model.Parent = Workspace
-
-		local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
-		local animator = humanoid:FindFirstChildOfClass("Animator")
-		if not animator then
-			animator = Instance.new("Animator")
-			animator.Parent = humanoid
-		end
-		local animation = Instance.new("Animation")
-		local id = if humanoid.RigType == Enum.HumanoidRigType.R15 then DANCE.R15 else DANCE.R6
-		animation.AnimationId = `rbxassetid://{id}`
-		animation.Parent = model
-		local track = (animator :: Animator):LoadAnimation(animation)
-		track.Looped = true
-		track:Play()
-
-		local isOver = false
-		local function finish()
-			if not isOver then
-				Effects.Stop(player, "Clone")
-			end
-		end
-		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-		local remove = Copies.Add(
-			{ Character = model, Humanoid = humanoid, Root = root },
-			`{player.DisplayName}'s clone`,
-			level,
-			track,
-			finish
-		)
-		task.delay(seconds, finish)
-		return function()
-			isOver = true
-			copies -= 1
-			remove()
-		end
-	end, false)
-	if not started then
-		copies -= 1
-		model:Destroy()
-	end
-end
-
-local function clonePlayers(context: Context, players: { Player }, seconds: number): string
-	local visible = onlyVisible(context, players)
-	-- A new copy takes the place of the one someone already has.
-	for _, player in visible do
-		Effects.Stop(player, "Clone")
-	end
-	local chosen = onlyRoomFor(context, visible, MAX_CLONES - copies, "copies")
-
-	local models: { [Player]: Model } = {}
-	local pending, isLate = 0, false
-	for _, player in chosen do
-		local parts = Characters.Get(player)
-		if not parts then
-			continue
-		end
-		pending += 1
-		copies += 1
-		task.spawn(function()
-			local model = buildCopy(parts)
-			pending -= 1
-			if model and not isLate then
-				models[player] = model
-			else
-				copies -= 1
-				if model then
-					model:Destroy()
-				end
-			end
-		end)
-	end
-	local deadline = os.clock() + CLONE_TIMEOUT
-	local requested = pending
-	while pending > 0 and os.clock() < deadline do
-		task.wait()
-	end
-	isLate = true
-
-	local ready, failed = without(chosen, function(player)
-		return requested > 0 and not models[player] and Characters.Get(player) ~= nil
-	end)
-	if #failed > 0 then
-		explain(
-			context,
-			ready,
-			`The avatar of {Format.Players(failed)} could not be copied. Try again in a moment.`
-		)
-	end
-	-- Whoever died or left meanwhile gets none.
-	for player, model in models do
-		if not Characters.Get(player) then
-			copies -= 1
-			model:Destroy()
-			models[player] = nil
-		end
-	end
-	local level = Permissions.GetRole(context.Executor).Level
-	local names = CharacterActions.Each(context, ready, function(player)
-		placeCopy(player, models[player], level, seconds)
-	end)
-	return `Made a dancing copy of {names}.`
-end
-
 ------------------------------------------------------------------------------------------ commands
 
 local definitions: { Registry.Definition } = {}
@@ -1268,31 +1086,13 @@ end)
 addRemoval("unhat", "Hat", "hat", "Takes off what hat put on. Other accessories stay.")
 
 add("confetti", "Throws confetti over players.", { ANYONE }, function(context, players)
-	local visible = onlyVisible(context, players)
+	local visible = CharacterActions.OnlyVisible(context, players)
 	local chosen = onlyRoomFor(context, visible, Confetti.Room(), "shows")
 	local names = CharacterActions.Each(context, chosen, function(_, parts)
 		Confetti.Throw(parts)
 	end)
 	return `Threw confetti over {names}.`
 end)
-
-add(
-	"clone",
-	"Puts a dancing copy next to players. Tools such as the gravity gun and the rocket launcher work on it.",
-	{
-		ANYONE,
-		{
-			Name = "seconds",
-			Type = "number",
-			Description = "How long it stays, unless they respawn",
-			Default = tostring(CLONE_SECONDS),
-			Min = LEAST_CLONE_SECONDS,
-			Max = MOST_CLONE_SECONDS,
-		},
-	},
-	clonePlayers
-)
-addRemoval("unclone", "Clone", "copy", "Removes the dancing copy of players.")
 
 add("clearfx", "Ends every fun effect on players and gives them their normal size.", {
 	ANYONE,

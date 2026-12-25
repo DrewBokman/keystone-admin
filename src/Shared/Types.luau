@@ -43,6 +43,8 @@ export type ArgSpec = {
 	Words: { [string]: string }?,
 	Min: number?,
 	Max: number?,
+	--- For numbers: a sentence for whoever types something else or too much, such as where another value goes.
+	Advice: string?,
 	MaxLength: number?,
 	--- Only for player arguments. Defaults to "manage".
 	Scope: TargetScope?,
@@ -168,7 +170,7 @@ export type PollUpdate = {
 	Choice: number?,
 	Counts: { number }?,
 }
---- Opens the panel, on its first page when none is given.
-export type OpenRequest = { Page: string?, Tab: string?, Search: string? }
+--- Opens the panel, on its first page when none is given. Report is the number of the one to show on the page of reports.
+export type OpenRequest = { Page: string?, Tab: string?, Search: string?, Report: number? }
 
 return {}

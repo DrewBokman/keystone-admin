@@ -370,6 +370,13 @@ in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of 
   maker ranked above whoever gave the tool. **The game's own NPCs are never touched**, because they can be shops,
   bosses or part of a quest. A new command that hurts or throws whoever is near goes through `Copies.GetAll` as well,
   with `Copies.Hurt` or `Copies.Push`.
+- **Clones stay**, so they belong to the server and to nobody in it: `Services/Clones` makes them, counts them against
+  `Config.Limits.Clones` and ends them, whether whoever was copied is still here or not. They are no effect of a player,
+  and `;refresh` or `;clearfx` leaves them alone. `Services/Formation` finds their places on the ground, each one
+  reached from another without a wall or a gap between them, and `Services/Crowd` has what is the same for anything that
+  puts several bodies into the world: dividing few places, who may clear what somebody above them made, and an argument
+  for people who may have left. They come a few hundredths of a second after each other. That keeps a frame short, and
+  so they don't all dance in the same step.
 - `Tests/PowerTools.spec.luau` tests all three. The harness has no physics, so how a carried thing swings and how far
   somebody flies has to be tried in Roblox.
 
@@ -402,6 +409,42 @@ it out of the command log, the chat log and the Remote Spy, news about a report 
 numbers of reports and replays skip some, so that a missing one says nothing. A report belongs to whoever took it, but a
 higher role can take it over. `Reports.Added` fires with every report for others that want to pass it on, with text that is
 filtered already.
+
+**Reports in other servers.** `Services/Calls` decides when a report calls staff of other servers and brings them there.
+`Calls/Board` is the one list that all servers share, under a single key of a MemoryStore, so that taking a report is one
+`UpdateAsync` that only one can win. `Bus` only says that the list changed: messages can get lost, so servers with staff also
+look every two minutes. What is on the list is put into `Services/Reports` with a number of its own in each server, and the
+same rules decide there who sees it, by the roles of that server. Nothing on the list is trusted: counts, lengths and
+ranges are checked, the text goes through `Filter.Saved` again, and a place has to belong to the experience (`Server/Places`).
+
+- **Joining.** The claim says who comes to which server, for 60 seconds. The server that somebody arrives in reads it by their
+  user ID, and never from teleport data, which a device could change. `Bus.Ask` asks the other server whether the player is
+  still there and whether there is room, and Roblox says where they are when not.
+- **Which failures matter.** Without messages it takes up to two minutes longer. Without memory each server works by
+  itself, and tries again after 5 seconds, then twice as long each time, up to 2 minutes. `Calls.GetProblem` tells `;doctor`.
+
+**Shared replays.** `Replay/Pack` writes each number as the difference to what the ones before make likely, and Zstandard does
+the rest. It yields between people. `Replay/Archive` puts the result under a random key, notes it in an order by what is given
+up first, and last in the list of that player, so that nobody finds half of one. The rank is its time, and 3 hours more for a
+report or 1 for a finding that counted. The level of each person and whether they were invisible travel along, and are applied
+in the server of the viewer before anything goes to a device.
+
+**What that costs.** Roblox's limits, looked up in December 2026: MemoryStores have 64 KB and 1.2 KB for each player of the
+experience, 1,000 and 120 for each player requests a minute, 32 KB for one value, and 30,000 requests a minute for one sorted map.
+Messages have 1 KB, and a minute allows 600 and 240 for each player from one server, and 400 and 200 for each server to all of
+them. Keystone sends one to all every 2 seconds at most.
+
+| Servers with 20 players | Reports: looking at the list | Replays kept | Limit of requests |
+| --- | --- | --- | --- |
+| 1 | 0.5 a minute | about 5 | 3,400 a minute |
+| 100 | at most 50 a minute | about 150 | 241,000 a minute |
+| 5,000 | at most 2,500 a minute | about 7,000 | 12 million a minute |
+
+A report adds about three writes to the list, which has at most 28 KB and 40 reports. The rest is a number. After a message each
+server with staff reads once in 5 seconds at most, so 500 such servers need up to 6,000 of the 15,000 reads that one key can
+take in a minute. A shared replay takes about 6 requests, up to 12 more to make room, and at most 9 KB. If all 5,000 servers had one every minute,
+that would be 1.8 million in 6 hours, about 10 GB, and there is room for 7,000. So a server that finds the memory full doesn't
+try again for 5 minutes with what was only found.
 
 **Replays.** `AntiCheat/Replay/Recorder` looks at everyone 12 times a second and writes 34 bytes each time into a ring of 27 seconds
 for each player. It takes samples of its own, because `Movement` looks only six times a second and leaves out who isn't checked.

@@ -12,9 +12,11 @@
 	the server moves it along a way that it checks for walls and ground, with constraints, so that devices see it move
 	smoothly. Only what is left of one that fell apart lies in the map as loose parts, for a moment.
 
-	Whoever was copied doesn't notice any of it. The copy goes with their effect "Clone", in whatever state it is.
+	Whoever was copied doesn't notice any of it. When one ends is up to whoever made it, see Services/Clones, and it can end in
+	whatever state it is.
 ]]
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -394,15 +396,60 @@ end
 
 ------------------------------------------------------------------------------------- for others
 
+--- Makes a body that looks like somebody and that nothing of the experience can touch or mistake for them. It isn't in the
+--- world yet, and its root is anchored. Read gets every script of it before that is destroyed, for what is in there. Yields.
+function Copies.Build(parts: Characters.Parts, read: ((container: Instance) -> ())?): Characters.Parts?
+	local scale = parts.Character:GetScale()
+	local ok, result = pcall(function()
+		local description = parts.Humanoid:GetAppliedDescription()
+		return Players:CreateHumanoidModelFromDescriptionAsync(description, parts.Humanoid.RigType)
+	end)
+	if not ok then
+		warn(`[Keystone] Could not copy an avatar: {result}`)
+		return nil
+	end
+	local model: Model = result
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or not root:IsA("BasePart") then
+		model:Destroy()
+		return nil
+	end
+
+	model.Name = Disguise.Get("KeystoneCopy")
+	for _, instance in model:GetDescendants() do
+		if instance:IsA("LuaSourceContainer") then
+			if read then
+				read(instance)
+			end
+			instance:Destroy()
+		elseif instance:IsA("BasePart") then
+			instance.CanCollide = false
+			instance.CanTouch = false
+			instance.CanQuery = false
+		end
+	end
+	root.Anchored = true
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.BreakJointsOnDeath = false
+	-- It never walks by itself, and must not try to stand up while something of Keystone moves it.
+	humanoid.EvaluateStateMachine = false
+	if scale ~= 1 then
+		model:ScaleTo(scale)
+	end
+	return { Character = model, Humanoid = humanoid, Root = root }
+end
+
 --- Takes on a copy that stands in the world, whose root is anchored. OnEnd is called when it has fallen apart or off the map,
---- and has to end up in what this returns, which destroys it.
+--- and has to end up in what this returns first, which destroys it. The second is the copy.
 function Copies.Add(
 	parts: Characters.Parts,
 	name: string,
 	level: number,
 	track: AnimationTrack,
 	onEnd: () -> ()
-): () -> ()
+): (() -> (), Copy)
 	local pieces: { BasePart } = {}
 	for _, instance in parts.Character:GetDescendants() do
 		if instance:IsA("BasePart") then
@@ -439,7 +486,8 @@ function Copies.Add(
 		table.remove(all, table.find(all, copy))
 		free(copy)
 		parts.Character:Destroy()
-	end
+	end,
+		copy
 end
 
 --- Whether it is there and in one piece.

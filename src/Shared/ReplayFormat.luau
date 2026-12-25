@@ -66,6 +66,14 @@ export type Replay = {
 	Main: Person,
 	Others: { Person },
 	Marks: { Mark },
+	--- For one that was recorded in another server: whether that is the same place, so that the map here fits, the name of
+	--- the place if not, whether its version is "older" or "newer" than this one, and whether going there can work.
+	Elsewhere: {
+		IsSamePlace: boolean,
+		Place: string?,
+		Version: ("older" | "newer")?,
+		CanJoin: boolean,
+	}?,
 }
 
 local Format = {}
@@ -165,6 +173,14 @@ function Format.Read(from: buffer, index: number): Sample
 		Ping = buffer.readu16(from, at + 30),
 		Seat = buffer.readu16(from, at + 32),
 	}
+end
+
+--- Moves a sample that is written already.
+function Format.Move(samples: buffer, index: number, by: Vector3)
+	local at = index * Format.SIZE + 4
+	buffer.writef32(samples, at, buffer.readf32(samples, at) + by.X)
+	buffer.writef32(samples, at + 4, buffer.readf32(samples, at + 4) + by.Y)
+	buffer.writef32(samples, at + 8, buffer.readf32(samples, at + 8) + by.Z)
 end
 
 return Format

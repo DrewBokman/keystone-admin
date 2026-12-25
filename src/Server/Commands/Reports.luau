@@ -1,9 +1,12 @@
 --!strict
---- Commands and data for reports that players send about each other. The work is done in Services/Reports.luau.
+--- Commands and data for reports that players send about each other. The work is done in Services/Reports.luau, and that
+--- with other servers in Services/Calls.
 
 local Players = game:GetService("Players")
 
 local Server = script.Parent.Parent
+local Arguments = require(Server.Arguments)
+local Calls = require(Server.Services.Calls)
 local Checks = require(Server.AntiCheat.Checks)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
@@ -23,6 +26,11 @@ local SEE_FINDINGS = "anticheat.view"
 --- Findings that are shown with a report. The others are on the anti-cheat page.
 local MAX_FINDINGS = 3
 local MAX_SEARCH = 100
+--- Seconds between two journeys of one person, since each asks other servers and Roblox.
+local JOIN_COOLDOWN = 3
+
+--- Reports, the newest first, for which other servers are asked for replays at once.
+local MAX_LOADED = 8
 
 --- What closing with each outcome answers.
 local OUTCOMES: { [string]: string } = {
@@ -66,13 +74,21 @@ end
 
 	Returns:
 		Open     how many of them are open
+		More     how many wait in other servers that found no room in the list
+		Back     whether the reader can go back to the server that they came from
+		Busy     what the reader would leave behind who goes to another server, such as "have a poll running here", or
+		         missing
 		Reports  those that the reader may see, open ones first, then the newest first:
 			Id, UserId, Name, DisplayName
 			IsHere    whether they are in this server
+			Elsewhere { Place, Players, State, CanJoin } for one from another server: the name of the place when it is
+			          another one, how many players were there, "left" when the player left it since, "closed" when it is
+			          gone, and whether joinreport can work
 			Count     how many players reported them
 			Reasons   the last ones, newest first: Id, Name of who said it, Text, At
 			From, Until  Unix time of the first and the last
-			Claim     { Name, IsMe, CanTake } of who looks at it, and whether the reader can take over, or missing
+			Claim     { Name, IsMe, CanTake, IsAway, IsComing } of who looks at it, whether the reader can take over,
+			          whether they do it in another server or are on their way to it, or missing
 			Closed    { Name, At, Outcome } or missing
 			Points    what the anti-cheat's score of them is, or missing for readers who may not know
 			Findings  the last things that it found: Id, Name, Text, Times, At, Counted
@@ -86,6 +102,7 @@ Queries.Define("reports", {
 	IsOn = Reports.IsOn,
 	Read = function(reader)
 		local list = {}
+		local loaded = 0
 		for _, report in Reports.List(reader) do
 			local reasons = {}
 			for index = #report.Reasons, 1, -1 do
@@ -97,23 +114,40 @@ Queries.Define("reports", {
 					At = reason.At,
 				})
 			end
-			local points, findings = describeFindings(reader, report.UserId)
-			local replays = if Replay.IsOn() and Permissions.Has(reader, Replay.VIEW)
-				then Replay.List(reader, report.UserId)
-				else nil
+			local isHere = Players:GetPlayerByUserId(report.UserId) ~= nil
+			local points: number?, findings: { any } = nil, {}
+			if isHere or not report.Elsewhere then
+				-- What the anti-cheat of another server found isn't known here, which isn't the same as nothing.
+				points, findings = describeFindings(reader, report.UserId)
+			end
+			local mayReplay = Replay.IsOn() and Permissions.Has(reader, Replay.VIEW)
+			local replays = if mayReplay then Replay.List(reader, report.UserId) else nil
+			if mayReplay and not report.Closed and loaded < MAX_LOADED then
+				-- A "reports" message comes when there are any.
+				loaded += 1
+				task.spawn(Replay.LoadElsewhere, report.UserId, false)
+			end
 			local own: number? = nil
 			for _, replay in (replays or {}) :: { any } do
 				if replay.Id == report.Replay then
 					own = replay.Id
 				end
 			end
-			local claim, closed = report.Claim, report.Closed
+			local claim, closed, home = report.Claim, report.Closed, report.Elsewhere
 			table.insert(list, {
 				Id = report.Id,
 				UserId = report.UserId,
 				Name = report.Name,
 				DisplayName = report.DisplayName,
-				IsHere = Players:GetPlayerByUserId(report.UserId) ~= nil,
+				IsHere = isHere,
+				Elsewhere = if home
+					then {
+						Place = if home.PlaceId ~= game.PlaceId then Reports.DescribeHome(home) else nil,
+						Players = home.Players,
+						State = report.State,
+						CanJoin = not isHere and not closed and home.Kind ~= "reserved",
+					}
+					else nil,
 				Count = report.Count,
 				Reasons = reasons,
 				From = report.From,
@@ -123,6 +157,8 @@ Queries.Define("reports", {
 						Name = Reports.NameFor(reader, claim),
 						IsMe = claim.UserId == reader.UserId,
 						CanTake = not Reports.IsHeld(report, reader),
+						IsAway = claim.IsAway,
+						IsComing = claim.IsComing,
 					}
 					else nil,
 				Closed = if closed
@@ -138,7 +174,13 @@ Queries.Define("reports", {
 				Replay = own,
 			})
 		end
-		return { Open = Reports.CountOpen(reader), Reports = list }
+		return {
+			Open = Reports.CountOpen(reader),
+			More = Calls.CountMore(),
+			Back = Calls.GetBack(reader) ~= nil,
+			Busy = Calls.GetBusy(reader),
+			Reports = list,
+		}
 	end,
 })
 
@@ -153,7 +195,20 @@ end
 
 local NUMBER = { Name = "number", Type = "integer", Description = "Which report", Min = 1 }
 
-Settings.Follow({ "Moderation.Reports", "AntiCheat.Replays" }, Registry.Update)
+local NOW = {
+	Name = "now",
+	Type = "option",
+	Options = { "now" },
+	Description = "Goes even when you are in the middle of something here",
+	Optional = true,
+}
+
+--- Whether reports go to other servers in this game.
+local function isCalling(): boolean
+	return Reports.IsOn() and Settings.Moderation.CallStaff
+end
+
+Settings.Follow({ "Moderation.Reports", "Moderation.CallStaff", "AntiCheat.Replays" }, Registry.Update)
 
 return {
 	{
@@ -211,9 +266,9 @@ return {
 			if report.Closed then
 				context:Fail("That report is closed already.")
 			end
-			local claim = report.Claim
-			if not Reports.Claim(report, context.Executor, true) and claim then
-				context:Fail(`{Reports.NameFor(context.Executor, claim)} is looking at it already.`)
+			local ok, problem = Calls.Claim(report, context.Executor, true)
+			if not ok then
+				context:Fail(problem :: string)
 			end
 			return `You are looking at the report about {report.DisplayName}.`
 		end,
@@ -231,7 +286,7 @@ return {
 			if report.Closed or not claim or claim.UserId ~= context.Executor.UserId then
 				context:Fail("You aren't looking at that report.")
 			end
-			Reports.Claim(report, context.Executor, false)
+			Calls.Claim(report, context.Executor, false)
 			return `The report about {report.DisplayName} is free for others again.`
 		end,
 	},
@@ -259,8 +314,13 @@ return {
 			if claim and Reports.IsHeld(report, context.Executor) then
 				context:Fail(`{Reports.NameFor(context.Executor, claim)} is looking at it. Ask them first.`)
 			end
-			Reports.Close(report, context.Executor, outcome :: any)
-			return OUTCOMES[outcome]
+			local ok, problem = Calls.Close(report, context.Executor, outcome :: any)
+			if not ok then
+				context:Fail(problem :: string)
+			end
+			return if Calls.GetBack(context.Executor)
+				then `{OUTCOMES[outcome]} Use lastserver to go back to where you came from.`
+				else OUTCOMES[outcome]
 		end,
 	},
 	{
@@ -274,10 +334,82 @@ return {
 			local report = find(context, id)
 			if not report.Closed then
 				context:Fail("That report is open.")
-			elseif not Reports.Reopen(report) then
+			elseif not Calls.Reopen(report) then
 				context:Fail(`There is a newer open report about {report.DisplayName} already.`)
 			end
 			return `The report about {report.DisplayName} is open again.`
+		end,
+	},
+	{
+		Name = "joinreport",
+		Category = CATEGORY,
+		Permission = Reports.VIEW,
+		Description = "Takes you to the server that a report is from. The report is yours on the way there.",
+		Args = {
+			NUMBER,
+			NOW,
+		},
+		Cooldown = JOIN_COOLDOWN,
+		IsOn = isCalling,
+		Run = function(context: Context, id: number, now: string?): string?
+			local report = find(context, id)
+			if report.Closed then
+				context:Fail("That report is closed already.")
+			end
+			local busy = Calls.GetBusy(context.Executor, report)
+			if busy and not now then
+				context:Fail(`You {busy}. To go anyway, use joinreport {id} now.`)
+			end
+			local ok, message = Calls.Join(context.Executor, report)
+			if not ok then
+				context:Fail(message)
+			end
+			return message
+		end,
+	},
+	{
+		Name = "joinplayer",
+		Category = CATEGORY,
+		Permission = Reports.VIEW,
+		Description = "Takes you to the server of this game that a player is in.",
+		Args = {
+			{ Name = "player", Type = "user" },
+			NOW,
+		},
+		Cooldown = JOIN_COOLDOWN,
+		IsOn = isCalling,
+		Run = function(context: Context, user: Arguments.User, now: string?): string?
+			-- With a report about them others see that somebody is on the way.
+			local report = Reports.FindElsewhere(context.Executor, user.UserId)
+			local busy = Calls.GetBusy(context.Executor, report)
+			if busy and not now then
+				context:Fail(`You {busy}. To go anyway, use joinplayer {user.Name} now.`)
+			end
+			local ok, message
+			if report then
+				ok, message = Calls.Join(context.Executor, report)
+			else
+				ok, message = Calls.JoinPlayer(context.Executor, user.UserId, user.Name)
+			end
+			if not ok then
+				context:Fail(message)
+			end
+			return message
+		end,
+	},
+	{
+		Name = "lastserver",
+		Category = CATEGORY,
+		Permission = Reports.VIEW,
+		Description = "Takes you back to the server that you came from for a report, if it still runs.",
+		Cooldown = JOIN_COOLDOWN,
+		IsOn = isCalling,
+		Run = function(context: Context): string?
+			local ok, message = Calls.GoBack(context.Executor)
+			if not ok then
+				context:Fail(message)
+			end
+			return message
 		end,
 	},
 } :: { Registry.Definition }

@@ -20,8 +20,8 @@ return {
 		Name = "replay",
 		Category = CATEGORY,
 		Permission = Replay.VIEW,
-		Description = "Plays back the last 20 seconds of a player as a ghost, or the newest replay of one who left. "
-			.. "Only you see it.",
+		Description = "Plays back the last 20 seconds of a player as a ghost, also of one in another server, or the "
+			.. "newest replay of one who left. Only you see it.",
 		Args = {
 			{ Name = "player", Type = "user" },
 		},
@@ -38,9 +38,23 @@ return {
 				end
 				return `Playing the last seconds of {player.DisplayName}. Use unreplay to stop.`
 			end
-			local newest = Replay.List(context.Executor, user.UserId)[1]
-			if not newest or not Replay.Play(context.Executor, newest.Id) then
-				context:Fail(`{user.Name} isn't here, and no replay of them was kept in this server.`)
+			local viewer = context.Executor
+			-- The server that they are in sends one as fresh as if they were here. Otherwise the newest that there is.
+			local id, problem = Replay.AskElsewhere(viewer, user.UserId)
+			if id and Replay.Play(viewer, id) then
+				return `Playing the last seconds of {user.Name}, who is in another server. Use unreplay to stop.`
+			end
+			Replay.LoadElsewhere(user.UserId)
+			local newest = Replay.List(viewer, user.UserId)[1]
+			local isReady, reason = false, nil :: string?
+			if newest then
+				isReady, reason = Replay.Prepare(viewer, newest.Id)
+			end
+			if not newest or not isReady or not Replay.Play(viewer, newest.Id) then
+				context:Fail(problem or reason or `{user.Name} isn't here, and no replay of them is kept.`)
+			end
+			if problem then
+				context:Reply(`{problem} This is an older one.`, "info")
 			end
 			return `Playing the last replay of {user.Name}. Use unreplay to stop.`
 		end,
@@ -56,9 +70,11 @@ return {
 		Cooldown = COOLDOWN,
 		IsOn = Replay.IsOn,
 		Run = function(context: Context, id: number): string?
-			if not Replay.Play(context.Executor, id) then
+			local isReady, problem = Replay.Prepare(context.Executor, id)
+			if not isReady or not Replay.Play(context.Executor, id) then
 				context:Fail(
-					"There is no such replay you can watch. Old ones are dropped when new ones come."
+					problem
+						or "There is no such replay you can watch. Old ones are dropped when new ones come."
 				)
 			end
 			return "Playing the replay. Use unreplay to stop."

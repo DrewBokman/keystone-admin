@@ -12,6 +12,7 @@ local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Format = require(Server.Format)
 local Hold = require(Server.Hold)
+local Invisible = require(Server.Services.Invisible)
 local Registry = require(Server.Registry)
 local Flight = require(Server.Parent.Shared.Flight)
 local Types = require(Server.Parent.Shared.Types)
@@ -27,21 +28,6 @@ local TRIP_ALLOWS: Effects.Allows = { Limits = { Speed = 40, FreeAir = true }, T
 local SIT_DELAY = 0.3
 --- Effects that resetstats ends.
 local STATS = { "Speed", "JumpPower", "HipHeight", "Size" }
-
---- What hides an instance: a property and the value it gets.
-local HIDDEN: { [string]: { Property: string, Value: any } } = {
-	BasePart = { Property = "Transparency", Value = 1 },
-	Decal = { Property = "Transparency", Value = 1 },
-	LayerCollector = { Property = "Enabled", Value = false },
-	Light = { Property = "Enabled", Value = false },
-	ParticleEmitter = { Property = "Enabled", Value = false },
-	Beam = { Property = "Enabled", Value = false },
-	Trail = { Property = "Enabled", Value = false },
-	Fire = { Property = "Enabled", Value = false },
-	Smoke = { Property = "Enabled", Value = false },
-	Sparkles = { Property = "Enabled", Value = false },
-	ForceField = { Property = "Visible", Value = false },
-}
 
 --- Players whose character is being replaced right now.
 local loading: { [Player]: boolean } = {}
@@ -164,47 +150,6 @@ local function scaleTo(player: Player, parts: Parts, scale: number)
 	end
 	Hold.NoteMoved(parts.Root)
 	Flight.NoteMoved(parts.Root)
-end
-
---- Hides everything in the character, including what is added later, such as equipped tools.
-local function applyInvisible(parts: Parts): () -> ()
-	local character, humanoid = parts.Character, parts.Humanoid
-	local originals: { [Instance]: { Property: string, Value: any } } = {}
-
-	local function hide(instance: Instance)
-		for className, change in HIDDEN do
-			if instance:IsA(className) and not originals[instance] then
-				local target = instance :: any
-				originals[instance] = { Property = change.Property, Value = target[change.Property] }
-				target[change.Property] = change.Value
-			end
-		end
-	end
-	local function show(instance: Instance)
-		local original = originals[instance]
-		if original then
-			originals[instance] = nil
-			(instance :: any)[original.Property] = original.Value
-		end
-	end
-
-	local nameDisplay = humanoid.DisplayDistanceType
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	for _, instance in character:GetDescendants() do
-		hide(instance)
-	end
-	local added = character.DescendantAdded:Connect(hide)
-	-- A tool that is put away or dropped has to be visible again.
-	local removing = character.DescendantRemoving:Connect(show)
-
-	return function()
-		added:Disconnect()
-		removing:Disconnect()
-		for instance in table.clone(originals) do
-			show(instance)
-		end
-		humanoid.DisplayDistanceType = nameDisplay
-	end
 end
 
 local function applyForceField(parts: Parts): () -> ()
@@ -639,7 +584,7 @@ local definitions: { Registry.Definition } = {
 		},
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player)
-				Effects.Start(player, "Invisible", applyInvisible)
+				Invisible.Start(player)
 			end)
 			return `Made {names} invisible.`
 		end,

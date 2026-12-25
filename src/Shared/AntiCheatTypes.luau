@@ -200,6 +200,8 @@ export type Replay = {
 	Text: string,
 	--- How often something was found.
 	Findings: number,
+	--- For one from another server: the name of the place when it is another one, and whether that server still runs.
+	Elsewhere: { Place: string?, IsRunning: boolean }?,
 }
 
 export type Details = {

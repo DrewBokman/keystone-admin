@@ -24,11 +24,13 @@ export type Report = {
 	Name: string,
 	DisplayName: string,
 	IsHere: boolean,
+	--- For one from another server.
+	Elsewhere: { Place: string?, Players: number, State: ("left" | "closed")?, CanJoin: boolean }?,
 	Count: number,
 	Reasons: { { Id: number, Name: string, Text: string, At: number } },
 	From: number,
 	Until: number,
-	Claim: { Name: string, IsMe: boolean, CanTake: boolean }?,
+	Claim: { Name: string, IsMe: boolean, CanTake: boolean, IsAway: boolean?, IsComing: boolean? }?,
 	Closed: { Name: string, At: number, Outcome: string }?,
 	Points: number?,
 	Findings: { { Id: number, Name: string, Text: string, Times: number, At: number, Counted: boolean } },
@@ -47,6 +49,9 @@ Reports.Shown = State.value(nil :: number?)
 Reports.IsDone = State.value(false)
 --- What is typed in the search field.
 Reports.Search = Panel.Search.reports
+
+--- Called with the numbers of reports that nobody has to be told of any more. ReportNotices sets it.
+Reports.OnSettled = nil :: ((ids: { number }) -> ())?
 
 --- Whether the list of reports is on the screen, so that nobody has to be told of new ones.
 Reports.IsListing = State.value(false)
@@ -74,6 +79,12 @@ function Reports.Follow(): () -> ()
 			Reports.IsListing:set(false)
 		end
 	end
+end
+
+--- "In another server", or "In Crossroads" when it is another place. Nil for a report of this server.
+function Reports.DescribeServer(report: Report): string?
+	local home = report.Elsewhere
+	return if not home then nil elseif home.Place then `In {home.Place}` else "In another server"
 end
 
 --- Opens the page, with a report on it if there is a number.
@@ -104,7 +115,10 @@ local function updateShortcut()
 end
 
 --- Takes in the "reports" message.
-function Reports.Receive(update: { Open: number })
+function Reports.Receive(update: { Open: number, Settled: { number }? })
+	if type(update) == "table" and type(update.Settled) == "table" and Reports.OnSettled then
+		Reports.OnSettled(update.Settled)
+	end
 	open = if type(update) == "table" and type(update.Open) == "number" then update.Open else 0
 	updateShortcut()
 	if isFollowing and Reports.IsAllowed() then
@@ -141,5 +155,15 @@ function Reports.Start(): () -> ()
 		ReportStore.Shortcut:set(nil)
 	end
 end
+
+-- The server opens the page with a report on it for whoever came because of one.
+Windows.PanelRequest:onChange(function(request)
+	if request.Page == "reports" and type(request.Report) == "number" then
+		State.batch(function()
+			Reports.IsDone:set(false)
+			Reports.Shown:set(request.Report)
+		end)
+	end
+end)
 
 return Reports

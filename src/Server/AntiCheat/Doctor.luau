@@ -7,16 +7,43 @@ local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
 local Beat = require(script.Parent.Beat)
+local Calls = require(Server.Services.Calls)
 local Calibration = require(script.Parent.Calibration)
 local Checks = require(script.Parent.Checks)
 local Guard = require(script.Parent.Guard)
 local Network = require(Server.Network)
+local Replay = require(script.Parent.Replay)
 local Settings = require(Server.Settings)
 local Types = require(script.Parent.Types)
 
 type Finding = Types.Finding
 
 local Doctor = {}
+
+--- Whether reports and replays reach other servers.
+local function describeServers(add: (kind: "ok" | "note" | "problem", text: string, id: string?) -> ())
+	if not Settings.Moderation.Reports or not Settings.Moderation.CallStaff then
+		return
+	end
+	local problem, isNever = Calls.GetProblem()
+	if isNever then
+		add(
+			"note",
+			"Reports can't call staff from other servers here. That needs a published game, and not Studio."
+		)
+	elseif problem then
+		add(
+			"problem",
+			"Staff in other servers can't be told of reports right now, because Roblox's shared memory or messages don't "
+				.. "answer. Reports still work in each server by itself, and it is tried again."
+		)
+	else
+		add("ok", "Reports can call staff from other servers.")
+	end
+	if not isNever and Replay.GetProblem() then
+		add("note", "Replays can't be sent to other servers right now. It is tried again.")
+	end
+end
 
 --- Instances that are looked at before the server gets a moment for something else.
 local CHUNK = 2000
@@ -135,6 +162,8 @@ function Doctor.Report(): { Finding }
 				else `{kind} without a guard: {listNames(names)}. They can be used from anywhere.`
 		)
 	end
+
+	describeServers(add)
 
 	if #loose > 0 then
 		add(

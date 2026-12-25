@@ -2,6 +2,7 @@
 --- Deleting what is saved about people.
 
 local Server = script.Parent.Parent
+local Calls = require(Server.Services.Calls)
 local CapeStyles = require(Server.Services.CapeStyles)
 local CustomCommands = require(Server.Automation.CustomCommands)
 local Events = require(Server.Automation.Events)
@@ -9,6 +10,8 @@ local Moderation = require(Server.Services.Moderation)
 local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
+local Replay = require(Server.AntiCheat.Replay)
+local ReportBudgets = require(Server.Services.ReportBudgets)
 local Saved = require(Server.Saved)
 local Scripts = require(Server.Code.Scripts)
 local Shortcuts = require(Server.Automation.Shortcuts)
@@ -64,6 +67,8 @@ return {
 				describe("Saved scripts", Scripts.Forget(userId)),
 				describe("Custom commands", CustomCommands.Erase(userId)),
 				describe("Events", Events.Erase(userId)),
+				describe("Replays", Replay.Erase(userId)),
+				describe("Reports in other servers", Calls.Erase(userId) and ReportBudgets.Erase(userId)),
 				-- What this can't do.
 				{ Label = "Punishments they gave", Detail = "Keep their ID, older ones their name" },
 				{ Label = "Bans at Roblox", Detail = "Stay until you use unban" },

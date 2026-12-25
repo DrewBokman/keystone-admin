@@ -102,6 +102,9 @@ with the up arrow. Everything also works by touch and gamepad.
 puts several commands under one name, such as `;bossfight` for night, storm and music, and runs things by itself, such as
 fireworks every hour. None of it needs code: see [docs/AUTOMATION.md](docs/AUTOMATION.md).
 
+`;clone bob 12` makes twelve dancing clones of Bob, which stay until `;clearclones`, and `;clone bob 1 5m` makes one for five
+minutes. `Config.Limits.Clones` is how many a server can have, 50 unless you change it. The Settings page has it too.
+
 `;theme` switches between Graphite, Paper and Terminal. [docs/THEMES.md](docs/THEMES.md) explains how to make your own.
 
 `;sounds` turns what you hear of commands down or off. [docs/SOUNDS.md](docs/SOUNDS.md) lists every sound and how to replace it.
@@ -143,8 +146,33 @@ and hear that it arrived. Staff with `moderation.reports`, which helpers and up 
 - Whoever is reported never hears of it, and it is in no log. Reports about staff are only shown to staff with a higher
   role.
 - Three reports at once for each player, then one every two minutes, and one about the same player every ten minutes.
-- Reports are kept in that server until it closes, and not saved. They don't replace Roblox's own Report, which the answer
-  says as well.
+- Reports are kept until the server closes, or up to 12 hours when they wait for staff of other servers, and not saved.
+  They don't replace Roblox's own Report, which the answer says as well.
+
+**Staff in other servers are called too:** at once when nobody in the server may handle the report, and otherwise after 90
+seconds in which nobody took it. They see where it is, how many players are there and what was said, with two buttons:
+
+- **Join** takes them there, also into another place of the game. On the way the report is theirs. They arrive invisible, with
+  the report open and **View** in it, and **Back to your server** is on the same page. If that player has moved on, it leads
+  to the server that they are in now.
+- **Open** shows it on the page **Reports**, where **Ask for a replay** plays what that player did in the last 20 seconds
+  without going there.
+
+The first who takes a report has it, in all servers. If they don't arrive within a minute, it is free again. Nobody can
+join a reserved server, a private one only with Roblox's permission, and a full one has to be tried again.
+`;joinreport`, `;joinplayer` and `;lastserver` do the same from the command bar.
+
+| In `Config.Moderation` | Default | |
+| --- | --- | --- |
+| `CallStaff` | `true` | Whether other servers hear of reports at all |
+| `CallAfter` | `90` | Seconds that the staff of a server have for themselves |
+| `ArriveInvisible` | `true` | Whether staff who may use `;invisible` arrive that way |
+
+This needs a published game with two servers, and does nothing in Studio. To try it, you need a second account without a role,
+and a third or a friend to report. Join with your own account, and let the others join a private server of your game by its
+link, or go to a second place of the game with Keystone in it. Report one of them there: the notice should reach you within
+some seconds. `;doctor` says whether Roblox's shared memory and messages work. Without them, reports work in each server as
+before.
 
 `Config.Interface.ReportButton = false` takes away the flag and leaves the command. `Config.Moderation.Reports = false`
 turns off both.
@@ -163,7 +191,7 @@ normal in your game. Then players are put back, and staff are told.
 - **It watches first.** To let a check act right away in a small game, press "Let it act now" in the Checks tab.
 
 `;replay bob` plays back the last 20 seconds of a player as a ghost that only you see, with what was found marked on their
-way, so you can tell cheating from a bad connection.
+way, so you can tell cheating from a bad connection. It works for somebody in another server as well.
 
 The panel's Anti-cheat page shows who stands out, why, and how far each check is. [docs/ANTICHEAT.md](docs/ANTICHEAT.md) has the
 rest: Guard, your own dashes and teleports, false alarms, and what to try before you rely on it.
@@ -238,6 +266,19 @@ sounds; the lines you pinned or gave a key; warps; the course for races; saved s
 changed them last; and settings that were changed in the game, with the last changes and the user ID of who made them.
 Warnings go after `Config.Moderation.WarningDays`, and what has ended goes too, with the next change to the same person.
 Chat, commands and joins are kept only while a server runs. Nothing is sent outside Roblox.
+
+**What Keystone shares between servers for some hours,** in a MemoryStore of Roblox that forgets it by itself:
+
+- Reports that call staff of other servers: who was reported, by whom and in which words, and who looks into it. They go 10
+  minutes after they were closed, or after 12 hours.
+- How many reports somebody sent, for 10 minutes, so that another server doesn't start from zero.
+- **Recordings of movement:** where a player and up to eight others near them were in about 20 seconds, how fast, how good their
+  connection was, their user IDs and names, and what the anti-cheat found. That is for reports, for what the anti-cheat
+  counted and when staff ask, and only for `Config.AntiCheat.ReplayHours`, 6 hours unless you change it. With 0 none leave
+  their server.
+
+`;eraseuser` deletes all of it, also recordings that somebody is only seen in. Only the note that somebody else reported them
+stays until its 10 minutes are over.
 
 ## Adding commands
 

@@ -405,6 +405,8 @@ test("no command acts on someone who outranks the caller", function()
 		"goto.player",
 		"hitboxes.players",
 		"inspect.player",
+		-- Players may report staff too, which only a higher role sees.
+		"report.player",
 		"role.player",
 		"send.destination",
 		"trace.player",

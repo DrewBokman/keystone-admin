@@ -30,6 +30,7 @@ local VALUES = {
 	tool = "sword",
 	warp = "home",
 	steps = "night && day",
+	clone = "bob",
 }
 
 --- What makes a custom command and an event for the commands about them.
@@ -76,6 +77,7 @@ local LINES = {
 	runevent = "runevent tester",
 	unpin = "unpin 1",
 	movepin = "movepin 1 2",
+	clone = "clone bob 2",
 	bindkey = "bindkey K night",
 	unbindkey = "unbindkey K",
 }
@@ -97,6 +99,7 @@ local UNDO = {
 	explode = "respawn bob",
 	smite = "respawn bob",
 	flyspeed = "unfly bob",
+	clone = "clearclones bob",
 	setwarp = "removewarp hello",
 	time = "restorelighting",
 	day = "restorelighting",
@@ -193,7 +196,7 @@ CommandLines.AFTER = {
 CommandLines.ONLY_R15 = { width = true, unwidth = true, paper = true, unpaper = true }
 
 --- These send people or the whole server away, or are about a question, a report or a replay that first has to come up.
---- Commands.spec.luau, AntiCheatStaff.spec.luau, Reports.spec.luau and Replay.spec.luau run them.
+--- Commands.spec.luau, AntiCheatStaff.spec.luau, Reports.spec.luau, Replay.spec.luau and Summon.spec.luau run them.
 CommandLines.AWAY = {
 	kick = true,
 	place = true,
@@ -205,6 +208,9 @@ CommandLines.AWAY = {
 	closereport = true,
 	reopenreport = true,
 	rewatch = true,
+	joinreport = true,
+	joinplayer = true,
+	lastserver = true,
 }
 
 --- Puts the number of the latest report in the place of {report} and that of a replay of somebody in that of {replay},

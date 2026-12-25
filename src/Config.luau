@@ -229,6 +229,13 @@ Config.Moderation = {
 	--- Lets players report others to your staff, with ;report or a button. Reports are kept while the server runs. They
 	--- never do anything to anybody by themselves.
 	Reports = true,
+	--- Tell staff in other servers of a report when nobody in its own server can look into it, or nobody took it. They get
+	--- a button that brings them there. Only works in a published game.
+	CallStaff = true,
+	--- Seconds that a report waits for staff in its own server first. 0 tells the others at once.
+	CallAfter = 90,
+	--- Make staff invisible who come to a server for a report, if they may use ;invisible, so that nobody is warned.
+	ArriveInvisible = true,
 	--- Also ban accounts Roblox believes belong to the same person.
 	BanAltAccounts = true,
 	--- Keep staff who used ;invisible hidden from lower ranks as well: esp, track, inspect, trace,
@@ -263,8 +270,11 @@ Config.AntiCheat = {
 	--- Ban for 7 days when somebody is kicked by score twice in 30 days. Nothing else ever bans.
 	Ban = false,
 	--- Remembers where everyone was during the last 20 seconds, so that staff can play it back with ;replay and see
-	--- whether somebody cheated or had a bad connection. Nothing of it is saved.
+	--- whether somebody cheated or had a bad connection. Nothing of it is saved for good.
 	Replays = true,
+	--- Hours that some of these replays wait in memory that all servers share, so that staff can watch in one server what
+	--- somebody did in another, also when that one has closed. At most 24. 0 keeps every replay in its own server.
+	ReplayHours = 6,
 	--- Sends every player four small scripts that show the server that Keystone still runs on their device. What they
 	--- look at and what they send is in docs/ANTICHEAT.md. ;acmode client off does the same without a new version.
 	Client = true,
@@ -324,6 +334,9 @@ Config.Limits = {
 	--- Commands in one line joined by &&.
 	MaxChain = 8,
 	MaxInputLength = 600,
+	--- Dancing clones of ;clone that can be in a server. Every device draws and animates each of them, so more than about
+	--- 100 can make the game slow on phones.
+	Clones = 50,
 	--- Entries kept for each log. The commands of staff and those of everyone else count separately.
 	LogLength = 500,
 }

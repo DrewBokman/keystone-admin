@@ -57,14 +57,15 @@ end
 
 local function parseNumber(text: string, spec: ArgSpec): (boolean, any)
 	local value = readNumber(text)
+	local advice = if spec.Advice then ` {spec.Advice}` else ""
 	if not value then
-		return false, `{spec.Name} needs a number, not "{text}".`
+		return false, `{spec.Name} needs a number, not "{text}".{advice}`
 	end
 	if spec.Min and value < spec.Min then
 		return false, `{spec.Name} can't be lower than {spec.Min}.`
 	end
 	if spec.Max and value > spec.Max then
-		return false, `{spec.Name} can't be higher than {spec.Max}.`
+		return false, `{spec.Name} can't be higher than {spec.Max}.{advice}`
 	end
 	return true, value
 end

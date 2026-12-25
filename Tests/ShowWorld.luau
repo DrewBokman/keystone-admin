@@ -160,6 +160,38 @@ local VOLATILE = {
 	AssemblyAngularVelocity = true,
 }
 
+--- Makes a dancing copy of Bob, who goes far away, and puts it on the floor.
+function ShowWorld.clone(world, maker, bob, x, z)
+	local before = {}
+	for _, child in world.game.Workspace:GetChildren() do
+		before[child] = true
+	end
+	ShowWorld.succeed(world, maker, "clone bob")
+	ShowWorld.put(bob, 900, 900)
+	for _, child in world.game.Workspace:GetChildren() do
+		if not before[child] and child.Name == Harness.nameOf(world, "KeystoneCopy") then
+			child:PivotTo(CFrame.new(x, 3, z))
+			return child
+		end
+	end
+	error("there is no copy", 2)
+end
+
+--- Lets time pass in which copies go where their constraints pull them, since the harness has no physics.
+function ShowWorld.flow(world, copies, seconds)
+	for _ = 1, math.ceil(seconds * 60) do
+		world:step(1 / 60)
+		for _, copy in copies do
+			local root = copy:FindFirstChild("HumanoidRootPart")
+			local pull = root and root:FindFirstChildWhichIsA("AlignPosition", true)
+			local turn = root and root:FindFirstChildWhichIsA("AlignOrientation", true)
+			if pull and turn and not root.Anchored then
+				copy:PivotTo(CFrame.new(pull.Position) * turn.CFrame.Rotation)
+			end
+		end
+	end
+end
+
 --- Everything that a client has in the world, the camera, the lighting and the sounds, as { [path] = value }.
 function ShowWorld.snapshot(world, client)
 	local game = world.game

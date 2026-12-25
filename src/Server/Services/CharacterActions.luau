@@ -63,6 +63,23 @@ function CharacterActions.Each(
 	return Format.Players(reached)
 end
 
+--- Leaves out invisible players, for what stays visible where someone is, and tells the executor. Fails when nobody is left.
+function CharacterActions.OnlyVisible(context: Registry.Context, players: { Player }): { Player }
+	local visible: { Player }, hidden: { Player } = {}, {}
+	for _, player in players do
+		table.insert(if Effects.Has(player, "Invisible") then hidden else visible, player)
+	end
+	if #hidden > 0 then
+		local verb = if #hidden == 1 then "is" else "are"
+		local reason = `{Format.Players(hidden)} {verb} invisible, and this would show where.`
+		if #visible == 0 then
+			context:Fail(reason)
+		end
+		context:Reply(reason, "warning")
+	end
+	return visible
+end
+
 type Removal = {
 	Name: string,
 	Aliases: { string }?,

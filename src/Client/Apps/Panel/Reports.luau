@@ -3,6 +3,9 @@
 	What players reported about each other: who, how often and in which words, what the anti-cheat knows about them,
 	and what can be done. Stores/Reports.luau has the data.
 
+	Reports of this server and those that other servers call for are in one list. For the others there is a way to go
+	there, and one back.
+
 	Staff take a report so that no two of them do the same, look for themselves, and close it with what came of it.
 ]]
 
@@ -113,6 +116,102 @@ local function saying(
 	})
 end
 
+--- What is known about the server that a report is from, with the ways to go there and to see something from here.
+local function whereabouts(scope: Scope.Scope, column: Instance, report: State.State<Report>)
+	local id = report:get().Id
+	local home = State.computed(scope, { report }, function(current: Report)
+		return if current.Closed or current.IsHere then nil else current.Elsewhere
+	end)
+	--- What they would leave behind, which is asked once before they go.
+	local busy = State.computed(
+		scope,
+		{ ReportStore.List.Data, report },
+		function(data, current: Report): string?
+			local claim = current.Claim
+			return if claim and claim.IsMe or not data then nil else data.Busy
+		end
+	)
+	local section = Parts.Section(scope, column, 2, "Their server", {
+		Visible = State.computed(scope, { home }, function(value)
+			return value ~= nil
+		end),
+	})
+	Parts.Note(
+		scope,
+		section,
+		1,
+		"Server",
+		State.computed(scope, { home, busy }, function(value, leaving: string?): string
+			if not value then
+				return ""
+			end
+			local place = if value.Place
+				then `{value.Place}, another place of this game`
+				else "Another server"
+			if value.State == "closed" then
+				return `{place}. It has closed since. Join finds them if they are in another one.`
+			elseif value.State == "left" then
+				return `{place}. They have left it since. Join finds them if they are in another one.`
+			elseif not value.CanJoin then
+				return `{place}. It is reserved, and Roblox lets nobody in from outside.`
+			end
+			local players = `{place}, with {Words.count(value.Players, "player")}.`
+			return if leaving
+				then `{players} You {leaving}. That stays behind when you go.`
+				else `{players} The report is yours while you are on your way.`
+		end)
+	)
+	local row: Frame = New(scope, "Frame", {
+		Name = "Ways",
+		LayoutOrder = 2,
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.fromScale(1, 0),
+		Parent = section,
+	}, { Shape.padding(scope, 1, 0, 0), Shape.row(scope, 2, { Wraps = true }) })
+	local join: TextButton
+	join = Button(scope, {
+		Label = State.computed(scope, { busy }, function(leaving)
+			return if leaving then "Join anyway" else "Join"
+		end),
+		Variant = "primary",
+		OnActivated = function()
+			run(`joinreport {id}{if busy:get() then " now" else ""}`, Measure.center(join))
+		end,
+		Props = {
+			Name = "Join",
+			LayoutOrder = 1,
+			Visible = State.computed(
+				scope,
+				{ home, report, Session.Catalog },
+				function(value, current: Report): boolean
+					local claim = current.Claim
+					return value ~= nil
+						and value.CanJoin
+						and Session.CanUse("joinreport")
+						and (claim == nil or claim.IsMe or claim.CanTake)
+				end
+			),
+			Parent = row,
+		},
+	}) :: TextButton
+	local ask: TextButton
+	ask = Button(scope, {
+		Label = "Ask for a replay",
+		Icon = "Replay",
+		OnActivated = function()
+			run(`replay {report:get().UserId}`, Measure.center(ask))
+		end,
+		Props = {
+			Name = "Ask",
+			LayoutOrder = 2,
+			Visible = State.computed(scope, { home, Session.Catalog }, function(value): boolean
+				return value ~= nil and Session.CanUse("replay")
+			end),
+			Parent = row,
+		},
+	}) :: TextButton
+end
+
 local function details(scope: Scope.Scope, context: Context.Context, id: number, parent: Frame)
 	local function find(): Report?
 		local data = ReportStore.List.Data:get()
@@ -143,6 +242,10 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 	Header(scope, context, {
 		Title = first.DisplayName,
 		Subtitle = read(function(current)
+			local home = current.Elsewhere
+			if home and not current.IsHere then
+				return `@{current.Name} · {ReportStore.DescribeServer(current)}`
+			end
 			return if current.IsHere then `@{current.Name}` else `@{current.Name} · Left this server`
 		end),
 		Lead = Avatar(scope, { UserId = first.UserId, Name = first.DisplayName, Side = 40 }),
@@ -167,7 +270,11 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 					Words.ago(closed.At, now)
 				)}.`
 			elseif claim then
-				return if claim.IsMe then "You are looking at this." else `{claim.Name} is looking at this.`
+				return if claim.IsMe
+					then (if claim.IsComing then "You are on your way there." else "You are looking at this.")
+					elseif claim.IsComing then `{claim.Name} is on the way.`
+					elseif claim.IsAway then `{claim.Name} is looking at this in another server.`
+					else `{claim.Name} is looking at this.`
 			end
 			return "Nobody is looking at this yet."
 		end)
@@ -215,7 +322,9 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 		},
 	}) :: TextButton
 
-	local said = Parts.Section(scope, column, 2, "What players say")
+	whereabouts(scope, column, report)
+
+	local said = Parts.Section(scope, column, 3, "What players say")
 	Each(
 		scope,
 		read(function(current): { any }
@@ -258,6 +367,10 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 			function(whom: Actions.Target): { Types.CatalogCommand }
 				local found = {}
 				for _, name in ids do
+					if name == "replay" and not whom.Here then
+						-- The section about their server has that.
+						continue
+					end
 					local command = Session.FindCommand(name)
 					if command and Actions.Applies(command, whom) then
 						table.insert(found, command)
@@ -300,19 +413,19 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 		end
 		return section
 	end
-	group(3, "Look for yourself", { { Commands = offer(LOOKING) } })
+	group(4, "Look for yourself", { { Commands = offer(LOOKING) } })
 
 	local replays = read(function(current): { Views.Replay }
 		return current.Replays or {}
 	end)
-	local kept = Parts.Section(scope, column, 4, "Replays", {
+	local kept = Parts.Section(scope, column, 5, "Replays", {
 		Visible = State.computed(scope, { replays }, function(list: { any })
 			return #list > 0
 		end),
 	})
 	Replays(scope, { List = replays, Now = context.Now, Parent = kept, Order = 1 })
 
-	local findings = Parts.Section(scope, column, 5, "What the anti-cheat found", {
+	local findings = Parts.Section(scope, column, 6, "What the anti-cheat found", {
 		Visible = read(function(current): boolean
 			return current.Points ~= nil
 		end),
@@ -388,12 +501,12 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 		},
 	})
 
-	group(6, "Do something about it", {
+	group(7, "Do something about it", {
 		{ Commands = offer(ACTING) },
 		{ Commands = offer(REMOVING), Danger = true },
 	})
 
-	local closing = Parts.Section(scope, column, 7, "Close this report", { Visible = isOpen })
+	local closing = Parts.Section(scope, column, 8, "Close this report", { Visible = isOpen })
 	Choices(scope, {
 		Items = RESULTS,
 		Selected = State.value(""),
@@ -410,7 +523,7 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 		Props = { Name = "Note", LayoutOrder = 2, Parent = closing },
 	})
 
-	local about = Parts.Section(scope, column, 8, "About")
+	local about = Parts.Section(scope, column, 9, "About")
 	Parts.Fact(scope, about, 1, "Report", `Number {id}`)
 	Parts.Fact(scope, about, 2, "First sent", Words.exact(first.From))
 	Parts.Fact(scope, about, 3, "User ID", tostring(first.UserId), { Copy = true })
@@ -435,7 +548,7 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 			}) :: Instance,
 		})
 	end
-	New(scope, "Frame", { Name = "End", LayoutOrder = 9, Size = UDim2.new(1, 0, 0, 1), Parent = column })
+	New(scope, "Frame", { Name = "End", LayoutOrder = 10, Size = UDim2.new(1, 0, 0, 1), Parent = column })
 end
 
 return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
@@ -535,7 +648,49 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 		Props = ListPage.Field(scope, context, list, 1),
 	})
 
-	local area = ListPage.Area(scope, context, list, { Fields = 2 })
+	-- The way back for whoever came here because of a report, and what found no room in the list.
+	local hasBack = State.computed(scope, { query.Data }, function(data): boolean
+		return data ~= nil and data.Back == true and Session.CanUse("lastserver")
+	end)
+	local rest = State.computed(scope, { query.Data, ReportStore.IsDone }, function(data, isDone): string
+		local count = if data and not isDone then data.More or 0 else 0
+		return if count == 0 then "" else `{Words.count(count, "more report")} in other servers`
+	end)
+
+	local hasFooter = State.computed(scope, { hasBack, rest }, function(back, text): boolean
+		return back or text ~= ""
+	end)
+	local footer: Frame = New(scope, "Frame", {
+		Name = "Footer",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 12, 1, -8),
+		Size = State.computed(scope, { Theme.Control }, function(height)
+			return UDim2.new(1, -24, 0, height)
+		end),
+		Visible = hasFooter,
+		Parent = list,
+	}, {
+		Shape.row(scope, 2),
+		New(scope, "Frame", { Name = "Space", LayoutOrder = 1, Size = UDim2.fromScale(0, 1) }, {
+			Shape.fill(scope),
+			Label(scope, {
+				Text = rest,
+				Size = "Small",
+				Color = "Secondary",
+				Props = { Name = "Rest", Size = UDim2.fromScale(1, 1) },
+			}) :: Instance,
+		}),
+	})
+	local back: TextButton
+	back = Button(scope, {
+		Label = "Back to your server",
+		OnActivated = function()
+			run("lastserver", Measure.center(back))
+		end,
+		Props = { Name = "Back", LayoutOrder = 2, Visible = hasBack, Parent = footer },
+	}) :: TextButton
+
+	local area = ListPage.Area(scope, context, list, { Fields = 2, Footer = hasFooter })
 	local view = VirtualList(scope, {
 		Items = reports,
 		RowHeight = Parts.TwoLines,
@@ -563,7 +718,12 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 			})
 			Parts.Lines(own, {
 				Title = name,
-				Detail = State.computed(own, { item }, latestOf),
+				Detail = State.computed(own, { item }, function(report: Report)
+					local home = report.Elsewhere
+					return if home and not report.Closed
+						then `{home.Place or "Another server"} · {latestOf(report)}`
+						else latestOf(report)
+				end),
 				Aside = State.computed(own, { item, context.Now }, function(report: Report, now)
 					return Words.ago(report.Until, now)
 				end),
@@ -572,7 +732,10 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 					if closed then
 						return CLOSED_AS[closed.Outcome] or ""
 					elseif claim then
-						return if claim.IsMe then "You are on it" else `{claim.Name} is on it`
+						return if claim.IsMe
+							then "You are on it"
+							elseif claim.IsComing then `{claim.Name} is on the way`
+							else `{claim.Name} is on it`
 					end
 					return if report.Count > 1 then `{report.Count} players` else ""
 				end),
@@ -622,7 +785,8 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 				return {
 					Icon = "Check",
 					Title = "No open reports",
-					Text = "When players report somebody, it shows up here. Reports are kept while this server runs.",
+					Text = "When players report somebody, it shows up here. Reports are kept while this server runs, and "
+						.. "those that nobody took also reach staff in other servers.",
 				}
 			end
 		),

@@ -6,6 +6,7 @@ local Context = require("../Context")
 local Datatypes = require("../Datatypes")
 local Instances = require("../Instances")
 local Serializer = require("../Serializer")
+local Servers = require("./Servers")
 local Signal = require("../Signal")
 local World = require("../World")
 
@@ -292,9 +293,22 @@ Instances.define("methods", "MessagingService", {
 			throw("Unable to publish: message is larger than the 1kB limit.")
 		end
 		world:async("MessagingService.PublishAsync")
+		local now = world.scheduler.now
+		while world.published[1] and now - world.published[1] >= 60 do
+			table.remove(world.published, 1)
+		end
+		if #world.published >= 600 + 240 * #world.players then
+			throw("MessagingService: Request rejected: too many messages were sent by this server.")
+		end
+		table.insert(world.published, now)
 		for _, subscriber in table.clone(world.bus[topic] or {}) do
 			if subscriber.connected() then
 				local target = subscriber.world
+				local loses = target.loseMessages
+				if target.isClosed or loses == true or (loses and loses(topic, copy)) then
+					-- Delivery is best effort.
+					continue
+				end
 				target.scheduler:delay(subscriber.side, target.latency, function()
 					if subscriber.connected() then
 						subscriber.handler({
@@ -309,6 +323,8 @@ Instances.define("methods", "MessagingService", {
 	SubscribeAsync = function(_, world, topic, handler)
 		if not Instances.isServerView(Context.side) then
 			throw("MessagingService: SubscribeAsync can only be called from the server")
+		elseif #topic == 0 or #topic > 80 then
+			throw("Invalid topic. Topic must be a string of 1 to 80 characters.")
 		end
 		world:async("MessagingService.SubscribeAsync")
 		-- A real connection object, so that Disconnect and Connected work.
@@ -329,8 +345,16 @@ Instances.define("methods", "MessagingService", {
 
 ---------------------------------------------------------------------------------- MemoryStoreService
 
+local KEY_CHARACTERS = 128
+local MEMORY_VALUE_LIMIT = 32 * 1024
+--- 45 days in seconds.
+local LONGEST_EXPIRATION = 3888000
+
 local function memoryStore(className, prefix)
 	return function(_, world, name)
+		if not Instances.isServerView(Context.side) then
+			throw("MemoryStoreService can only be used from the server")
+		end
 		local id = prefix .. name
 		world.memory[id] = world.memory[id] or {}
 		local record = Instances.create(world, className)
@@ -345,6 +369,17 @@ Instances.define("methods", "MemoryStoreService", {
 	GetQueue = memoryStore("MemoryStoreQueue", "queue:"),
 })
 
+--- Waits like a real request, and counts what it costs.
+local function memoryRequest(record, world, name, units)
+	if world.options.isStudio and world.gameRecord.props.GameId == 0 then
+		throw("MemoryStore: the place has to be published.")
+	end
+	world:async(`MemoryStore.{name}`)
+	if not world.experience:spend(units, world.epoch + world.scheduler.now) then
+		throw("RequestThrottled: Recent MemoryStores requests hit one or more limits.")
+	end
+end
+
 local function live(record, key)
 	local entry = record.entries[key]
 	if entry and entry.expires <= record.world.epoch + record.world.scheduler.now then
@@ -353,20 +388,41 @@ local function live(record, key)
 	end
 	return entry
 end
+
 local function putMemory(record, key, value, expiration, sortKey)
-	if #key > 128 then
-		throw("Key is too long")
+	local world = record.world
+	if type(key) ~= "string" or #key == 0 or #key > KEY_CHARACTERS then
+		throw("InvalidRequest: The key must be a string of 1 to 128 characters.")
+	elseif type(expiration) ~= "number" or not (expiration >= 0 and expiration <= LONGEST_EXPIRATION) then
+		throw("InvalidRequest: The expiration time must be between 0 and 3888000 seconds.")
+	elseif value == nil then
+		throw("InvalidRequest: The value can't be nil.")
+	elseif sortKey ~= nil and type(sortKey) ~= "number" and type(sortKey) ~= "string" then
+		throw("InvalidRequest: The sort key must be a number or a string.")
+	elseif type(sortKey) == "string" and #sortKey > KEY_CHARACTERS then
+		throw("InvalidRequest: The sort key is too long.")
+	end
+	local copy = encode(value)
+	local size = Servers.weigh(copy)
+	if size > MEMORY_VALUE_LIMIT then
+		throw("ItemValueSizeTooLarge: The value size exceeds the limit of 32 KB.")
+	end
+	local old = live(record, key)
+	local grows = size - (if old then Servers.weigh(old.value) else -#key - 8)
+	local experience = world.experience
+	if grows > 0 and experience:bytes() + grows > experience:memoryLimit() then
+		throw("TotalMemoryOverLimit: The experience is over its memory quota.")
 	end
 	record.entries[key] = {
-		value = encode(value),
+		value = copy,
 		sortKey = sortKey,
-		expires = record.world.epoch + record.world.scheduler.now + expiration,
+		expires = world.epoch + world.scheduler.now + expiration,
 	}
 end
 
 local mapMethods = {
 	GetAsync = function(record, world, key)
-		world:async("MemoryStore.GetAsync")
+		memoryRequest(record, world, "GetAsync", 1)
 		local entry = live(record, key)
 		if entry then
 			return Serializer.store(entry.value), entry.sortKey
@@ -374,18 +430,22 @@ local mapMethods = {
 		return nil
 	end,
 	SetAsync = function(record, world, key, value, expiration, sortKey)
-		world:async("MemoryStore.SetAsync")
+		memoryRequest(record, world, "SetAsync", 1)
 		putMemory(record, key, value, expiration, sortKey)
 		return true
 	end,
 	RemoveAsync = function(record, world, key)
-		world:async("MemoryStore.RemoveAsync")
+		memoryRequest(record, world, "RemoveAsync", 1)
 		record.entries[key] = nil
 	end,
 	UpdateAsync = function(record, world, key, transform, expiration)
-		world:async("MemoryStore.UpdateAsync")
+		memoryRequest(record, world, "UpdateAsync", 2)
 		local entry = live(record, key)
 		local old = if entry then Serializer.store(entry.value) else nil
+		-- Other servers writing at the same time make the engine run the transform again.
+		for _ = 1, world.updateConflicts do
+			world.scheduler:callback(transform, Serializer.store(old), entry and entry.sortKey)
+		end
 		local value, sortKey = world.scheduler:callback(transform, old, entry and entry.sortKey)
 		if value == nil then
 			return nil
@@ -394,15 +454,46 @@ local mapMethods = {
 		return Serializer.store(value), sortKey
 	end,
 }
+
+--- Whether an item comes before another in ascending order: numbers, then texts, then those without a sort key, and
+--- by their key when that is the same.
+local function rank(sortKey)
+	return if type(sortKey) == "number" then 1 elseif type(sortKey) == "string" then 2 else 3
+end
+local function isBefore(sortKey, key, otherSortKey, otherKey)
+	local first, second = rank(sortKey), rank(otherSortKey)
+	if first ~= second then
+		return first < second
+	elseif first ~= 3 and sortKey ~= otherSortKey then
+		return sortKey < otherSortKey
+	end
+	return key ~= nil and otherKey ~= nil and key < otherKey
+end
+
 Instances.define("methods", "MemoryStoreHashMap", mapMethods)
 Instances.define("methods", "MemoryStoreSortedMap", mapMethods)
 Instances.define("methods", "MemoryStoreSortedMap", {
-	GetRangeAsync = function(record, world, direction, count)
-		world:async("MemoryStore.GetRangeAsync")
+	GetSizeAsync = function(record, world)
+		memoryRequest(record, world, "GetSizeAsync", 1)
+		local count = 0
+		for key in table.clone(record.entries) do
+			count += if live(record, key) then 1 else 0
+		end
+		return count
+	end,
+	--- Bounds are { key = string?, sortKey = (number | string)? }, and what is at one of them isn't returned.
+	GetRangeAsync = function(record, world, direction, count, lower, upper)
+		if type(count) ~= "number" or count < 1 or count > 200 then
+			throw("InvalidRequest: The count must be between 1 and 200.")
+		end
 		local list = {}
 		for key in table.clone(record.entries) do
 			local entry = live(record, key)
-			if entry then
+			if
+				entry
+				and (not lower or isBefore(lower.sortKey, lower.key, entry.sortKey, key))
+				and (not upper or isBefore(entry.sortKey, key, upper.sortKey, upper.key))
+			then
 				table.insert(
 					list,
 					{ key = key, value = Serializer.store(entry.value), sortKey = entry.sortKey }
@@ -411,16 +502,13 @@ Instances.define("methods", "MemoryStoreSortedMap", {
 		end
 		local ascending = direction == Enum.SortDirection.Ascending
 		table.sort(list, function(a, b)
-			local first, second = a.sortKey or a.key, b.sortKey or b.key
-			if type(first) ~= type(second) then
-				first, second = tostring(first), tostring(second)
-			end
-			if first == second then
-				return a.key < b.key
-			end
-			return (first < second) == ascending
+			return if ascending
+				then isBefore(a.sortKey, a.key, b.sortKey, b.key)
+				else isBefore(b.sortKey, b.key, a.sortKey, a.key)
 		end)
-		return table.move(list, 1, math.min(#list, count), 1, {})
+		local found = table.move(list, 1, math.min(#list, count), 1, {})
+		memoryRequest(record, world, "GetRangeAsync", math.max(1, #found))
+		return found
 	end,
 })
 
@@ -547,8 +635,8 @@ World.extend({
 		-- How often UpdateAsync reruns its transform, as it does when servers collide.
 		world.updateConflicts = 0
 		-- topic -> subscribers. Shared by the servers of one experience.
-		world.bus = options.bus or {}
-		world.memory = options.memory or {}
+		world.bus = world.bus or options.bus or {}
+		world.memory = world.memory or options.memory or {}
 		-- Requests sent through HttpService.
 		world.http = {}
 		world:serviceRecord("HttpService").props.HttpEnabled = options.httpEnabled ~= false

@@ -15,8 +15,10 @@ local Duration = require(Server.Parent.Shared.Duration)
 local Format = require(Server.Format)
 local Network = require(Server.Network)
 local Notices = require(AntiCheat.Notices)
+local Permissions = require(Server.Permissions)
 local Queries = require(Server.Queries)
 local Registry = require(Server.Registry)
+local Replay = require(AntiCheat.Replay)
 local Settings = require(Server.Settings)
 local Staff = require(AntiCheat.Staff)
 
@@ -76,6 +78,10 @@ Queries.Define("acperson", {
 			return { IsOn = Settings.AntiCheat.Enabled, UserId = 0, Problem = "That is not a user ID." }
 		end
 		Staff.LoadSaved(userId)
+		if Permissions.Has(player, Replay.VIEW) then
+			-- Whoever follows gets them as soon as they are there.
+			task.spawn(Replay.LoadElsewhere, userId, false)
+		end
 		return Staff.Read(player, "Details", params.Follow ~= false, { UserId = userId })
 	end,
 })

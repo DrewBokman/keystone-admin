@@ -3,7 +3,7 @@
 <!-- Written by scripts/commands.luau. Change the commands and run it again instead of editing this file. -->
 
 `<name>` has to be filled in and `[name]` can be left out. Players that are left out mean you, except
-for `;esp`, `;hitboxes` and `;conga`, which then take everyone else.
+for `;esp`, `;hitboxes` and `;conga`, which then take everyone else, and `;clearclones`, which takes all clones.
 "Asks first" means that the command bar and the panel ask for confirmation, and "for a group" that they
 only do so for words such as `all`.
 
@@ -49,7 +49,10 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;closereport <number> <result>` | Closes a report. Nothing happens to the player because of it. |  | `moderation.reports` | Helper |
 | `;dropreport <number>` | Leaves a report that you took to other staff. |  | `moderation.reports` | Helper |
 | `;jail <players>` | Locks players in a cell until they are released. Ends flight and noclip. |  | `moderation.jail` | Moderator |
+| `;joinplayer <player> [now]` | Takes you to the server of this game that a player is in. |  | `moderation.reports` | Helper |
+| `;joinreport <number> [now]` | Takes you to the server that a report is from. The report is yours on the way there. |  | `moderation.reports` | Helper |
 | `;kick <players> [reason]` | Removes players from this server. They can join again. Asks first for a group. |  | `moderation.kick` | Helper |
+| `;lastserver` | Takes you back to the server that you came from for a report, if it still runs. |  | `moderation.reports` | Helper |
 | `;lock [role]` | Lets only people with a role, or a higher one, join this server. | `serverlock` | `moderation.lock` | Moderator |
 | `;mute <players> [duration] [reason]` | Stops players from using text and voice chat, also after they rejoin. Asks first for a group. |  | `moderation.mute` | Helper |
 | `;mutes` | Lists muted players in this server. | `muted` | `moderation.mute` | Helper |
@@ -75,7 +78,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;acstatus` | Shows what each check of the anti-cheat does here, and how far it is with learning. |  | `anticheat.view` | Moderator |
 | `;allow <player> [minutes]` | Turns the movement checks off for a player for a while. With 0 minutes they are on again. |  | `anticheat.manage` | Admin |
 | `;doctor` | Looks at how the game is set up, and says what the anti-cheat can't protect. |  | `anticheat.configure` | Admin |
-| `;replay <player>` | Plays back the last 20 seconds of a player as a ghost, or the newest replay of one who left. Only you see it. |  | `anticheat.replay` | Moderator |
+| `;replay <player>` | Plays back the last 20 seconds of a player as a ghost, also of one in another server, or the newest replay of one who left. Only you see it. |  | `anticheat.replay` | Moderator |
 | `;rewatch <number>` | Plays a replay that was kept, by its number. They are on the anti-cheat page of each player. |  | `anticheat.replay` | Moderator |
 | `;unreplay` | Closes the replay that you are watching. |  | `anticheat.replay` | Moderator |
 | `;why <player>` | Shows what the anti-cheat found about a player, and what they are allowed right now. |  | `anticheat.view` | Moderator |
@@ -230,8 +233,9 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;bounce [players]` | Makes players bounce whenever they touch the ground. |  | `fun.bounce` | Admin |
 | `;bubbles [players]` | Lets bubbles float around players. |  | `fun.bubbles` | Admin |
 | `;cape [players] [color]` | Puts a cape on players. |  | `fun.cape` | Admin |
+| `;clearclones [players]` | Takes dancing clones away: those of some players, also of people who have left, or all. | `unclone` | `fun.clearclones` | Admin |
 | `;clearfx [players]` | Ends every fun effect on players and gives them their normal size. |  | `fun.clearfx` | Admin |
-| `;clone [players] [seconds]` | Puts a dancing copy next to players. Tools such as the gravity gun and the rocket launcher work on it. |  | `fun.clone` | Admin |
+| `;clone [players] [count] [duration]` | Makes dancing clones of players that stay. Tools such as the gravity gun and the rocket launcher work on them. |  | `fun.clone` | Admin |
 | `;color <players> <color>` | Covers players in one color from head to toe. |  | `fun.color` | Admin |
 | `;confetti [players]` | Throws confetti over players. |  | `fun.confetti` | Admin |
 | `;conga <leader> [players]` | Makes players walk behind a leader in a line. Jumping gets them out. |  | `fun.conga` | Admin |
@@ -289,7 +293,6 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;unbounce [players]` | Stops players from bouncing. |  | `fun.unbounce` | Admin |
 | `;unbubbles [players]` | Removes bubbles. |  | `fun.unbubbles` | Admin |
 | `;uncape [players]` | Removes cape. |  | `fun.uncape` | Admin |
-| `;unclone [players]` | Removes the dancing copy of players. |  | `fun.unclone` | Admin |
 | `;uncolor [players]` | Gives players their own colors back after color. |  | `fun.uncolor` | Admin |
 | `;unconga [players]` | Takes players out of a conga line, or ends the line behind a leader. |  | `fun.unconga` | Admin |
 | `;uncrown [players]` | Removes crown. |  | `fun.uncrown` | Admin |

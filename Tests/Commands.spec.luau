@@ -210,7 +210,7 @@ local LINES = {
 	"volcano 1 bob",
 	"stopvolcano",
 	"clone bob",
-	"unclone bob",
+	"clearclones bob",
 	"hearts bob",
 	"clearfx bob",
 	"launch cleo 50",
@@ -330,6 +330,9 @@ local LINES = {
 	"shutdown Maintenance",
 }
 
+--- These need another server, which Summon.spec.luau has. Here it is only whether somebody may.
+local ELSEWHERE = { "joinreport 5", "joinplayer Offline", "lastserver" }
+
 local function configure(config)
 	local users = { owner = OWNER, admin = ADMIN, moderator = MODERATOR, helper = HELPER }
 	for _, role in config.Roles do
@@ -411,6 +414,9 @@ test("every command works for the owner, with everyone's client running", functi
 		local ok, problem = pcall(world.assertNoErrors, world)
 		assert(ok, `after "{line}": {problem}`)
 	end
+	for _, line in ELSEWHERE do
+		left[string.match(line, "^%a+")] = nil
+	end
 	assert(next(left) == nil, `no line in this test uses {next(left)}`)
 end)
 
@@ -432,7 +438,7 @@ test("nobody can run a command that their role doesn't have, or find out that it
 				allowed[alias] = true
 			end
 		end
-		for _, line in LINES do
+		for _, line in table.move(ELSEWHERE, 1, #ELSEWHERE, #LINES + 1, table.clone(LINES)) do
 			local word = string.match(line, "^%a+")
 			if allowed[word] then
 				continue

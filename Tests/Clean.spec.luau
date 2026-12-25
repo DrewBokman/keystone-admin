@@ -687,8 +687,8 @@ for _, body in { "R15", "R6" } do
 				run(world, people.owner, (string.gsub(line, "WHO", "bob")))
 				world:run(0.05)
 				local undo = undoOf(name)
-				-- Marks wait for them to come back, until they are taken away.
-				if undo and (name == "track" or not string.find(line, "WHO")) then
+				-- Marks wait for them to come back, until they are taken away, and clones stay until then.
+				if undo and (name == "track" or name == "clone" or not string.find(line, "WHO")) then
 					table.insert(others, undo)
 				end
 			end
@@ -894,7 +894,8 @@ test("everything on 40 people at once stays within limits, and ends", function()
 			end
 		end)
 		assert(balls > 0 and balls <= 6, `{balls} sets of lights`)
-		assert(copies <= 10, `{copies} copies`)
+		-- One of everybody, which is fewer than Config.Limits.Clones.
+		assert(copies == 40, `{copies} copies`)
 		-- Those of the light command, those of the disco, and those of the fireworks and the nuke.
 		assert(lights <= 40 + 6 * 5 + 6 * 2, `{lights} lights`)
 		local before = #world.traffic

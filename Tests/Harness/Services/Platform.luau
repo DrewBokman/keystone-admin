@@ -4,6 +4,7 @@ local Context = require("../Context")
 local Datatypes = require("../Datatypes")
 local Instances = require("../Instances")
 local Serializer = require("../Serializer")
+local Servers = require("./Servers")
 local World = require("../World")
 
 local Enum = Datatypes.Enum
@@ -83,20 +84,37 @@ local function teleport(world, placeId, players, options, method)
 		players = names,
 		instanceId = if record then read(record, "ServerInstanceId") else "",
 		accessCode = if record then read(record, "ReservedServerAccessCode") else "",
+		vipServerId = if record then read(record, "VipServerId") else "",
 		reserve = if record then read(record, "ShouldReserveServer") else false,
 		data = if record then record.teleportData else nil,
 	}
+	local result = if world.options.isStudio or world.failTeleports then Enum.TeleportResult.Failure else nil
+	if Datatypes.typeof(world.failTeleports) == "EnumItem" then
+		result = world.failTeleports
+	elseif not result and entry.instanceId ~= "" and #world.experience.worlds > 1 then
+		-- The others are known here, so that a server which closed or is full can say so.
+		local target = Servers.findServer(world, entry.instanceId)
+		local props = target and target.gameRecord.props
+		if not target or props.PlaceId ~= placeId then
+			result = Enum.TeleportResult.GameEnded
+		elseif props.PrivateServerId ~= "" then
+			result = Enum.TeleportResult.Unauthorized
+		elseif #target.players >= read(target:serviceRecord("Players"), "MaxPlayers") then
+			result = Enum.TeleportResult.GameFull
+		end
+	end
+	entry.result = result
 	table.insert(world.teleports, entry)
 	for _, player in table.clone(players) do
 		local target = Instances.record(player)
-		if world.options.isStudio or world.failTeleports then
-			-- Studio cannot teleport; the attempt fails after the call returned.
+		if result then
+			-- Studio cannot teleport, and servers can be full or gone. It fails after the call returned.
 			fire(
 				world:serviceRecord("TeleportService"),
 				"TeleportInitFailed",
 				nil,
 				player,
-				Enum.TeleportResult.Failure,
+				result,
 				"Teleport failed",
 				placeId,
 				options
@@ -138,6 +156,16 @@ Instances.define("methods", "TeleportService", {
 	ReserveServerAsync = function(_, world)
 		world:async("TeleportService.ReserveServerAsync")
 		return world:guid(), world:guid()
+	end,
+	--- Whether they are in this server, a problem, and where they are. Raises for whom Roblox can't find.
+	GetPlayerPlaceInstanceAsync = function(_, world, userId)
+		world:async("TeleportService.GetPlayerPlaceInstanceAsync")
+		local found = Servers.findUser(world, userId)
+		if world.options.isStudio or not found then
+			throw("Unable to find the place of this player")
+		end
+		local props = found.gameRecord.props
+		return found == world, "", props.PlaceId, props.JobId
 	end,
 	GetLocalPlayerTeleportData = function()
 		return (clientSide("GetLocalPlayerTeleportData").player.joinData or {}).TeleportData
@@ -478,6 +506,7 @@ World.extend({
 		world.prompts = {}
 		-- Teleports: { placeId, players = { names }, instanceId, accessCode, reserve, data }
 		world.teleports = {}
+		-- True for the usual failure, or an Enum.TeleportResult. A server that is full or gone fails by itself.
 		world.failTeleports = false
 		world.missingContent = {}
 		world.soundLengths = {}

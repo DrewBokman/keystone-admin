@@ -6,6 +6,8 @@
 	The camera follows the ghost, or flies freely. Everything is drawn from the samples as they came to the server, and
 	what is missing in them is shown as missing, so that a bad connection can be told from cheating.
 
+	One from another server says so. When it is from another place, whose map isn't here, it plays on a plain ground.
+
 	Params: a Replay of Shared/ReplayFormat.luau.
 ]]
 
@@ -18,11 +20,13 @@ local Controls = require(script.Controls)
 local Format = require(Client.Parent.Shared.ReplayFormat)
 local Freecam = require(script.Parent.Freecam)
 local Ghost = require(script.Ghost)
+local Ground = require(script.Ground)
 local New = require(Client.Core.New)
 local Path = require(script.Path)
 local ReplayTrack = require(Client.Parent.Shared.ReplayTrack)
 local Runner = require(Client.Stores.Runner)
 local Scope = require(Client.Core.Scope)
+local Session = require(Client.Stores.Session)
 local State = require(Client.Core.State)
 local Windows = require(Client.Stores.Windows)
 
@@ -51,12 +55,29 @@ local function ownHumanoid(): Humanoid?
 	return if character then character:FindFirstChildOfClass("Humanoid") else nil
 end
 
---- What somebody does at a moment, in a few words.
-local function describe(moment: ReplayTrack.Moment?, height: number?): string
+--- What to know about a replay that was recorded in another server, or nil.
+local function describeOrigin(replay: Format.Replay): string?
+	local origin = replay.Elsewhere
+	if not origin then
+		return nil
+	elseif not origin.IsSamePlace then
+		return `Recorded in {origin.Place or "another place of this game"}. That map isn't here, so this shows only the way.`
+	elseif origin.Version then
+		return `Recorded in another server with {if origin.Version == "older" then "an older" else "a newer"} version of this place. The map may be different.`
+	end
+	return "Recorded in another server. The map may look different there."
+end
+
+--- What somebody does at a moment, in a few words. IsPlain says that the height is only that above the plain ground.
+local function describe(moment: ReplayTrack.Moment?, height: number?, isPlain: boolean): string
 	if not moment or not moment.IsAlive then
 		return "No character"
 	elseif moment.Leap and moment.Leap.Kind == "gap" and not moment.Leap.WasStill then
 		return `No data · {moment.Ping} ms`
+	end
+	if isPlain and height then
+		-- What is under them isn't known, so it can't say whether they stand on something.
+		return `Height {math.round(height)} · {math.round(moment.Speed)} studs/s · {moment.Ping} ms`
 	end
 	local kind = Format.States[moment.State]
 	local doing = if moment.Seat then `In {moment.Seat.Name}` else DOING[kind] or DOING.Ground
@@ -74,6 +95,12 @@ end
 
 return function(params: { [string]: any }): () -> ()
 	local replay = (params :: any) :: Format.Replay
+	local origin = replay.Elsewhere
+	local isPlain = origin ~= nil and not origin.IsSamePlace
+	local floor = 0
+	if isPlain then
+		replay, floor = Ground.Move(replay)
+	end
 	local scope = Scope.new()
 	local track = ReplayTrack.New(replay.Main, replay.Marks)
 	local events = ReplayTrack.GetEvents(track, replay.Marks)
@@ -110,6 +137,7 @@ return function(params: { [string]: any }): () -> ()
 			Track = ReplayTrack.New(person),
 		})
 	end
+	local moveGround = if isPlain then Ground.Build(scope, { Floor = floor, Parent = folder }) else nil
 	local path = Path(scope, {
 		Track = track,
 		Events = events,
@@ -132,6 +160,14 @@ return function(params: { [string]: any }): () -> ()
 		IsFree = isFree,
 		Facts = facts,
 		Current = current,
+		Origin = describeOrigin(replay),
+		OnJoin = if origin
+				and origin.CanJoin
+				and Session.CanUse("joinplayer")
+			then function(from)
+				Runner.Run(`joinplayer {replay.Main.UserId}`, from)
+			end
+			else nil,
 		OnClose = function()
 			task.spawn(function()
 				Runner.Run("unreplay")
@@ -148,6 +184,8 @@ return function(params: { [string]: any }): () -> ()
 	local function getHeight(moment: ReplayTrack.Moment?): number?
 		if not moment or not moment.IsAlive then
 			return nil
+		elseif isPlain then
+			return moment.Frame.Position.Y - replay.Main.Body.Hip - floor
 		end
 		local characters: { Instance } = {}
 		for _, player in Players:GetPlayers() do
@@ -170,7 +208,7 @@ return function(params: { [string]: any }): () -> ()
 			height = getHeight(moment)
 		end
 		local parts: { BasePart }, frames: { CFrame } = {}, {}
-		main.Show(moment, delta, height)
+		main.Show(moment, delta, if isPlain then nil else height)
 		main.Finish(parts, frames)
 		for _, other in others do
 			other.Ghost.Show(ReplayTrack.At(other.Track, at), delta)
@@ -178,9 +216,13 @@ return function(params: { [string]: any }): () -> ()
 		end
 		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		path.Show(at)
+		if moveGround and moment and moment.IsAlive then
+			local position = moment.Frame.Position
+			moveGround(position, position.Y - replay.Main.Body.Hip)
+		end
 		if os.clock() - lastFacts >= FACTS_SECONDS then
 			lastFacts = os.clock()
-			facts:set(describe(moment, height))
+			facts:set(describe(moment, height, isPlain))
 		end
 	end
 

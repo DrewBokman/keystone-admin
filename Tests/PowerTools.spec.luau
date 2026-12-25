@@ -1791,8 +1791,10 @@ end)
 
 ------------------------------------------------------------------------------------------- the dancing copies of people
 
---- Makes a copy of Bob, who then goes somewhere else, and puts it at a place. The options are the words after his name.
+--- Makes the only copy of Bob, who then goes somewhere else, and puts it at a place. The options are the words after his
+--- name.
 local function newCopy(world, people, position, maker, options)
+	world:await(server(world, "Services.Clones").Clear, people.owner)
 	local before = {}
 	for _, child in world.game.Workspace:GetChildren() do
 		before[child] = true
@@ -1884,7 +1886,7 @@ test("a rocket hits a clone that is in its way, hurts and throws it, and it danc
 	assert(copy.HumanoidRootPart.Position.Z < place.Z - 10, `it lies at {copy.HumanoidRootPart.Position}`)
 	dances(copy, "after it landed")
 	expect(humanoid(people.bob).Health, 100, "the health of the one who was copied")
-	expect(has(world, people.bob, "Clone"), true, "whether he still has it")
+	expect(server(world, "Services.Clones").Count(), 1, "the number of clones")
 	expect(far.AssemblyLinearVelocity.Magnitude, 0, "the speed of somebody next to it")
 
 	-- Less farther away, not at all behind a wall, and with 0 it is only thrown.
@@ -1939,7 +1941,7 @@ test(
 		)
 		world:run(1)
 		expect(copy.Parent, nil, "what is left of it")
-		expect(has(world, people.bob, "Clone"), false, "whether he still has it")
+		expect(server(world, "Services.Clones").Count(), 0, "the number of clones")
 		expect(humanoid(people.bob).Health, 100, "the health of the one who was copied")
 		dances(newCopy(world, people), "the next one")
 		world:assertNoErrors()
@@ -2094,7 +2096,7 @@ test(
 		assert(copy.Parent and root.Position.Z > 1005, `it is at {root.Position}`)
 		flow(world, copy, 6)
 		expect(copy.Parent, nil, "what fell off the map")
-		expect(has(world, people.bob, "Clone"), false, "whether he still has it")
+		expect(server(world, "Services.Clones").Count(), 0, "the number of clones")
 		world:assertNoErrors()
 	end
 )
@@ -2220,17 +2222,9 @@ test("a clone goes in whatever state it is, and leaves nothing behind", function
 		unclone = function(world, people)
 			run(world, people.owner, "unclone bob")
 		end,
-		respawn = function(world, people)
-			run(world, people.owner, "respawn bob")
-		end,
-		refresh = function(world, people)
-			run(world, people.owner, "refresh bob")
-		end,
-		leaving = function(world, people)
+		clearclones = function(world, people)
 			world:removePlayer(people.bob)
-		end,
-		another = function(world, people)
-			run(world, people.owner, "clone bob")
+			run(world, people.owner, "clearclones")
 		end,
 		time = function(world)
 			world:run(9)
@@ -2242,7 +2236,7 @@ test("a clone goes in whatever state it is, and leaves nothing behind", function
 		world:run(1)
 		local own = Harness.nameOf(world, "KeystoneCopy")
 		for _, state in states do
-			local copy = newCopy(world, people, nil, nil, if what == "time" then "8" else nil)
+			local copy = newCopy(world, people, nil, nil, if what == "time" then "1 8s" else nil)
 			state[2](world, people, copy)
 			finish(world, people)
 			world:run(0.5)
@@ -2252,13 +2246,13 @@ test("a clone goes in whatever state it is, and leaves nothing behind", function
 			for _, child in world.game.Workspace:GetChildren() do
 				left += if child.Name == own then 1 else 0
 			end
-			expect(left, if what == "another" then 1 else 0, `{label}: clones in the world`)
+			expect(left, 0, `{label}: clones in the world`)
 			if state[1] == "carried" then
 				says(grab(world, people.owner, Vector3.zero, "drop"), "You carry nothing", label)
 			elseif state[1] == "frozen" then
 				expect(read(world, client, "KeystoneFrost").Parts.Ice, nil, `{label}: the ice`)
 			end
-			if what == "leaving" then
+			if what == "clearclones" then
 				people.bob = world:addPlayer({ Name = "Bob", UserId = BOB })
 			end
 			-- Until the next rocket is loaded.

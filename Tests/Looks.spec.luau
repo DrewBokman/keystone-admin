@@ -637,78 +637,6 @@ test("hats have to be accessories, and failures change nothing", function()
 	world:assertNoErrors()
 end)
 
---- The copies in the world.
-local function copiesIn(world)
-	local copies = {}
-	for _, child in world.game.Workspace:GetChildren() do
-		if child.Name == "KeystoneCopy" then
-			table.insert(copies, child)
-		end
-	end
-	return copies
-end
-
-test("copies dance, are harmless, and end in time", function()
-	local world, owner, bob = start()
-	succeed(world, owner, "clone bob", "Made a dancing copy of Bob.")
-	succeed(world, owner, "clone bob")
-	expect(#copiesIn(world), 1, "the number of copies")
-	local copy = copiesIn(world)[1]
-	local distance = (copy.HumanoidRootPart.Position - bob.Character.HumanoidRootPart.Position).Magnitude
-	near(distance, 4, "the distance")
-	expect(copy.HumanoidRootPart.Anchored, true, "whether the copy is anchored")
-	expect(#copy.Humanoid.Animator:GetPlayingAnimationTracks(), 1, "the number of dances")
-	for _, instance in copy:GetDescendants() do
-		if instance:IsA("BasePart") then
-			assert(not (instance.CanCollide or instance.CanTouch or instance.CanQuery), "the copy is solid")
-		end
-		assert(not instance:IsA("LuaSourceContainer"), "the copy has a script")
-	end
-	succeed(world, owner, "unclone bob", "Removed copy from Bob.")
-	expect(#copiesIn(world), 0, "the number of copies after unclone")
-
-	succeed(world, owner, "clone bob 60")
-	world:run(30)
-	succeed(world, owner, "clone bob 60")
-	world:run(40)
-	expect(#copiesIn(world), 1, "the number of copies when only the first is over")
-	world:run(25)
-	expect(#copiesIn(world), 0, "the number of copies after a minute")
-	succeed(world, owner, "clone bob")
-	world:run(110)
-	expect(#copiesIn(world), 1, "the number of copies after almost two minutes")
-	world:run(15)
-	expect(#copiesIn(world), 0, "the number of copies after two minutes")
-	refuse(world, owner, "clone bob 1", "5")
-	refuse(world, owner, "clone bob 601", "600")
-	succeed(world, owner, "clone bob")
-	respawn(world, bob)
-	expect(#copiesIn(world), 0, "the number of copies after a respawn")
-	succeed(world, owner, "clone bob")
-	world:removePlayer(bob)
-	world:run(0.2)
-	expect(#copiesIn(world), 0, "the number of copies after leaving")
-	world:assertNoErrors()
-end)
-
-test("there is a limit to copies, and a failed avatar doesn't use it up", function()
-	local world, owner = start({ maxPlayers = 30 })
-	for index = 1, 10 do
-		world:addPlayer({ Name = `Guest{index}`, UserId = 100 + index })
-	end
-	world:run(0.5)
-	world.failing["Players.CreateHumanoidModelFromDescriptionAsync"] = true
-	refuse(world, owner, "clone all", "could not be copied")
-	world.failing["Players.CreateHumanoidModelFromDescriptionAsync"] = nil
-	world:clearErrors()
-	succeed(world, owner, "clone all", "Made a dancing copy of 10 players.")
-	expect(#copiesIn(world), 10, "the number of copies")
-	assert(wasTold(world, "Olga", "room for 10 more copies"), "the owner should hear about the limit")
-	succeed(world, owner, "unclone all && clone all", "Made a dancing copy of 10 players.")
-	expect(#copiesIn(world), 10, "the number of copies after replacing them")
-	world:assertNoErrors()
-end)
-
 test("confetti cleans up after itself", function()
 	local world, owner, bob = start()
 	local bursts = 0
@@ -748,7 +676,7 @@ test("clearfx ends every fun effect and nothing else", function()
 		succeed(world, owner, entry[2])
 	end
 	succeed(world, owner, "fire bob && smoke bob && sparkles bob && spin bob && light bob && emote bob dance")
-	succeed(world, owner, "clone bob && god bob")
+	succeed(world, owner, "god bob")
 	succeed(world, owner, "clearfx bob", "Ended the fun effects on Bob.")
 	world:run(0.3)
 	expect(bob:GetAttribute("Keystone_God"), true, "god mode")
@@ -757,7 +685,6 @@ test("clearfx ends every fun effect and nothing else", function()
 		assert(not string.find(name, "^Keystone_"), `{name} is still there`)
 	end
 	same(before, describe(bob), "clearfx")
-	expect(#copiesIn(world), 0, "the number of copies")
 	refuse(world, owner, "clearfx bob", "There are no fun effects on Bob.")
 	respawn(world, bob)
 	assert(not bob.Character:FindFirstChild("KeystoneCrown"), "the crown came back")

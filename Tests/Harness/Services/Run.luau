@@ -526,7 +526,7 @@ World.extend({
 		props.CreatorType = options.creatorType or Enum.CreatorType.User
 		props.GameId = options.gameId or 1000001
 		props.PlaceId = options.placeId or 2000001
-		props.PlaceVersion = 1
+		props.PlaceVersion = options.placeVersion or 1
 		props.JobId = if options.isStudio then "" else guid(world)
 		props.PrivateServerId = options.privateServerId or ""
 		props.PrivateServerOwnerId = options.privateServerOwnerId or 0

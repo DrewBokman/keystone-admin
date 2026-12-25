@@ -1,6 +1,7 @@
 --!strict
 --[[
-	A list of what can be played back of one player. Each row has when it was, what is on it, and plays it when pressed.
+	A list of what can be played back of one player. Each row has when it was, what is on it, where it was recorded, and
+	plays it when pressed.
 
 		Replays(scope, { List = replays, Now = context.Now, Parent = section, Order = 1 })
 ]]
@@ -87,9 +88,16 @@ return function(scope: Scope.Scope, options: Options): Frame
 				return replay.Text
 			end),
 			Detail = State.computed(own, { entry.Item }, function(replay: Views.Replay)
-				return if replay.Findings > 0
+				local found = if replay.Findings > 0
 					then `{Words.count(replay.Findings, "finding")} on it`
 					else "Nothing found on it"
+				local home = replay.Elsewhere
+				if not home then
+					return found
+				elseif not home.IsRunning then
+					return `{found} · {if home.Place then `{home.Place}, closed` else "Server closed"}`
+				end
+				return `{found} · {home.Place or "Another server"}`
 			end),
 			Aside = State.computed(own, { entry.Item, options.Now }, function(replay: Views.Replay, now)
 				return Words.ago(replay.At, now)

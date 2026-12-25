@@ -53,6 +53,9 @@ export type Options = {
 	Facts: State.State<string>,
 	--- The event that is near that moment, or nil.
 	Current: State.State<ReplayTrack.Event?>,
+	--- What to know about a replay of another server, and what brings the viewer to that player, if anything can.
+	Origin: string?,
+	OnJoin: ((from: Vector2?) -> ())?,
 	OnClose: () -> (),
 }
 
@@ -393,6 +396,43 @@ local function tabs(
 	})
 end
 
+--- A line about where a replay of another server is from, with a button to go to that player.
+local function originLine(scope: Scope.Scope, options: Options, order: number): Frame
+	local join: TextButton? = nil
+	if options.OnJoin then
+		join = Button(scope, {
+			Label = "Join them",
+			OnActivated = function()
+				options.OnJoin(if join then Measure.center(join) else nil)
+			end,
+			Props = { Name = "Join", LayoutOrder = 2 },
+		}) :: TextButton
+	end
+	local root: Frame = New(scope, "Frame", {
+		Name = "Origin",
+		LayoutOrder = order,
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.fromScale(1, 0),
+	}, {
+		Shape.padding(scope, 1, 0, 0),
+		Shape.row(scope, 2.5),
+		New(scope, "Frame", { Name = "Space", LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.Y }, {
+			Shape.fill(scope),
+			Label(scope, {
+				Text = options.Origin or "",
+				Size = "Small",
+				Color = "Secondary",
+				Wrapped = true,
+				Props = { Name = "Text" },
+			}) :: Instance,
+		}),
+	})
+	if join then
+		join.Parent = root
+	end
+	return root
+end
+
 --- Everything, in rows below each other. Returns what a gamepad starts on.
 local function buildFull(scope: Scope.Scope, parts: Parts, content: Frame): GuiObject
 	local options = parts.Options
@@ -475,16 +515,21 @@ local function buildFull(scope: Scope.Scope, parts: Parts, content: Frame): GuiO
 			Props = { LayoutOrder = 4 },
 		}) :: Instance,
 	})
-	buildTimeline(scope, options, parts.GoTo).Parent = content
+	if options.Origin then
+		originLine(scope, options, 2).Parent = content
+	end
+	local timeline = buildTimeline(scope, options, parts.GoTo)
+	timeline.LayoutOrder = 3
+	timeline.Parent = content
 	New(scope, "Frame", {
 		Name = "Now",
-		LayoutOrder = 3,
+		LayoutOrder = 4,
 		Size = UDim2.new(1, 0, 0, 20),
 		Parent = content,
 	}, { line, colors })
 	New(scope, "Frame", {
 		Name = "Buttons",
-		LayoutOrder = 4,
+		LayoutOrder = 5,
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Size = UDim2.fromScale(1, 0),
 		Parent = content,
@@ -582,7 +627,34 @@ local function buildLow(scope: Scope.Scope, parts: Parts, content: Frame): GuiOb
 		Size = UDim2.new(1, 0, 0, 18),
 		Parent = content,
 	}, { Shape.padding(scope, 0, 1.5), line, facts })
-	New(scope, "Frame", {
+	if options.Origin then
+		New(scope, "Frame", {
+			Name = "Origin",
+			LayoutOrder = 3,
+			Size = UDim2.new(1, 0, 0, 20),
+			Parent = content,
+		}, {
+			Shape.padding(scope, 0, 1.5, 0.5),
+			Label(scope, {
+				Text = options.Origin,
+				Size = "Tiny",
+				Color = "Secondary",
+				Props = { Name = "Text", Size = UDim2.fromScale(1, 1) },
+			}) :: Instance,
+		})
+	end
+	local join: TextButton? = nil
+	if options.OnJoin then
+		join = Button(scope, {
+			Label = "Join",
+			Variant = "ghost",
+			OnActivated = function()
+				options.OnJoin(if join then Measure.center(join) else nil)
+			end,
+			Props = { Name = "Join", LayoutOrder = 7, Size = UDim2.fromOffset(56, GRAB) },
+		}) :: TextButton
+	end
+	local buttons: Frame = New(scope, "Frame", {
 		Name = "Buttons",
 		LayoutOrder = 2,
 		Size = UDim2.new(1, 0, 0, GRAB + 4),
@@ -619,8 +691,11 @@ local function buildLow(scope: Scope.Scope, parts: Parts, content: Frame): GuiOb
 			end,
 			Props = { Name = "Camera", LayoutOrder = 6, Size = UDim2.fromOffset(72, GRAB) },
 		}) :: Instance,
-		iconButton(scope, "Close", "Close", 7, options.OnClose),
+		iconButton(scope, "Close", "Close", 8, options.OnClose),
 	})
+	if join then
+		join.Parent = buttons
+	end
 	return play:FindFirstChildWhichIsA("GuiButton") :: GuiObject
 end
 

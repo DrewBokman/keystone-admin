@@ -134,6 +134,35 @@ test("nobody gets hurt unless it is deadly, but whoever is close is pushed away"
 	world:shutdown()
 end)
 
+test("clones are thrown as well, and a deadly shower breaks those that nobody above made", function()
+	for _, deadly in { false, true } do
+		local world, people = start()
+		local params = shower(world, people, `meteors 4 bob {if deadly then "yes" else "no"}`)
+		local rock = params.Rocks[1]
+		runTo(world, params, rock.At - 1)
+		local near = ShowWorld.clone(world, people.owner, people.bob, rock.Place.X + 2, rock.Place.Z)
+		runTo(world, params, rock.At)
+		ShowWorld.flow(world, { near }, 0.4)
+		expect(near.Humanoid.Health < 100, deadly, "whether it is hurt")
+		if not deadly then
+			assert(near.HumanoidRootPart.Position.Y > 4, "it isn't thrown")
+			expect(near.Humanoid.Health, 100, "its health")
+		end
+		world:shutdown()
+	end
+	local world, people = start()
+	succeed(world, people.admin, "meteors 4 bob yes")
+	local updates = told(world, people.admin, EFFECT)
+	local params = updates[#updates].Params
+	local rock = params.Rocks[1]
+	runTo(world, params, rock.At - 1)
+	local copy = ShowWorld.clone(world, people.owner, people.bob, rock.Place.X + 2, rock.Place.Z)
+	runTo(world, params, rock.At)
+	ShowWorld.flow(world, { copy }, 0.4)
+	expect(copy.Humanoid.Health, 100, "the health of a clone that somebody above made")
+	world:shutdown()
+end)
+
 test(
 	"a deadly one only hurts those who rank lower, are close, and aren't protected or behind a wall",
 	function()

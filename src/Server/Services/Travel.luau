@@ -6,7 +6,6 @@
 	player stood before is remembered, which is what ;return uses.
 ]]
 
-local AssetService = game:GetService("AssetService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
@@ -14,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Characters = require(script.Parent.Parent.Characters)
 local Network = require(script.Parent.Parent.Network)
+local Places = require(script.Parent.Parent.Places)
 local Signal = require(script.Parent.Parent.Parent.Shared.Signal)
 
 --- Earlier positions remembered for each player.
@@ -45,6 +45,8 @@ local Travel = {
 local history: { [Player]: { CFrame } } = {}
 --- Who to tell when a player's teleport to another place fails.
 local senders: { [Player]: Player } = {}
+--- What handles that instead, for those that have something of their own.
+local onFailed: { [Player]: (reason: string) -> () } = {}
 
 --- The same position and heading without any tilt, so people arrive standing up.
 function Travel.Level(cframe: CFrame): CFrame
@@ -245,48 +247,29 @@ function Travel.GoBack(players: { Player }): (Outcome, { Player })
 	return outcome, unmoved
 end
 
---- Whether a place belongs to this experience, or nil when that could not be looked up.
-local function isOwnPlace(placeId: number): boolean?
-	if placeId == game.PlaceId then
-		return true
-	end
-	local ok, found = pcall(function()
-		local pages = AssetService:GetGamePlacesAsync() :: any
-		while true do
-			for _, place in pages:GetCurrentPage() do
-				if place.PlaceId == placeId then
-					return true
-				end
-			end
-			if pages.IsFinished then
-				return false
-			end
-			pages:AdvanceToNextPageAsync()
-		end
-	end)
-	return if ok then found else nil
-end
-
 --- Sends players to a place. Returns false and a reason when it could not be started.
---- Later failures are reported to the sender and leave the player here. Yields.
+--- Later failures are reported to the sender and leave the player here, or go to a function that gets the reason, such as
+--- "the server is full". Yields.
 function Travel.ToPlace(
 	sender: Player,
 	players: { Player },
 	placeId: number,
-	options: TeleportOptions?
+	options: TeleportOptions?,
+	failed: ((reason: string) -> ())?
 ): (boolean, string?)
 	if RunService:IsStudio() then
 		return false, "Teleporting to a place does not work in Studio."
 	end
 
 	-- Roblox only keeps groups together within one experience.
-	local groupSize = if #players > 1 and isOwnPlace(placeId) then MAX_GROUP else 1
+	local groupSize = if #players > 1 and Places.IsOwn(placeId) then MAX_GROUP else 1
 	for first = 1, #players, groupSize do
 		local group = {}
 		for index = first, math.min(first + groupSize - 1, #players) do
 			local player = players[index]
 			if player.Parent == Players then
 				senders[player] = sender
+				onFailed[player] = failed :: any
 				table.insert(group, player)
 			end
 		end
@@ -307,9 +290,12 @@ function Travel.ToPlace(
 end
 
 TeleportService.TeleportInitFailed:Connect(function(player, result)
-	local sender = senders[player]
-	senders[player] = nil
-	if not sender then
+	local sender, failed = senders[player], onFailed[player]
+	senders[player], onFailed[player] = nil, nil
+	if failed then
+		failed(FAILURES[result] or "Roblox could not start the teleport")
+		return
+	elseif not sender then
 		return
 	end
 	local name = if sender == player then "You" else player.DisplayName
@@ -322,7 +308,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	history[player] = nil
-	senders[player] = nil
+	senders[player], onFailed[player] = nil, nil
 end)
 
 return Travel

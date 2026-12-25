@@ -850,9 +850,7 @@ return Theme.component("CommandBar", function(scope: Scope.Scope, options: Optio
 				Windows.CloseBar()
 			end
 		elseif field.Focused:get() then
-			if input.KeyCode ~= Enum.KeyCode.Unknown then
-				field.FreeCaret()
-			end
+			field.FreeCaret()
 			local handler, number = keyHandlers[input.KeyCode], table.find(PIN_KEYS, input.KeyCode)
 			if handler then
 				field.Read()

@@ -55,7 +55,17 @@ local function open(options)
 		config.Limits.CommandBurst = 100000
 		config.Moderation.WarningsBeforeKick = 0
 		for _, name in
-			{ "roll", "coinflip", "choose", "eightball", "broadcast", "tornado", "meteors", "volcano" }
+			{
+				"roll",
+				"coinflip",
+				"choose",
+				"eightball",
+				"broadcast",
+				"tornado",
+				"meteors",
+				"volcano",
+				"earthquake",
+			}
 		do
 			config.Commands[name] = { Cooldown = 0 }
 		end
@@ -235,6 +245,7 @@ local PRANKS = {
 	"tornado e3 WHO",
 	"meteors 3 WHO",
 	"volcano 1 WHO",
+	"earthquake 9 WHO",
 	"unbounce WHO",
 	"moongravity WHO",
 	"unmoongravity WHO",

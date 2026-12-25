@@ -291,7 +291,7 @@ is decided when they start, so many can be planned ahead. Everything has to work
 be turned off, replaced, or taken out of the Creator Store. `Tests/Sounds.spec.luau` checks when and where they play; how
 they sound has to be heard in Studio.
 
-**A show for everyone**, such as `;nuke`, `;tornado`, `;meteors` or `;volcano`. The server decides everything that matters and sends one
+**A show for everyone**, such as `;nuke`, `;tornado`, `;meteors`, `;volcano` or `;earthquake`. The server decides everything that matters and sends one
 message with a place, a server time and a seed. `Client/Effects/<Name>` works out every frame from the shared clock, so
 all devices show the same and whoever joins late sees the right moment. What both sides have to know, such as when a
 tornado is where, is in `Shared/<Name>Timeline.luau`. Tell late players from `Players.PlayerAdded`. `Services/Ground`
@@ -325,6 +325,14 @@ has to be sent while it grows. `Services/Mountain` works out from the same shape
 anti-cheat that they may be up there, puts whoever got inside on top, and lets lava burn. NPCs and things that the server
 simulates don't notice the mountain. It looks for level ground without spawns and houses, and takes a smaller volcano when
 there is no room.
+
+**The jolts of `;earthquake`** are planned in `Shared/QuakeTimeline.luau` from the strength and the seed. Each runs over the
+map from the middle like a ring, so the camera shakes, dust rises and people stumble when it gets to them, on every device and
+on the server. `Services/Tremor` lets loose things hop and puts back what ended up elsewhere, and never touches anything that
+is anchored, so an owner can use it on any map. It remembers more things than it lets hop, since those can knock over others,
+and gives up what somebody picks up or a script puts elsewhere. Nobody is pushed towards an edge. The ground can't be cut
+open. Its cracks lie on top of it, between slabs in its own color that stand up, and are found by rays on each device, see
+`Effects/Earthquake/Crack`. `Services/Stumble` makes somebody fall over or stagger, for this and for `;trip`.
 
 **Smoke behind something that flies** must not look like a row of balls. An emitter on the thing itself leaves its puffs at even
 distances. Those of meteors and lava bombs come out of a long, unseen part behind it instead, called `Wake`, at random places

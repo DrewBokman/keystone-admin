@@ -1,5 +1,6 @@
 --!strict
---- Makes the character fall over once. It gets up when the effect ends.
+--- Makes the character fall over once: forwards, or where Push goes, a Vector3 in studs per second. It gets up when the effect
+--- ends.
 
 local Players = game:GetService("Players")
 
@@ -9,7 +10,7 @@ local EffectRunner = require(script.Parent.Parent.EffectRunner)
 local PUSH = 12
 local TUMBLE = 7
 
-return function(_params: { [string]: any }): () -> ()
+return function(params: { [string]: any }): () -> ()
 	local character = Players.LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -22,8 +23,15 @@ return function(_params: { [string]: any }): () -> ()
 		humanoid.PlatformStand = false
 	end
 	humanoid:ChangeState(Enum.HumanoidStateType.FallingDown)
-	root.AssemblyLinearVelocity += root.CFrame.LookVector * PUSH
-	root.AssemblyAngularVelocity = root.CFrame.RightVector * -TUMBLE
+	-- Head first, whichever way that is.
+	local push, axis = root.CFrame.LookVector * PUSH, -root.CFrame.RightVector
+	local given: Vector3 = params.Push or Vector3.zero
+	local across = -given:Cross(Vector3.yAxis)
+	if across.Magnitude > 0.1 then
+		push, axis = given, across.Unit
+	end
+	root.AssemblyLinearVelocity += push
+	root.AssemblyAngularVelocity = axis * TUMBLE
 
 	return function()
 		if humanoid:GetState() == Enum.HumanoidStateType.FallingDown then

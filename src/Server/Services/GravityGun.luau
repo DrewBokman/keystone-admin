@@ -382,6 +382,19 @@ local function attach(part: BasePart, half: number, mass: number): (AlignPositio
 	end
 end
 
+--- Whether somebody carries something right now, or did a moment ago. Part is its root.
+function GravityGun.HasTaken(part: BasePart): boolean
+	if borrowed[part] then
+		return true
+	end
+	for _, carry in carries do
+		if carry.Thing and table.find(carry.Thing.Roots, part) then
+			return true
+		end
+	end
+	return false
+end
+
 --- Which way somebody faces, without looking up or down.
 local function facingOf(root: BasePart): CFrame
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)

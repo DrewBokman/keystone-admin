@@ -26,6 +26,7 @@ export type Entry = {
 		| "Tornado"
 		| "Meteors"
 		| "Volcano"
+		| "Earthquake"
 		| "Music",
 	--- With several, each time another one plays.
 	Files: { { Id: number, Title: string } },
@@ -751,6 +752,67 @@ local List: { Entry } = {
 		Volume = 0.3,
 		Near = 80,
 		Far = 500,
+		Most = 2,
+	},
+
+	-- The earthquake
+	{
+		Name = "QuakeThud",
+		Use = "The first waves arrive",
+		Group = "Earthquake",
+		Files = { { Id = 9125401226, Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)" } },
+		Volume = 0.8,
+		Speed = 0.8,
+	},
+	{
+		Name = "QuakeRumble",
+		Use = "The ground shakes",
+		Group = "Earthquake",
+		Files = { { Id = 9112775181, Title = "Earthquake Rumble 2 (SFX)" } },
+		Volume = 0.85,
+		Overlap = 1,
+		IsImportant = true,
+	},
+	{
+		Name = "QuakeJolt",
+		Use = "A strong jolt",
+		Group = "Earthquake",
+		Files = {
+			{ Id = 9125401684, Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)" },
+			{ Id = 9125401226, Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)" },
+		},
+		Volume = 0.7,
+		Vary = 0.1,
+		Most = 2,
+	},
+	{
+		Name = "QuakeTear",
+		Use = "The ground tears open",
+		Group = "Earthquake",
+		Files = { { Id = 9114224675, Title = "Earthquake Explosion 5 (SFX)" } },
+		Volume = 0.8,
+		IsImportant = true,
+	},
+	{
+		Name = "QuakeRubble",
+		Use = "Rubble trickles down after a jolt",
+		Group = "Earthquake",
+		Files = { { Id = 9114034724, Title = "Debris Rain 1 (SFX)" } },
+		Volume = 0.35,
+	},
+	{
+		Name = "QuakeHouse",
+		Use = "Houses groan and lose tiles",
+		Group = "Earthquake",
+		Files = {
+			{ Id = 9114493053, Title = "Floorboard Crash 2 (SFX)" },
+			{ Id = 9119189461, Title = "Slate Roof 1 (SFX)" },
+		},
+		Volume = 0.35,
+		Near = 15,
+		Far = 160,
+		Speed = 0.85,
+		Vary = 0.12,
 		Most = 2,
 	},
 

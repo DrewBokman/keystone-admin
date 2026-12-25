@@ -34,6 +34,7 @@ local function configure(config)
 			"tornado",
 			"meteors",
 			"volcano",
+			"earthquake",
 			"hideandseek",
 			"tag",
 			"race",

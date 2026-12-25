@@ -67,6 +67,7 @@ local MOVING: { [string]: boolean } = {
 	MoonGravity = true,
 	Noclip = true,
 	Slippery = true,
+	Stagger = true,
 	Trip = true,
 	Whirl = true,
 	Wind = true,

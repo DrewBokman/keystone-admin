@@ -125,6 +125,26 @@ Kinds.Rumbles = {
 		Changes = 0.4,
 		Shift = 0.34,
 	},
+	--- The first waves of an earthquake: fine and fast, as when a heavy truck goes by.
+	Tremble = {
+		Heave = 0.12,
+		Slow = 2.6,
+		Rattle = 0.62,
+		Beats = 9.5,
+		Gusts = 0.6,
+		Changes = 1.6,
+		Shift = 0.05,
+	},
+	--- The later ones: the ground sways far and slowly, as on a boat.
+	Sway = {
+		Heave = 1.9,
+		Slow = 0.62,
+		Rattle = 0.38,
+		Beats = 5.5,
+		Gusts = 0.5,
+		Changes = 0.8,
+		Shift = 0.4,
+	},
 	--- Wind buffets whoever stands in it, never evenly.
 	Buffet = {
 		Heave = 1.3,
@@ -144,6 +164,8 @@ Kinds.Hits = {
 	Giant = { Feel = "Blast", Strength = 1, Full = 60, Reach = 900, Speed = GROUND },
 	--- Whole mountains break out with the first, and stones land around the others.
 	Eruption = { Feel = "Blast", Strength = 0.6, Full = 60, Reach = 900, Speed = GROUND },
+	--- A jolt of an earthquake, which works out by itself how much of it gets to somebody.
+	Quake = { Feel = "Slam", Strength = 1, Full = 100, Reach = 1600, Speed = GROUND },
 	LavaBomb = { Feel = "Slam", Strength = 0.35, Full = 8, Reach = 90, Speed = GROUND },
 	Thunder = { Feel = "Thud", Strength = 1, Full = 25, Reach = 500, Speed = THUNDER },
 	Explosion = { Feel = "Kick", Strength = 0.9, Full = 8, Reach = 90, Speed = SOUND },

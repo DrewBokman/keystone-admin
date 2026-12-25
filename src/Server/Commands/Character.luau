@@ -15,15 +15,12 @@ local Hold = require(Server.Hold)
 local Invisible = require(Server.Services.Invisible)
 local Registry = require(Server.Registry)
 local Flight = require(Server.Parent.Shared.Flight)
+local Stumble = require(Server.Services.Stumble)
 local Types = require(Server.Parent.Shared.Types)
 
 type Context = Registry.Context
 type Parts = Characters.Parts
 
---- Seconds after which someone who was tripped gets back up.
-local TRIP_SECONDS = 2.5
---- What the anti-cheat allows them: the fall pushes them forwards, and they may roll down something.
-local TRIP_ALLOWS: Effects.Allows = { Limits = { Speed = 40, FreeAir = true }, Tail = 5 }
 --- Seconds between the end of a flight and sitting down.
 local SIT_DELAY = 0.3
 --- Effects that resetstats ends.
@@ -112,22 +109,6 @@ local function applyGod(parts: Parts): () -> ()
 		humanoid.MaxHealth = original
 		humanoid.Health = original
 	end
-end
-
---- The latest fall of each player who is on the ground.
-local falls: { [Player]: {} } = {}
-
---- Makes a player fall over. Falling again meanwhile starts over.
-local function trip(player: Player)
-	local fall = {}
-	falls[player] = fall
-	Effects.StartOnClient(player, "Trip", nil, nil, TRIP_ALLOWS)
-	task.delay(TRIP_SECONDS, function()
-		if falls[player] == fall then
-			falls[player] = nil
-			Effects.Stop(player, "Trip")
-		end
-	end)
 end
 
 local function applyStun(parts: Parts): () -> ()
@@ -522,7 +503,7 @@ local definitions: { Registry.Definition } = {
 		Run = function(context: Context, players: { Player })
 			local names = CharacterActions.Each(context, players, function(player, parts)
 				Characters.LeaveSeat(parts)
-				trip(player)
+				Stumble.Fall(player)
 			end)
 			return `Tripped {names}.`
 		end,

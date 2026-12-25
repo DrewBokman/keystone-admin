@@ -246,6 +246,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;dance <players> [dance]` | Makes players dance until they walk. |  | `fun.dance` | Admin |
 | `;disco [seconds]` | Puts up moving lights in many colors where people are. |  | `fun.disco` | Admin |
 | `;dizzy <players> [seconds]` | Makes players see the world sway for a moment, unless they asked for less motion. |  | `fun.dizzy` | Admin |
+| `;earthquake [strength] [target]` | Shakes the whole server. From 5 on the ground cracks, and from 6 on people stumble. Nobody gets hurt. Asks first. | `quake` | `fun.earthquake` | Admin |
 | `;emote <players> <emote>` | Makes players do an emote. It ends when they walk. |  | `fun.emote` | Admin |
 | `;explode <players>` | Blows players up. Nothing and nobody else is harmed. |  | `fun.explode` | Admin |
 | `;face [players]` | Gives players their face back after noface. | `unnoface` | `fun.face` | Admin |
@@ -280,6 +281,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;sparkles [players]` | Makes players sparkle. |  | `fun.sparkles` | Admin |
 | `;spin <players> [speed]` | Makes players spin. |  | `fun.spin` | Admin |
 | `;startgame` | Starts the game that people are being asked for, without waiting for the others. |  | `fun.startgame` | Admin |
+| `;stopearthquake` | Lets an earthquake calm down right now, and the ground close. | `unearthquake`, `stopquake` | `fun.stopearthquake` | Admin |
 | `;stopfireworks` | Ends the fireworks, which fade within a moment. | `unfireworks` | `fun.stopfireworks` | Admin |
 | `;stopgame` | Ends the game that is on, or calls it off. Everybody goes back to where they were. | `endgame` | `fun.stopgame` | Admin |
 | `;stopmeteors` | Lets a meteor shower fade away right now. | `unmeteors` | `fun.stopmeteors` | Admin |

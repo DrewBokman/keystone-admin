@@ -210,6 +210,8 @@ local LINES = {
 	"stopmeteors",
 	"volcano 1 bob",
 	"stopvolcano",
+	"earthquake 6 bob",
+	"stopearthquake",
 	"clone bob",
 	"clearclones bob",
 	"bot bob 2",

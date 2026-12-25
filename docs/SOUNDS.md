@@ -1,7 +1,7 @@
 # Sounds
 
 Keystone plays sounds for announcements, polls, countdowns, `;explode`, `;rocket`, `;launch`, `;confetti`, `;jail`,
-`;nuke`, `;meteors`, `;volcano`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
+`;nuke`, `;meteors`, `;volcano`, `;earthquake`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
 there is nothing to upload or credit. The volumes are a first choice from measurements: listen to them in your own
 experience and change what doesn't fit.
 
@@ -152,6 +152,17 @@ The lightning staff has the thunder of the weather. Carrying something is silent
 | VolcanoBlastFar | A blast or a burst, from far away | 9125401684 Boom Impact Deep Distant Thumping Hits Boomi (SFX)<br>9125401226 Boom Impact Deep Distant Thumping Hits Boomi (SFX) |
 | VolcanoBomb | A lump of lava lands close by | 9114086424 Dirt Explosion 2 (SFX)<br>9114087096 Dirt Explosion 3 (SFX) |
 | VolcanoStones | The mountain grows and sinks | 9114034724 Debris Rain 1 (SFX) |
+
+### Earthquake
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| QuakeThud | The first waves arrive | 9125401226 Boom Impact Deep Distant Thumping Hits Boomi (SFX) |
+| QuakeRumble | The ground shakes | 9112775181 Earthquake Rumble 2 (SFX) |
+| QuakeJolt | A strong jolt | 9125401684 Boom Impact Deep Distant Thumping Hits Boomi (SFX)<br>9125401226 Boom Impact Deep Distant Thumping Hits Boomi (SFX) |
+| QuakeTear | The ground tears open | 9114224675 Earthquake Explosion 5 (SFX) |
+| QuakeRubble | Rubble trickles down after a jolt | 9114034724 Debris Rain 1 (SFX) |
+| QuakeHouse | Houses groan and lose tiles | 9114493053 Floorboard Crash 2 (SFX)<br>9119189461 Slate Roof 1 (SFX) |
 
 ### Music at a disco or party
 

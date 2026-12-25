@@ -22,37 +22,22 @@
 ]]
 
 local Players = game:GetService("Players")
-local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
-local Aim = require(script.Parent.Aim)
 local Characters = require(Server.Characters)
 local Copies = require(script.Parent.Copies)
 local Effects = require(Server.Effects)
-local GravityGun = require(script.Parent.GravityGun)
 local Ground = require(script.Parent.Ground)
-local Guard = require(Server.Dex.Guard)
 local Harm = require(script.Parent.Harm)
 local Lift = require(script.Parent.Lift)
+local Loose = require(script.Parent.Loose)
 local Readings = require(script.Parent.Readings)
 local Stumble = require(script.Parent.Stumble)
 local Timeline = require(Server.Parent.Shared.QuakeTimeline)
 
 export type Options = { Position: Vector3, Strength: number, Seed: number }
 
-type Thing = {
-	Root: BasePart,
-	--- Where it stood before anything shook.
-	Home: CFrame,
-	Mass: number,
-	--- How many parts hang together with it. More of them mean that somebody carries it, or that it was fixed to something.
-	Pieces: number,
-	--- Whether jolts let it hop. The others are only put back when something knocked them over.
-	Hops: boolean,
-	--- Where it was when somebody last looked, and how fast.
-	Last: Vector3,
-	Speed: number,
-}
+type Thing = Loose.Thing
 type Person = { Falls: number, RestUntil: number }
 type Due = { At: number, Run: () -> () }
 
@@ -74,23 +59,19 @@ local WAYS = { 0, 180, 90, -90 }
 --- How often somebody falls at most, and seconds after a fall in which nothing happens to them.
 local MOST_FALLS, REST = 3, 6
 --- Effects with which somebody isn't on their feet, next to those that Lift knows.
-local CARRIES = { "Whirl", "Blast", "Noclip", "Float" }
+local CARRIES = { "Whirl", "Devour", "Blast", "Noclip", "Float" }
 --- Studs over the ground from which on somebody doesn't stand on it.
 local STANDS = 1.2
 --- Clones that fall over with one jolt at most, and how fast they are pushed to the side and up.
 local MOST_CLONES, CLONE_OUT, CLONE_UP = 40, 14, 14
 
---- The weakest that lets things hop. Players around whom they are looked for, parts that are looked at for each, and
---- things that hop at most.
-local HOPS, MOST_PLACES, MOST_PARTS, MOST_THINGS = 3, 10, 1500, 90
+--- The weakest that lets things hop. Players around whom they are looked for, and things that hop at most.
+local HOPS, MOST_PLACES, MOST_THINGS = 3, 10, 90
 --- Studs around each in which that is done, less where there are too many parts. Things hop in this part of it, so that what
 --- they could knock over is known as well.
 local AROUND, INNER = { 70, 35, 18 }, 0.8
---- Loose things that are looked at closely at most, on a map where nearly nothing is anchored, and after how many there is a
---- pause for everything else.
-local MOST_LOOKS, PAUSES = 500, 100
---- Studs that something can be further than its speed takes it between two looks. Beyond that a script has moved it.
-local JUMPS = 4
+--- Loose things that are looked at closely at most, on a map where nearly nothing is anchored.
+local MOST_LOOKS = 500
 --- Players closer together than this share one place.
 local SHARED = 40
 --- Studs per second that a thing hops up at a full jolt, how much of that it goes to the side, and how it turns.
@@ -99,11 +80,8 @@ local HOP, DRIFT, TURN = 21, 0.2, 2.2
 local LIGHT, LEAST_HOP = 60, 0.3
 --- Studs per second at which something moves by itself.
 local MOVES = 1
---- Studs below its place at which something is lost that has no ground below it.
-local LOST = 15
---- Studs and degrees that something may have moved without being put back, and studs around its place that have to be free of
---- people.
-local MOVED, TURNED, ROOM = 0.3, 6, 6
+--- Studs and degrees that something may have moved without being put back.
+local MOVED, TURNED = 0.3, 6
 --- Seconds between tries to put something back that somebody is in the way of, and how many there are.
 local AGAIN, TRIES = 3, 20
 
@@ -116,6 +94,8 @@ export type Tremor = typeof(setmetatable(
 		Next: number,
 		Random: Random,
 		Things: { Thing },
+		--- Those that jolts let hop. The others are only put back when something knocked them over.
+		Hops: { [Thing]: true },
 		Known: { [BasePart]: true },
 		--- When Step was called last.
 		At: number,
@@ -126,57 +106,6 @@ export type Tremor = typeof(setmetatable(
 	Tremor
 ))
 
---- How many parts something consists of if it can be shaken: it lies there on its own and is part of nothing that works. Nil
---- otherwise.
-local function countLoose(root: BasePart): number?
-	if
-		root:IsGrounded()
-		or not root:CanSetNetworkOwnership()
-		or not root:GetNetworkOwnershipAuto()
-		or root.AssemblyLinearVelocity.Magnitude > MOVES
-		or GravityGun.HasTaken(root)
-	then
-		return nil
-	end
-	local pieces = root:GetConnectedParts(true) :: { BasePart }
-	local count = #pieces
-	table.insert(pieces, root)
-	for _, piece in pieces do
-		if Aim.IsBody(piece) or Guard.IsOwn(piece) or piece:IsA("Seat") or piece:IsA("VehicleSeat") then
-			return nil
-		end
-		for _, child in piece:GetChildren() do
-			if child:IsA("Attachment") and #child:GetConstraints() > 0 then
-				return nil
-			end
-		end
-	end
-	return count
-end
-
---- Whether something is still there, and nobody has taken it over.
-local function isOurs(thing: Thing): boolean
-	local root = thing.Root
-	return root:IsDescendantOf(Workspace)
-		and not root:IsGrounded()
-		and not GravityGun.HasTaken(root)
-		and root:CanSetNetworkOwnership()
-		and root:GetNetworkOwner() == nil
-		and #root:GetConnectedParts(true) <= thing.Pieces
-end
-
---- Leaves something alone from now on. Whoever is next to it simulates it again, unless a script has decided about that.
-local function letGo(root: BasePart)
-	if
-		root:IsDescendantOf(Workspace)
-		and root:CanSetNetworkOwnership()
-		and not root:GetNetworkOwnershipAuto()
-		and root:GetNetworkOwner() == nil
-	then
-		root:SetNetworkOwnershipAuto()
-	end
-end
-
 function Tremor.new(options: Options): Tremor
 	return setmetatable({
 		Origin = options.Position,
@@ -186,6 +115,7 @@ function Tremor.new(options: Options): Tremor
 		Next = 1,
 		Random = Random.new(options.Seed + 7),
 		Things = {},
+		Hops = {},
 		Known = {},
 		At = 0,
 		People = {},
@@ -213,67 +143,17 @@ function Tremor.Gather(self: Tremor)
 			table.insert(places, place)
 		end
 	end
-	local params = OverlapParams.new()
-	params.MaxParts = MOST_PARTS
-	params.RespectCanCollide = true
 	-- Nobody gets all of them.
 	local most, mostLooks = math.ceil(MOST_THINGS / #places), math.ceil(MOST_LOOKS / #places)
-	local all = 0
 	for _, place in places do
-		local parts: { BasePart }, reach = {}, 0
-		for _, radius in AROUND do
-			parts, reach = Workspace:GetPartBoundsInRadius(place, radius, params), radius
-			if #parts < MOST_PARTS then
-				break
-			end
-		end
-		local found: { Thing } = {}
-		local looks = 0
-		for _, part in parts do
-			-- Some of them may be gone after a pause.
-			if part.Anchored or not part:IsDescendantOf(Workspace) then
-				continue
-			end
-			local root = part.AssemblyRootPart or part
-			if self.Known[root] then
-				continue
-			elseif looks >= mostLooks then
-				looks = math.huge
-				break
-			end
-			self.Known[root] = true
-			looks += 1
-			all += 1
-			if all % PAUSES == 0 then
-				task.wait()
-				if not root:IsDescendantOf(Workspace) then
-					continue
-				end
-			end
-			local pieces = countLoose(root)
-			if pieces then
-				local thing: Thing = {
-					Root = root,
-					Home = root.CFrame,
-					Mass = root.AssemblyMass,
-					Pieces = pieces,
-					Hops = false,
-					Last = root.Position,
-					Speed = 0,
-				}
-				table.insert(self.Things, thing)
-				table.insert(found, thing)
-				root:SetNetworkOwner(nil)
-			end
-		end
-		-- With more of them than can be put back, or still too many parts to know all, none hops.
-		if looks < math.huge and #parts < MOST_PARTS then
-			local count = 0
-			for _, thing in found do
-				if count < most and (thing.Home.Position - place).Magnitude <= INNER * reach then
-					thing.Hops = true
-					count += 1
-				end
+		local found, reach, isAll = Loose.Around(place, AROUND, self.Known, mostLooks)
+		local count = 0
+		for _, thing in found do
+			table.insert(self.Things, thing)
+			-- With more of them than can be put back, or still too many parts to know all, none hops.
+			if isAll and count < most and (thing.Home.Position - place).Magnitude <= INNER * reach then
+				self.Hops[thing] = true
+				count += 1
 			end
 		end
 	end
@@ -360,7 +240,7 @@ end
 local function shakeThing(self: Tremor, thing: Thing, jolt: Timeline.Jolt, power: number)
 	local root = thing.Root
 	-- It may be destroyed, fixed to something, carried or on its way by now.
-	if not isOurs(thing) or math.abs(root.AssemblyLinearVelocity.Y) > MOVES + 2 then
+	if not Loose.IsOurs(thing) or math.abs(root.AssemblyLinearVelocity.Y) > MOVES + 2 then
 		return
 	end
 	local random = self.Random
@@ -402,7 +282,7 @@ local function send(self: Tremor, jolt: Timeline.Jolt)
 		end
 	end
 	for _, thing in self.Things do
-		if thing.Hops then
+		if self.Hops[thing] then
 			wait(self, jolt, thing.Home.Position, function(power)
 				shakeThing(self, thing, jolt, power)
 			end)
@@ -416,24 +296,11 @@ local function follow(self: Tremor, seconds: number)
 	local things = self.Things
 	for index = #things, 1, -1 do
 		local thing = things[index]
-		local root = thing.Root
-		local place, speed = root.Position, root.AssemblyLinearVelocity.Magnitude
-		local went = (place - thing.Last).Magnitude
-		if went > JUMPS + 1.5 * math.max(speed, thing.Speed) * seconds or not root.Parent then
+		if Loose.Follow(thing, seconds) then
+			Loose.Catch(thing)
+		else
 			table.remove(things, index)
-			letGo(root)
-			continue
-		end
-		thing.Last, thing.Speed = place, speed
-		if
-			place.Y < thing.Home.Position.Y - LOST
-			and root.AssemblyLinearVelocity.Y < -MOVES
-			and isOurs(thing)
-			and not Workspace:Raycast(place, Vector3.new(0, -400, 0), Readings.SolidParams())
-		then
-			root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-			root.CFrame = thing.Home
-			thing.Last, thing.Speed = thing.Home.Position, 0
+			Loose.LetGo(thing.Root)
 		end
 	end
 end
@@ -458,38 +325,18 @@ function Tremor.Step(self: Tremor, t: number)
 	end
 end
 
---- Whether nobody is so close to something that they would feel it.
-local function isFree(root: BasePart, place: Vector3): boolean
-	local room = ROOM + root.Size.Magnitude / 2
-	for _, player in Players:GetPlayers() do
-		local parts = Characters.Get(player)
-		if parts and (parts.Root.Position - place).Magnitude < room then
-			return false
-		end
-	end
-	return true
-end
-
 --- Puts something back to where it stood, if it isn't there. Returns false when somebody is in the way.
 local function putBack(thing: Thing): boolean
 	local root = thing.Root
 	local change = thing.Home:ToObjectSpace(root.CFrame)
 	local _, angle = change:ToAxisAngle()
 	if change.Position.Magnitude > MOVED or math.abs(math.deg(angle)) > TURNED then
-		if not isFree(root, thing.Home.Position) or not isFree(root, root.Position) then
+		if not Loose.IsFree(root, thing.Home.Position) or not Loose.IsFree(root, root.Position) then
 			return false
 		end
-		root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-		root.CFrame = thing.Home
+		Loose.PutHome(thing)
 	end
 	return true
-end
-
---- Whether something stood on or above another.
-local function stoodOn(thing: Thing, other: Thing): boolean
-	local offset = thing.Home.Position - other.Home.Position
-	local reach = (thing.Root.Size.Magnitude + other.Root.Size.Magnitude) / 2
-	return offset.Y > 0 and (offset * Vector3.new(1, 0, 1)).Magnitude < reach and offset.Y < reach
 end
 
 --- Puts everything back, and later on what somebody was in the way of, with what stood on that. Returns when nothing is left
@@ -502,17 +349,17 @@ local function tidy(things: { Thing })
 	for try = 1, TRIES do
 		local waiting: { Thing } = {}
 		for _, thing in things do
-			if isOurs(thing) then
+			if Loose.IsOurs(thing) then
 				local hasToWait = false
 				for _, other in waiting do
-					hasToWait = hasToWait or stoodOn(thing, other)
+					hasToWait = hasToWait or Loose.StoodOn(thing, other)
 				end
 				if try < TRIES and (hasToWait or not putBack(thing)) then
 					table.insert(waiting, thing)
 					continue
 				end
 			end
-			letGo(thing.Root)
+			Loose.LetGo(thing.Root)
 		end
 		if #waiting == 0 then
 			return

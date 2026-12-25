@@ -14,9 +14,9 @@
 	moment it would throw them, and only those who rank below whoever started it and aren't protected. When that one
 	leaves, it defeats nobody any more.
 
-	Left alone are people who sit, are anchored, or whom something of Keystone's holds or carries, such as a jail. Walls
-	give shelter, and walls with a roof all of it. Nothing that anyone is told says who is near it, since that could
-	be staff whom nobody sees.
+	Left alone are people who sit, are anchored, or whom something of Keystone's holds or carries, such as a jail or a
+	black hole. Walls give shelter, and walls with a roof all of it. Nothing that anyone is told says who is near it, since
+	that could be staff whom nobody sees.
 
 	The dancing copies of people aren't held. It throws them right away, see Copies, and they fall apart if it is deadly.
 ]]
@@ -547,6 +547,7 @@ function Whirl.new(storm: Storm): Whirl
 			or not Lift.IsFree(player)
 			or Effects.Has(player, "Noclip")
 			or Effects.Has(player, "Blast")
+			or Effects.Has(player, "Devour")
 			-- Someone who jumps has ground below them, someone who falls into a gap doesn't.
 			or not heightAt(root.Position, DROP)
 		then

@@ -162,7 +162,12 @@ local function check(grant: PowerTools.Grant, who: Player, parts: Characters.Par
 		return `{name} is protected by god mode or a force field.`
 	elseif Effects.Has(who, EFFECT) then
 		return `{name} is frozen already.`
-	elseif not Lift.IsFree(who) or Effects.Has(who, "Whirl") or parts.Root.Anchored then
+	elseif
+		not Lift.IsFree(who)
+		or Effects.Has(who, "Whirl")
+		or Effects.Has(who, "Devour")
+		or parts.Root.Anchored
+	then
 		return `Something else holds {name} right now. Try again when they are free.`
 	elseif PowerTools.IsResting(who) then
 		return `{name} has just got free. Give them a few seconds.`

@@ -65,6 +65,7 @@ local function open(options)
 				"meteors",
 				"volcano",
 				"earthquake",
+				"blackhole",
 			}
 		do
 			config.Commands[name] = { Cooldown = 0 }
@@ -246,6 +247,7 @@ local PRANKS = {
 	"meteors 3 WHO",
 	"volcano 1 WHO",
 	"earthquake 9 WHO",
+	"blackhole WHO",
 	"unbounce WHO",
 	"moongravity WHO",
 	"unmoongravity WHO",

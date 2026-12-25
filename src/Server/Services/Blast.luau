@@ -59,6 +59,7 @@ function Blast.Push(player: Player, parts: Characters.Parts, out: Vector3, up: n
 		or parts.Root.Anchored
 		or not Lift.IsFree(player)
 		or Effects.Has(player, "Whirl")
+		or Effects.Has(player, "Devour")
 	then
 		return false
 	end

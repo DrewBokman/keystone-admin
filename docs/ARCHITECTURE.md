@@ -291,7 +291,7 @@ is decided when they start, so many can be planned ahead. Everything has to work
 be turned off, replaced, or taken out of the Creator Store. `Tests/Sounds.spec.luau` checks when and where they play; how
 they sound has to be heard in Studio.
 
-**A show for everyone**, such as `;nuke`, `;tornado`, `;meteors`, `;volcano` or `;earthquake`. The server decides everything that matters and sends one
+**A show for everyone**, such as `;nuke`, `;tornado`, `;meteors`, `;volcano`, `;earthquake` or `;blackhole`. The server decides everything that matters and sends one
 message with a place, a server time and a seed. `Client/Effects/<Name>` works out every frame from the shared clock, so
 all devices show the same and whoever joins late sees the right moment. What both sides have to know, such as when a
 tornado is where, is in `Shared/<Name>Timeline.luau`. Tell late players from `Players.PlayerAdded`. `Services/Ground`
@@ -333,6 +333,16 @@ is anchored, so an owner can use it on any map. It remembers more things than it
 and gives up what somebody picks up or a script puts elsewhere. Nobody is pushed towards an edge. The ground can't be cut
 open. Its cracks lie on top of it, between slabs in its own color that stand up, and are found by rays on each device, see
 `Effects/Earthquake/Crack`. `Services/Stumble` makes somebody fall over or stagger, for this and for `;trip`.
+
+**The black hole of `;blackhole`** bends light by calculation, not by refraction, which Roblox has only for glass and which
+phones leave out. `Effects/Blackhole/Lens` says where the camera sees a place that is behind it. The disk is made of
+ribbons whose joints are put there, in one part that always faces the camera, so nothing has to be worked out again while
+somebody walks around it, and the gas runs by moving textures. The disk is always seen from a little above, also from below,
+as nobody would know it otherwise. `Services/Maw` decides who is pulled in: only people below the role of whoever started it,
+and nobody who is protected, sits, is held or has a wall or roof over them. It says when somebody gets to the edge, and each
+device draws how they are stretched while the server takes them to a spawn. Loose things fly by their velocity without
+colliding, wait in the black, and are put back during the flash. `Services/Loose` finds those and notices what others have
+taken, for this and for `;earthquake`.
 
 **Smoke behind something that flies** must not look like a row of balls. An emitter on the thing itself leaves its puffs at even
 distances. Those of meteors and lava bombs come out of a long, unseen part behind it instead, called `Wake`, at random places

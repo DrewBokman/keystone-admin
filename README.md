@@ -105,6 +105,10 @@ fireworks every hour. None of it needs code: see [docs/AUTOMATION.md](docs/AUTOM
 `;clone bob 12` makes twelve dancing clones of Bob, which stay until `;clearclones`, and `;clone bob 1 5m` makes one for five
 minutes. `Config.Limits.Clones` is how many a server can have, 50 unless you change it. The Settings page has it too.
 
+`;blackhole` opens a black hole above the ground in front of you for 20 seconds, and `;blackhole bob 40` in front of Bob for 40. It
+draws in loose things and everybody below your role who gets too close. They come back at a spawn a moment later, and things
+are put back where they were. Whoever stands under a roof is safe. `;stopblackhole` ends it early.
+
 `;theme` switches between Graphite, Paper and Terminal. [docs/THEMES.md](docs/THEMES.md) explains how to make your own.
 
 `;sounds` turns what you hear of commands down or off. [docs/SOUNDS.md](docs/SOUNDS.md) lists every sound and how to replace it.
@@ -242,7 +246,7 @@ like that: don't use them to make your game look fuller, neither in the game nor
 Community Standards forbid misleading content that is "used to drive discoverability, monetization, or engagement".
 
 **Fill in the maturity questionnaire again.** Answer for the most extreme thing a player can see. If your staff can use
-`explode`, `smite`, `lightningtool`, `rocketlauncher`, `kill`, `damage`, `volcano`, or `nuke`, `tornado` or `meteors` with `deadly`, your game contains violence against people, even if the rest of it
+`explode`, `smite`, `lightningtool`, `rocketlauncher`, `kill`, `damage`, `volcano`, `blackhole`, or `nuke`, `tornado` or `meteors` with `deadly`, your game contains violence against people, even if the rest of it
 doesn't. If you don't want that, turn these commands off in `Config.Commands`. Whenever an update changes an answer,
 submit the questionnaire again.
 

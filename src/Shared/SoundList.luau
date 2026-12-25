@@ -27,6 +27,7 @@ export type Entry = {
 		| "Meteors"
 		| "Volcano"
 		| "Earthquake"
+		| "Blackhole"
 		| "Music",
 	--- With several, each time another one plays.
 	Files: { { Id: number, Title: string } },
@@ -814,6 +815,68 @@ local List: { Entry } = {
 		Speed = 0.85,
 		Vary = 0.12,
 		Most = 2,
+	},
+
+	-- The black hole
+	{
+		Name = "HoleOpens",
+		Use = "A black hole opens",
+		Group = "Blackhole",
+		Files = { { Id = 9125401226, Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)" } },
+		Volume = 0.8,
+		Near = 80,
+		Far = 700,
+		Speed = 0.6,
+	},
+	{
+		Name = "HoleHum",
+		Use = "It hums while it is there",
+		Group = "Blackhole",
+		Files = { { Id = 9112775181, Title = "Earthquake Rumble 2 (SFX)" } },
+		Volume = 0.8,
+		Overlap = 1,
+		IsImportant = true,
+	},
+	{
+		Name = "HoleWind",
+		Use = "It draws in the air",
+		Group = "Blackhole",
+		Files = { { Id = 9113203785, Title = "Attic Wind Whistley Cold Hollow 1 (SFX)" } },
+		Volume = 0.55,
+		Overlap = 1,
+	},
+	{
+		Name = "HoleEats",
+		Use = "It swallows somebody",
+		Group = "Blackhole",
+		Files = { { Id = 9120769456, Title = "Wind Whoosh Sonic Boom Low End Impact 2 (SFX)" } },
+		Volume = 0.6,
+		Near = 40,
+		Far = 260,
+		Speed = 0.75,
+		Vary = 0.1,
+		Most = 2,
+	},
+	{
+		Name = "HoleFalls",
+		Use = "It falls in, and everything rushes after it",
+		Group = "Blackhole",
+		Files = { { Id = 9120704346, Title = "Whoosh Deep Booming Blast Reversed At Tail 1 (SFX)" } },
+		Volume = 0.9,
+		Near = 90,
+		Far = 800,
+		IsImportant = true,
+	},
+	{
+		Name = "HoleFlash",
+		Use = "The flash at its end",
+		Group = "Blackhole",
+		Files = { { Id = 9117876720, Title = "Power Explosions Big Heavy Searing Boom 1 (SFX)" } },
+		Volume = 1,
+		Near = 90,
+		Far = 1200,
+		Speed = 0.85,
+		IsImportant = true,
 	},
 
 	-- Music, only when Config.Sounds.PartyMusic is on

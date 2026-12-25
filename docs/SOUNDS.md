@@ -1,7 +1,7 @@
 # Sounds
 
 Keystone plays sounds for announcements, polls, countdowns, `;explode`, `;rocket`, `;launch`, `;confetti`, `;jail`,
-`;nuke`, `;meteors`, `;volcano`, `;earthquake`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
+`;nuke`, `;meteors`, `;volcano`, `;earthquake`, `;blackhole`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
 there is nothing to upload or credit. The volumes are a first choice from measurements: listen to them in your own
 experience and change what doesn't fit.
 
@@ -163,6 +163,17 @@ The lightning staff has the thunder of the weather. Carrying something is silent
 | QuakeTear | The ground tears open | 9114224675 Earthquake Explosion 5 (SFX) |
 | QuakeRubble | Rubble trickles down after a jolt | 9114034724 Debris Rain 1 (SFX) |
 | QuakeHouse | Houses groan and lose tiles | 9114493053 Floorboard Crash 2 (SFX)<br>9119189461 Slate Roof 1 (SFX) |
+
+### Black hole
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| HoleOpens | A black hole opens | 9125401226 Boom Impact Deep Distant Thumping Hits Boomi (SFX) |
+| HoleHum | It hums while it is there | 9112775181 Earthquake Rumble 2 (SFX) |
+| HoleWind | It draws in the air | 9113203785 Attic Wind Whistley Cold Hollow 1 (SFX) |
+| HoleEats | It swallows somebody | 9120769456 Wind Whoosh Sonic Boom Low End Impact 2 (SFX) |
+| HoleFalls | It falls in, and everything rushes after it | 9120704346 Whoosh Deep Booming Blast Reversed At Tail 1 (SFX) |
+| HoleFlash | The flash at its end | 9117876720 Power Explosions Big Heavy Searing Boom 1 (SFX) |
 
 ### Music at a disco or party
 

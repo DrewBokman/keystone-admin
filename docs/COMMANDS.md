@@ -231,6 +231,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | --- | --- | --- | --- | --- |
 | `;balloon [players] [color]` | Gives players a balloon on a string. |  | `fun.balloon` | Admin |
 | `;bighead [players]` | Gives players a big head. |  | `fun.bighead` | Admin |
+| `;blackhole [target] [seconds]` | Opens a black hole that pulls in loose things and people below your role. They come back at a spawn. Asks first. | `hole` | `fun.blackhole` | Admin |
 | `;bot [players] [count] [behavior] [duration]` | Makes bots that look like players and walk around by themselves, with a tag that says so. |  | `fun.bot` | Admin |
 | `;bots` | Lists the bots in this server and what they are doing. |  | `fun.bots` | Admin |
 | `;bounce [players]` | Makes players bounce whenever they touch the ground. |  | `fun.bounce` | Admin |
@@ -281,6 +282,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;sparkles [players]` | Makes players sparkle. |  | `fun.sparkles` | Admin |
 | `;spin <players> [speed]` | Makes players spin. |  | `fun.spin` | Admin |
 | `;startgame` | Starts the game that people are being asked for, without waiting for the others. |  | `fun.startgame` | Admin |
+| `;stopblackhole` | Lets a black hole fade right now. Everybody and everything that it took comes back. | `unblackhole`, `stophole` | `fun.stopblackhole` | Admin |
 | `;stopearthquake` | Lets an earthquake calm down right now, and the ground close. | `unearthquake`, `stopquake` | `fun.stopearthquake` | Admin |
 | `;stopfireworks` | Ends the fireworks, which fade within a moment. | `unfireworks` | `fun.stopfireworks` | Admin |
 | `;stopgame` | Ends the game that is on, or calls it off. Everybody goes back to where they were. | `endgame` | `fun.stopgame` | Admin |

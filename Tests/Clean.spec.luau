@@ -35,6 +35,7 @@ local function configure(config)
 			"meteors",
 			"volcano",
 			"earthquake",
+			"blackhole",
 			"hideandseek",
 			"tag",
 			"race",

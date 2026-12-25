@@ -16,7 +16,7 @@ local Scope = require(Client.Core.Scope)
 local Shake = require(script.Parent)
 
 --- Effects of players after which they fall.
-local THROWN = { "Blast", "Whirl", "Carry" }
+local THROWN = { "Blast", "Whirl", "Devour", "Carry" }
 --- Seconds after which somebody who still hasn't landed doesn't matter any more, and in which they have to be in the air at
 --- all. Otherwise it would be their own next jump.
 local LONGEST, LEAVES = 8, 0.6

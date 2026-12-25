@@ -145,6 +145,16 @@ Kinds.Rumbles = {
 		Changes = 0.8,
 		Shift = 0.4,
 	},
+	--- A black hole pulls at everything: very slow and deep, with hardly any trembling on top.
+	Tide = {
+		Heave = 1.1,
+		Slow = 0.42,
+		Rattle = 0.3,
+		Beats = 6.5,
+		Gusts = 0.45,
+		Changes = 0.5,
+		Shift = 0.3,
+	},
 	--- Wind buffets whoever stands in it, never evenly.
 	Buffet = {
 		Heave = 1.3,
@@ -166,6 +176,8 @@ Kinds.Hits = {
 	Eruption = { Feel = "Blast", Strength = 0.6, Full = 60, Reach = 900, Speed = GROUND },
 	--- A jolt of an earthquake, which works out by itself how much of it gets to somebody.
 	Quake = { Feel = "Slam", Strength = 1, Full = 100, Reach = 1600, Speed = GROUND },
+	--- The flash of a black hole that falls in.
+	Collapse = { Feel = "Blast", Strength = 0.75, Full = 60, Reach = 700, Speed = SOUND },
 	LavaBomb = { Feel = "Slam", Strength = 0.35, Full = 8, Reach = 90, Speed = GROUND },
 	Thunder = { Feel = "Thud", Strength = 1, Full = 25, Reach = 500, Speed = THUNDER },
 	Explosion = { Feel = "Kick", Strength = 0.9, Full = 8, Reach = 90, Speed = SOUND },

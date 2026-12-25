@@ -56,6 +56,7 @@ local EXEMPT = {
 	["Effects/Tornado/Look"] = true,
 	["Effects/Volcano/Look"] = true,
 	["Effects/Earthquake/Look"] = true,
+	["Effects/Blackhole/Look"] = true,
 	["Effects/Weather/init"] = true,
 	["Effects/Weather/Kinds"] = true,
 	["Effects/Weather/Picture"] = true,

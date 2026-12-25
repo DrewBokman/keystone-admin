@@ -98,6 +98,10 @@ local JUMP = 9
 local PARTS, FADES, FADE_STEPS = 2.4, 0.7, 7
 --- How fast the parts fly off to the sides and up.
 local SCATTER, SCATTER_UP = 14, 16
+--- What they are made of then: as light as something can be.
+local LIGHT = PhysicalProperties.new(0.01, 0.5, 0.2)
+--- Studs below it in which there is ground, unless it was carried through that.
+local DEEP = 2000
 --- How fast it dances while it flies, which looks like it flails.
 local FLAILS = 1.7
 
@@ -188,6 +192,8 @@ local function fly(copy: Copy, now: number, delta: number)
 	local room = ROOM * copy.Scale
 
 	local aside = copy.Speed * LEVEL * delta
+	--- Where its middle would get into a slope.
+	local slope: Vector3? = nil
 	if aside.Magnitude > 1e-4 then
 		local wall = Workspace:Raycast(copy.Place, aside + aside.Unit * room, params)
 		if wall and wall.Normal.Y < STEEP then
@@ -196,6 +202,8 @@ local function fly(copy: Copy, now: number, delta: number)
 			local into = math.min(copy.Speed:Dot(normal), 0)
 			copy.Speed -= normal * into * (1 + OFF_WALL)
 			aside = Vector3.zero
+		elseif wall and wall.Distance <= aside.Magnitude then
+			slope, aside = wall.Position, aside.Unit * wall.Distance
 		end
 	end
 	local rise = copy.Speed.Y * delta
@@ -203,7 +211,8 @@ local function fly(copy: Copy, now: number, delta: number)
 		copy.Speed, rise = copy.Speed * LEVEL, 0
 	end
 	local place, foot = copy.Place + aside, footOf(copy)
-	local ground = if rise <= 0 then below(place, foot - rise) else nil
+	local hit = if rise <= 0 and not slope then below(place, foot - rise) else nil
+	local ground = slope or if hit then hit.Position else nil
 	copy.Place = place + Vector3.new(0, rise, 0)
 	if not ground then
 		if
@@ -217,7 +226,7 @@ local function fly(copy: Copy, now: number, delta: number)
 	end
 
 	-- It came down.
-	copy.Place = Vector3.new(place.X, ground.Position.Y + foot, place.Z)
+	copy.Place = Vector3.new(place.X, ground.Y + foot, place.Z)
 	local impact, slide = -copy.Speed.Y, copy.Speed * LEVEL
 	if not copy.Lying and copy.Spin == 0 and impact < HARD then
 		plant(copy, copy.Place)
@@ -292,8 +301,8 @@ local function run()
 	stepping = stepping or RunService.PreSimulation:Connect(step)
 end
 
---- Sends it off from where it is.
-local function launch(copy: Copy, speed: Vector3, spin: number, pushedFor: number)
+--- Sends it off from where it is, or from another place if it has to be put there first.
+local function launch(copy: Copy, speed: Vector3, spin: number, pushedFor: number, from: Vector3?)
 	local root = copy.Parts.Root
 	loosen(copy)
 	if not copy.Pull then
@@ -313,7 +322,7 @@ local function launch(copy: Copy, speed: Vector3, spin: number, pushedFor: numbe
 		turn.Parent = attachment
 		attachment.Parent = root
 		copy.Pull, copy.Turn = pull, turn
-		copy.Place, copy.Facing, copy.Lean = root.Position, angleOf(facingOf(root)), 0
+		copy.Place, copy.Facing, copy.Lean = from or root.Position, angleOf(facingOf(root)), 0
 	end
 	copy.Speed, copy.Spin, copy.Lying = speed, spin, nil
 	copy.Towards = copy.Facing
@@ -334,7 +343,7 @@ local function free(copy: Copy)
 	end
 end
 
---- Lets it fall into its parts, which fade a moment later.
+--- Lets it fall into its parts, which fade a moment later. They weigh next to nothing, so they push nobody.
 local function fallApart(copy: Copy, speed: Vector3)
 	setState(copy, "broken")
 	free(copy)
@@ -346,6 +355,9 @@ local function fallApart(copy: Copy, speed: Vector3)
 		if joint:IsA("Motor6D") or joint:IsA("AnimationConstraint") or joint:IsA("BallSocketConstraint") then
 			joint:Destroy()
 		end
+	end
+	for _, piece in copy.Pieces do
+		piece.CustomPhysicalProperties = LIGHT
 	end
 	for _, part in model:GetChildren() do
 		if not part:IsA("BasePart") or part == root then
@@ -515,9 +527,24 @@ function Copies.Hurt(copy: Copy, damage: number, speed: Vector3?)
 	end
 end
 
+--- Where it can be let go of, for somebody who sees it from a place. Nothing stopped it on the way there, so it may be in the
+--- ground or below it. Then it is put back in front of what is between them.
+local function clearPlace(copy: Copy, eyes: Vector3): Vector3
+	local place = copy.Parts.Root.Position
+	if below(place, DEEP) then
+		return place
+	end
+	local way = place - eyes
+	local hit = Workspace:Raycast(eyes, way, Readings.SolidParams())
+	if not hit then
+		return place
+	end
+	return Copies.OverGround(copy, hit.Position - way.Unit * math.min(ROOM * copy.Scale, hit.Distance))
+end
+
 --- Holds it: in one place on the ground, or loose for something that moves it. Nothing else can until it is released with what
---- this returns. OnFree is called then, or when it is gone.
-function Copies.Hold(copy: Copy, isLoose: boolean, onFree: () -> ()): () -> ()
+--- this returns, which gets the eyes of whoever moved it. OnFree is called then, or when it is gone.
+function Copies.Hold(copy: Copy, isLoose: boolean, onFree: () -> ()): (eyes: Vector3?) -> ()
 	local root = copy.Parts.Root
 	copy.Facing = angleOf(facingOf(root))
 	copy.Lean = 0
@@ -538,13 +565,14 @@ function Copies.Hold(copy: Copy, isLoose: boolean, onFree: () -> ()): () -> ()
 		copy.Track:AdjustSpeed(0)
 	end
 	setState(copy, "held")
-	return function()
+	return function(eyes)
 		if copy.OnFree ~= onFree then
 			return
 		end
 		if isLoose or not below(root.Position, copy.Foot + 0.5) then
 			local speed = root.AssemblyLinearVelocity
-			launch(copy, if speed.Magnitude > LOOSE then speed.Unit * LOOSE else speed, 0, 0)
+			local from = if eyes then clearPlace(copy, eyes) else nil
+			launch(copy, if speed.Magnitude > LOOSE then speed.Unit * LOOSE else speed, 0, 0, from)
 		else
 			copy.Track:AdjustSpeed(1)
 			setState(copy, "stands")

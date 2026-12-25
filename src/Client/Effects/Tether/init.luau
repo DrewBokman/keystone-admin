@@ -122,13 +122,13 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		end
 		return hold.Thing
 	end
-	--- What is outlined: all of a person, or a model that hangs together, as built by somebody. Otherwise one part, since maps
-	--- are models as well.
-	local function findWhole(thing: BasePart, who: Player?): Instance
+	--- What is outlined: all of a person or of a copy of one, or a model that hangs together, as built by somebody. Otherwise
+	--- one part, since maps are models as well.
+	local function findWhole(thing: BasePart): Instance
 		local model = thing:FindFirstAncestorOfClass("Model")
 		if not model or model == (Workspace :: Instance) then
 			return thing
-		elseif who then
+		elseif model:FindFirstChildOfClass("Humanoid") then
 			return model
 		end
 		local isPiece: { [Instance]: boolean } = { [thing] = true }
@@ -162,7 +162,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 	local function outline(one: Shown, thing: BasePart)
 		local line: Highlight = New(one.Scope, "Highlight", {
 			Name = "Outline",
-			Adornee = findWhole(thing, one.Hold.Who),
+			Adornee = findWhole(thing),
 			DepthMode = Enum.HighlightDepthMode.Occluded,
 			FillColor = GLOW,
 			FillTransparency = 0.88,

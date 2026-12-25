@@ -158,6 +158,8 @@ end
 function PowerTools.CheckCopy(grant: Grant, copy: Copies.Copy): string?
 	if not Copies.IsThere(copy) then
 		return `{copy.Name} is gone.`
+	elseif not getGiver(grant) then
+		return `Whoever gave you the {grant.Kind.Noun} isn't here. It works on clones again when they are back.`
 	elseif not PowerTools.MayTouchCopy(grant, copy) then
 		return `{copy.Name} was made by somebody who ranks above whoever gave you the {grant.Kind.Noun}.`
 	elseif Copies.IsHeld(copy) then

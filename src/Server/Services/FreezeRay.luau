@@ -230,7 +230,9 @@ local function freezeCopy(copy: Copies.Copy, seconds: number)
 	end)
 	audience.Wake()
 	audience.Send({ Ice = ice })
-	task.delay(seconds, release)
+	task.delay(seconds, function()
+		release()
+	end)
 end
 
 --- What the beam does when it gets to somebody. They may have died, left or been taken away since, and whoever gave the ray

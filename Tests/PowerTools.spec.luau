@@ -2099,6 +2099,104 @@ test(
 	end
 )
 
+test(
+	"a clone slides up slopes and never gets into them, and lands on the ground that it was carried into",
+	function()
+		for _, degrees in { 25, 40, 55 } do
+			local world, people = start()
+			local copy = newCopy(world, people, Vector3.new(-40, 3, -20))
+			local root = copy.HumanoidRootPart
+			local angle = math.rad(degrees)
+			create(world, "Part", {
+				Name = "Hill",
+				Anchored = true,
+				Size = Vector3.new(80, 30, 80),
+				CFrame = CFrame.new(-40, 0, -30) * CFrame.Angles(angle, 0, 0) * CFrame.new(0, -15, -40),
+				Parent = world.game.Workspace,
+			})
+			local Copies = server(world, "Services.Copies")
+			world:await(Copies.Push, Copies.GetAll()[1], Vector3.new(0, 20, -60))
+			flow(world, copy, 5, function()
+				local over = root.Position.Y - math.max(-30 - root.Position.Z, 0) * math.tan(angle)
+				assert(over > 0.4, `it is {over} studs over a slope of {degrees} degrees`)
+			end)
+			assert(root.Position.Z < -32, `it isn't on the slope of {degrees} degrees`)
+			expect(root.Anchored, true, `whether it stands on the slope of {degrees} degrees`)
+			world:assertNoErrors()
+		end
+
+		-- What carries it pulls it straight there, also through a hill.
+		for _, what in { "drop", "throw", "leave" } do
+			local world, people = start()
+			arm(world, people.owner, people.eve, "gravitygun")
+			people.eve.Character:PivotTo(CFrame.new(-40, 3, 0))
+			local copy = newCopy(world, people, Vector3.new(-40, 3, -15))
+			assert(grab(world, people.eve, copy.HumanoidRootPart.Position).Ok, "it can't be grabbed")
+			world:run(0.1)
+			copy:PivotTo(CFrame.new(-40, -1.5, -18))
+			if what == "leave" then
+				world:removePlayer(people.eve)
+			else
+				grab(world, people.eve, Vector3.new(-40, 8, -40), what)
+			end
+			flow(world, copy, 4)
+			assert(copy.Parent, `it fell through the map after "{what}"`)
+			dances(copy, what)
+			world:assertNoErrors()
+		end
+	end
+)
+
+test("the parts of a clone are too light to push anybody", function()
+	local world, people = start()
+	arm(world, people.owner, people.owner, "rocketlauncher", "500")
+	local copy = newCopy(world, people)
+	use(world, people.owner, "rocketlauncher", copy.HumanoidRootPart.Position)
+	world:run(1)
+	local loose = 0
+	for _, part in copy:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide then
+			loose += 1
+			near(part.CustomPhysicalProperties.Density, 0.01, 0.001, `how dense its {part.Name} is`)
+		end
+	end
+	assert(loose >= 6, `{loose} parts lie around`)
+	world:assertNoErrors()
+end)
+
+test("all of a carried clone is outlined", function()
+	local world, people = start()
+	local client = world:bootClient(people.owner)
+	world:run(1)
+	arm(world, people.owner, people.owner, "gravitygun")
+	local copy = newCopy(world, people)
+	assert(grab(world, people.owner, copy.HumanoidRootPart.Position).Ok, "it can't be grabbed")
+	world:run(0.5)
+	local outlined = client:run(function()
+		for _, instance in world.game.Workspace:GetDescendants() do
+			if instance:IsA("Highlight") then
+				return instance.Adornee
+			end
+		end
+		return nil
+	end)
+	expect(outlined, copy, "what is outlined")
+	world:assertNoErrors()
+end)
+
+test("while whoever gave a tool is away, it says so and spares clones", function()
+	local world, people = start()
+	arm(world, people.admin, people.eve, "gravitygun")
+	people.eve.Character:PivotTo(CFrame.new(-40, 3, 0))
+	people.owner.Character:PivotTo(CFrame.new(300, 3, 0))
+	local copy = newCopy(world, people, nil, people.admin)
+	world:removePlayer(people.admin)
+	world:run(1)
+	says(grab(world, people.eve, copy.HumanoidRootPart.Position), "isn't here", "a gun of somebody who left")
+	dances(copy, "with nobody who vouches for the gun")
+	world:assertNoErrors()
+end)
+
 test("a clone goes in whatever state it is, and leaves nothing behind", function()
 	local function shoot(command, words, seconds)
 		return function(world, people, copy)

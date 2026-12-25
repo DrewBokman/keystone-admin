@@ -80,6 +80,8 @@ type Carry = {
 	Offset: Vector3,
 	Direction: Vector3,
 	Distance: number,
+	--- Where the holder's own eyes were at the last look.
+	Eyes: Vector3,
 	Since: number,
 	AimedAt: number,
 	--- How far it is from its place at best, and when it last got closer.
@@ -530,6 +532,7 @@ end
 local function move(carry: Carry, now: number)
 	local root = (Characters.Get(carry.Grant.Player) :: Characters.Parts).Root
 	local eyes = root.Position + EYES
+	carry.Eyes = eyes
 	local start = Aim.StartOf({ Origin = root.Position + carry.Offset, Direction = carry.Direction }, root)
 	local room = math.min(carry.Radius, LARGEST) + ROOM
 	local distance = math.max(carry.Distance, room)
@@ -746,7 +749,7 @@ local function grab(
 		pull.MaxVelocity = PERSON_SPEED
 		cleanup = function()
 			detach()
-			release()
+			release(if carry then carry.Eyes else nil)
 		end
 	elseif thing then
 		borrow(thing.Roots)
@@ -780,6 +783,7 @@ local function grab(
 			then CFrame.Angles(0, math.pi, 0)
 			else facingOf(parts.Root):Inverse() * start.Rotation,
 		Offset = Vector3.zero,
+		Eyes = parts.Root.Position + EYES,
 		Direction = aim.Direction,
 		Distance = math.clamp(
 			(rootPart.Position - parts.Root.Position).Magnitude,

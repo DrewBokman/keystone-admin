@@ -58,7 +58,7 @@ test("the page gets every setting with where it comes from", function()
 	local snapshot = read(world, grace)
 	assert(snapshot.State == "ready" and snapshot.Place.Name == "Arena" and snapshot.Place.Id == "100")
 	local outline = snapshot.Outline
-	assert(#outline.Options > 40 and #outline.Groups == 11 and #outline.Commands > 100)
+	assert(#outline.Options > 40 and #outline.Groups == 13 and #outline.Commands > 100)
 	for _, option in outline.Options do
 		assert(snapshot.Values[option.Path], option.Path)
 	end

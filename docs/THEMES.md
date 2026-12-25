@@ -78,9 +78,9 @@ return {
 
 `Terminal.luau` is a larger example. These can be replaced: Announcements, Avatar, Button, Checkbox, Chip, ChipRow,
 Choices, ColorField, ComboField, CommandBar, Confirm, Countdown, Counter, EmptyState, Icon, IconButton, KeyField,
-KeyHint, Label, Launcher, Legend, Listing, Marker, Meter, NumberField, Panel, Poll, Scroller, Select, Skeleton,
-Sparkline, Spinner, Surface, Switch, Tabs, TextField, Toast, Toasts and VirtualList. The options of each are described
-at the top of its module in `src/Client`.
+KeyHint, Label, Launcher, Legend, Listing, Marker, Meter, NumberField, Panel, Poll, ReportButton, ReportForm, Scroller,
+Select, Skeleton, Sparkline, Spinner, Surface, Switch, Tabs, TextField, Toast, Toasts and VirtualList. The options of
+each are described at the top of its module in `src/Client`.
 
 ## Tokens
 

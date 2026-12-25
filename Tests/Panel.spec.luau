@@ -900,6 +900,8 @@ test("a theme is chosen from its picture, and size and animations apply at once"
 	world:run(0.5)
 	press(world, client, "Large")
 	assert(get("Theme").textSize("Body"):get() > before, "the text did not grow")
+	client:scroll(find(client, "Scroller"), 3)
+	world:run(0.5)
 	press(world, client, "Reduced")
 	expect(get("Theme/Motion").Reduced:get(), true, "reduced motion")
 	expect(get("Stores/CapeStyle").Current:get(), "smooth", "how capes look at first")

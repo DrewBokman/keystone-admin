@@ -20,11 +20,12 @@ local function expect(actual, expected, what: string)
 end
 
 --- A full server with a client for the owner, who sees everyone else.
-local function start()
+local function start(options: { WithoutAntiCheat: boolean }?)
 	local world = Harness.new({
 		creatorId = OWNER,
 		configure = function(config)
 			config.Limits.CommandBurst = 1000
+			config.AntiCheat.Client = not (options and options.WithoutAntiCheat)
 			for _, role in config.Roles do
 				if role.Id == "helper" then
 					role.Members.Users = { HELPER }
@@ -70,7 +71,8 @@ local function countWrites(world, client, frames: number, each: ((frame: number)
 end
 
 test("nothing runs on a client while the interface is closed", function()
-	local world, client = start()
+	-- The anti-cheat's scripts answer the server all the time, whatever is open.
+	local world, client = start({ WithoutAntiCheat = true })
 	for _, key in { Enum.KeyCode.F4, Enum.KeyCode.Semicolon } do
 		client:tapKey(key)
 		world:run(1)

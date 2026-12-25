@@ -999,6 +999,8 @@ test("a pause of the server doesn't leave everyone's turn in the same frame", fu
 	for index = 1, 39 do
 		place:join(`Guest{index}`)
 	end
+	-- Replays ask for everybody's ping as well, now and then. Only the turns of this check are counted here.
+	place:module("AntiCheat.Replay.Recorder").SetOn(false)
 	place.world:run(8)
 	place.world:step(2)
 	local calls = place.world.server.calls

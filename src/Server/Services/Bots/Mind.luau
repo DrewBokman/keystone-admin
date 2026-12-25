@@ -84,6 +84,8 @@ export type Bot = {
 	Watches: Player?,
 	--- Since when somebody has been too close to it.
 	CrowdedSince: number?,
+	--- When it looks for a shorter way again, while it walks.
+	CutsAt: number?,
 }
 
 --- What a thought can see: everybody who stands in the world, and the bots.
@@ -108,6 +110,10 @@ local GREETS_AGAIN = 100
 local NOTICES_AT_ONCE, GREETERS = 0.25, 3
 --- Studs between those who talk, and between somebody and a bot that walks with them.
 local TALK_ROOM, WALK_ROOM = 4.5, 6
+--- How far to each side those who walk with somebody spread out behind them, in radians.
+local FAN = 1.1
+--- Studs that it looks ahead for a straight way, places on a way that it may leave out at once, and seconds between tries.
+local STRAIGHT, CUTS, CUT_SECONDS = 70, 10, 0.5
 --- Studs that a leader can be away, or seconds without a way to them, until a bot appears next to them.
 local LEFT_BEHIND = 200
 --- Studs and seconds after which somebody is too close to a bot that stands.
@@ -120,8 +126,8 @@ local SAFETY = 12
 local TRAPPED = 40
 --- Seconds in one place after which it goes on, whoever is there.
 local LINGERS = 20
---- How far it may look to the side with its head only, in radians.
-local NECK = 1.15
+--- How far it may look to the side with head and waist, in radians. For more its whole body turns.
+local NECK = 1.6
 --- Studs from a seat to where somebody stands up in front of it, over it to the middle of whoever sits, and the seconds that
 --- sitting down takes.
 local SEAT_FRONT, SEAT_HEIGHT, SEAT_SECONDS = 2.6, 1.5, 0.45
@@ -217,6 +223,25 @@ local function fail(bot: Bot)
 	rest(bot, if bot.Fails < 3 then between(0.3, 0.9) else between(1.5, 3.5))
 end
 
+--- Whether it can walk straight to a place on the ground, and nothing that it keeps away from is on the way.
+local function isStraightTo(bot: Bot, place: Vector3): boolean
+	local legs = bot.Legs :: Legs.Legs
+	return away(place, legs.Place) < STRAIGHT
+		and Places.IsStraight(legs.Place, place, legs.Foot, legs.Scale)
+		and not isAvoided(bot, legs.Place:Lerp(place, 0.5))
+end
+
+--- Leaves out what it doesn't have to walk to, from one place of a way on. A way begins where the bot was when it asked for
+--- it, so without this it would turn around first, and Roblox's ways have corners where there is nothing to go around.
+local function cut(bot: Bot, route: { Routes.Leg }, first: number): { Routes.Leg }?
+	for index = math.min(#route, first + CUTS), first, -1 do
+		if route[index].How == "walk" and isStraightTo(bot, route[index].Place) then
+			return table.move(route, index, #route, 1, {})
+		end
+	end
+	return nil
+end
+
 --- Sends it to a place on the ground. What comes there is done when it has arrived.
 local function go(bot: Bot, goal: Vector3, pace: number, afterwards: (() -> ())?, base: Plan?): boolean
 	local legs = bot.Legs :: Legs.Legs
@@ -227,11 +252,7 @@ local function go(bot: Bot, goal: Vector3, pace: number, afterwards: (() -> ())?
 	if (ahead * FLAT).Magnitude > 3 then
 		bot.Heading = Legs.AngleOf(ahead)
 	end
-	if
-		(ahead * FLAT).Magnitude < 45
-		and Places.IsStraight(legs.Place, goal, legs.Foot, legs.Scale)
-		and not isAvoided(bot, legs.Place:Lerp(goal, 0.5))
-	then
+	if isStraightTo(bot, goal) then
 		if bot.Unask then
 			bot.Unask()
 			bot.Unask = nil
@@ -253,7 +274,7 @@ local function go(bot: Bot, goal: Vector3, pace: number, afterwards: (() -> ())?
 		end
 		plan.Asked = false
 		if route then
-			Legs.Go(legs, route, plan.Pace or pace)
+			Legs.Go(legs, cut(bot, route, 1) or route, plan.Pace or pace)
 		elseif plan.Kind == "goes" then
 			fail(bot)
 		else
@@ -632,13 +653,13 @@ local function keepUp(bot: Bot, sight: Sight, now: number)
 		end
 		return
 	end
-	-- Beside and a little behind them, each bot on its own side.
 	local speed = person.Speed.Magnitude
-	local angle = bot.Nature.Side
-	local spot = person.Place
-		+ Vector3.new(math.cos(angle), 0, math.sin(angle)) * WALK_ROOM * legs.Scale
-		+ person.Speed * 0.35
 	local far = away(person.Place, legs.Place)
+	-- Each on its own side: behind somebody who walks, and otherwise where it comes from, so that it never has to go past them.
+	local back = if speed > 2 then -person.Speed else (legs.Place - person.Place) * FLAT
+	local side = (bot.Nature.Side % (2 * math.pi)) / math.pi - 1
+	local angle = Legs.AngleOf(back) + side * (if speed > 2 then FAN else FAN / 3)
+	local spot = person.Place + Legs.WayOf(angle) * WALK_ROOM * legs.Scale + person.Speed * 0.35
 	local isThere = far < WALK_ROOM * legs.Scale + 3.5 and far > 3
 	if isThere and speed < 2 then
 		if legs.Mode == "walks" then
@@ -647,6 +668,16 @@ local function keepUp(bot: Bot, sight: Sight, now: number)
 		if legs.Mode == "stands" then
 			bot.Fails = 0
 			Legs.Face(legs, person.Place)
+			look(bot, sight, now)
+		end
+		return
+	end
+	if speed > 2 and far < 16 and (spot - legs.Place):Dot(person.Speed) < 0 then
+		-- They come past it in a moment, so it waits instead of going back.
+		if legs.Mode == "walks" then
+			Legs.Stop(legs)
+		end
+		if legs.Mode == "stands" then
 			look(bot, sight, now)
 		end
 		return
@@ -663,6 +694,19 @@ local function keepUp(bot: Bot, sight: Sight, now: number)
 	end
 	plan.Next = now + (if far > 30 then 0.8 else 0.4)
 	local ground = Places.Below(spot + Vector3.new(0, 3, 0), 40)
+	if ground and not isStraightTo(bot, ground.Position) then
+		-- There may be something at its side only.
+		local toward = (person.Place - legs.Place) * FLAT
+		local near = if toward.Magnitude > WALK_ROOM
+			then Places.Below(
+				person.Place - toward.Unit * WALK_ROOM * 0.7 * legs.Scale + Vector3.new(0, 1, 0),
+				40
+			)
+			else nil
+		if near and isStraightTo(bot, near.Position) then
+			ground = near
+		end
+	end
 	if not ground or Places.IsBad(ground) or isAvoided(bot, ground.Position) then
 		ground = Places.Below(person.Place + Vector3.new(0, 1, 0), 60)
 	end
@@ -752,6 +796,14 @@ function Mind.Think(bot: Bot, sight: Sight, now: number)
 			bot.Plan.Next = now + 1
 		end
 		return
+	end
+
+	if legs.Mode == "walks" and #legs.Route > legs.Index and now > (bot.CutsAt or 0) then
+		bot.CutsAt = now + CUT_SECONDS
+		local shorter = cut(bot, legs.Route, legs.Index + 1)
+		if shorter then
+			Legs.Go(legs, shorter, legs.Pace)
+		end
 	end
 
 	local kind = plan.Kind

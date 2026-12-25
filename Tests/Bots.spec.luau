@@ -30,6 +30,10 @@ local function flat(offset)
 	return (offset * Vector3.new(1, 0, 1)).Magnitude
 end
 
+local function flat3(offset)
+	return offset * Vector3.new(1, 0, 1)
+end
+
 local function rootOf(player)
 	return player.Character.HumanoidRootPart
 end
@@ -514,9 +518,15 @@ test("nobody finds out from a bot where somebody invisible is", function()
 		"it doesn't make room for somebody who can be seen"
 	)
 	-- Its head doesn't follow him any more either, once he can't be seen.
-	local control = only(map).Humanoid:FindFirstChildOfClass("IKControl")
+	local Poses = map.world:require(map.world.root.proxy.Server.Services.Bots.Poses)
+	local target = nil
+	local lookAt = Poses.LookAt
+	Poses.LookAt = function(poses, part, aside)
+		target = part
+		return lookAt(poses, part, aside)
+	end
 	local function follows()
-		return control.Enabled and control.Target:IsDescendantOf(bob.Character)
+		return target ~= nil and target:IsDescendantOf(bob.Character)
 	end
 	map.put(
 		bob,
@@ -530,7 +540,45 @@ test("nobody finds out from a bot where somebody invisible is", function()
 	map.world:assertNoErrors()
 end)
 
-test("there are 15 at most, however they are asked for, and only from who may", function()
+test("its head turns first, then its waist a little, and only then all of it", function()
+	local map = BotMap.new({ furniture = false })
+	run(map, "bot me 1 stay")
+	map.live(3)
+	local body = only(map)
+	local root = body.HumanoidRootPart
+	local neck, waist = body.Head:FindFirstChild("Neck"), body.UpperTorso:FindFirstChild("Waist")
+	local function yawOf(joint)
+		local look = joint.C0.LookVector
+		return math.atan2(-look.X, -look.Z)
+	end
+	local start = root.Position
+	local widest, farthest, bent = 0, 0, 0
+	for index = 1, 500 do
+		-- Around it twice, near enough to be looked at.
+		local angle = index / 500 * 4 * math.pi
+		map.put(map.owner, start.X + math.sin(angle) * 7, start.Z + math.cos(angle) * 7)
+		map.live(1 / 15)
+		if flat(root.Position - start) > 0.5 then
+			start = root.Position
+		end
+		local head, chest = yawOf(neck), if waist then yawOf(waist) else 0
+		widest, farthest = math.max(widest, math.abs(head)), math.max(farthest, math.abs(chest))
+		bent = math.max(bent, math.abs(neck.C0.LookVector.Y))
+		if math.abs(chest) > 0.01 then
+			assert(math.abs(head) > 1.09, `the waist turns {chest} while the head only turns {head}`)
+			assert(head * chest > 0, "the waist turns against the head")
+		end
+	end
+	assert(widest > 0.6 and widest < 1.11, `the head turned {widest}`)
+	assert(farthest < 0.56, `the waist turned {farthest}`)
+	assert(bent < 0.4, `the head went up or down by {bent}`)
+	if waist then
+		assert(farthest > 0.05, "the waist never helped")
+	end
+	map.world:assertNoErrors()
+end)
+
+test("there are only so many, however they are asked for, and only from who may", function()
 	local map = BotMap.new({
 		configure = function(config)
 			for _, role in config.Roles do
@@ -542,11 +590,15 @@ test("there are 15 at most, however they are asked for, and only from who may", 
 			end
 		end,
 	})
+	-- Fewer than there may be, which takes long here.
+	local service = map.world:require(map.world.root.proxy.Server.Services.Bots)
+	expect(service.MOST, 200, "the most in a server")
+	service.MOST = 15
 	local admin, mod = join(map, "Ada", ADMIN, 10, 0), join(map, "Moe", MOD, 20, 0)
 	expect(map.run(mod, "bot me"), false, "whether a moderator can")
 	expect(map.run(admin, "bot me 2"), true, "whether an admin can")
 	for _, line in
-		{ "bot me 16", "bot me 0", "bot me -1", "bot me nan", "bot me 1 fight", "bot me 1 stay 1s" }
+		{ "bot me 201", "bot me 0", "bot me -1", "bot me nan", "bot me 1 fight", "bot me 1 stay 1s" }
 	do
 		expect(map.run(map.owner, line), false, line)
 	end
@@ -748,5 +800,84 @@ test("15 of them walk around for minutes: nobody is stuck, lost or in a wall, an
 	expect(map.world.paths, paths, "ways that are asked for without them")
 	map.world:assertNoErrors()
 end)
+
+------------------------------------------------------------------------------------------- following
+
+--- Lets the owner walk along places at a speed while bots follow, and returns how many studs each bot went away from
+--- the way that it should go, in all, and how far each is from the owner when they have rested for some seconds.
+local function lead(map, places, speed, rest)
+	local root = rootOf(map.owner)
+	local before, back, went = {}, {}, {}
+	local function look(bodies)
+		for index, body in bodies do
+			local place = body.HumanoidRootPart.Position
+			local last = before[index]
+			if last then
+				local step = flat3(place - last)
+				local toward = flat3(root.Position - last)
+				went[index] = (went[index] or 0) + step.Magnitude
+				if
+					toward.Magnitude > 8
+					and step.Magnitude > 0.01
+					and step:Dot(toward.Unit) < -0.2 * step.Magnitude
+				then
+					back[index] = (back[index] or 0) + step.Magnitude
+				end
+			end
+			before[index] = place
+		end
+	end
+	for _, place in places do
+		local way = flat3(place - root.Position)
+		local count = math.ceil(way.Magnitude / speed * 30)
+		local from = root.Position
+		for index = 1, count do
+			map.owner.Character:PivotTo(CFrame.new(from + way * (index / count)))
+			root.AssemblyLinearVelocity = way.Unit * speed
+			map.live(1 / 30, look)
+		end
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	map.live(rest, look)
+	local far = {}
+	for index in before do
+		back[index] = back[index] or 0
+		far[index] = flat(before[index] - root.Position)
+	end
+	return back, far, went
+end
+
+--- Studs that a way back may be in all, such as around another bot.
+local MOST_BACK = 2
+
+for _, case in { "open", "far", "wall" } do
+	test(`whoever follows never goes back: {case}`, function()
+		local map = BotMap.new({ furniture = false, floor = Vector3.new(600, 4, 600) })
+		-- About what Roblox takes for a way.
+		map.world.latency = 0.4
+		if case == "wall" then
+			BotMap.part(map.world, "Wall", Vector3.new(60, 8, 0), Vector3.new(2, 16, 60))
+		end
+		run(map, "bot me 4 follow")
+		map.live(2)
+		if case == "far" then
+			map.put(map.owner, 150, 40)
+		end
+		local places = if case == "far"
+			then { Vector3.new(170, 3, 40) }
+			elseif case == "wall" then {
+				Vector3.new(50, 3, 45),
+				Vector3.new(75, 3, 40),
+				Vector3.new(75, 3, 0),
+			}
+			else { Vector3.new(60, 3, 0), Vector3.new(60, 3, 40), Vector3.new(0, 3, 40) }
+		local back, far = lead(map, places, 16, if case == "far" then 13 else 5)
+		for index, studs in back do
+			assert(studs < MOST_BACK, `bot {index} went {studs} studs back`)
+			assert(far[index] < 14, `bot {index} is {far[index]} studs away`)
+		end
+		map.world:assertNoErrors()
+	end)
+end
 
 Harness.finish()

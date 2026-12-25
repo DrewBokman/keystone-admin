@@ -92,7 +92,7 @@ export type Report = {
 
 local Bots = {
 	--- The most in a server at once.
-	MOST = 15,
+	MOST = 200,
 }
 
 --- Seconds between two thoughts of a bot, and with nobody near.
@@ -435,6 +435,7 @@ local function move(bot: Bot, sight: Mind.Sight, now: number, delta: number)
 		Mind.Hear(bot, news)
 	end
 	Poses.Move(poses, legs.Mode, legs.Speed, bot.Plan.Kind == "sits")
+	Poses.Turn(poses, now)
 end
 
 local function step(delta: number)

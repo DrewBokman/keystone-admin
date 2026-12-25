@@ -13,6 +13,9 @@ local Disguise = require(Server.Parent.Shared.Disguise)
 --- IDs of animations by what Roblox's own script calls them.
 export type Set = { [string]: { string } }
 
+--- Both kinds of joints have C0.
+type Joint = Motor6D | AnimationConstraint
+
 export type Poses = {
 	Set: Set,
 	Animator: Animator,
@@ -25,10 +28,20 @@ export type Poses = {
 	BaseName: string,
 	BaseSpeed: number,
 	Gesture: AnimationTrack?,
-	--- Turns the head, on every device by itself.
-	Neck: IKControl?,
-	--- A place in front of it, for a head that looks at nobody.
-	Ahead: Attachment?,
+	--- The joint of the head and that of the waist, which older bodies don't have, and how they are without looking anywhere.
+	Neck: Joint?,
+	NeckRest: CFrame,
+	Waist: Joint?,
+	WaistRest: CFrame,
+	--- What it looks at, or how far to the side in radians.
+	Target: BasePart?,
+	Aside: number?,
+	--- Where the head is turned to, and when devices were told last.
+	Yaw: number,
+	Pitch: number,
+	TurnedAt: number,
+	IsWaistTurned: boolean,
+	IsFrozen: boolean,
 	Parts: Characters.Parts,
 }
 
@@ -59,8 +72,11 @@ local RUNS, WALKS = 13, 12
 local FADE, GESTURE_FADE = 0.2, 0.25
 --- A speed has to change by this share before devices are told.
 local NOTICED = 0.12
---- How far the head follows what it looks at, and in how many seconds.
-local NECK_WEIGHT, NECK_SECONDS = 0.8, 0.28
+--- How far a head turns to the side and up or down, in radians, and how much the waist adds once that isn't enough. What is
+--- farther around than the last one isn't looked at.
+local MOST_YAW, MOST_PITCH, MOST_WAIST, BEHIND = 1.1, 0.4, 0.55, 1.9
+--- How fast it turns, as the share of what is left and in radians per second, and how often devices are told.
+local TURN_EASE, TURN_MOST, TURN_RATE = 7, 3.5, 30
 --- Studs from which the tag can be read, its height, and its width: for each letter, at both ends, and at most.
 local TAG_DISTANCE, TAG_HEIGHT, TAG_LETTER, TAG_SIDES, TAG_WIDEST = 70, 0.75, 0.27, 0.6, 7
 
@@ -116,26 +132,22 @@ local function tag(parts: Characters.Parts, text: string, scale: number)
 	gui.Parent = parts.Character
 end
 
---- Lets the head of a body follow something. Only bodies with joints of the newer kind can.
-local function neck(parts: Characters.Parts): (IKControl?, Attachment?)
-	local head, chest = parts.Character:FindFirstChild("Head"), parts.Character:FindFirstChild("UpperTorso")
-	if not head or not chest then
-		return nil, nil
+--- Finds a joint by its name in the parts of a body that can have one. What it wears has joints of its own.
+local function jointOf(parts: Characters.Parts, name: string): Joint?
+	for _, holder in { "Head", "UpperTorso", "Torso" } do
+		local part = parts.Character:FindFirstChild(holder)
+		local joint = if part then part:FindFirstChild(name) else nil
+		if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then
+			return joint
+		end
 	end
-	local ahead = Instance.new("Attachment")
-	ahead.Name = Disguise.Get("KeystoneBotLook")
-	ahead.Parent = parts.Root
-	local control = Instance.new("IKControl")
-	control.Name = Disguise.Get("KeystoneBotNeck")
-	control.Type = Enum.IKControlType.LookAt
-	control.ChainRoot = chest
-	control.EndEffector = head
-	control.Target = ahead
-	control.Weight = NECK_WEIGHT
-	control.SmoothTime = NECK_SECONDS
-	control.Enabled = false
-	control.Parent = parts.Humanoid
-	return control, ahead
+	return nil
+end
+
+--- Turns a joint around the axes of the body, whichever way the joint itself lies.
+local function turnJoint(joint: any, rest: CFrame, yaw: number, pitch: number)
+	local turn = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+	joint.C0 = CFrame.new(rest.Position) * turn * rest.Rotation
 end
 
 --- For a body in the world.
@@ -147,7 +159,7 @@ function Poses.new(parts: Characters.Parts, set: Set, name: string): Poses
 	end
 	local scale = parts.Character:GetScale()
 	tag(parts, name, scale)
-	local control, ahead = neck(parts)
+	local neck, waist = jointOf(parts, "Neck"), jointOf(parts, "Waist")
 	return {
 		Set = set,
 		Animator = animator :: Animator,
@@ -156,8 +168,15 @@ function Poses.new(parts: Characters.Parts, set: Set, name: string): Poses
 		Tracks = {},
 		BaseName = "",
 		BaseSpeed = 1,
-		Neck = control,
-		Ahead = ahead,
+		Neck = neck,
+		NeckRest = if neck then (neck :: any).C0 else CFrame.identity,
+		Waist = waist,
+		WaistRest = if waist then (waist :: any).C0 else CFrame.identity,
+		Yaw = 0,
+		Pitch = 0,
+		TurnedAt = 0,
+		IsWaistTurned = false,
+		IsFrozen = false,
 		Parts = parts,
 	}
 end
@@ -246,9 +265,7 @@ function Poses.Freeze(poses: Poses, isFrozen: boolean)
 		end
 	end
 	poses.BaseSpeed = if isFrozen then 0 else 1
-	if poses.Neck and isFrozen then
-		poses.Neck.Enabled = false
-	end
+	poses.IsFrozen = isFrozen
 end
 
 --- Shows that something throws or carries it. The track is the one that Copies slows down and speeds up.
@@ -258,30 +275,49 @@ function Poses.Flail(poses: Poses)
 	setBase(poses, "fall", 1)
 end
 
---- Lets the head turn to something, or to the side by so many radians, or ahead. Each device does that by itself.
+--- Lets the head turn to something, or to the side by so many radians, or ahead.
 function Poses.LookAt(poses: Poses, target: BasePart?, aside: number?)
-	local control, ahead = poses.Neck, poses.Ahead
-	if not control or not ahead then
+	poses.Target, poses.Aside = target, aside
+end
+
+--- Turns the head on, only as far as necks go, and then the waist for a little more. What is behind it, or gets there while it walks, isn't followed.
+function Poses.Turn(poses: Poses, now: number)
+	local neck = poses.Neck
+	if not neck or poses.IsFrozen or now - poses.TurnedAt < 1 / TURN_RATE then
 		return
 	end
-	if not target and not aside then
-		-- Its animation has the head for itself again once it has come back.
-		if control.Target == ahead and ahead.Position.X == 0 then
-			control.Enabled = false
-		else
-			ahead.Position = Vector3.new(0, 1.6 * poses.Scale, -20)
-			control.Target = ahead
-		end
-		return
-	end
-	if not control.Enabled then
-		control.Enabled = true
-	end
+	local most = MOST_YAW + (if poses.Waist then MOST_WAIST else 0)
+	local yaw, pitch = 0, 0
+	local target = poses.Target
 	if target then
-		control.Target = target
-	elseif aside then
-		ahead.Position = Vector3.new(-math.sin(aside) * 20, 1.6 * poses.Scale, -math.cos(aside) * 20)
-		control.Target = ahead
+		local head = poses.Parts.Character:FindFirstChild("Head")
+		local from = if head and head:IsA("BasePart") then head.Position else poses.Parts.Root.Position
+		local offset = poses.Parts.Root.CFrame:VectorToObjectSpace(target.Position - from)
+		local around = math.atan2(-offset.X, -offset.Z)
+		if math.abs(around) < BEHIND then
+			yaw = math.clamp(around, -most, most)
+			pitch = math.atan2(offset.Y, math.sqrt(offset.X * offset.X + offset.Z * offset.Z))
+			pitch = math.clamp(pitch, -MOST_PITCH, MOST_PITCH)
+		end
+	elseif poses.Aside then
+		yaw = math.clamp(poses.Aside, -most, most)
+	end
+	local left, up = yaw - poses.Yaw, pitch - poses.Pitch
+	if math.abs(left) < 0.01 and math.abs(up) < 0.01 then
+		return
+	end
+	-- After a while in which it didn't have to turn, it begins gently.
+	local delta = math.min(now - poses.TurnedAt, 0.05)
+	poses.TurnedAt = now
+	local share, step = math.min(TURN_EASE * delta, 1), TURN_MOST * delta
+	poses.Yaw += math.clamp(left * share, -step, step)
+	poses.Pitch += math.clamp(up * share, -step, step)
+	local head = math.clamp(poses.Yaw, -MOST_YAW, MOST_YAW)
+	turnJoint(neck, poses.NeckRest, head, poses.Pitch)
+	local rest = poses.Yaw - head
+	if poses.Waist and (rest ~= 0 or poses.IsWaistTurned) then
+		turnJoint(poses.Waist, poses.WaistRest, rest, 0)
+		poses.IsWaistTurned = rest ~= 0
 	end
 end
 

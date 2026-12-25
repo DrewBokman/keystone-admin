@@ -73,6 +73,8 @@ local WALL, AGAIN = 4, 0.8
 --- How often per second wreckage hits somebody who stays where they are while the water runs that fast, and the studs of water
 --- that it needs to drift in.
 local OFTEN, FAST, DRIFTS = 0.5, 30, 1.8
+--- Seconds for which something can hold somebody when the wave comes, before it counts as holding them.
+local MOMENT = 0.45
 --- Part of the height of the water below which it is nearly gone.
 local LOW = 0.6
 --- Studs up to which walls all around somebody lock them in, and that a jump gets them over.
@@ -97,6 +99,8 @@ type Swimmer = {
 	SeenAt: number,
 	Velocity: Vector3,
 	Since: number,
+	--- When the wave came while something held them, until it has hit them or is over.
+	MetAt: number?,
 	--- The last time that they were in deep water and in any, and that they were hurt by a wall.
 	SwamAt: number,
 	WetAt: number,
@@ -412,7 +416,13 @@ function WaterPeople.new(options: Options): People
 				hurt(player, parts, Body.CHOKES * dt)
 			end
 		end
-		swimmer.Place, swimmer.Since = root.Position, since
+		-- What only pushes somebody for a moment, such as a hop, doesn't save them from the wave: it is due until they are free.
+		local isMissed = swimmer.Place ~= nil and swimmer.Since < 0 and since >= 0 and not isFree
+		swimmer.MetAt = if isMissed then swimmer.MetAt or t else nil
+		if not swimmer.MetAt or t - swimmer.MetAt > MOMENT then
+			swimmer.Since = since
+		end
+		swimmer.Place = root.Position
 		swimmer.Velocity = swimmer.Velocity:Lerp(velocity, 0.6)
 	end
 

@@ -656,6 +656,10 @@ test(
 				[";bounce"] = { Line = "bounce bob" },
 				["something of the game that is off"] = { Joint = { "LinearVelocity", false, true } },
 				["a pet"] = { Joint = { "AlignPosition", true, false } },
+				["what only holds him as the wave comes"] = {
+					Joint = { "LinearVelocity", false, true },
+					Holds = 0.25,
+				},
 			}
 		do
 			local map = FloodMap.new({ town = false })
@@ -678,7 +682,12 @@ test(
 				map.liveTo(arrives + 20)
 				assert(bob.Health() == 100, `with {name} he has {bob.Health()}`)
 			else
-				map.liveTo(arrives + 4)
+				local joint = bob.Root():FindFirstChildWhichIsA("LinearVelocity")
+				map.liveTo(arrives + 4, function(t)
+					if case.Holds then
+						joint.Enabled = math.abs(t - arrives) < case.Holds
+					end
+				end)
 				local x = bob.Root().Position.X
 				assert(x > 0, `with {name} the water only takes him to {x}`)
 				assert(bob.Health() > 45 and bob.Health() < 85, `with {name} he has {bob.Health()}`)
@@ -939,6 +948,9 @@ test(
 		map.flood("flood 18 40")
 		map.liveTo(map.arrival(bob.Root().Position) + 25)
 		-- Somebody who joins now is in calm water at once, and nothing hits them.
+		world:await(function()
+			map.people.mod:LoadCharacter()
+		end)
 		local late = map.join(map.people.mod, 60, 90)
 		late.Client:run(function()
 			late.Player.Character.Humanoid.Health = 100

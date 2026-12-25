@@ -257,6 +257,14 @@ Instances.define("methods", "BasePart", {
 				if child.props.Part0 == record.proxy or child.props.Part1 == record.proxy then
 					table.insert(joints, child.proxy)
 				end
+			elseif Api.isA(child.class, "Constraint") then
+				for _, name in { "Attachment0", "Attachment1" } do
+					local attachment = Instances.record(child.props[name])
+					if attachment and attachment.parent == record then
+						table.insert(joints, child.proxy)
+						break
+					end
+				end
 			end
 		end)
 		return joints

@@ -104,6 +104,13 @@ local RIGID: { [string]: boolean } = {
 	NoCollisionConstraint = true,
 }
 
+--- What also only keeps a body together when it is between two parts of the same one: the joints of avatars in new
+--- experiences, and what limits how far they bend.
+local BODILY: { [string]: boolean } = {
+	AnimationConstraint = true,
+	BallSocketConstraint = true,
+}
+
 --- Studs from the root to the soles of someone who stands.
 function Floors.GetStanding(character: Model, humanoid: Humanoid, root: BasePart): number
 	local standing = root.Size.Y / 2 + humanoid.HipHeight
@@ -152,6 +159,16 @@ local function whoseIs(part: BasePart, player: Player): string
 	return if owner == player then "own" else "other"
 end
 
+--- Whether a constraint is a joint inside a body, which can fly as a whole like any other loose thing.
+local function isInBody(joint: Constraint): boolean
+	local first, second = joint.Attachment0, joint.Attachment1
+	if not BODILY[joint.ClassName] or not first or not second then
+		return false
+	end
+	local model = first:FindFirstAncestorWhichIsA("Model")
+	return model ~= nil and model:FindFirstChildWhichIsA("Humanoid") ~= nil and second:IsDescendantOf(model)
+end
+
 --- What among these parts holds them all up or moves them: a seat, since that is what vehicles have, or a constraint or
 --- force, which only scripts on the server can make. Nil when nothing does.
 local function findHolder(parts: { BasePart }): Witness?
@@ -162,7 +179,12 @@ local function findHolder(parts: { BasePart }): Witness?
 			return { Holder = part, On = part }
 		end
 		for _, joint in part:GetJoints() do
-			if not RIGID[joint.ClassName] and joint:IsA("Constraint") and joint.Enabled then
+			if
+				not RIGID[joint.ClassName]
+				and joint:IsA("Constraint")
+				and joint.Enabled
+				and not isInBody(joint)
+			then
 				return { Holder = joint, On = part }
 			end
 		end

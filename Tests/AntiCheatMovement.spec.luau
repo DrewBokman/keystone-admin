@@ -469,6 +469,48 @@ test("a loose part carries somebody only when it lies on something", function()
 	assert(place:count("Rise", bob) + place:count("Hover", bob) > 0, "a flying crate")
 end)
 
+test(
+	"a loose body with the joints of new experiences is no way to fly, and what a script holds up carries",
+	function()
+		--- Stands on a loose part that rises, which hangs on another one by a constraint.
+		local function rise(isBody)
+			local place, bob = start()
+			local model = Instances.build(
+				place.world,
+				"Model",
+				{ Name = "Dummy" },
+				place.world:serviceRecord("Workspace")
+			)
+			if isBody then
+				Instances.build(place.world, "Humanoid", {}, model)
+			end
+			local chest = part(place, Vector3.new(60, 4, 0), Vector3.new(8, 8, 8), { Anchored = false })
+			local other = part(place, Vector3.new(60, 4, 9), Vector3.new(2, 2, 2), { Anchored = not isBody })
+			chest.Parent, other.Parent = model.proxy, model.proxy
+			chest:SetNetworkOwner(bob)
+			if isBody then
+				other:SetNetworkOwner(bob)
+			end
+			local first = Instances.build(place.world, "Attachment", {}, Instances.record(chest))
+			local second = Instances.build(place.world, "Attachment", {}, Instances.record(other))
+			Instances.build(place.world, if isBody then "AnimationConstraint" else "PrismaticConstraint", {
+				Attachment0 = first.proxy,
+				Attachment1 = second.proxy,
+			}, Instances.record(chest))
+			bob.Character:PivotTo(CFrame.new(60, 11, 0))
+			place.world:run(1)
+			place.incidents = {}
+			follow(place, bob, 8, function(at)
+				chest.CFrame = CFrame.new(60, 4 + at * 8, 0)
+				return Vector3.new(60, 11 + at * 8, 0)
+			end)
+			return place:count("Rise", bob) + place:count("Hover", bob)
+		end
+		assert(rise(true) > 0, "a flying body")
+		same(rise(false), 0, "incidents on a lift")
+	end
+)
+
 test("a raft of their own is theirs to move, and what a script holds is no way to fly", function()
 	local place, bob = start()
 	local raft = part(place, Vector3.new(60, 2, 0), Vector3.new(12, 4, 12), { Anchored = false })

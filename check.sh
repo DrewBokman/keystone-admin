@@ -18,6 +18,7 @@ build() {
 	lune run scripts/commands.luau check
 	lune run scripts/parts.luau check
 	lune run scripts/fragments.luau check
+	lune run scripts/wiki.luau check
 	rojo build model.project.json -o Keystone.rbxm
 	rojo build model.nolumen.project.json -o Keystone-NoLumen.rbxm
 }

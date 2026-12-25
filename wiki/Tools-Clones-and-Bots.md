@@ -1,0 +1,107 @@
+![Tools, clones and bots](images/header-tools-clones-and-bots.svg)
+
+Special tools to hand out, dancing clones of players, and bots that walk around by themselves.
+
+You need to be Admin for everything here, as Keystone starts out.
+
+## Special tools
+
+<p align="center"><img src="images/freeze-ray.gif" width="560" alt="The freeze ray in the preview: somebody is hit and stands in a block of ice, which cracks and bursts"></p>
+
+| Command | What you get |
+| --- | --- |
+| `;gravitygun` | Carries and throws loose things, and people |
+| `;freezeray` | Freezes whoever you hit in a block of ice for 6 seconds |
+| `;rocketlauncher` | Fires rockets that hurt and push people |
+| `;lightningtool` | Calls lightning to where you click, which hurts people there |
+
+To take one back, put `un` in front, as in `;unfreezeray bob`.
+
+1. Type the command. The tool is in your backpack.
+2. Hold it.
+3. Click or tap somebody, or the place you want to hit.
+
+Add a name to give it to others, and a number to change how strong it is:
+
+```text
+;freezeray me 15
+;rocketlauncher bob 0
+;lightningtool me 0
+```
+
+For the freeze ray the number is seconds, up to 60. For the other two it is how much health it takes, and `50` is what you get without one. **`0` hurts nobody**: rockets then only push, and lightning is only a show. The gravity gun never hurts anybody.
+
+**Who is safe.** These tools only work on people with a lower role than **whoever gave the tool**. God mode and force fields protect as well. So if you give one to a player without a role, it still works on other players, until they respawn or you take it away. While you aren't in the server, it does nothing to anybody. Your map is never damaged.
+
+`;thaw bob` frees somebody from the ice early.
+
+### Using the gravity gun
+
+- **Computer:** hold the mouse button on something to carry it, and let go to drop it. The mouse wheel moves it nearer or farther, and F throws it.
+- **Phone:** tap on something. Pinch to move it nearer or farther. Two buttons throw it or drop it.
+- **Gamepad:** aim at something and hold the right trigger. X throws, and up and down on the D-pad change the distance.
+
+People can be carried for 20 seconds at a time. What is fixed to your map stays where it is.
+
+### Rockets
+
+<p align="center"><img src="images/rocket.gif" width="560" alt="The rocket launcher in the preview: a rocket flies and goes off"></p>
+
+Rockets never hurt whoever fires them, but they push them. So you can jump with them.
+
+## Tools of your own game
+
+```text
+;tools
+;give bob sword
+;copytools bob
+;backpack bob
+;removetools bob
+```
+
+`;tools` lists what you can give. Keystone looks in ServerStorage and ReplicatedStorage. For other folders, change `Config.ToolFolders`. Tools that players start with come back when they respawn.
+
+## Clones
+
+<p align="center"><img src="images/clones.gif" width="560" alt="Dancing clones in the preview"></p>
+
+```text
+;clone bob 12
+;clone bob 1 5m
+;clearclones
+```
+
+The first line makes twelve dancing clones that look like bob. The second makes one that leaves after 5 minutes. Without a time they stay until `;clearclones`. `;clearclones bob` only takes those that look like bob.
+
+Clones don't get in anybody's way. The special tools work on them, so you can freeze, carry and blow them up.
+
+There can be 50 in a server. You can change that with `Config.Limits.Clones`, but every device has to draw them all, so many of them can make the game slow on phones.
+
+## Bots
+
+<p align="center"><img src="images/bots.gif" width="560" alt="Bots walking around in the preview, each with a tag that says it is a bot"></p>
+
+```text
+;bot
+;bot bob 3 follow
+;bot me 2 wander 10m
+;bots
+;unbot
+```
+
+First whose look they get, then how many, what they do, and for how long. Without a time they stay until `;unbot`.
+
+| Behavior | What they do |
+| --- | --- |
+| `wander` | Walk around, look at things, sit down, wave and talk to each other. This is what you get without a word |
+| `follow` | Keep next to the player they look like |
+| `stay` | Stay where they are and look at people |
+
+They run away from disasters and explosions. One that is defeated comes back after some seconds. `;bots` lists them and what they are doing, and `;unbot bob` only takes those that look like bob. There can be 200 in a server.
+
+> [!WARNING]
+> Bots are not players. They have a tag that says so, and they don't count in the list of players. Don't use them to make your game look fuller than it is.
+
+## See also
+
+[All pages](Home.md#all-pages) · [Disasters and effects](Disasters-and-Effects.md) · [Games](Games.md) · [Command list](https://github.com/DrewBokman/keystone-admin/blob/main/docs/COMMANDS.md)

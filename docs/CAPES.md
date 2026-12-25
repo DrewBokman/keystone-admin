@@ -14,7 +14,7 @@ follow their graphics quality: simple at the lowest, smooth above it. How detail
 | `;capes smooth` | Like cloth, with a mesh and a skeleton. What people start with. |
 | `;capes simple` | Three strips that sway a little, for a fraction of the work. What people at the lowest graphics quality start with. |
 
-It has not run in Roblox yet. The tests run it in a simulated Roblox, see [what to try](#to-try-in-studio).
+It has not been verified in Roblox yet. The tests run it in a simulated Roblox, see [what to try](#to-try-in-studio).
 
 ## The mesh
 

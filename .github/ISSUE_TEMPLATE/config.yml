@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A weakness
+    url: https://github.com/DrewBokman/keystone-admin/blob/main/SECURITY.md
+    about: A way around permissions, roles or the anti-cheat. Please don't describe it in an issue. This page says what to do.
+  - name: Help
+    url: https://github.com/DrewBokman/keystone-admin/blob/main/wiki/Troubleshooting.md
+    about: Answers to what goes wrong most often.

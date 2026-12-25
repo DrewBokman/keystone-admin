@@ -1,0 +1,46 @@
+name: Something is wrong
+description: Keystone does something that it shouldn't, or doesn't do something that it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everybody can read this. Leave out names of players, keys, and the address of a webhook.
+        Did you find a weakness? Don't describe it here. [SECURITY.md](https://github.com/DrewBokman/keystone-admin/blob/main/SECURITY.md) says what to do.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      placeholder: |
+        1. Join with the role Moderator
+        2. Type ;view bob
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - In Studio
+        - In the published game
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which Keystone do you have?
+      description: The release or build, or the day you got it.
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The lines that begin with [Keystone], from Studio's Output window or the server's log behind F9.
+      render: text

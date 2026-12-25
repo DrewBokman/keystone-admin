@@ -4,7 +4,7 @@ Keystone watches how players move and what they send, on the server. Four small 
 Keystone still runs there. It is on without any setup, and at first it only watches. This page explains what it does, what
 you should do for your own scripts, and what to do when it is wrong.
 
-**It has not run in Roblox yet.** Everything here was tried in a simulated Roblox without physics. Go through the
+**It has not been verified in Roblox yet.** Everything here was tried in a simulated Roblox without physics. Go through the
 [live tests](#live-tests) in a private place before you rely on it.
 
 ## What it can and can't do
@@ -249,7 +249,7 @@ end)
 ```
 
 **A prompt.** This checks the distance, how long it was held, and the line of sight if the prompt requires one.
-`Guard.Click` does the same for a ClickDetector:
+`Guard.Click` checks the distance for a ClickDetector, but not whether there is a wall in between:
 
 ```lua
 local Keystone = require(game.ServerScriptService.Keystone.API)

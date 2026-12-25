@@ -1,0 +1,114 @@
+name: Wiki
+
+# Puts the folder wiki/ on the repository's wiki. Pages from here that somebody changed on the wiki are replaced, and pages
+# that only are on the wiki stay as they are.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - wiki/**
+      - docs/COMMANDS.md
+      - scripts/wiki.*
+      - .github/workflows/wiki.yml
+  workflow_dispatch:
+
+permissions: {}
+
+# One after the other, or two could push at once.
+concurrency:
+  group: wiki
+
+jobs:
+  # What comes from others runs here, without the right to change anything.
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: CompeyDev/setup-rokit@b6ae4cc687c3e594f679977282191d4719daaf17 # v0.2.2
+        with:
+          version: v1.2.0
+          cache: true
+      - run: scripts/wiki.sh "$RUNNER_TEMP/pages"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wiki
+          path: ${{ runner.temp }}/pages
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The wiki has no permission of its own.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wiki
+          path: ${{ runner.temp }}/pages
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          pages="$RUNNER_TEMP/pages"
+          wiki="$RUNNER_TEMP/wiki"
+          # The names of the files that the last run wrote.
+          list=.published
+          address="https://github.com/$GITHUB_REPOSITORY.wiki.git"
+          bot="41898282+github-actions[bot]@users.noreply.github.com"
+          # Only the two commands that need it get the token.
+          with_token() {
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" "$@"
+          }
+
+          for try in 1 2 3; do
+            if with_token git clone --quiet --depth 1 "$address" "$wiki" 2> "$RUNNER_TEMP/error"; then
+              break
+            fi
+            cat "$RUNNER_TEMP/error" >&2
+            if grep -qi "repository.*not found" "$RUNNER_TEMP/error"; then
+              echo "::warning title=There is no wiki yet::GitHub only makes it with its first page, and that has to be done by hand, once: turn on Wikis in the repository's settings, open https://github.com/$GITHUB_REPOSITORY/wiki, press \"Create the first page\" and save it with any text. Then run this workflow again."
+              exit 0
+            fi
+            if [ "$try" = 3 ]; then
+              echo "::error::The wiki could not be read, so nothing was changed."
+              exit 1
+            fi
+            sleep $((try * 10))
+          done
+
+          cd "$wiki"
+          if [ -f "$list" ] && [ "$(git log -1 --format=%ae)" != "$bot" ]; then
+            echo "::warning::Somebody changed the wiki by hand. Changes to pages that come from wiki/ are replaced now. Their old text is in the wiki's history."
+          fi
+          # Pages that are no longer in wiki/ go away, but only those that came from there.
+          if [ -f "$list" ]; then
+            while IFS= read -r name; do
+              if [ -n "$name" ] && [ ! -e "$pages/$name" ]; then
+                git rm -q --ignore-unmatch -- "$name"
+              fi
+            done < "$list"
+          fi
+          cp -R "$pages/." .
+          (cd "$pages" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) > "$list"
+          git add --all
+          git -c core.quotePath=false ls-files | grep -vxF -f "$list" | grep -vxF "$list" | while IFS= read -r name; do
+            echo "::notice::$name isn't from wiki/, so it was left alone."
+          done || true
+          if git diff --cached --quiet; then
+            echo "Nothing has changed."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="$bot" commit --quiet -m "Update from ${GITHUB_SHA::7}"
+          with_token git push --quiet origin HEAD
+          echo "Published to https://github.com/$GITHUB_REPOSITORY/wiki"

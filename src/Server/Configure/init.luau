@@ -41,7 +41,7 @@ local evaluate = require(script.Review)
 type Request = SettingsTypes.Request
 type Review = SettingsTypes.Review
 
-local MAX_CHANGES = 200
+local MAX_CHANGES = 500
 local MAX_REQUEST = 100000
 local MAX_PATH = 200
 local MAX_PLACES = 100

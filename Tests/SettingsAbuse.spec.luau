@@ -249,7 +249,7 @@ test("requests have limits", function()
 	local world, grace = SettingsServer.withCreator()
 	local snapshot = read(world, grace)
 	local many = {}
-	for index = 1, 201 do
+	for index = 1, 501 do
 		many[index] = { `Commands.x{index}.Disabled`, true }
 	end
 	local answer = SettingsServer.get(world, grace, "save", SettingsServer.build(snapshot, many, "all"))

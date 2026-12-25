@@ -1,0 +1,17 @@
+name: An idea
+description: Something that Keystone could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do in your game?
+      description: What it is for helps more than how it should look.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Keystone help?
+    validations:
+      required: true

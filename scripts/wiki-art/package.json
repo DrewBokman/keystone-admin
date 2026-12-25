@@ -1,0 +1,8 @@
+{
+	"name": "wiki-art",
+	"private": true,
+	"type": "module",
+	"description": "Draws the animated pictures of the wiki",
+	"scripts": { "build": "node build.mjs" },
+	"dependencies": { "fontkit": "2.0.4" }
+}

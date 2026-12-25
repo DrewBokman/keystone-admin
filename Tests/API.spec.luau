@@ -1,10 +1,14 @@
--- What other server scripts can use, starting with the example in the README exactly as it is written there.
+-- What other server scripts can use, starting with the first example in the wiki exactly as it is written there.
 local fs = require("@lune/fs")
 
 local Harness = require("./Harness")
 local test = Harness.test
 
-local EXAMPLE = string.match(fs.readFile("README.md"), "\n## Adding commands\n.-\n```lua\n(.-)\n```\n")
+--- It belongs to a step of a list there, so each line begins with three spaces.
+local EXAMPLE = string.match(
+	fs.readFile("wiki/Adding-Commands.md"),
+	"\n## Your first command\n.-\n   ```lua\n(.-)\n   ```\n"
+)
 
 local function start()
 	local world = Harness.new({
@@ -37,8 +41,8 @@ local function run(world, api, player, line)
 	return world:await(api.Run, player, line)[1]
 end
 
-test("the example in the README adds a command that works like any other", function()
-	assert(EXAMPLE, "README.md has no example under Adding commands")
+test("the example in the wiki adds a command that works like any other", function()
+	assert(EXAMPLE, "wiki/Adding-Commands.md has no example under Your first command")
 	local world, owner, moderator, api = start()
 	local client = world:bootClient(owner)
 	world:run(1)

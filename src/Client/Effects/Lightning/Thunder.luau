@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Scope = require(Client.Core.Scope)
+local Shake = require(Client.Shake)
 local Sounds = require(Client.Sounds)
 
 --- Studs that sound comes far per second. In truth it is about 1200, but then nobody would notice on a map.
@@ -27,6 +28,8 @@ local ASIDE, NEAR, FAR = 60, 200, 4000
 local SILENT = 2300
 --- What is left under a roof, as for the rain.
 local INDOORS_VOLUME, INDOORS_MUFFLE = 0.45, 0.7
+--- Studs up to which the thunder of a bolt shakes the ground as strongly as it can, and from which on not at all.
+local CLOSE, SHAKES = 25, 450
 --- Seconds in which it fades when the storm is over.
 local FADE = 1
 --- Seconds after which a storm forgets a sound: longer than any of them.
@@ -62,13 +65,21 @@ function Thunder.play(
 		local part = math.max(away - kind.From, 0) / (to - kind.From)
 		local isDull = isIndoors()
 		local place: Vector3? = nil
+		local way: Vector3? = nil
 		local camera = Workspace.CurrentCamera
 		if struck and camera then
 			local ear = camera.CFrame.Position
 			local toward = struck - ear
-			place = if toward.Magnitude > 1 and toward.Magnitude < math.huge
-				then ear + toward.Unit * ASIDE
-				else nil
+			if toward.Magnitude > 1 and toward.Magnitude < math.huge then
+				place, way = ear + toward.Unit * ASIDE, -toward.Unit
+			end
+			-- What stays in the clouds is only heard.
+			Shake.Hit("Thunder", {
+				Strength = Shake.Falloff(away, CLOSE, SHAKES),
+				Way = way,
+				IsHere = true,
+				Owner = scope,
+			})
 		end
 		local stop = Sounds.Play(kind.Name, {
 			Volume = (kind.Loud + (kind.Quiet - kind.Loud) * part) * if isDull then INDOORS_VOLUME else 1,

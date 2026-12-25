@@ -6,6 +6,7 @@
 
 local Harness = require("./Harness")
 local Instances = require("./Harness/Instances")
+local ShakeWatch = require("./ShakeWatch")
 
 local Types = Harness.types
 local CFrame, Enum, Vector3 = Types.CFrame, Types.Enum, Types.Vector3
@@ -522,16 +523,9 @@ test("a new camera, an emptied Workspace and less motion are fine in the middle 
 	world:run(FALL + 0.05)
 	-- Before the front is there.
 	client:set(world:service("GuiService"), "ReducedMotionEnabled", true)
-	local function look()
-		return client:run(function()
-			return world.game.Workspace.CurrentCamera.CFrame
-		end)
-	end
-	local home = look()
-	for _ = 1, 90 do
-		world:run(1 / 60)
-		assert((look().LookVector - home.LookVector).Magnitude < 1e-6, "it shakes with reduced motion")
-	end
+	local seen = ShakeWatch.start(world, client)
+	world:run(1.5)
+	expect(seen.Turn, 0, "the shaking with reduced motion")
 	client:run(function()
 		local workspace = world.game.Workspace
 		local old = workspace.CurrentCamera
@@ -773,15 +767,12 @@ test("the camera shakes, but not with reduced motion", function()
 		end
 		succeed(world, people.owner, "nuke me")
 		world:run(FALL - 1)
-		local home, moved = look(), 0
-		for _ = 1, 240 do
-			world:run(1 / 60)
-			moved = math.max(moved, (look().LookVector - home.LookVector).Magnitude)
-		end
+		local home, seen = look(), ShakeWatch.start(world, client)
+		world:run(4)
 		if reduced then
-			expect(moved, 0, "the shaking with reduced motion")
+			expect(seen.Turn, 0, "the shaking with reduced motion")
 		else
-			assert(moved > 0.001 and moved < 0.2, `the camera turned by {moved}`)
+			assert(seen.Turn > 0.3 and seen.Turn <= 2, `the picture turned by {seen.Turn} degrees`)
 		end
 		world:run(SHOW)
 		assert((look().Position - home.Position).Magnitude < 0.001, "the camera isn't back")

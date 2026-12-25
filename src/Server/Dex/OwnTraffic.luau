@@ -49,6 +49,7 @@ local PUSHED: { [string]: { string } } = {
 	reports = { "Open" },
 	poll = { "Id", "Question", "Options", "From", "Ends", "IsOver", "IsNew" },
 	settings = { "Stamp" },
+	shake = { "Name", "Places", "At" },
 	sound = { "Name", "Places", "Ends", "At" },
 	toast = { "Kind" },
 }

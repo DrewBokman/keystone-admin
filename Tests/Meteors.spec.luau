@@ -216,6 +216,34 @@ test(
 	end
 )
 
+test("whoever sits is never torn out of the seat, and a car isn't moved", function()
+	for _, class in { "Seat", "VehicleSeat" } do
+		local world, people = start()
+		local params = shower(world, people, "meteors 4 me yes")
+		local rock = params.Rocks[1]
+		local hurts = timeline(world).danger(rock.Size, rock.IsGiant)
+		runTo(world, params, rock.At - 1)
+		local place = Vector3.new(rock.Place.X + 0.7 * hurts, 2, rock.Place.Z)
+		local seat = ShowWorld.create(world, class, {
+			Size = Vector3.new(4, 1, 4),
+			Position = place,
+			Anchored = class == "Seat",
+			Parent = world.game.Workspace,
+		})
+		seat:Sit(people.bob.Character.Humanoid)
+		world:run(0.2)
+		local before = seat.Position
+		runTo(world, params, rock.At + 0.1)
+		assert(not ShowWorld.push(people.bob), `he is pushed out of a {class}`)
+		expect(seat.Occupant, people.bob.Character.Humanoid, `who sits in the {class}`)
+		assert((seat.Position - before).Magnitude < 1, `the {class} is thrown`)
+		local left = health(people.bob)
+		assert(left > 0 and left < 100, `sitting changes what it does to him: {left}`)
+		world:assertNoErrors()
+		world:shutdown()
+	end
+end)
+
 test("an admin can't hurt another one, or anybody above", function()
 	local world, people = start()
 	succeed(world, people.admin, "meteors 4 me yes")
@@ -266,6 +294,7 @@ test("rocks land on roofs, and where there is no ground nothing lands", function
 	for _ = 1, 8 do
 		local params = shower(world, people, "meteors 4 me")
 		succeed(world, people.owner, "stopmeteors")
+		world:run(2)
 		for _, rock in params.Rocks do
 			assert(
 				math.abs(rock.Place.X) < 61 and math.abs(rock.Place.Z) < 61,
@@ -287,6 +316,7 @@ test("the giant of a bombardment comes wherever there is any ground around", fun
 	for _ = 1, 8 do
 		local params = shower(world, people, "meteors 5 me")
 		succeed(world, people.owner, "stopmeteors")
+		world:run(2)
 		local giants = 0
 		for index, rock in params.Rocks do
 			giants += if rock.IsGiant then 1 else 0
@@ -304,11 +334,118 @@ test("there is one at a time, stopmeteors ends it, and it ends by itself", funct
 	succeed(world, people.owner, "meteors 2")
 	refuse(world, people.admin, "meteors 2", "There is a meteor shower already.")
 	succeed(world, people.admin, "stopmeteors", "Stopped the meteor shower.")
+	refuse(world, people.owner, "stopmeteors", "There is no meteor shower to stop.")
+	world:run(1)
 	local updates = told(world, people.bob, EFFECT)
+	expect(updates[#updates].Enabled, true, "whether it is still there while it fades")
+	world:run(1)
+	updates = told(world, people.bob, EFFECT)
 	expect(updates[#updates].Enabled, false, "whether it is still on")
 	succeed(world, people.owner, "meteors 2")
 	world:run(timeline(world).over(2) + 1)
 	refuse(world, people.owner, "stopmeteors", "There is no meteor shower to stop.")
+	world:assertNoErrors()
+	world:shutdown()
+end)
+
+test(
+	"when it is stopped nothing lands any more, and all of it fades instead of being gone at once",
+	function()
+		local world, people = start()
+		local client = world:bootClient(people.owner)
+		world:run(1)
+		local before = ShowWorld.snapshot(world, client)
+		local params = shower(world, people, "meteors 5 me")
+		local giant
+		for _, rock in params.Rocks do
+			giant = if rock.IsGiant then rock else giant
+		end
+		-- The giant is on its way, and other rocks are as well.
+		runTo(world, params, giant.At - 1)
+		put(people.bob, giant.Place.X + 3, giant.Place.Z)
+		local late = nil
+		succeed(world, people.owner, "stopmeteors")
+		local root = client:run(function()
+			return world.game.Workspace.KeystoneMeteors
+		end)
+		--- How much of everything together can be seen.
+		local function much()
+			return client:run(function()
+				local sum = 0
+				for _, one in root:GetDescendants() do
+					if one:IsA("ParticleEmitter") or one:IsA("Trail") then
+						for _, key in one.Transparency.Keypoints do
+							sum += 1 - key.Value
+						end
+					elseif one:IsA("BasePart") then
+						sum += 1 - one.Transparency
+					elseif one:IsA("Light") then
+						sum += one.Brightness
+					end
+				end
+				return sum
+			end)
+		end
+		local first = much()
+		local last = first
+		assert(first > 20, "there is nothing that could fade")
+		for step = 1, 13 do
+			world:run(0.1)
+			local now = much()
+			assert(now <= last + 0.01 * first, `after {step / 10} s it gets more again`)
+			assert(last - now < 0.2 * first, `after {step / 10} s a lot is gone at once`)
+			last = now
+			if step == 5 then
+				late = world:addPlayer({ Name = "Late", UserId = 78 })
+			end
+		end
+		assert(last < 0.1 * first, `{last / first} of it is left in the end`)
+		assert(not ShowWorld.push(people.bob), "it still pushes")
+		local updates = told(world, late, EFFECT)
+		assert(updates[1].Params.Ends, "whoever joins meanwhile isn't told that it ends")
+		world:removePlayer(late)
+		world:run(1)
+		ShowWorld.same(before, ShowWorld.snapshot(world, client))
+		refuse(world, people.owner, "stopmeteors", "There is no meteor shower to stop.")
+		world:assertNoErrors()
+		world:shutdown()
+	end
+)
+
+test("a shower, a volcano, a storm, bolts and a nuke together never flash too often", function()
+	local world, people = start({ cooldowns = { "meteors", "volcano", "smite", "nuke" } })
+	local client = world:bootClient(people.bob)
+	world:run(1)
+	local noted = {}
+	client:run(function()
+		local Flashes = client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Lightning.Flashes)
+		local note = Flashes.Note
+		function Flashes.Note(at)
+			table.insert(noted, at)
+			return note(at)
+		end
+	end)
+	succeed(world, people.owner, "storm")
+	succeed(world, people.owner, "volcano 3")
+	succeed(world, people.owner, "meteors 5")
+	for second = 1, 44 do
+		if second % 2 == 0 then
+			ShowWorld.run(world, people.owner, "smite other")
+		end
+		if second == 40 then
+			succeed(world, people.owner, "nuke me")
+		end
+		world:run(1)
+	end
+	table.sort(noted)
+	assert(#noted > 20, `only {#noted} flashes`)
+	for index = 4, #noted do
+		assert(noted[index] - noted[index - 3] > 1, `four flashes within a second at {noted[index]}`)
+	end
+	local nukeAt = told(world, people.bob, "Nuke")[1].Params.At
+	for _, at in noted do
+		assert(math.abs(at - nukeAt) > 1, "something flashes together with the nuke")
+	end
 	world:assertNoErrors()
 	world:shutdown()
 end)
@@ -360,7 +497,7 @@ test("a device leaves nothing behind, whether it ends by itself or is stopped", 
 		local counts, base = ShowWorld.made(world, client, BASE)
 		assert(base and (counts.ParticleEmitter or 0) > 10, "nothing is drawn")
 		succeed(world, people.owner, "stopmeteors")
-		world:run(1.5)
+		world:run(2)
 		ShowWorld.same(before, ShowWorld.snapshot(world, client))
 		shower(world, people, `meteors {strength} me`)
 		world:run(timeline(world).over(strength) + 2)

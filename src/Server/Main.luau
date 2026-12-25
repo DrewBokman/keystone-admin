@@ -32,6 +32,7 @@ local Shortcuts = require(script.Parent.Automation.Shortcuts)
 local CapeMesh = require(script.Parent.Services.CapeMesh)
 local CapeStyles = require(script.Parent.Services.CapeStyles)
 local FlightService = require(script.Parent.Services.Flight)
+local ScreenShake = require(script.Parent.Services.ScreenShake)
 local Sounds = require(script.Parent.Services.Sounds)
 local Themes = require(script.Parent.Services.Themes)
 local Types = require(Keystone.Shared.Types)
@@ -131,6 +132,7 @@ local function buildCatalog(player: Player): Types.Catalog
 				then Settings.CodeExecution.MaxCodeLength
 				else nil,
 			Sounds = Sounds.Describe(player),
+			Shake = ScreenShake.Describe(player),
 		},
 	}
 end
@@ -236,6 +238,7 @@ function Main.Start(replicated: Folder)
 	CapeStyles.Choice.Start()
 	CapeMesh.Start(replicated)
 	Sounds.Start()
+	ScreenShake.Start()
 	Reports.Start()
 	Calls.Start()
 	Alerts.Start()
@@ -309,6 +312,7 @@ function Main.Start(replicated: Folder)
 	Creators.Changed:Connect(refresh)
 	Themes.Changed:Connect(refresh)
 	Sounds.Choice.Changed:Connect(refresh)
+	ScreenShake.Choice.Changed:Connect(refresh)
 	CapeStyles.Choice.Changed:Connect(refresh)
 	local function refreshAll()
 		table.clear(shares)

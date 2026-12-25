@@ -132,6 +132,9 @@ local STEEP, APART = NumberRange.new(0.72, 0.95), 0.07
 --- Height of those that burn up, in studs over the ground.
 local SKY = NumberRange.new(420, 820)
 
+--- Seconds in which everything fades when it is stopped.
+Timeline.STOP = 1.5
+
 local function smooth(from: number, to: number, x: number): number
 	local u = math.clamp((x - from) / (to - from), 0, 1)
 	return u * u * (3 - 2 * u)

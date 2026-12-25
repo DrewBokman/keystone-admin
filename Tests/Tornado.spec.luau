@@ -7,6 +7,7 @@
 
 local Harness = require("./Harness")
 local Instances = require("./Harness/Instances")
+local ShakeWatch = require("./ShakeWatch")
 
 local Types = Harness.types
 local CFrame, Enum, Vector3 = Types.CFrame, Types.Enum, Types.Vector3
@@ -1288,30 +1289,23 @@ test("the camera shakes a little near a strong one, but not with reduced motion"
 		client:set(world:service("GuiService"), "ReducedMotionEnabled", reduced)
 		put(people.bob, 0, 30)
 		world:run(1)
-		local function look()
-			return client:run(function()
-				return world.game.Workspace.CurrentCamera.CFrame
-			end)
-		end
-		local home, moved, turned = look(), 0, 0
+		local seen = ShakeWatch.start(world, client)
 		local stop = play(world, client, {
 			Strength = strength,
 			At = world.game.Workspace:GetServerTimeNow() - 13,
 		})
-		for _ = 1, 240 do
-			world:run(1 / 60)
-			moved = math.max(moved, (look().Position - home.Position).Magnitude)
-			turned = math.max(turned, (look().LookVector - home.LookVector).Magnitude)
-		end
+		world:run(4)
 		if shakes then
-			assert(moved > 0.01 and moved < 0.6, `the camera moved by {moved}`)
-			assert(turned < 0.02, `the camera turned by {turned}`)
+			assert(seen.Turn > 0.1 and seen.Turn < 1, `the picture turned by {seen.Turn} degrees`)
+			assert(seen.Shift < 0.4, `the picture moved by {seen.Shift} studs`)
 		else
-			assert(moved < 1e-4 and turned < 1e-4, `the camera moved by {moved} and turned by {turned}`)
+			expect(seen.Turn + seen.Shift, 0, "how far the picture moved")
 		end
 		stop()
 		world:run(0.2)
-		assert((look().Position - home.Position).Magnitude < 1e-3, "the camera isn't back")
+		seen.Reset()
+		world:run(0.5)
+		expect(seen.Turn + seen.Shift, 0, "how far the picture is still moved when it is over")
 		world:assertNoErrors()
 	end
 end)

@@ -19,6 +19,7 @@ local Dangers = require(Server.Services.Dangers)
 local Effects = require(Server.Effects)
 local Ground = require(Server.Services.Ground)
 local Harm = require(Server.Services.Harm)
+local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Timeline = require(Server.Parent.Shared.MeteorTimeline)
@@ -197,6 +198,17 @@ local function hit(shower: Shower, rock: Timeline.Rock, player: Player, parts: C
 	end
 end
 
+--- Nothing comes down any more that bots have to run from.
+local function calmBots(shower: Shower)
+	if shower.Warner then
+		task.cancel(shower.Warner)
+		shower.Warner = nil
+	end
+	for _, rock in shower.Params.Rocks do
+		Dangers.Forget(rock)
+	end
+end
+
 --- Ends it for everyone at once.
 local function finish()
 	local shower = current
@@ -210,12 +222,7 @@ local function finish()
 	if shower.Params.Rocks[1] then
 		Blast.StopAll()
 	end
-	if shower.Warner then
-		task.cancel(shower.Warner)
-	end
-	for _, rock in shower.Params.Rocks do
-		Dangers.Forget(rock)
-	end
+	calmBots(shower)
 	if shower.Thread and shower.Thread ~= coroutine.running() then
 		task.cancel(shower.Thread)
 	end
@@ -230,6 +237,26 @@ local function warnBots(shower: Shower)
 		Dangers.Note(rock, rock.Place, pushes, at + rock.At - Workspace:GetServerTimeNow() + SCARES)
 	end
 	shower.Warner = nil
+end
+
+--- Lets it fade on every device. From now on nothing lands, and nobody is thrown any further.
+local function stop(shower: Shower)
+	local params = shower.Params
+	-- Whoever joins now is told as well.
+	params.Ends = Workspace:GetServerTimeNow()
+	if shower.Thread then
+		task.cancel(shower.Thread)
+	end
+	calmBots(shower)
+	if params.Rocks[1] then
+		Blast.StopAll()
+	end
+	for _, player in Players:GetPlayers() do
+		if Effects.Has(player, EFFECT) then
+			Network.Push(player, "effectData", { Name = EFFECT, Data = { Ends = params.Ends } })
+		end
+	end
+	shower.Thread = task.delay(Timeline.STOP, finish)
 end
 
 --- Waits for one rock after the other, and cleans up in the end.
@@ -290,7 +317,7 @@ return Registry.AllowUnattended({
 			local kind = Timeline.KINDS[strength]
 			if context.FromChat and (deadly or strength > STRONGEST_IN_CHAT) then
 				context:Fail("Use the command bar for this, which asks first.", true)
-			elseif current then
+			elseif current and not current.Params.Ends then
 				context:Fail(
 					"There is a meteor shower already. Wait until it is over, or use stopmeteors.",
 					true
@@ -307,6 +334,8 @@ return Registry.AllowUnattended({
 			local position = middle(parts :: Characters.Parts, target == nil and kind.Rocks > 0)
 			local seed = random:NextInteger(1, 1000000)
 			local rocks = land(position, strength, seed)
+			-- One that was stopped may still fade.
+			finish()
 			local shower: Shower = {
 				Params = {
 					Position = position,
@@ -344,12 +373,13 @@ return Registry.AllowUnattended({
 		Name = "stopmeteors",
 		Aliases = { "unmeteors" },
 		Category = "Fun",
-		Description = "Ends a meteor shower at once and cleans up after it.",
+		Description = "Lets a meteor shower fade away right now.",
 		Run = function(context: Context)
-			if not current then
+			local shower = current
+			if not shower or shower.Params.Ends then
 				context:Nothing("There is no meteor shower to stop.")
 			end
-			finish()
+			stop(shower :: Shower)
 			return "Stopped the meteor shower."
 		end,
 	},

@@ -29,6 +29,7 @@ local EMPTY: Types.Catalog = {
 		SceneBlur = false,
 		MaxInputLength = 500,
 		Sounds = { Volume = 0, Level = "off", Replace = {} },
+		Shake = { Level = "off", Most = "off", Scale = 0 },
 	},
 }
 

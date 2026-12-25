@@ -32,6 +32,7 @@ local New = require(Client.Core.New)
 local Plan = require(script.Plan)
 local Pool = require(script.Pool)
 local Scope = require(Client.Core.Scope)
+local Shake = require(Client.Shake)
 local Show = require(Client.Parent.Shared.FireworksShow)
 local Sound = require(script.Sound)
 local Stage = require(script.Stage)
@@ -53,6 +54,8 @@ local STRAIN = 0.5
 local LOOK = 0.5
 --- Seconds that a show takes to fade when it is stopped.
 local FADE = 0.5
+--- Studs of the radius from which on a shell is felt.
+local LARGE = 60
 --- Height of the sun from which on it is day.
 local DAWN = 0.08
 local TAU = 2 * math.pi
@@ -222,6 +225,10 @@ return function(params: { [string]: any }): () -> ()
 					burst = shell.At
 					air:Burst(t, shell, if shell.Rise == 0 then one.From else one.To)
 					sound:Burst(t, since, shell, one.To, away)
+					if shell.Size > LARGE and params.Style ~= "quiet" then
+						local place: Vector3 = one.To
+						Shake.Hit("Firework", { Place = place, Since = since, Owner = scope })
+					end
 				end
 			end
 			if not one:Update(since) then

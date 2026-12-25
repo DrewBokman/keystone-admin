@@ -183,7 +183,7 @@ return function(
 		OnBack = if options then options.OnBack else nil,
 		Props = { Parent = parent },
 	})
-	local column = Parts.Column(scope, context, parent, 7)
+	local column = Parts.Column(scope, context, parent, 8)
 
 	local themes = Library.list()
 	if Session.CanUse("theme") and #themes > 1 then
@@ -305,7 +305,44 @@ return function(
 		})
 	end
 
-	local keys = setting(scope, column, 6, "Keys", "What opens and closes things.")
+	if Session.CanUse("screenshake") then
+		local shake = setting(
+			scope,
+			column,
+			6,
+			"Screen shake",
+			State.computed(scope, { Session.Catalog, Motion.Reduced }, function(catalog, isReduced)
+				return if isReduced
+					then "Off while animations are reduced."
+					elseif
+						catalog.Interface.Shake.Most == "low"
+					then "For explosions, thunder and disasters. This experience allows low at most. Saved for you."
+					else "For explosions, thunder and disasters. Saved for you."
+			end)
+		)
+		local items = { { Id = "off", Label = "Off" }, { Id = "low", Label = "Low" } }
+		if Session.Catalog:get().Interface.Shake.Most ~= "low" then
+			table.insert(items, { Id = "normal", Label = "Normal" })
+		end
+		Tabs(scope, {
+			Items = items,
+			Selected = State.computed(scope, { Session.Catalog }, function(catalog)
+				local settings = catalog.Interface.Shake
+				return if settings.Level == "off"
+					then "off"
+					elseif settings.Most == "low" then "low"
+					else settings.Level
+			end),
+			OnSelected = function(id)
+				task.spawn(function()
+					Runner.Run(`screenshake {id}`, Measure.center(shake))
+				end)
+			end,
+			Props = { LayoutOrder = 3, Parent = shake },
+		})
+	end
+
+	local keys = setting(scope, column, 7, "Keys", "What opens and closes things.")
 	keys.Visible = Device.Input:get() == "mouse"
 	scope:Add(Device.Input:onChange(function(input)
 		keys.Visible = input == "mouse"

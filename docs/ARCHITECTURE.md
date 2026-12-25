@@ -297,8 +297,27 @@ all devices show the same and whoever joins late sees the right moment. What bot
 tornado is where, is in `Shared/<Name>Timeline.luau`. Tell late players from `Players.PlayerAdded`. `Services/Ground`
 finds ground and says whether someone can be thrown somewhere, and `Services/Harm` who may be hurt. `Services/Blast`
 pushes people away from an explosion, and `Services/Whirl` is what a tornado does to them. `Client/Effects/Disaster` has
-textures, fire by its heat, parts that nothing can feel, and the shaking of the camera. Leave the light, haze and clouds of the game alone, as the tornado does. The nuke bends
-some of them, and two shows that did so at once would take each other's values for the game's own.
+textures, fire by its heat, parts that nothing can feel, and `Vanish`, which lets a whole show fade when it is stopped. Leave the
+light, haze and clouds of the game alone, as the tornado does. The nuke bends some of them, and two shows that did so at once
+would take each other's values for the game's own.
+
+**Something that shakes the screen.** Everything goes through `Client/Shake`, so that all of it together has one ceiling, one
+setting and one way to put the camera back. Never move the camera yourself.
+
+- A single blow, such as an explosion or something that lands, is a line in `Hits` in `Shake/Kinds.luau` and
+  `Shake.Hit("Name", { Place = place })`. It gets weaker with the distance and comes when its sound does.
+- What goes on for a while, such as an earthquake, a wave that rolls in or a black hole, is a line in `Rumbles` there, or one of
+  the two that exist, and `local rumble = Shake.Rumble(scope, "Roll")`. Call `rumble(strength)` every frame. It ends with
+  the scope.
+- When only the server knows that something happened, `ScreenShake.At("Explosion", place)` in `Server/Services` tells those who
+  are near.
+- Keep what lasts for minutes too weak to notice, or leave it out.
+
+`Shake/Mix.luau` adds everything up, and is the only place with the limits: 2 degrees, 0.4 studs and 45 degrees per second, and
+less of all that when it stays strong for more than a moment. `Shake/View.luau` turns the camera right before a picture is
+painted, and back right after it. So tools, clicks and camera scripts never find it shaken, and it is bound to nothing while
+nothing shakes. Reduced motion, VR, the free camera, replays and the setting of the player turn it off. Test it with
+`Tests/ShakeWatch.luau`, since a test that looks at the camera between two frames sees nothing of it.
 
 **The mountain of `;volcano`** follows from `Shared/VolcanoShape.luau` and a seed. No part of it is on the server. Its slope
 is solid only on each player's own device, which simulates their character, so everyone stands on what they see and nothing

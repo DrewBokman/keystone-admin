@@ -71,12 +71,16 @@ return function(stage: Stage.Stage): (t: number, camera: Camera) -> ()
 		) * far
 	end
 
+	--- How much of the last steam still comes out of the crater. It gets less and less until nothing is left.
+	local function lastSteam(t: number): number
+		return 1 - smooth(wane + 0.6 * Timeline.WANE, sink - 3, t)
+	end
 	--- How much steam there is in the crater when it doesn't erupt.
 	local function steamAt(t: number): number
 		return 0.5
 				* smooth(Timeline.GROWN - 5, Timeline.GROWN, t)
 				* (1 - smooth(Timeline.ERUPT - 0.5, Timeline.ERUPT, t))
-			+ 0.6 * smooth(wane + 2, wane + Timeline.WANE, t) * (1 - smooth(sink - 8, sink - 4, t))
+			+ 0.6 * smooth(wane, wane + 0.6 * Timeline.WANE, t) * lastSteam(t)
 	end
 
 	-- The column.
@@ -86,6 +90,8 @@ return function(stage: Stage.Stage): (t: number, camera: Camera) -> ()
 		local angle, seed = index * 2.4 + random:NextNumber(-0.5, 0.5), random:NextNumber(0, 900)
 		local wide, tight = random:NextNumber(0.8, 1.25), math.sqrt(random:NextNumber(0.12, 1))
 		local shade = random:NextNumber(0, 0.5)
+		-- The last steam comes in wisps: some puffs never have any, others the longest.
+		local rank = random:NextNumber()
 		add(
 			{ Alive = tier.Alive, Spare = if index % 3 == 0 then random:NextNumber() else nil },
 			function(t, full)
@@ -94,10 +100,21 @@ return function(stage: Stage.Stage): (t: number, camera: Camera) -> ()
 				local part = age / life
 				local power = stage.PowerAt(born)
 				local steam = if power < 0.3 then steamAt(born) else 0
+				local isWisp = power < 0.3 and born > wane
+				local wisp = 0
+				if isWisp then
+					local gusty = 0.85 + 0.6 * math.noise(stage.Seed + 0.5, 0.9 * born)
+					wisp =
+						smooth(rank - 0.25, rank + 0.15, 1.25 * lastSteam(born) * math.clamp(gusty, 0.45, 1))
+					steam *= wisp
+				end
 				local much = math.max(power, 0.6 * steam)
 				-- Fast out of the crater, and ever slower after that.
 				local climbed = (1 - math.exp(-1.7 * part)) / (1 - math.exp(-1.7))
-				local height = kind.Column * climbed * (0.45 + 0.55 * math.min(much, 1))
+				local height = kind.Column
+					* climbed
+					* (0.45 + 0.55 * math.min(much, 1))
+					* (if isWisp then 0.6 + 0.5 * wide else 1)
 				local share = height / kind.Column
 				-- It takes in air and gets wider all the way, and spreads where it doesn't rise any more.
 				local radius = C * (0.3 + 1.6 * share + 2.4 * smooth(0.55, 1, share) * part)
@@ -105,11 +122,14 @@ return function(stage: Stage.Stage): (t: number, camera: Camera) -> ()
 				local out = Vector3.new(math.cos(turned), 0, math.sin(turned))
 				local position = out * radius * tight
 					+ Vector3.new(0, rim + height - 0.12 * C, 0)
-					+ wind * (0.42 * kind.Column * part ^ 1.7)
-					+ swirl(seed, t, 0.35 * C * (0.4 + share))
+					-- The wind pulls the last steam apart into streaks.
+					+ wind * (0.42 * kind.Column * part ^ 1.7) * (if isWisp then 0.4 + 2.2 * rank else 1)
+					+ swirl(seed, t, 0.35 * C * (0.4 + share) * if isWisp then 1 + 5 * part * rank else 1)
 				if not full then
 					return position
 				end
+				-- When nothing comes after it, the last ash doesn't fade as one ball either.
+				local early = 0.5 * rank * smooth(wane + 3, wane + Timeline.WANE + 3, t)
 				local side = math.clamp(0.5 + 0.62 * out:Dot(lit), 0, 1)
 				local tone = DARK:Lerp(
 					PALE,
@@ -128,16 +148,23 @@ return function(stage: Stage.Stage): (t: number, camera: Camera) -> ()
 					if power < 0.3 then 0.85 * (1 - 0.85 * ashen) else 0.25 * (1 - math.min(power, 1))
 				)
 				-- Lava lights its foot from below.
-				local glow = (0.12 + 0.88 * stage.Night) * (1 - smooth(0, 0.42, share)) * math.min(power, 1)
+				local glow = (0.05 + 0.95 * stage.Night) * (1 - smooth(0, 0.42, share)) * math.min(power, 1)
 				return position,
 					out,
-					C * wide * (1.5 + 2.7 * share + 0.6 * part) * (0.62 + 0.38 * math.min(much, 1)),
+					C
+						* wide
+						* (1.5 + 2.7 * share + 0.6 * part)
+						* (0.62 + 0.38 * math.min(much, 1))
+						* if isWisp then 0.5 + 0.4 * lastSteam(born) else 1,
 					stage.Left
 						* smooth(0, 1.1, age)
-						* (1 - smooth(0.7, 1, part))
+						-- Wisps are gone sooner, each at another height.
+						* (if isWisp
+							then 1 - smooth(0.15 + 0.35 * rank, 0.45 + 0.5 * rank, part)
+							else 1 - smooth(0.7 - early, 1 - early, part))
 						* smooth(0.02, 0.35, much)
-						* (if power < 0.3 then 0.55 else 1),
-					0.09 * power * (0.35 + 0.65 * stage.Night) * (1 - smooth(0, 0.6, age)),
+						* (if isWisp then 0.62 * wisp elseif power < 0.3 then 0.55 else 1),
+					0.09 * power * (0.15 + 0.85 * stage.Night) * (1 - smooth(0, 0.6, age)),
 					tone:Lerp(EMBER, 0.4 * glow)
 			end
 		)

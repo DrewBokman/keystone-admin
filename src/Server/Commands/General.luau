@@ -13,6 +13,7 @@ local Network = require(Server.Network)
 local Parser = require(Server.Parent.Shared.Parser)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
+local ScreenShake = require(Server.Services.ScreenShake)
 local Settings = require(Server.Settings)
 local Sounds = require(Server.Services.Sounds)
 local Themes = require(Server.Services.Themes)
@@ -239,8 +240,29 @@ local commands: { Registry.Definition } = {
 				else `{reply} The choice couldn't be saved, so it lasts until you leave.`
 		end,
 	},
+	{
+		Name = "screenshake",
+		Aliases = { "shake" },
+		Category = "General",
+		Description = "Turns down or off how much your screen shakes from explosions, thunder and disasters. "
+			.. "It is off anyway while your animations are reduced.",
+		Args = { { Name = "level", Type = "option", Options = ScreenShake.Levels } },
+		IsOn = ScreenShake.IsOn,
+		Run = function(context: Context, level: string)
+			local saved = ScreenShake.Choice.Set(context.Executor, level)
+			local reply = if level == "off"
+				then "Your screen doesn't shake any more."
+				elseif
+					level == "normal" and Settings.Interface.ScreenShake == "low"
+				then "Your screen shakes a little, which is the most that this experience allows."
+				else `Screen shake is {level} for you.`
+			return if saved
+				then reply
+				else `{reply} The choice couldn't be saved, so it lasts until you leave.`
+		end,
+	},
 }
 
-Settings.Follow({ "Interface.AllowThemeChoice", "Sounds" }, Registry.Update)
+Settings.Follow({ "Interface.AllowThemeChoice", "Interface.ScreenShake", "Sounds" }, Registry.Update)
 
 return commands

@@ -975,8 +975,9 @@ Instances.define("getters", "UserInputService", {
 	GamepadEnabled = platformIs("gamepad"),
 	GyroscopeEnabled = platformIs("touch"),
 	AccelerometerEnabled = platformIs("touch"),
+	--- Set hasHeadset of a client's side for one with a headset.
 	VREnabled = function()
-		return false
+		return Context.side.hasHeadset == true
 	end,
 	PreferredInput = function(_, world)
 		return world:preferredInput(Context.side)
@@ -1069,8 +1070,9 @@ Instances.define("methods", "UserInputService", {
 })
 
 Instances.define("getters", "VRService", {
+	--- Set hasHeadset of a client's side for one with a headset.
 	VREnabled = function()
-		return false
+		return Context.side.hasHeadset == true
 	end,
 })
 

@@ -134,14 +134,9 @@ function Timeline.gloom(t: number): number
 	return smooth(1.5, 7, t) * (1 - smooth(24, 35, t))
 end
 
---- Studs the camera moves at most, for a camera at a distance.
-function Timeline.shake(t: number, distance: number, R: number): number
-	local since = t - Timeline.arrival(distance, R)
-	if since <= 0 or since > 4 then
-		return 0
-	end
-	local strength = 0.6 * math.min(1, 3 * R / distance) * (1 - smooth(15 * R, 25 * R, distance))
-	return strength * smooth(0, 0.06, since) * math.exp(-since / 0.7)
+--- How strongly the front shakes somebody at a distance, 0 to 1.
+function Timeline.force(distance: number, R: number): number
+	return math.min(1, 3 * R / distance) * (1 - smooth(15 * R, 25 * R, distance))
 end
 
 return Timeline

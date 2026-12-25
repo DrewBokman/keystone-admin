@@ -33,6 +33,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;report <player> <reason>` | Tells the staff of this game about a player. To report them to Roblox, use Report in its menu. |  | `general.report` | Player |
 | `;roll [sides]` | Rolls a die. People near you see the result. |  | `general.roll` | Player |
 | `;rules` | Shows the rules of this game. |  | `general.rules` | Player |
+| `;screenshake <level>` | Turns down or off how much your screen shakes from explosions, thunder and disasters. It is off anyway while your animations are reduced. | `shake` | `general.screenshake` | Player |
 | `;serverinfo` | Shows details about this server. |  | `general.serverinfo` | Player |
 | `;sounds <level>` | Turns the sounds of commands down or off for you. Music that staff play stays as it is. |  | `general.sounds` | Player |
 | `;theme <name>` | Changes how Keystone looks for you, here and wherever else you play this experience. |  | `general.theme` | Player |
@@ -281,7 +282,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;startgame` | Starts the game that people are being asked for, without waiting for the others. |  | `fun.startgame` | Admin |
 | `;stopfireworks` | Ends the fireworks, which fade within a moment. | `unfireworks` | `fun.stopfireworks` | Admin |
 | `;stopgame` | Ends the game that is on, or calls it off. Everybody goes back to where they were. | `endgame` | `fun.stopgame` | Admin |
-| `;stopmeteors` | Ends a meteor shower at once and cleans up after it. | `unmeteors` | `fun.stopmeteors` | Admin |
+| `;stopmeteors` | Lets a meteor shower fade away right now. | `unmeteors` | `fun.stopmeteors` | Admin |
 | `;stopnuke` | Ends a nuke at once and cleans up after it. | `unnuke` | `fun.stopnuke` | Admin |
 | `;stoptornado` | Ends a tornado at once and cleans up after it. | `untornado` | `fun.stoptornado` | Admin |
 | `;stopvolcano` | Lets a volcano sink back into the ground right away. | `unvolcano` | `fun.stopvolcano` | Admin |

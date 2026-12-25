@@ -326,6 +326,13 @@ It is completed, checked and logged like any other command. `HasPermission`, `Ge
 and `;capes simple` shows all capes on your own screen in a version that costs your device less.
 [docs/CAPES.md](docs/CAPES.md) has what the server needs for the best look, and what to do when capes are only strips.
 
+## Screen shake
+
+Explosions, thunder, rockets and disasters shake the screen of whoever is near, less with the distance and never beyond a
+fixed limit, however many go off at once. Everyone can turn that down or off for themselves, in the panel under
+**Settings** or with `;screenshake off`, `low` or `normal`, and it is remembered. Reduced motion and VR turn it off
+completely. `Config.Interface.ScreenShake` is the most that anyone gets in your experience.
+
 ## Limits
 
 - **It has not run in Roblox yet.** All tests run in a simulated Roblox outside of Studio. That covers the rules, the

@@ -14,6 +14,7 @@ local Registry = require(Server.Registry)
 local Replay = require(Server.AntiCheat.Replay)
 local ReportBudgets = require(Server.Services.ReportBudgets)
 local Saved = require(Server.Saved)
+local ScreenShake = require(Server.Services.ScreenShake)
 local Scripts = require(Server.Code.Scripts)
 local Shortcuts = require(Server.Automation.Shortcuts)
 local Sounds = require(Server.Services.Sounds)
@@ -62,6 +63,7 @@ return {
 				describe("Theme", Themes.Erase(userId)),
 				describe("Capes", CapeStyles.Choice.Erase(userId)),
 				describe("Sounds", Sounds.Choice.Erase(userId)),
+				describe("Screen shake", ScreenShake.Choice.Erase(userId)),
 				describe("Shortcuts", Shortcuts.Erase(userId)),
 				describe("Warps", Warps.Erase()),
 				describe("Settings page", Saved.Erase(userId)),

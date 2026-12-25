@@ -9,6 +9,7 @@
 		Strength    1 to 5
 		Seed        number
 		Rocks       list of what lands, see Shared/MeteorTimeline
+		Ends        number?, server time at which somebody has stopped it. It can also come later, as data
 		Tier        string?, for tests: "low", "medium" or "high"
 
 	  Streaks, Bolide      what burns up in the sky, and fireballs that burst there
@@ -33,26 +34,30 @@ local Kit = require(Client.Effects.Disaster.Kit)
 local Look = require(script.Look)
 local Motion = require(Client.Theme.Motion)
 local Scope = require(Client.Core.Scope)
+local Shake = require(Client.Shake)
 local Sky = require(script.Sky)
 local Sound = require(script.Sound)
 local Stage = require(script.Stage)
 local Streaks = require(script.Streaks)
 local Tiers = require(script.Tiers)
 local Timeline = require(Client.Parent.Shared.MeteorTimeline)
+local Vanish = require(Client.Effects.Disaster.Vanish)
 
 local smooth = Timeline.smooth
 --- Average seconds per frame that are too slow, how long to measure, and what is kept of the particles then and next to
 --- another large show.
 local SLOW_FRAME, MEASURE, STRAINED, BESIDE = 1 / 28, 1.5, 0.55, 0.6
+--- What is left of the smoke of everything else while the cloud of the giant stands, in which most of it is hidden, and for how
+--- many seconds that is.
+local CROWDED, STANDS = 0.5, 20
 --- Seconds for which the dust of an impact stays, after which its emitters are used again.
 local DUST = 8.5
---- Studs that a shake travels per second, and that it is felt from the middle, in radii of the crater.
-local WAVE, FELT = 700, 14
+--- How strongly a rock shakes the camera for each stud of its crater's radius, and how far away, in such radii.
+local FORCE, FELT = 0.06, 14
 
 type Update = (t: number, camera: Camera) -> ()
 type Flight = { Rock: Timeline.Rock, Flyer: Flyer.Flyer, Warning: Warning }
 type Warning = { Part: Part, Light: ParticleEmitter, Step: number }
-type Shake = { At: number, Place: Vector3, Radius: number }
 
 local function build(scope: Scope.Scope, params: { [string]: any }, began: number): (Update, Part)
 	local origin: Vector3, strength: number = params.Position, params.Strength
@@ -78,7 +83,8 @@ local function build(scope: Scope.Scope, params: { [string]: any }, began: numbe
 		Wind = (direction:Cross(Vector3.yAxis).Unit + Vector3.new(0, 0.1, 0)) * 7,
 		Night = 0,
 		Strain = 1,
-		Shake = 0,
+		Room = 1,
+		Left = 1,
 		Glare = 0,
 	}
 	local function lookAtSky()
@@ -90,6 +96,9 @@ local function build(scope: Scope.Scope, params: { [string]: any }, began: numbe
 	local streaks = Timeline.streaks(strength, params.Seed)
 	local updates: { Update } = { Streaks(scope, stage, streaks), Bolide(scope, stage, streaks) }
 	Sound.preload(scope, strength)
+	--- What is heard and felt, which ends first when it is stopped.
+	local live = scope:Child()
+	local vanish = Vanish(base)
 
 	-- Rocks and impacts, each with things that are used again.
 	local flights: { Flight } = {}
@@ -97,10 +106,10 @@ local function build(scope: Scope.Scope, params: { [string]: any }, began: numbe
 	local warnings: { Warning } = {}
 	local impacts: { { Impact: Impact.Impact, Update: (dt: number) -> (), Used: number } } = {}
 	local craters = if kind.Rocks > 0 then Crater.new(scope, stage) else nil
-	local shakes: { Shake } = {}
 	local nextRock, nextSound = 1, 1
 	local grounds: { [Timeline.Rock]: { Color: Color3, Material: Enum.Material } } = {}
 	local giant: ((t: number, camera: Camera) -> ())? = nil
+	local giantAt = math.huge
 	local giantSound: ((t: number, eye: Vector3) -> ())? = nil
 
 	local function groundOf(rock: Timeline.Rock): (Color3, Enum.Material)
@@ -180,40 +189,29 @@ local function build(scope: Scope.Scope, params: { [string]: any }, began: numbe
 		local near = math.clamp(distance / (5 * radius), 0.3, 1) * (1 - 0.5 * smooth(400, 1000, distance))
 		takeImpact(t).Strike(frame, radius, soil, near, isFlash, rock.IsGiant == true)
 		all:Throw(rock, frame, soil, material, t)
-		table.insert(shakes, { At = rock.At + distance / WAVE, Place = rock.Place, Radius = radius })
-	end
-
-	--- How strongly everything that has landed shakes the camera now.
-	local function shakeAt(t: number, eye: Vector3): number
-		local much = 0
-		for index = #shakes, 1, -1 do
-			local shake = shakes[index]
-			local since = t - shake.At
-			local lasts = 0.35 + 0.035 * shake.Radius
-			if since > 6 * lasts then
-				table.remove(shakes, index)
-			elseif since > 0 then
-				local far = (shake.Place - eye).Magnitude / (FELT * shake.Radius)
-				much += math.min(0.05 * shake.Radius, 1.4) * math.clamp(1 - far, 0, 1) ^ 1.5 * math.exp(
-					-since / lasts
-				)
-			end
-		end
-		return much
+		Shake.Hit(if rock.IsGiant then "Giant" else "Meteor", {
+			Place = rock.Place,
+			Strength = math.min(FORCE * radius, 1),
+			Full = radius,
+			Reach = FELT * radius,
+			Since = t - rock.At,
+			Owner = live,
+		})
 	end
 
 	for _, rock in stage.Rocks do
 		if rock.IsGiant then
 			giant = Giant(scope, stage, rock, (groundOf(rock)))
-			giantSound = Sound.giant(scope, rock, began)
+			giantSound = Sound.giant(live, rock, began)
+			giantAt = rock.At
 		end
 	end
 	for _, streak in streaks do
 		if streak.IsBolide and streak.At + streak.Seconds > began then
-			scope:Delay(math.max(streak.At - began, 0), function()
+			live:Delay(math.max(streak.At - began, 0), function()
 				local camera = Workspace.CurrentCamera
 				if camera then
-					Sound.burst(scope, streak.Seconds, origin + streak.To, camera.CFrame.Position)
+					Sound.burst(live, streak.Seconds, origin + streak.To, camera.CFrame.Position)
 				end
 			end)
 		end
@@ -229,6 +227,7 @@ local function build(scope: Scope.Scope, params: { [string]: any }, began: numbe
 			lookAtSky()
 			stage.Strain = kept * if Kit.isCrowded(base) then BESIDE else 1
 		end
+		stage.Room = stage.Strain * if t > giantAt and t < giantAt + STANDS then CROWDED else 1
 		stage.Reduced = stage.Reduced or Motion.Reduced:get()
 		local now = os.clock()
 		local dt = now - last
@@ -245,16 +244,22 @@ local function build(scope: Scope.Scope, params: { [string]: any }, began: numbe
 			end
 		end
 		local eye = camera.CFrame.Position
+		-- What is still in the air when it is stopped fades on its way, and never lands.
+		local ends = if params.Ends then params.Ends - params.At else math.huge
+		stage.Left = if t > ends then 1 - smooth(0, Timeline.STOP, t - ends) else 1
+		if t > ends then
+			live:Destroy()
+		end
 
 		local rocks = stage.Rocks
-		while rocks[nextSound] and rocks[nextSound].At - t < Timeline.FLIGHT do
+		while rocks[nextSound] and t < ends and rocks[nextSound].At - t < Timeline.FLIGHT do
 			local rock = rocks[nextSound]
 			nextSound += 1
 			if not rock.IsGiant and rock.At > t then
-				Sound.rock(scope, rock, rock.At - t, eye)
+				Sound.rock(live, rock, rock.At - t, eye)
 			end
 		end
-		while rocks[nextRock] and rocks[nextRock].At - t < Timeline.FLIGHT do
+		while rocks[nextRock] and t < ends and rocks[nextRock].At - t < Timeline.FLIGHT do
 			local rock = rocks[nextRock]
 			nextRock += 1
 			if rock.At <= t or rock.IsGiant then
@@ -281,7 +286,9 @@ local function build(scope: Scope.Scope, params: { [string]: any }, began: numbe
 					warning.Light:Clear()
 					table.insert(warnings, warning)
 				end
-				land(rock, t, eye)
+				if rock.At <= ends then
+					land(rock, t, eye)
+				end
 			elseif flight.Flyer then
 				flight.Flyer.Move(
 					rock.Place + Timeline.path(rock, left) + rock.Normal * 0.3 * rock.Size,
@@ -310,18 +317,22 @@ local function build(scope: Scope.Scope, params: { [string]: any }, began: numbe
 			(craters :: any):Update(t)
 		end
 		if giant and giantSound then
-			giant(t, camera)
-			giantSound(t, eye)
+			giant(if giantAt > ends then math.min(t, giantAt - 0.05) else t, camera)
+			if t < ends then
+				giantSound(t, eye)
+			end
 		end
-		stage.Shake = shakeAt(t, eye) + 0.22 * stage.Glare
 		for _, update in updates do
 			update(t, camera)
+		end
+		if stage.Left < 1 then
+			vanish(stage.Left)
 		end
 	end,
 		base
 end
 
-return function(params: { [string]: any }): () -> ()
+return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 	local scope = Scope.new()
 	local over = Timeline.over(params.Strength)
 	local update: Update? = nil
@@ -329,9 +340,11 @@ return function(params: { [string]: any }): () -> ()
 	-- Built in the first frame. Someone who has just joined can be told twice to start it.
 	scope:Connect(RunService.PreRender, function()
 		local camera = Workspace.CurrentCamera
-		local t = Workspace:GetServerTimeNow() - params.At
+		local now = Workspace:GetServerTimeNow()
+		local t = now - params.At
+		local isStopped = params.Ends and now > params.Ends + Timeline.STOP
 		-- The game may have emptied the Workspace, for a new map for example.
-		if t > over or (base and base.Parent ~= Workspace) then
+		if t > over or isStopped or (base and base.Parent ~= Workspace) then
 			scope:Destroy()
 		elseif camera then
 			local run = update
@@ -344,5 +357,7 @@ return function(params: { [string]: any }): () -> ()
 	end)
 	return function()
 		scope:Destroy()
+	end, function(data: any)
+		params.Ends = data.Ends
 	end
 end

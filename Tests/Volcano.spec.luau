@@ -5,6 +5,7 @@
 ]]
 
 local Harness = require("./Harness")
+local ShakeWatch = require("./ShakeWatch")
 local ShowWorld = require("./ShowWorld")
 
 local Types = Harness.types
@@ -810,17 +811,12 @@ test("the camera stays still with reduced motion, and shakes without", function(
 			camera.CFrame = CFrame.new(0, 10, 80)
 			return camera, camera.CFrame
 		end)
-		local furthest = 0
-		play(world, client, { Strength = 2 }, { tier = "low", seconds = 24 }, function()
-			local at = client:run(function()
-				return camera.CFrame
-			end)
-			furthest = math.max(furthest, (at.Position - frame.Position).Magnitude)
-		end)
+		local seen = ShakeWatch.start(world, client)
+		play(world, client, { Strength = 2 }, { tier = "low", seconds = 24 }, function() end)
 		if isReduced then
-			expect(furthest, 0, "how far the camera moves with reduced motion")
+			expect(seen.Turn + seen.Shift, 0, "how far the picture moves with reduced motion")
 		else
-			assert(furthest > 0.05 and furthest < 2.5, `the camera moves {furthest} studs`)
+			assert(seen.Turn > 0.2 and seen.Turn <= 2, `the picture turns by {seen.Turn} degrees`)
 			assert(
 				client:run(function()
 					return (camera.CFrame.Position - frame.Position).Magnitude < 0.01

@@ -9,8 +9,8 @@ local EffectRunner = require(Client.EffectRunner)
 local Kit = require(Client.Effects.Disaster.Kit)
 local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
-local Quake = require(Client.Effects.Disaster.Quake)
 local Scope = require(Client.Core.Scope)
+local Shake = require(Client.Shake)
 local Stage = require(script.Parent.Stage)
 local Timeline = require(Client.Parent.Shared.VolcanoTimeline)
 
@@ -18,8 +18,9 @@ local smooth = Timeline.smooth
 local WHITE, GLOOM, WARM = Look.WHITE, Look.GLOOM, Look.WARM
 --- Studs in which ash falls, in radii of the foot, and in which the ground is felt to shake.
 local ASHEN, FELT = 5, 9
---- Studs per second that a shake travels.
-local WAVE = 700
+--- How strongly the ground rolls all the time, which is little because it goes on for a minute, and how strong a later
+--- burst is next to the first one.
+local ROLL, LATER = 0.34, 0.5
 
 return function(
 	scope: Scope.Scope,
@@ -32,10 +33,8 @@ return function(
 	local lens = scope:Child()
 	local grade: ColorCorrectionEffect
 	local seenBy: Camera? = nil
-	local shaking = 0
-	Quake(scope, "KeystoneVolcano", 13, function()
-		return shaking
-	end)
+	local roll = Shake.Rumble(scope, "Roll")
+	local nextBurst = 1
 
 	local air: Part = Kit.part(scope, "Part", {
 		Name = "Air",
@@ -112,7 +111,7 @@ return function(
 		local close = 1 - smooth(1.5 * kind.Radius, ASHEN * kind.Radius, away)
 		local gloom = kind.Gloom * come * (0.45 + 0.55 * close)
 		local day = 1 - stage.Night
-		local warm = (0.3 + 0.7 * stage.Night) * close * math.min(stage.Power, 1)
+		local warm = (0.12 + 0.88 * stage.Night) * close * math.min(stage.Power, 1)
 		grade.TintColor = WHITE:Lerp(GLOOM, gloom * (0.4 + 0.6 * day)):Lerp(WARM, 0.5 * warm)
 		grade.Brightness = -0.11 * gloom * day
 		grade.Contrast = 0.09 * gloom * day
@@ -126,16 +125,23 @@ return function(
 			+ camera.CFrame.LookVector * Kit.LEVEL * 24
 			- stage.Wind * 10
 
-		local near = math.clamp(1 - away / (FELT * kind.Radius), 0, 1) ^ 1.6
-		local much = 0.62 * Timeline.tremor(kind, t)
-		for _, burst in stage.Bursts do
-			local since = t - burst.At - away / WAVE
-			if since > 0 and since < 3 then
-				much += (if burst.At == Timeline.ERUPT then 1 else 0.3) * burst.Power * math.exp(
-					-since / 0.55
-				)
-			end
+		local size = 0.75 + 0.125 * stage.Strength
+		local near = Shake.Falloff(away, kind.Radius, FELT * kind.Radius)
+		roll(ROLL * Timeline.tremor(kind, t) * near * size * stage.Left)
+		while stage.Bursts[nextBurst] and t >= stage.Bursts[nextBurst].At do
+			local burst = stage.Bursts[nextBurst]
+			nextBurst += 1
+			Shake.Hit("Eruption", {
+				Place = stage.Origin,
+				Strength = (if burst.At == Timeline.ERUPT then 1 else LATER)
+					* burst.Power
+					* size
+					* stage.Left,
+				Full = kind.Radius,
+				Reach = FELT * kind.Radius,
+				Since = t - burst.At,
+				Owner = scope,
+			})
 		end
-		shaking = much * near * (0.75 + 0.25 * stage.Strength / 2) * stage.Left
 	end
 end

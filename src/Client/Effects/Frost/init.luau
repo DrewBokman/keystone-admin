@@ -8,6 +8,7 @@
 	A beam that would be the fourth flash in a second comes softly and without its light, and with reduced motion all do.
 ]]
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -20,6 +21,7 @@ local Make = require(script.Parent.Wield.Make)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
 local Shards = require(script.Parent.Wield.Shards)
+local Shake = require(Client.Shake)
 local Sounds = require(Client.Sounds)
 local Tiers = require(script.Parent.Lightning.Tiers)
 local ToolShows = require(Client.Parent.Shared.ToolShows)
@@ -272,6 +274,9 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		}
 		Sounds.Play("FreezeShot", { Place = from })
 		tools.Kick(ray.Holder, 0.32, 6)
+		if ray.Holder == Players.LocalPlayer then
+			Shake.Hit("FreezeShot")
+		end
 		run()
 	end
 
@@ -314,6 +319,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 			})
 			spray(middle, size, FLAKES[tier], 7)
 			Sounds.Play("IceBreaks", { Place = middle.Position })
+			Shake.Hit("IceBreaks", { Place = middle.Position })
 		end
 		one.Scope:Destroy()
 	end

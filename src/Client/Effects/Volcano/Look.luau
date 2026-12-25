@@ -18,6 +18,7 @@ Look.CRACK = rgb(20, 16, 15)
 
 --- Cooled lava on a stream, on its banks, and while there is some heat left under it.
 Look.CRUST, Look.BANK, Look.CRACKED = rgb(24, 20, 20), rgb(44, 38, 38), rgb(150, 92, 74)
+Look.HOT_CRUST = rgb(140, 44, 18)
 --- The light of streams and of the lake on what is around them, and of their lamps.
 Look.CAST = Kit.color(rgb(255, 110, 40))
 Look.STREAM_LAMP, Look.LAKE_LAMP = rgb(255, 120, 50), rgb(255, 118, 44)
@@ -61,16 +62,17 @@ Look.BOMB_SMOKE = Kit.colors({ 0, rgb(190, 110, 70), 0.12, rgb(112, 100, 94), 1,
 --- What the dust that a bomb throws up tends to, at first and later.
 Look.SPLASH, Look.SPLASHED = rgb(90, 80, 76), rgb(170, 164, 160)
 
---- Ash of the column in the light and in the shade, steam, and what the lava lights from below.
+--- Ash of the column in the light and in the shade, which has no red in it, or it would be pink in front of a blue sky.
+--- Steam, and what the lava lights from below.
 Look.PALE, Look.DARK, Look.STEAM, Look.EMBER =
-	rgb(206, 194, 184), rgb(62, 54, 52), rgb(192, 206, 222), rgb(255, 104, 44)
+	rgb(196, 196, 190), rgb(56, 55, 53), rgb(200, 208, 214), rgb(255, 104, 44)
 --- What dust over the ground tends to, whatever the ground is like.
-Look.CINDER = rgb(92, 86, 78)
+Look.CINDER = rgb(90, 88, 78)
 --- Lightning in the ash.
 Look.BOLT = rgb(206, 200, 255)
 
 --- What the picture is tinted with: not at all, under the ash, and near the lava. And flakes of ash.
-Look.WHITE, Look.GLOOM, Look.WARM = Color3.new(1, 1, 1), rgb(224, 210, 200), rgb(255, 222, 196)
+Look.WHITE, Look.GLOOM, Look.WARM = Color3.new(1, 1, 1), rgb(214, 212, 202), rgb(255, 228, 196)
 Look.FLAKES = Kit.color(rgb(176, 170, 166))
 
 return Look

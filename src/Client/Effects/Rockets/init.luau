@@ -10,6 +10,7 @@
 	Never more than three of them flash in a second, together with lightning. All others are calm.
 ]]
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -22,6 +23,7 @@ local Missile = require(script.Missile)
 local Scope = require(Client.Core.Scope)
 local Scorch = require(script.Parent.Strike.Scorch)
 local Shards = require(script.Parent.Wield.Shards)
+local Shake = require(Client.Shake)
 local Sounds = require(Client.Sounds)
 local Tiers = require(script.Parent.Lightning.Tiers)
 local ToolShows = require(Client.Parent.Shared.ToolShows)
@@ -104,6 +106,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 			IsCalm = Flashes.IsCalm(1) or not Flashes.Claim(now),
 		})
 		Sounds.Play("RocketBurst", { Place = burst.Place, Travels = true })
+		Shake.Hit("Rocket", { Place = burst.Place, Since = now - burst.At })
 		local normal = burst.Normal
 		if normal and normal.Y > LEVEL and isFirm(burst.Place, normal) then
 			mark(burst.Place, normal, one.Rocket.Seed)
@@ -175,6 +178,9 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		if isNew then
 			Sounds.Play("RocketShot", { Place = from })
 			tools.Kick(rocket.Holder, 0.7, 7)
+			if rocket.Holder == Players.LocalPlayer then
+				Shake.Hit("RocketShot")
+			end
 		end
 		if rocket.Burst then
 			Flashes.Reserve(rocket.Burst.At, rocket.Burst.At)

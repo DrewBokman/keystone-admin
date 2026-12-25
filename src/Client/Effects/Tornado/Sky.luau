@@ -6,15 +6,12 @@
 	for the game's own value, so two that did it would never let go of each other. All that is used here is our own.
 ]]
 
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
-
 local Client = script.Parent.Parent.Parent
 local EffectRunner = require(Client.EffectRunner)
 local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
+local Shake = require(Client.Shake)
 local Stage = require(script.Parent.Stage)
 local Timeline = require(Client.Parent.Shared.TornadoTimeline)
 
@@ -33,54 +30,19 @@ local GLOW = 0.7
 --- How closed the sheets are for the weakest, as a part of the darkest sky. No tornado hangs from a blue sky.
 local OVERCAST = 0.5
 
-local UNDO = "KeystoneTornadoUnshake"
-local SHAKE = "KeystoneTornadoShake"
---- The ground shakes from this strength on, up to so many radii of the dust away. Studs and degrees at most.
-local SHAKES_FROM = 3
-local SHAKE_REACH = 1.4
-local SHAKE_STUDS, SHAKE_DEGREES = 0.25, 0.4
+--- The ground shakes from this strength of a tornado on, up to so many radii of the dust away, and this much. That is little,
+--- because one goes on for a minute.
+local SHAKES_FROM, SHAKE_REACH, SHAKE = 3, 1.4, 0.34
 
---- Shakes the camera a little. It comes after the camera scripts and is taken out again before they run, or it would
---- add up. A nuke does the same between the two, so that each finds the camera as it left it.
-local function shaking(scope: Scope.Scope, stage: Stage.Stage)
+--- Buffets the camera of whoever is close.
+local function shaking(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera) -> ()
 	local kind = stage.Kind
-	local shaken: CFrame? = nil
-	local steady = CFrame.identity
-	local function undo()
-		local camera = Workspace.CurrentCamera
-		if shaken and camera and camera.CFrame == shaken then
-			camera.CFrame = steady
-		end
-		shaken = nil
-	end
-	RunService:BindToRenderStep(UNDO, Enum.RenderPriority.Camera.Value - 11, undo)
-	RunService:BindToRenderStep(SHAKE, Enum.RenderPriority.Camera.Value + 11, function()
-		local camera = Workspace.CurrentCamera
-		if not camera or stage.Reduced or EffectRunner.Has("Freecam") then
-			return
-		end
-		local t = stage.T
+	local buffet = Shake.Rumble(scope, "Buffet")
+	return function(camera)
 		local distance = ((camera.CFrame.Position - stage.Foot) * LEVEL).Magnitude
 		local near = 1 - Timeline.smooth(0.4, SHAKE_REACH, distance / kind.Dust)
-		local strength = near * Timeline.power(kind, t) * kind.Gloom
-		if strength < 0.02 then
-			return
-		end
-		local function rattle(seed: number): number
-			return math.noise(seed, t * 3.1) + 0.5 * math.noise(seed + 40, t * 5)
-		end
-		local turn = math.rad(SHAKE_DEGREES) * strength
-		steady = camera.CFrame
-		camera.CFrame = steady
-			* CFrame.new(Vector3.new(rattle(1), rattle(2), 0) * SHAKE_STUDS * strength)
-			* CFrame.Angles(turn * rattle(3), 0, turn * rattle(4))
-		shaken = camera.CFrame
-	end)
-	scope:Add(function()
-		RunService:UnbindFromRenderStep(UNDO)
-		RunService:UnbindFromRenderStep(SHAKE)
-		undo()
-	end)
+		buffet(SHAKE * near * Timeline.power(kind, stage.T) * kind.Gloom)
+	end
 end
 
 return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera) -> ()
@@ -118,13 +80,13 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (camera: Camera) -> ()
 	local grade: ColorCorrectionEffect
 	local seenBy: Camera? = nil
 
-	-- In VR the view has to stay with the head.
-	if stage.Strength >= SHAKES_FROM and not stage.Reduced and not UserInputService.VREnabled then
-		shaking(scope, stage)
-	end
+	local shake = if stage.Strength >= SHAKES_FROM then shaking(scope, stage) else nil
 
 	local drawn, skyKey = -1, -1
 	return function(camera)
+		if shake then
+			shake(camera)
+		end
 		if seenBy ~= camera then
 			seenBy = camera
 			lens:Clear()

@@ -8,8 +8,6 @@
 ]]
 
 local Lighting = game:GetService("Lighting")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
@@ -18,14 +16,15 @@ local EffectRunner = require(Client.EffectRunner)
 local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
+local Shake = require(Client.Shake)
 local Stage = require(script.Parent.Stage)
 local Timeline = require(Client.Parent.Shared.NukeTimeline)
 
 local smooth = Timeline.smooth
 local point = NumberSequenceKeypoint.new
 
-local UNDO = "KeystoneNukeUnshake"
-local SHAKE = "KeystoneNukeShake"
+--- How strongly the ground still trembles after the front, and for how many seconds.
+local AFTER, TREMBLES = 0.3, 9
 --- Smallest change of haze that is worth setting.
 local BEND_STEP = 0.01
 --- Studs that a lamp reaches, the most that the engine allows, and how far one can be from the camera.
@@ -150,46 +149,33 @@ local function haze(scope: Scope.Scope, stage: Stage.Stage): Update
 	end
 end
 
---- Shakes the camera when the front arrives. It comes after the camera scripts and is taken out again before
---- they run, or it would add up.
+--- Shakes the camera when the front arrives, and lets the ground tremble for a while after it.
 local function shaking(scope: Scope.Scope, stage: Stage.Stage): Update
 	local R = stage.Radius
-	local shaken: CFrame? = nil
-	local steady = CFrame.identity
-	local time = -math.huge
-	local function undo()
-		local camera = Workspace.CurrentCamera
-		if shaken and camera and camera.CFrame == shaken then
-			camera.CFrame = steady
-		end
-		shaken = nil
-	end
-	RunService:BindToRenderStep(UNDO, Enum.RenderPriority.Camera.Value - 10, undo)
-	RunService:BindToRenderStep(SHAKE, Enum.RenderPriority.Camera.Value + 10, function()
-		local camera = Workspace.CurrentCamera
-		if not camera or time < 0 or stage.Reduced or EffectRunner.Has("Freecam") then
+	local tremble = Shake.Rumble(scope, "Roll")
+	local hasCome = false
+	return function(t, camera)
+		if t <= 0 then
 			return
 		end
-		local strength = Timeline.shake(time, (camera.CFrame.Position - stage.Origin).Magnitude, R)
-		if strength < 0.004 then
+		local from = camera.CFrame.Position - stage.Origin
+		local distance = math.max(from.Magnitude, 1)
+		local since = t - Timeline.arrival(distance, R)
+		if since < 0 then
 			return
 		end
-		local function rattle(seed: number): number
-			return math.noise(seed, time * 7) + 0.5 * math.noise(seed + 40, time * 13)
+		local force = Timeline.force(distance, R)
+		if not hasCome then
+			hasCome = true
+			Shake.Hit("Nuke", {
+				Strength = force,
+				Way = from / distance,
+				Since = since,
+				IsHere = true,
+				Owner = scope,
+			})
 		end
-		steady = camera.CFrame
-		camera.CFrame = steady
-			* CFrame.new(Vector3.new(rattle(1), 1.3 * rattle(2), 0) * strength)
-			* CFrame.Angles(math.rad(1.9 * strength * rattle(3)), 0, math.rad(1.6 * strength * rattle(4)))
-		shaken = camera.CFrame
-	end)
-	scope:Add(function()
-		RunService:UnbindFromRenderStep(UNDO)
-		RunService:UnbindFromRenderStep(SHAKE)
-		undo()
-	end)
-	return function(t)
-		time = t
+		tremble(AFTER * force * (1 - smooth(1, TREMBLES, since)))
 	end
 end
 
@@ -287,10 +273,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): Update
 	if tier.Air then
 		table.insert(updates, haze(scope, stage))
 	end
-	-- In VR the view has to stay with the head.
-	if not stage.Reduced and not UserInputService.VREnabled then
-		table.insert(updates, shaking(scope, stage))
-	end
+	table.insert(updates, shaking(scope, stage))
 
 	-- In the stem the puffs give way to the camera. Slow dust around it takes their place.
 	local room: Part = New(scope, "Part", {

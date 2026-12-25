@@ -26,7 +26,7 @@ local READY, GONE = 5, 27
 --- Pieces that come off on the way, at the same time.
 local PIECES = 4
 --- Large soft puffs around the column.
-local VEILS = 9
+local VEILS = 10
 --- Puffs of one ray of ground.
 local RAY = 3
 --- Dirt in the light and in the shade.
@@ -131,26 +131,27 @@ local function cloud(puffs: any, stage: any, R: number, soil: Color3)
 		local place = (index - 0.7) / VEILS
 		local angle, seed = index * 2.4, random:NextNumber(0, 900)
 		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		puffs:Add(
-			{ Alive = 3, Soft = true, Properties = { Speed = NumberRange.new(0.2 * R, 0.6 * R) } },
-			function(t: number, full: boolean): (Vector3, ...any)
-				local since = math.max(t - 0.4 - 0.5 * place, 0)
-				local climbed = 1 - math.exp(-since / 3.1)
-				local position = out * R * (0.4 + 0.6 * place)
-					+ Vector3.new(0, R * (0.4 + 5.2 * place) * climbed + 0.05 * R * since * place, 0)
-					+ wind * (0.035 * since * R * place)
-					+ swirl(seed, t, 0.22 * R)
-				if not full then
-					return position
-				end
-				return position,
-					Vector3.zero,
-					R * (1.1 + 1.5 * smooth(0, 2, since) + 0.9 * place + 0.04 * since),
-					smooth(0.3, 2, since) * (1 - smooth(13 + 8 * place, GONE - 3 + 3 * place, t)),
-					0.4 * (1 - smooth(0.3, 3.4, since)) * (1 - 0.6 * place),
-					dark:Lerp(pale, 0.35 + 0.4 * smooth(3, 13, t))
+		puffs:Add({
+			Alive = 3,
+			Soft = true,
+			Properties = { Speed = NumberRange.new(0.2 * R, 0.6 * R) },
+		}, function(t: number, full: boolean): (Vector3, ...any)
+			local since = math.max(t - 0.4 - 0.5 * place, 0)
+			local climbed = 1 - math.exp(-since / 3.1)
+			local position = out * R * (0.4 + 0.6 * place)
+				+ Vector3.new(0, R * (0.4 + 5.2 * place) * climbed + 0.05 * R * since * place, 0)
+				+ wind * (0.035 * since * R * place)
+				+ swirl(seed, t, 0.22 * R)
+			if not full then
+				return position
 			end
-		)
+			return position,
+				Vector3.zero,
+				R * (1.1 + 1.5 * smooth(0, 2, since) + 0.9 * place + 0.04 * since),
+				smooth(0.3, 2, since) * (1 - smooth(13 + 8 * place, GONE - 3 + 3 * place, t)),
+				0.4 * (1 - smooth(0.3, 3.4, since)) * (1 - 0.6 * place),
+				dark:Lerp(pale, 0.35 + 0.4 * smooth(3, 13, t))
+		end)
 	end
 
 	-- The curtain: ground that is thrown up at a slant all around in rays, and comes down. The end of each ray is thin.
@@ -197,7 +198,7 @@ local function cloud(puffs: any, stage: any, R: number, soil: Color3)
 		local seed = random:NextNumber(0, 900)
 		local drift = { Speed = NumberRange.new(0.1 * R, 0.35 * R) }
 		puffs:Add({
-			Alive = 3,
+			Alive = stage.Tier.Alive,
 			Spare = random:NextNumber(0, 0.8),
 			Soft = true,
 			Properties = drift,

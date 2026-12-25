@@ -28,7 +28,7 @@ export type Flyer = {
 
 --- Seconds that smoke stays.
 local TRAIN = 4.6
-local GIANT_TRAIN = 15
+local GIANT_TRAIN = 9
 --- Studs that a lamp reaches at the most in Roblox.
 local LAMP = 60
 
@@ -38,6 +38,8 @@ local ADDED, ADDED_AT_NIGHT = 0.1, 0.9
 local WAKE, WAKE_SIZE = 26, 5
 --- Puffs per second for which the sizes below are meant.
 local MANY = 32
+--- Opacity of the soft puffs and of those with folds.
+local SOFT, FOLDED = 0.17, 0.36
 --- How far ahead of a rock its bands begin, in sizes. Their texture fades in, so there would be a gap behind the rock.
 local LEAD = 4.5
 
@@ -89,6 +91,15 @@ return function(scope: Scope.Scope, stage: Stage.Stage, isGiant: boolean): Flyer
 			else Kit.fade({ 0, 1, 0.3, 0.75, 1, 0 }),
 	})
 	-- What holds the smoke together, since single puffs would lie apart at this speed.
+	--- Opacity of the band at night: only what is around lights it then, and it has to hold more of the train together.
+	local function bandFade(night: number): NumberSequence
+		return Kit.fade(
+			if isGiant
+				then { 0, 0, 0.04, 0.2, 0.4, 0.16, 1, 0 }
+				else { 0, 0, 0.03, 0.55, 0.12, 0.4, 0.45, 0.24, 1, 0 },
+			1 + 0.5 * night
+		)
+	end
 	local band = trail({
 		Name = "Train",
 		Texture = Kit.GLOW,
@@ -98,11 +109,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage, isGiant: boolean): Flyer
 		Color = Look.BAND,
 		WidthScale = Kit.numbers(if isGiant then { 0, 1.2, 0.1, 2.6, 1, 4.6 } else { 0, 1.2, 0.1, 4, 1, 11 }),
 		-- It only fills what is between the puffs. Any stronger it would look like a pole.
-		Transparency = Kit.fade(
-			if isGiant
-				then { 0, 0, 0.04, 0.2, 0.4, 0.16, 1, 0 }
-				else { 0, 0, 0.03, 0.55, 0.12, 0.4, 0.45, 0.24, 1, 0 }
-		),
+		Transparency = bandFade(0),
 	})
 	local halo = Kit.light(scope, { Name = "Halo", Brightness = 1.2, Parent = head })
 	local spot = Kit.light(scope, { Name = "Spot", Brightness = 5, Parent = head })
@@ -120,6 +127,9 @@ return function(scope: Scope.Scope, stage: Stage.Stage, isGiant: boolean): Flyer
 		Transparency = Kit.fade({ 0, 0, 0.08, 0.9, 0.35, 0.65, 0.7, 0.2, 1, 0 }),
 		Parent = wake,
 	})
+	local function smokeFade(opacity: number): NumberSequence
+		return Kit.fade({ 0, 0, if isGiant then 0.05 else 0.14, 1, 0.4, 0.75, 1, 0 }, opacity)
+	end
 	--- Soft puffs that make it billow, or ones with folds in them.
 	local function smoke(texture: string, opacity: number): ParticleEmitter
 		local emitter = Kit.emitter(scope, {
@@ -132,12 +142,12 @@ return function(scope: Scope.Scope, stage: Stage.Stage, isGiant: boolean): Flyer
 			Drag = 0.35,
 			ZOffset = -1,
 			Color = Look.SMOKE,
-			Transparency = Kit.fade({ 0, 0, if isGiant then 0.05 else 0.14, 1, 0.4, 0.75, 1, 0 }, opacity),
+			Transparency = smokeFade(opacity),
 			Parent = wake,
 		})
 		return emitter
 	end
-	local smokes = { smoke(Kit.GLOW, 0.17), smoke(Kit.SMOKE, 0.36) }
+	local smokes = { smoke(Kit.GLOW, SOFT), smoke(Kit.SMOKE, FOLDED) }
 	local embers = Kit.emitter(scope, {
 		Name = "Embers",
 		Texture = Kit.SPARK,
@@ -179,6 +189,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage, isGiant: boolean): Flyer
 		-- Smoke in the sun is brighter than the sky. At night only what is around lights it.
 		local own = 0.8 - 0.6 * stage.Night
 		band.LightInfluence, band.Brightness = 1 - own, 1
+		band.Transparency = bandFade(stage.Night)
 		holder.Size = Vector3.new(0.6, 0.5, 0.75) * size
 		-- Between the rock and the eye, so that only its outline shows in the glare.
 		spot.ZOffset, halo.ZOffset = 1.2 * size, size
@@ -191,21 +202,25 @@ return function(scope: Scope.Scope, stage: Stage.Stage, isGiant: boolean): Flyer
 		flames.Speed = NumberRange.new(0.2 * size, 0.7 * size)
 		flames.Size = Kit.numbers({ 0, 1.3, 0.35, 2.1, 1, 2.3 }, size, 0.2)
 		-- Large enough for those of a small rock to run into each other as well.
-		local across = if isGiant then { 0, 1.7, 0.12, 3, 1, 5 } else { 0, 6, 0.12, 8.5, 1, 11 }
+		local across = if isGiant then { 0, 1.7, 0.12, 3, 1, 3.7 } else { 0, 6, 0.12, 8.5, 1, 11 }
 		local least = if isGiant then size else math.max(size, 2.6) * few
 		for index, emitter in smokes do
 			emitter.LightInfluence, emitter.Brightness = 1 - own, 1
+			-- At night single puffs would show as beads on it.
+			emitter.Transparency = smokeFade(
+				(if index == 1 then SOFT else FOLDED) * (1 - (if isGiant then 0 else 0.35) * stage.Night)
+			)
 			emitter.Speed = NumberRange.new(0.1 * least, (if isGiant then 0.24 else 0.9) * least)
 			emitter.Acceleration = stage.Wind * 0.35
 			emitter.Size = Kit.numbers(across, least * if index == 1 then 1.25 else 0.85, 0.28)
 		end
 		embers.Speed = NumberRange.new(4 * size, 11 * size)
 		embers.Size = Kit.numbers({ 0, 0.34, 1, 0.08 }, math.sqrt(size) * 1.4, 0.4)
-		local much = stage.Strain
+		local much = if isGiant then stage.Strain else stage.Room
 		-- Those of a small rock would be single dots in its train. The light behind it does it all there.
 		flames.Rate = if isGiant then tier.Flames * much else 0
 		for _, emitter in smokes do
-			emitter.Rate = tier.Smoke * much * if isGiant then 0.6 else 1
+			emitter.Rate = tier.Smoke * much * if isGiant then 0.5 else 1
 		end
 		embers.Rate = tier.Embers * much
 	end

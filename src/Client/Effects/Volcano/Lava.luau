@@ -30,6 +30,11 @@ local CAST = 3
 --- Seconds that crust takes from the rim to the front.
 local RIDE = 15
 local BLACK, BANK = Look.CRUST, Look.BANK
+--- Hotter lava comes down in waves that are longer than a piece, so that no piece stands out: how much hotter, and how many
+--- waves there are per stud.
+local WAVE, WAVES = 0.13, 0.045
+--- Crust near the rim, which still glows from below.
+local HOT = Look.HOT_CRUST
 --- Studs that a lamp reaches at the most in Roblox.
 local LAMP = 60
 
@@ -51,6 +56,10 @@ type Plate = {
 	Side: number,
 	Turn: number,
 	Size: number,
+	--- How long it is, and the color that it has further down, with the step of it that is shown.
+	Long: number,
+	Cold: Color3,
+	Shown: number,
 }
 type Front = {
 	Stream: Timeline.Stream,
@@ -194,7 +203,11 @@ return function(scope: Scope.Scope, stage: Stage.Stage, cone: Cone.Cone): (t: nu
 				Phase = (index + random:NextNumber(-0.3, 0.3)) / tier.Crust,
 				Side = random:NextNumber(-0.42, 0.42),
 				Turn = random:NextNumber(0, 6),
-				Size = stream.Wide * random:NextNumber(0.09, 0.23),
+				-- Many small ones and a few large ones.
+				Size = stream.Wide * (0.04 + 0.13 * random:NextNumber() ^ 2),
+				Long = random:NextNumber(1.8, 4.5),
+				Cold = crust.Color,
+				Shown = -1,
 			})
 		end
 		local place: Attachment = New(scope, "Attachment", { Name = "Front", Parent = stage.Mount })
@@ -320,7 +333,9 @@ return function(scope: Scope.Scope, stage: Stage.Stage, cone: Cone.Cone): (t: nu
 			else Enum.Material.Basalt
 		cell.Part.Material = material
 		cell.Part.Color = if material == Enum.Material.Neon
-			then Kit.heat(0.16 + 0.5 * heat + 0.12 * math.noise(cell.Stream.Seed, 1.7 * cell.Out, 0.5 * t))
+			then Kit.heat(
+				0.16 + 0.5 * heat + WAVE * math.noise(cell.Stream.Seed, WAVES * cell.Out - 0.45 * t, 0.5)
+			)
 			elseif material == Enum.Material.CrackedLava then Look.CRACKED
 			else BLACK
 		if cell.Cast then
@@ -369,8 +384,13 @@ return function(scope: Scope.Scope, stage: Stage.Stage, cone: Cone.Cone): (t: nu
 				plate.Part.Size = Vector3.new(
 					math.max(size * 1.2, 0.05),
 					math.max(0.26 * size, 0.05),
-					math.max(size * 1.7, 0.05)
+					math.max(size * plate.Long, 0.05)
 				)
+				local shown = math.round(8 * smooth(0.1, 0.9, ride))
+				if shown ~= plate.Shown then
+					plate.Shown = shown
+					plate.Part.Color = HOT:Lerp(plate.Cold, shown / 8)
+				end
 			end
 			table.insert(moved, plate.Part)
 			table.insert(

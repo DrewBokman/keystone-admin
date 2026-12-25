@@ -10,6 +10,7 @@ local Kit = require(Client.Effects.Disaster.Kit)
 local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
+local Shake = require(Client.Shake)
 local Shape = require(Client.Parent.Shared.VolcanoShape)
 local Stage = require(script.Parent.Stage)
 local Timeline = require(Client.Parent.Shared.VolcanoTimeline)
@@ -346,6 +347,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage, bombs: { Landing }): (t:
 				if since < 0.4 and stage.Left == 1 then
 					lump.Splash:Emit(math.ceil(tier.Splash * stage.Strain))
 					lump.Dust:Emit(math.ceil(0.4 * tier.Splash * stage.Strain))
+					Shake.Hit("LavaBomb", { Place = bomb.Place, Since = since, Owner = scope })
 				end
 			end
 			paint(lump, 0.8 * (1 - smooth(0, COOLS, since)))

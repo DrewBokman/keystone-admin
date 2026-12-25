@@ -493,8 +493,31 @@ Instances.define("getters", "UserGameSettings", {
 	end,
 })
 
+---------------------------------------------------------------------------------------- HapticEffect
+
+Instances.define("methods", "HapticEffect", {
+	SetWaveformKeys = function(record, _, keys)
+		assert(#keys >= 2 and #keys <= 100, "SetWaveformKeys: that many keys can't be used")
+		record.waveform = keys
+	end,
+	GetWaveformKeys = function(record)
+		return record.waveform or {}
+	end,
+	Play = function(record, world)
+		clientSide("HapticEffect:Play")
+		local most = 0
+		for _, key in record.waveform or {} do
+			most = math.max(most, key.Value)
+		end
+		table.insert(world.vibrations, { Most = most })
+	end,
+	Stop = function() end,
+})
+
 World.extend({
 	setup = function(world)
+		-- Every HapticEffect that was played: { Most }
+		world.vibrations = {}
 		-- Asset id -> what GetProductInfoAsync returns. Unknown ids raise.
 		world.products = world.options.products or {}
 		-- Asset id -> instance that InsertService finds.

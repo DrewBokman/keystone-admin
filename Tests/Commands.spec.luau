@@ -36,6 +36,7 @@ local LINES = {
 	"rules",
 	"theme paper",
 	"capes simple",
+	"screenshake low",
 	"sounds quiet",
 	-- Characters
 	"god bob",

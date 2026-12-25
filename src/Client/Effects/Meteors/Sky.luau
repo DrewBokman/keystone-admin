@@ -9,12 +9,14 @@ local EffectRunner = require(Client.EffectRunner)
 local Kit = require(Client.Effects.Disaster.Kit)
 local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
-local Quake = require(Client.Effects.Disaster.Quake)
 local Scope = require(Client.Core.Scope)
+local Shake = require(Client.Shake)
 local Stage = require(script.Parent.Stage)
 local Timeline = require(Client.Parent.Shared.MeteorTimeline)
 
 local smooth = Timeline.smooth
+--- How strongly the ground trembles while the giant is about to land.
+local TREMBLES = 0.28
 local WHITE, GLOOM, GLARE = Look.WHITE, Look.GLOOM, Look.GLARED
 
 return function(scope: Scope.Scope, stage: Stage.Stage): (t: number, camera: Camera) -> ()
@@ -24,11 +26,8 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (t: number, camera: Cam
 	local grade: ColorCorrectionEffect
 	local seenBy: Camera? = nil
 
-	if kind.Rocks > 0 and not stage.Reduced then
-		Quake(scope, "KeystoneMeteors", 12, function()
-			return stage.Shake
-		end)
-	end
+	--- The ground trembles while the giant comes down.
+	local tremble = Shake.Rumble(scope, "Roll")
 
 	local embers: ParticleEmitter? = nil
 	local air: Part? = nil
@@ -72,15 +71,19 @@ return function(scope: Scope.Scope, stage: Stage.Stage): (t: number, camera: Cam
 		grade.Enabled = not EffectRunner.Has("Fullbright")
 		local over = Timeline.over(stage.Strength)
 		local day = 1 - stage.Night
-		local come = smooth(0, 6, t) * (1 - smooth(over - 8, over, t))
-		local dusty = kind.Gloom * smooth(6, 0.6 * kind.Seconds, t) * (1 - smooth(over - 12, over, t))
+		local come = smooth(0, 6, t) * (1 - smooth(over - 8, over, t)) * stage.Left
+		local dusty = kind.Gloom
+			* smooth(6, 0.6 * kind.Seconds, t)
+			* (1 - smooth(over - 12, over, t))
+			* stage.Left
 		local dusk = if kind.Rocks == 0 then 1 else 0.5 * (1 - dusty)
-		local glare = stage.Glare
+		local glare = stage.Glare * stage.Left
 		grade.TintColor =
 			WHITE:Lerp(Look.DUSK, 0.8 * dusk * come * day):Lerp(GLOOM, dusty):Lerp(GLARE, 0.8 * glare)
 		grade.Brightness = -day * come * (0.14 * dusk + 0.09 * dusty) + 0.05 * glare
 		grade.Contrast = 0.08 * come * dusk * day + 0.08 * dusty + 0.1 * glare
 		grade.Saturation = -0.12 * dusty
+		tremble(TREMBLES * glare)
 
 		if embers and air then
 			air.Position = camera.CFrame.Position

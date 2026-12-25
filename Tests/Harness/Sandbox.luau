@@ -316,6 +316,7 @@ local function baseGlobals(world, side)
 			"ColorSequenceKeypoint",
 			"Content",
 			"Faces",
+			"FloatCurveKey",
 			"Font",
 			"NumberRange",
 			"NumberSequence",

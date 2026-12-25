@@ -217,8 +217,16 @@ Instances.define("getters", "Humanoid", {
 	MoveDirection = function(record)
 		return record.moveDirection or Vector3.zero
 	end,
-	FloorMaterial = function()
-		return Enum.Material.Plastic
+	FloorMaterial = function(record, world)
+		local root = rootOf(record)
+		if not root or not record.parent then
+			return Enum.Material.Air
+		end
+		local params = Datatypes.RaycastParams.new()
+		params.FilterDescendantsInstances = { record.parent.proxy }
+		local down = Vector3.new(0, -(root.proxy.Size.Y / 2 + record.proxy.HipHeight + 1.5), 0)
+		local hit = world:service("Workspace"):Raycast(root.proxy.Position, down, params)
+		return if hit then hit.Material else Enum.Material.Air
 	end,
 	SeatPart = function(record)
 		return if record.seat then record.seat.proxy else nil

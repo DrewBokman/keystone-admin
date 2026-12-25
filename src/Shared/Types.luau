@@ -111,6 +111,15 @@ export type InterfaceSettings = {
 	--- For code, on top of the command it belongs to. Nil when nobody can run any.
 	MaxCodeLength: number?,
 	Sounds: SoundSettings,
+	Shake: ShakeSettings,
+}
+
+export type ShakeSettings = {
+	--- What the player chose, or "normal", and the most that the experience allows.
+	Level: string,
+	Most: string,
+	--- How much of it this player gets, from 0 to 1. 0 turns it off.
+	Scale: number,
 }
 
 export type SoundSettings = {
@@ -149,6 +158,13 @@ export type SoundUpdate = {
 	Name: string,
 	Places: { Vector3 | Player },
 	Ends: { Player },
+	--- When it was sent, on the clock of Workspace:GetServerTimeNow().
+	At: number,
+}
+--- What shakes the camera of whoever is near, from Server/Services/ScreenShake.
+export type ShakeUpdate = {
+	Name: string,
+	Places: { Vector3 },
 	--- When it was sent, on the clock of Workspace:GetServerTimeNow().
 	At: number,
 }

@@ -217,7 +217,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage, hasLamp: boolean): (Impa
 		place.CFrame = CFrame.new(-base) * frame
 		raised.CFrame = place.CFrame * CFrame.new(0, 0.6 + 0.05 * radius, 0)
 		above.CFrame = place.CFrame * CFrame.new(0, 1 + 0.45 * radius, 0)
-		local much = near * stage.Strain
+		local much = near * if isGiant then stage.Strain else stage.Room
 		local function count(most: number): number
 			return math.max(1, math.round(most * much))
 		end
@@ -292,11 +292,18 @@ return function(scope: Scope.Scope, stage: Stage.Stage, hasLamp: boolean): (Impa
 		sparks.Size = Kit.numbers({ 0, 0.55, 1, 0.12 }, 0.7 + 0.08 * radius, 0.4)
 		sparks:Emit(count(tier.Sparks))
 
-		ring.Size = Kit.numbers({ 0, 1.5, 0.3, 8, 1, 14 }, radius)
+		-- That of the giant would be a sheet of gray with an edge behind everything, wider than its cloud.
+		ring.Size =
+			Kit.numbers(if isGiant then { 0, 1, 0.3, 3.2, 1, 5 } else { 0, 1.5, 0.3, 8, 1, 14 }, radius)
+		ring.Transparency = Kit.fade({ 0, 0.7, 0.3, 0.4, 1, 0 }, if isGiant then 0.5 else 1)
 		if not stage.Reduced then
 			ring:Emit(1)
 		end
 		for index, surge in surges do
+			-- The cloud of the giant has dust that runs out of its own.
+			if isGiant and index % 3 ~= 0 then
+				continue
+			end
 			local angle = index / #surges * 2 * math.pi + radius
 			local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
 			surge.Attachment.CFrame = place.CFrame

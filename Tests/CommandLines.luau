@@ -127,6 +127,7 @@ local UNDO = {
 	temprole = "removerole bob",
 	theme = "theme graphite",
 	capes = "capes smooth",
+	screenshake = "screenshake low",
 	sounds = "sounds full",
 	hideandseek = "stopgame",
 	tag = "stopgame",

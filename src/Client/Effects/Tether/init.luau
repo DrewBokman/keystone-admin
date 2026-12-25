@@ -9,6 +9,7 @@
 	flashes: it fades in and out, and its light stays the same.
 ]]
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -20,6 +21,7 @@ local Make = require(script.Parent.Wield.Make)
 local Motion = require(Client.Theme.Motion)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
+local Shake = require(Client.Shake)
 local Sounds = require(Client.Sounds)
 local Tiers = require(script.Parent.Lightning.Tiers)
 local ToolShows = require(Client.Parent.Shared.ToolShows)
@@ -63,6 +65,8 @@ local IDLE, BUSY = 0.35, 4.5
 local AXIS = CFrame.new(0, 0.62, -1.75)
 --- Seconds that something leaves a trail after it was thrown.
 local TRAIL = 0.9
+--- Studs across from which on something is large, and studs per second from which on it hits hard.
+local LARGE, FAST = 8, 45
 
 return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 	local scope = Scope.new()
@@ -328,8 +332,8 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		end
 	end
 
-	--- What something leaves behind that was thrown, for a moment.
-	local function leaveTrail(thing: BasePart)
+	--- What something leaves behind that was thrown, for a moment. If it is large and hard, the ground shakes where it hits.
+	local function leaveTrail(thing: BasePart, isHard: boolean)
 		local own = remains:Child()
 		own:Delay(TRAIL + 0.4, function()
 			own:Destroy()
@@ -349,10 +353,19 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 			FaceCamera = true,
 			Parent = base,
 		})
+		local heavy = if isHard then math.clamp((thing.Size.Magnitude - LARGE) / LARGE, 0, 1) else 0
+		local last = Vector3.zero
 		own:Connect(RunService.PreRender, function()
-			if thing:IsDescendantOf(Workspace) then
-				base.Position = thing.Position
+			if not thing:IsDescendantOf(Workspace) then
+				return
 			end
+			base.Position = thing.Position
+			local speed = thing.AssemblyLinearVelocity
+			if heavy > 0 and last.Magnitude > FAST and (speed - last).Magnitude > 0.5 * last.Magnitude then
+				Shake.Hit("Crash", { Place = thing.Position, Strength = 0.4 + 0.6 * heavy })
+				heavy = 0
+			end
+			last = speed
 		end)
 		own:Delay(TRAIL, function()
 			trail.Enabled = false
@@ -368,10 +381,13 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		local thing = one.Thing
 		if isThrown then
 			guns.Kick(one.Hold.Holder, 0.5, 9)
+			if one.Hold.Holder == Players.LocalPlayer then
+				Shake.Hit("Throw")
+			end
 			if thing then
 				Sounds.Play("GravityThrow", { Place = thing.Position })
 				if not Motion.Reduced:get() then
-					leaveTrail(thing)
+					leaveTrail(thing, not one.Hold.Who)
 				end
 			end
 		end

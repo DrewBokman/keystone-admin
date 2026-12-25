@@ -11,6 +11,7 @@ local ALLOWED = {
 	Components = { "Core", "Theme" },
 	Stores = { "Core" },
 	Capes = { "Core", "Stores" },
+	Shake = { "Core", "Theme", "Stores", "EffectRunner" },
 	Shell = { "Core", "Theme", "Components", "Stores", "Sounds" },
 	Apps = { "Core", "Theme", "Components", "Stores", "Shell" },
 	-- EffectRunner says which other effects are on.
@@ -19,6 +20,7 @@ local ALLOWED = {
 		"Theme",
 		"Components",
 		"Stores",
+		"Shake",
 		"Sounds",
 		"LocalCharacter",
 		"MoveInput",

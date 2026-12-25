@@ -183,6 +183,9 @@ Config.Interface = {
 	--- Shows every player a small button in the top bar that reports somebody to your staff. Without it they can still
 	--- type ;report in chat.
 	ReportButton = true,
+	--- How much the screen of players may shake at most, from explosions, thunder and disasters: "normal", "low" or "off".
+	--- Everyone can turn it down for themselves, with ;screenshake or in the panel.
+	ScreenShake = "normal",
 	--- Blurs what is behind windows: true, false or "studio" for Studio only. Roblox has the
 	--- object for it, UIBlur, in beta, so check that it works in your experience before using true.
 	Blur = "studio",

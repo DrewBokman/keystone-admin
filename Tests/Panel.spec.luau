@@ -954,6 +954,53 @@ test("sounds are turned down in the settings, if there are any", function()
 	world:assertNoErrors()
 end)
 
+test(
+	"the shaking of the screen is turned down in the settings, as far as the experience allows it",
+	function()
+		local function shown(options)
+			local world, client, _, get = start(options)
+			open(world, client, "settings")
+			world:run(1)
+			client:set(find(client, "Scroller"), "CanvasPosition", Vector2.new(0, 700))
+			world:run(0.5)
+			return world,
+				client,
+				function()
+					return get("Stores/Session").Catalog:get().Interface.Shake
+				end
+		end
+		local world, client, settings = shown()
+		expect(settings().Level, "normal", "the level at first")
+		press(world, client, "Low")
+		world:run(1)
+		expect(settings().Level, "low", "the level")
+		world:assertNoErrors()
+
+		world, client = shown({
+			configure = function(config)
+				config.Interface.ScreenShake = "low"
+			end,
+		})
+		assert(
+			says(
+				client,
+				"For explosions, thunder and disasters. This experience allows low at most. Saved for you."
+			),
+			"it doesn't say what the experience allows"
+		)
+		assert(not button(client, "Normal"), "more than the experience allows can be chosen")
+		world:assertNoErrors()
+
+		world, client = shown({
+			configure = function(config)
+				config.Interface.ScreenShake = "off"
+			end,
+		})
+		assert(not says(client, "Screen shake"), "there is a choice without any shaking")
+		world:assertNoErrors()
+	end
+)
+
 ------------------------------------------------------------------------------------------------ access
 
 test("only pages with something for this player are there", function()

@@ -24,6 +24,7 @@ local THICK = 3
 local SKIRTS = { 4.6, 3.6, 3 }
 --- Triangles thinner than this can't be seen.
 local SLIVER = 0.06
+
 local DARK, BROWN, RUST, ASH, THROAT = Look.ROCK, Look.BROWN, Look.RUST, Look.ASH, Look.THROAT
 
 export type Cone = {
@@ -62,7 +63,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage): Cone
 		)
 		-- At the foot it goes over into the land.
 		color = color:Lerp(stage.Soil, math.clamp(0.7 - 5 * up, 0, 0.6))
-		return Kit.scale(color, random:NextNumber(0.93, 1.07)),
+		return Kit.scale(color, random:NextNumber(0.97, 1.03)),
 			if up > 0.3 then Enum.Material.Basalt else Enum.Material.Slate
 	end
 
@@ -123,14 +124,21 @@ return function(scope: Scope.Scope, stage: Stage.Stage): Cone
 	for index = 1, tier.Rocks do
 		local angle = random:NextNumber(0, 2 * math.pi)
 		local isRim = index % 4 == 0
+		-- Some have rolled over the foot onto the land.
+		local isLoose = index % 4 == 1
 		local out = if isRim
 			then kind.Crater * random:NextNumber(0.98, 1.3)
+			elseif isLoose then kind.Radius * random:NextNumber(0.97, 1.14)
 			else kind.Crater + (kind.Radius - kind.Crater) * math.sqrt(random:NextNumber(0.02, 1))
 		local place, normal = shape.At(angle, out)
+		if place.Y < 0 then
+			place, normal = place * Kit.LEVEL, Vector3.yAxis
+		end
 		local across = kind.Crater
 			* (
 				if isRim
 					then random:NextNumber(0.12, 0.26)
+					elseif isLoose then random:NextNumber(0.04, 0.14)
 					else random:NextNumber(0.06, 0.3) * random:NextNumber(0.5, 1)
 			)
 		local color, material = rock(place)
@@ -152,6 +160,44 @@ return function(scope: Scope.Scope, stage: Stage.Stage): Cone
 				normal,
 				random:NextNumber(0, 6)
 			) * CFrame.Angles(random:NextNumber(-0.5, 0.5), 0, random:NextNumber(-0.5, 0.5))
+		)
+	end
+
+	-- Rubble that has rolled down to the foot and out onto the land, in heaps, so that the slope doesn't end at a line.
+	for _ = 1, tier.Rubble do
+		local angle = random:NextNumber(0, 2 * math.pi)
+		-- More of it where there are heaps, which reach further out as well.
+		local heap = 0.5 + 0.9 * math.noise(3 * math.cos(angle), 3 * math.sin(angle), stage.Seed % 997 + 0.5)
+		if random:NextNumber() > heap + 0.35 then
+			angle += random:NextNumber(-0.3, 0.3)
+		end
+		local far = random:NextNumber() ^ 1.6
+		local place = shape.At(angle, kind.Radius * (0.93 + (0.06 + 0.12 * math.clamp(heap, 0, 1)) * far))
+		if place.Y < 0 then
+			place *= Kit.LEVEL
+		end
+		-- Many small ones and a few large ones, which don't get far.
+		local across = kind.Radius * (0.012 + 0.06 * random:NextNumber() ^ 2.2 * (1 - 0.5 * far))
+		local color, material = rock(place)
+		add(
+			Kit.part(scope, if random:NextNumber() < 0.6 then "WedgePart" else "Part", {
+				Name = "Rubble",
+				Size = across * Vector3.new(
+					random:NextNumber(0.8, 1.5),
+					random:NextNumber(0.6, 1),
+					random:NextNumber(0.8, 1.5)
+				),
+				Color = Kit.scale(color:Lerp(DARK, random:NextNumber(0, 0.5)), random:NextNumber(0.8, 1.1)),
+				Material = material,
+				CastShadow = tier.Shadows,
+				Parent = stage.Base,
+			}),
+			CFrame.new(place + Vector3.new(0, 0.12 * across, 0))
+				* CFrame.Angles(
+					random:NextNumber(-0.6, 0.6),
+					random:NextNumber(0, 6.28),
+					random:NextNumber(-0.6, 0.6)
+				)
 		)
 	end
 

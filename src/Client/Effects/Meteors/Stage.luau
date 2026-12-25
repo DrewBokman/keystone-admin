@@ -24,8 +24,10 @@ export type Stage = {
 	Night: number,
 	--- What is left of the particles on a device that is too slow, or next to another large show.
 	Strain: number,
-	--- How strongly impacts shake the camera now.
-	Shake: number,
+	--- The same for everything besides the giant, which is less while its cloud stands there.
+	Room: number,
+	--- Goes from 1 to 0 when somebody has stopped it.
+	Left: number,
 	--- 0 to 1: how much a giant lights everything on its way and right after it.
 	Glare: number,
 }

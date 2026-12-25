@@ -817,6 +817,21 @@ function NumberRange.new(low, high)
 end
 Datatypes.NumberRange = NumberRange
 
+local makeFloatCurveKey = define("FloatCurveKey", { "Time", "Value", "Interpolation" }, {
+	tostring = function(v)
+		return `{fmt(v.Time)} {fmt(v.Value)}`
+	end,
+})
+Datatypes.FloatCurveKey = {
+	new = function(time, value, interpolation)
+		return makeFloatCurveKey({
+			Time = f32(number(time, 1)),
+			Value = f32(number(value, 2)),
+			Interpolation = interpolation,
+		})
+	end,
+}
+
 local function sequence(name, keypointName, valueKind, keypointExtra)
 	local makeKeypoint = define(keypointName, { "Time", "Value", keypointExtra }, {
 		tostring = function(v)

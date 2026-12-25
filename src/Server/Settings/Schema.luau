@@ -300,6 +300,22 @@ add("interface", "Look", {
 	Keywords = "name anonymous hidden sign announce poll",
 })
 add("interface", "Look", {
+	Path = "Interface.ScreenShake",
+	Label = "Screen shake",
+	Explain = "How much explosions, thunder and disasters may shake the screen at most. Everyone can turn it down for "
+		.. "themselves, and whoever asked Roblox for less motion never gets any.",
+	Rule = {
+		Kind = "choice",
+		Choices = {
+			{ Value = "normal", Label = "Normal" },
+			{ Value = "low", Label = "Low" },
+			{ Value = "off", Label = "Off" },
+		},
+	},
+	Default = "normal",
+	Keywords = "camera shaking motion sickness earthquake vibration",
+})
+add("interface", "Look", {
 	Path = "Interface.Blur",
 	Label = "Blur behind windows",
 	Explain = "Roblox has this in beta, so check that it works in your game before you turn it on for everyone.",

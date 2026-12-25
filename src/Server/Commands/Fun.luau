@@ -8,6 +8,7 @@ local CharacterActions = require(Server.Services.CharacterActions)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Registry = require(Server.Registry)
+local ScreenShake = require(Server.Services.ScreenShake)
 local Sounds = require(Server.Services.Sounds)
 
 type Context = Registry.Context
@@ -132,6 +133,7 @@ local definitions: { Registry.Definition } = {
 				explosion.Position = parts.Root.Position
 				explosion.Parent = Workspace
 				Sounds.At("Explode", parts.Root.Position)
+				ScreenShake.At("Explosion", parts.Root.Position)
 				parts.Humanoid.Health = 0
 			end)
 			return `Blew up {names}.`

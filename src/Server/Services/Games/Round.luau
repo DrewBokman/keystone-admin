@@ -16,6 +16,7 @@ local FreezeRay = require(Server.Services.FreezeRay)
 local GameTypes = require(Server.Parent.Shared.GameTypes)
 local Hold = require(Server.Hold)
 local Network = require(Server.Network)
+local Readings = require(Server.Services.Readings)
 local Track = require(script.Parent.Track)
 
 export type Member = {
@@ -37,8 +38,11 @@ export type Member = {
 	PutAt: number,
 	--- What the rules remember about them.
 	Notes: { [string]: any },
-	--- Whether the walking speed that they have is from the game.
-	IsFast: boolean,
+	--- Where they stood when they last walked away from it, and when that was.
+	RestAt: Vector3?,
+	MovedAt: number,
+	--- Since when they have no living character.
+	GoneSince: number?,
 	--- When the game put them into ice, and the root of the body that it did that to.
 	IcedAt: number,
 	IcedRoot: BasePart?,
@@ -76,12 +80,14 @@ export type Rules = {
 	GetPlaces: ((round: Round, count: number) -> { CFrame })?,
 	--- Whether somebody can still come in.
 	MayJoin: (round: Round) -> boolean,
+	--- Whether that is so for somebody who was in it already and left. It must not get them out of anything.
+	MayReturn: (round: Round) -> boolean,
 	Prepare: (round: Round, members: { Member }) -> (),
 	Start: (round: Round) -> (),
 	--- Twenty times a second, before and while it counts.
 	Step: (round: Round, now: number) -> (),
 	Joined: (round: Round, member: Member) -> (),
-	--- After somebody was taken out of it.
+	--- After somebody was taken out of it. Not when too few are left to go on.
 	Left: (round: Round, member: Member) -> (),
 	Died: (round: Round, member: Member) -> (),
 	--- When somebody is alive again, to put them where they belong.
@@ -98,6 +104,12 @@ local SEND_INTERVAL = 0.2
 local FASTER = 1.12
 --- Seconds without being tagged after a respawn.
 local SPAWN_GRACE = 3
+--- Studs between somebody's middle and the ground from which on they are put down on it for the ice, from where to when they
+--- stand, and that anybody looks for ground.
+local HANGING, STANDING, DEEPEST = 9, 3.2, 500
+
+--- Whose walking speed is from the game right now.
+local fast: { [Player]: boolean } = {}
 
 local Round = {}
 
@@ -232,6 +244,8 @@ end
 
 function Round.SetRole(round: Round, member: Member, role: string)
 	member.Row.Role = role
+	-- Nobody has had time to walk away in a new one yet.
+	member.MovedAt = Round.Now()
 	Round.Touch(round, member)
 end
 
@@ -275,25 +289,31 @@ end
 --- so that neither ever takes the other's speed for the usual one.
 function Round.SetFast(member: Member, isFast: boolean)
 	local player = member.Player
-	if isFast and not member.IsFast and not Effects.Has(player, FAST) then
-		Effects.Start(player, FAST, function(parts)
+	if isFast and not Effects.Has(player, FAST) then
+		fast[player] = Effects.Start(player, FAST, function(parts)
 			local humanoid = parts.Humanoid
 			local before = humanoid.WalkSpeed
 			local faster = before * FASTER
 			humanoid.WalkSpeed = faster
-			member.IsFast = true
 			return function()
-				member.IsFast = false
 				-- The experience may have changed it since, and then it knows better.
 				if math.abs(humanoid.WalkSpeed - faster) < 0.01 then
 					humanoid.WalkSpeed = before
 				end
 			end
 		end)
-	elseif not isFast and member.IsFast then
+	elseif not isFast and fast[player] then
+		fast[player] = nil
 		Effects.Stop(player, FAST)
 	end
 end
+
+-- Whoever ends that effect or replaces it with one of their own, such as staff, has the say from then on.
+Effects.Changed:Connect(function(player, name, isOn)
+	if name == FAST and not isOn then
+		fast[player] = nil
+	end
+end)
 
 --- Puts somebody into a block of ice, for the rest of the game unless Thaw comes first.
 function Round.Encase(round: Round, member: Member)
@@ -301,6 +321,16 @@ function Round.Encase(round: Round, member: Member)
 	if parts then
 		local now = Round.Now()
 		member.IcedAt, member.IcedRoot = now, parts.Root
+		-- Nobody could get to somebody who hangs high in the air to free them.
+		local place = parts.Root.Position
+		local floor = Workspace:Raycast(place, Vector3.new(0, -DEEPEST, 0), Readings.SolidParams())
+		local scale = parts.Character:GetScale()
+		if floor and floor.Distance > HANGING * scale then
+			Characters.Teleport(
+				member.Player,
+				parts.Root.CFrame - Vector3.new(0, floor.Distance - STANDING * scale, 0)
+			)
+		end
 		FreezeRay.Encase(member.Player, parts, math.max(round.View.Ends - now, 1))
 	end
 end
@@ -343,6 +373,11 @@ function Round.LetGo(member: Member)
 	Round.Release(member)
 	Round.SetFast(member, false)
 	Round.Thaw(member)
+end
+
+--- Whether somebody has hardly moved for so many seconds, such as when they are away from their device.
+function Round.IsIdle(round: Round, member: Member, seconds: number): boolean
+	return Round.Now() - math.max(member.MovedAt, round.View.At) >= seconds
 end
 
 --- Somebody at random from a list, or nil.

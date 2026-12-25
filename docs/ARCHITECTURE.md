@@ -368,7 +368,11 @@ says who is what and what happens at each step. There is one round at a time in 
 - Nothing is asked of devices but `find`, the ray of a seeker's click. `Games/Track.luau` keeps where each player was for
   the last half second, so a tag counts by what the one who chases saw. That goes back by their ping and never by more than
   `MOST_LAG`. Walls count, and whoever was suddenly somewhere else can't tag for a moment.
-- A checkpoint counts when the way between two looks goes through it, in order. Whoever jumps goes back to the last one.
+- A checkpoint counts when the way between two looks goes through it, in order. Whoever jumps goes back to the last one,
+  unless they stood still long enough before that for it to be a connection that hung.
+- `Travel.Sent` fires when a command moves somebody. That takes them out of a race, and out of the other games when it is out
+  of the field, so a game never undoes what staff do. **Another way to move people that doesn't use Travel has to fire it.**
+- `MayReturn` in the rules says whether somebody who left can come back, which must not get them out of being it or frozen.
 - `UNFAIR` and `SEES` in `Games/init.luau` list the effects that nobody can play with. **A new effect that helps to move or
   to see belongs there.**
 - People are moved with `Characters.Teleport` and held with the effect `GameHold`, which the anti-cheat knows. It isn't

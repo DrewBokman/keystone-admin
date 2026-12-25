@@ -66,7 +66,9 @@ local function rank(round: Round): { Member }
 	for _, member in all do
 		local point = points[GameTypes.NextPoint(member.Row.Score, #points)]
 		local place = if member.Parts then member.Parts.Root.Position else member.Notes.LastPlace
-		left[member] = if place then (place - point).Magnitude else math.huge
+		local away = if place then (place - point).Magnitude else math.huge
+		-- A place that isn't a number can't be compared, and sorting would fail for everybody.
+		left[member] = if away == away then away else math.huge
 	end
 	table.sort(all, function(a: Member, b: Member): boolean
 		if a.Row.Time or b.Row.Time then
@@ -157,6 +159,9 @@ local Race: Round.Rules = {
 	Least = 1,
 	ReadySeconds = 5,
 	MayJoin = function()
+		return false
+	end,
+	MayReturn = function()
 		return false
 	end,
 

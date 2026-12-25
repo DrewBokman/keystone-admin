@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local Characters = require(script.Parent.Parent.Characters)
 local Network = require(script.Parent.Parent.Network)
+local Signal = require(script.Parent.Parent.Parent.Shared.Signal)
 
 --- Earlier positions remembered for each player.
 local HISTORY_LENGTH = 10
@@ -36,7 +37,10 @@ local FAILURES: { [Enum.TeleportResult]: string } = {
 	[Enum.TeleportResult.IsTeleporting] = "they are already being teleported",
 }
 
-local Travel = {}
+local Travel = {
+	--- Fires after a command has moved somebody in this server.
+	Sent = Signal.new() :: Signal.Signal<Player>,
+}
 
 local history: { [Player]: { CFrame } } = {}
 --- Who to tell when a player's teleport to another place fails.
@@ -149,6 +153,7 @@ local function move(player: Player, destination: CFrame): boolean
 	if #past > HISTORY_LENGTH then
 		table.remove(past, 1)
 	end
+	Travel.Sent:Fire(player)
 	return true
 end
 
@@ -232,6 +237,7 @@ function Travel.GoBack(players: { Player }): (Outcome, { Player })
 		elseif Characters.Teleport(player, past[#past]) then
 			table.remove(past)
 			table.insert(outcome.Moved, player)
+			Travel.Sent:Fire(player)
 		else
 			table.insert(outcome.Missing, player)
 		end

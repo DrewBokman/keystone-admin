@@ -151,6 +151,23 @@ test("it runs at a time of day and without whoever saved it", function()
 	world:assertNoErrors()
 end)
 
+test("a game can begin by itself, and only asks", function()
+	local world, people = start({ startTime = NOON })
+	succeed(world, people.olga, 'saveevent new 0 Tag "every 5" no tag all 3 classic now')
+	refuse(world, people.olga, 'saveevent new 0 Point "every 5" no racepoint', "needs somebody who runs it")
+	world:removePlayer(people.olga)
+	pass(world, 306)
+	local Games = world:require(world.game.ServerScriptService.Keystone.Server.Services.Games)
+	assert(Games.IsOn(), "nobody was asked")
+	assert(not Games.IsPlaying(people.bob), "somebody was taken along")
+	succeed(world, people.bob, "joingame")
+	succeed(world, people.hugo, "joingame")
+	pass(world, 40)
+	assert(Games.IsPlaying(people.bob) and Games.IsPlaying(people.hugo), "the game didn't start")
+	assert(not Games.IsPlaying(people.adam), "somebody who didn't answer plays")
+	world:assertNoErrors()
+end)
+
 test("everyone is everyone below whoever saved it, and themselves", function()
 	local world, people = start({
 		startTime = NOON,

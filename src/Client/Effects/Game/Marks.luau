@@ -27,7 +27,12 @@ local INTERVAL = 0.4
 --- Outlines at a time. Roblox stops drawing them at some point, and the experience may have its own.
 local MOST = 40
 
-type Mark = { Scope: Scope.Scope, Role: string, Character: Model }
+type Mark = { Scope: Scope.Scope, Role: string, Character: Model, Head: Instance? }
+
+--- What the word is over. With streaming it is only there while they are close, and another one after that.
+local function headOf(character: Model): Instance?
+	return character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart")
+end
 
 return function(scope: Scope.Scope, view: State.State<GameTypes.View>, userId: number)
 	local folder = New(scope, "Folder", { Name = "KeystoneRoles", Parent = Workspace })
@@ -51,7 +56,7 @@ return function(scope: Scope.Scope, view: State.State<GameTypes.View>, userId: n
 			OutlineTransparency = 0,
 			Parent = folder,
 		})
-		local head = character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart")
+		local head = headOf(character)
 		New(own, "BillboardGui", {
 			Name = "KeystoneRole",
 			Adornee = head,
@@ -81,7 +86,7 @@ return function(scope: Scope.Scope, view: State.State<GameTypes.View>, userId: n
 				}) :: Instance,
 			}),
 		})
-		marks[row.UserId] = { Scope = own, Role = row.Role, Character = character }
+		marks[row.UserId] = { Scope = own, Role = row.Role, Character = character, Head = head }
 	end
 
 	local function hideName(character: Model)
@@ -127,7 +132,12 @@ return function(scope: Scope.Scope, view: State.State<GameTypes.View>, userId: n
 		end
 		for id, has in table.clone(marks) do
 			local want = wanted[id]
-			if not want or want.Row.Role ~= has.Role or want.Character ~= has.Character then
+			if
+				not want
+				or want.Row.Role ~= has.Role
+				or want.Character ~= has.Character
+				or headOf(has.Character) ~= has.Head
+			then
 				marks[id] = nil
 				has.Scope:Destroy()
 			end

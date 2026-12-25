@@ -35,10 +35,12 @@ export type Options = {
 
 type Line = { Row: GameTypes.Row, Place: number }
 
-local WIDTH, NARROW = 236, 252
+local WIDTH, NARROW = 264, 280
 local ROW, HEAD, PAD = 30, 34, 8
 --- Pixels from the top on a touch screen, which is below the bar and its line.
 local UNDER_BAR, MARGIN = 88, 12
+--- Pixels of a touch screen that are left for the bar of Roblox and below the board.
+local SPARE = 70
 
 --- Best first: in a race by place, otherwise by what they have. Those who are still in it come before the others.
 local function sort(view: GameTypes.View, now: number): { GameTypes.Row }
@@ -71,7 +73,7 @@ return function(scope: Scope.Scope, options: Options)
 		return input == "touch"
 	end)
 	local most = State.computed(scope, { Device.Viewport, isTouch }, function(size: Vector2, touch)
-		local room = if touch then size.Y - UNDER_BAR - 120 else size.Y * 0.5
+		local room = if touch then size.Y - UNDER_BAR - SPARE else size.Y * 0.5
 		return math.clamp((room - HEAD - 60) // ROW, 3, 10)
 	end)
 	local lines = State.computed(

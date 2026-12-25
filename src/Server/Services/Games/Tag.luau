@@ -25,7 +25,8 @@ local FOR_EACH: { [string]: number } = { classic = 8, freeze = 5, infection = 10
 local WAITS, SAFE = 2.5, 4
 --- Seconds in the ice before a touch frees somebody, so that a tag next to a friend counts.
 local FROZEN_AT_LEAST = 2
---- Seconds without any tag after which somebody else gets a turn, for when whoever is it has walked away from their device.
+--- Seconds without any tag after which somebody else gets a turn. In the other modes only when whoever tags doesn't move,
+--- because there it decides who wins.
 local IDLE = 45
 --- Studs from whoever is it within which dying counts as being tagged.
 local ESCAPE = 25
@@ -86,7 +87,9 @@ local function finishIfOver(round: Round, isTimeUp: boolean)
 		end
 		Round.Finish(round, `{nameOf(all[1])} wins`, "Free for the longest time.", all)
 	elseif mode == "freeze" then
-		if #free == 0 then
+		if #free == 0 and #Round.With(round, "frozen") == 0 then
+			Round.Finish(round, "The game is over", "Everybody who could be caught has left.", {})
+		elseif #free == 0 then
 			Round.Finish(round, "Everyone is frozen", "Those who were it win.", byScore(hunters(round)))
 		elseif isTimeUp then
 			Round.Finish(round, "The free ones win", `{Round.Names(free)} got away.`, byScore(free))
@@ -99,8 +102,13 @@ local function finishIfOver(round: Round, isTimeUp: boolean)
 			byScore(free)
 		)
 	elseif #free == 0 then
-		local last: Member = round.Notes.Last or Round.All(round)[1]
-		Round.Finish(round, "Everyone is infected", `{nameOf(last)} held out the longest.`, { last })
+		local last: Member? = round.Notes.Last
+		Round.Finish(
+			round,
+			"Everyone is infected",
+			if last then `{nameOf(last)} held out the longest.` else "Nobody else is left.",
+			if last then { last } else {}
+		)
 	end
 end
 
@@ -142,10 +150,13 @@ local function tag(round: Round, by: Member?, target: Member)
 	finishIfOver(round, false)
 end
 
---- Makes sure that somebody tags, for after whoever did left or fell asleep.
+--- Makes sure that somebody tags, for after whoever did left or fell asleep. When only one is still free, it is somebody
+--- who was frozen, so that nobody loses by it.
 local function addHunter(round: Round, why: string)
-	local member = Round.Pick(Round.With(round, "free"))
+	local free, frozen = Round.With(round, "free"), Round.With(round, "frozen")
+	local member = Round.Pick(if #free <= 1 and #frozen > 0 then frozen else free)
 	if member then
+		Round.Thaw(member)
 		round.Notes.TaggedAt = Round.Now()
 		makeHunter(round, member, WAITS)
 		Round.Call(member, "bad", if round.View.Mode == "infection" then "Infected!" else "You're it!", why)
@@ -164,6 +175,10 @@ local Tag: Round.Rules = {
 	ReadySeconds = 6,
 	MayJoin = function(round)
 		return round.View.Phase == "ready" or round.View.Ends - Round.Now() > 30
+	end,
+	-- Otherwise whoever is it or frozen would be free again by leaving for a moment. The infected stay infected.
+	MayReturn = function(round)
+		return round.View.Mode == "infection" and round.View.Phase == "play"
 	end,
 
 	Prepare = function(round, members)
@@ -195,6 +210,8 @@ local Tag: Round.Rules = {
 				Round.Count(round, member, true)
 			end
 		end
+		-- Everybody who ran away may have left by now.
+		finishIfOver(round, false)
 	end,
 
 	Step = function(round, now)
@@ -225,7 +242,11 @@ local Tag: Round.Rules = {
 		end
 		for _, member in frozen do
 			local parts = member.Parts
-			if not parts or parts.Root ~= member.IcedRoot then
+			if not parts then
+				continue
+			elseif parts.Root ~= member.IcedRoot then
+				-- A new body, which the ice didn't come along with.
+				Round.Encase(round, member)
 				continue
 			end
 			local helper: Member? = nil
@@ -255,8 +276,18 @@ local Tag: Round.Rules = {
 			end
 		end
 		if now - round.Notes.TaggedAt > IDLE then
+			if mode ~= "classic" then
+				for _, hunter in hunters(round) do
+					if not Round.IsIdle(round, hunter, IDLE) then
+						return
+					end
+				end
+			end
 			if mode == "infection" then
-				addHunter(round, "Nobody was caught for a while, so you help.")
+				-- The last one has won if nobody comes for them.
+				if #free > 1 then
+					addHunter(round, "Whoever is infected doesn't move, so you help.")
+				end
 			else
 				-- Whoever has been it for the longest takes a break.
 				local oldest: Member? = nil
@@ -309,9 +340,6 @@ local Tag: Round.Rules = {
 
 	Spawned = function(round, member)
 		Round.PutInMiddle(round, member)
-		if member.Row.Role == "frozen" then
-			Round.Encase(round, member)
-		end
 	end,
 
 	TimeUp = function(round)

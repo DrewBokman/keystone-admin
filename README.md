@@ -181,6 +181,7 @@ Put `now` at the end to start without asking: `;tag all 3 freeze now`.
 - `;stopgame` ends any game, `;leavegame` only takes yourself out. There is one game at a time.
 - Touches, finds and times are decided by the server. Teams, leaderstats, spawns and tools of your game are left alone, and
   everybody goes back to where they were in the end.
+- `;bring` and other commands that move people take them out of a race, or out of the field of the other games.
 - Nobody can play while they fly, go through walls, are invisible or have ESP on in hide and seek. A speed that staff gave
   somebody stays, so `;resetstats` first if a game should be fair.
 - `Config.Games` has the time to answer, the size of the field and the fireworks for the winner.

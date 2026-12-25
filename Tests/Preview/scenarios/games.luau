@@ -73,8 +73,12 @@ local function invite(harness, capture, film)
 	capture(client, "host")
 end
 
-local function tag(harness, capture, film)
-	local world, client, players = session(harness)
+local function tag(harness, capture, film, theme)
+	local world, client, players = session(harness, {
+		configure = function(config)
+			config.Interface.Theme = theme or config.Interface.Theme
+		end,
+	})
 	world:run(8)
 	command(world, players.Builderman, "tag all 2 classic now")
 	film(client, "start", { seconds = 0.6 })
@@ -85,6 +89,13 @@ local function tag(harness, capture, film)
 	wait(world, view)
 	world:run(5)
 	capture(client, "play")
+	-- Which is how a phone gets to see the scoreboard.
+	local bar = client:gui().KeystoneGame.Bar
+	client:click(bar)
+	world:run(1)
+	capture(client, "pressed")
+	client:click(bar)
+	world:run(0.5)
 	-- Whoever is it goes to somebody else.
 	local it, other
 	for _, player in players do
@@ -186,5 +197,14 @@ for name, run in { invite = invite, tag = tag, hide = hide, race = race } do
 		list,
 		{ name = `games-{name}-upright`, viewport = Vector2.new(390, 844), platform = "touch", run = run }
 	)
+end
+--- The same with the other themes.
+for _, theme in { "Paper", "Terminal" } do
+	table.insert(list, {
+		name = `games-tag-{string.lower(theme)}`,
+		run = function(harness, capture, film)
+			tag(harness, capture, film, theme)
+		end,
+	})
 end
 return list

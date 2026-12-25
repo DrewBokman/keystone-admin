@@ -103,6 +103,12 @@ local SPAWN_SECONDS = 0.4
 local SMALLEST = 40
 --- Studs below somebody within which there is ground to go back to.
 local GROUND = 40
+--- Studs that somebody has to get away from where they stood to count as having moved.
+local STEP_AWAY = 8
+--- Studs from where somebody was within which a new body is one that staff only refreshed.
+local SAME_PLACE = 10
+--- Seconds without a living character, on top of what the experience takes, after which nobody waits for somebody.
+local MOST_GONE = 15
 
 --- Effects that nobody can play with, and how to say so.
 local UNFAIR: { [string]: string } = {
@@ -135,6 +141,10 @@ local invitation: Invitation? = nil
 local round: Round? = nil
 local loop: RBXScriptConnection? = nil
 local lastId, lastOrder = 0, 0
+--- Whoever was asked to join the game that is on, and until when.
+local late: { [Player]: number } = {}
+--- Where those belong who are being brought back right now.
+local returning: { [Player]: CFrame } = {}
 
 --- Why somebody can't play the way they are, as the end of a sentence, or nil.
 local function whyUnfair(player: Player, kind: string): string?
@@ -174,18 +184,21 @@ end
 
 --------------------------------------------------------------------------------- taking people along
 
+--- Whether there is ground to stand on somewhere.
+local function isOverGround(place: CFrame): boolean
+	return Workspace:Raycast(place.Position, Vector3.new(0, -GROUND, 0), Readings.SolidParams()) ~= nil
+end
+
 local function newMember(player: Player): Member
 	lastOrder += 1
 	local parts = Characters.Get(player)
-	local before = if parts then Travel.Level(parts.Root.CFrame) else nil
-	local hasGround = before ~= nil
-		and Workspace:Raycast(before.Position, Vector3.new(0, -GROUND, 0), Readings.SolidParams()) ~= nil
+	local before = returning[player] or (if parts then Travel.Level(parts.Root.CFrame) else nil)
 	return {
 		Player = player,
 		Row = { UserId = player.UserId, Name = player.DisplayName, Role = "free", Score = 0 },
 		Track = Track.new(),
 		Before = before,
-		HadGround = hasGround,
+		HadGround = before ~= nil and isOverGround(before),
 		Parts = parts,
 		BackAt = nil,
 		Immune = 0,
@@ -193,10 +206,41 @@ local function newMember(player: Player): Member
 		OutsideSince = nil,
 		PutAt = -math.huge,
 		Notes = { Order = lastOrder },
-		IsFast = false,
+		RestAt = nil,
+		MovedAt = 0,
+		GoneSince = nil,
 		IcedAt = 0,
 		IcedRoot = nil,
 	}
+end
+
+--- Whether somebody can be put where they were before the game.
+local function mayBringBack(player: Player, before: CFrame, hadGround: boolean): boolean
+	for _, effect in HELD_BY_STAFF do
+		if Effects.Has(player, effect) then
+			return false
+		end
+	end
+	return player.Parent == Players
+		and not Games.IsPlaying(player)
+		and (isOverGround(before) or not hadGround)
+end
+
+--- Brings somebody back who died at the end, once they are alive again.
+local function bringBackLater(player: Player, before: CFrame, hadGround: boolean)
+	local deadline = os.clock() + Players.RespawnTime + MOST_GONE
+	repeat
+		task.wait(SLOW_TICK)
+	until Characters.Get(player) or os.clock() > deadline or returning[player] ~= before
+	-- The experience puts them somewhere first.
+	task.wait(SPAWN_SECONDS)
+	if returning[player] ~= before then
+		return
+	end
+	returning[player] = nil
+	if mayBringBack(player, before, hadGround) then
+		Characters.Teleport(player, before)
+	end
 end
 
 --- Brings people back to where they were before the game, if there still is ground. Yields while places load.
@@ -204,6 +248,7 @@ local function bringBack(members: { Member })
 	local destinations: { [Player]: Vector3 } = {}
 	for _, member in members do
 		if member.Before then
+			returning[member.Player] = member.Before
 			destinations[member.Player] = member.Before.Position
 		end
 	end
@@ -211,17 +256,31 @@ local function bringBack(members: { Member })
 	for _, member in members do
 		local before, player = member.Before, member.Player
 		-- Meanwhile they may have been taken into the next game, or staff did something with them.
-		if not before or Games.IsPlaying(player) or player.Parent ~= Players then
+		if not before or returning[player] ~= before then
 			continue
 		end
-		local isHeld = false
-		for _, effect in HELD_BY_STAFF do
-			isHeld = isHeld or Effects.Has(player, effect)
+		if not Characters.Get(player) then
+			task.spawn(bringBackLater, player, before, member.HadGround)
+			continue
 		end
-		local ground = Workspace:Raycast(before.Position, Vector3.new(0, -GROUND, 0), Readings.SolidParams())
-		if not isHeld and (ground or not member.HadGround) then
+		returning[player] = nil
+		if mayBringBack(player, before, member.HadGround) then
 			Characters.Teleport(player, before)
 		end
+	end
+end
+
+--- Takes back what somebody was asked about the game that is on.
+local function endLate(player: Player)
+	if late[player] then
+		late[player] = nil
+		Effects.Stop(player, INVITE)
+	end
+end
+
+local function endAllLate()
+	for player in table.clone(late) do
+		endLate(player)
 	end
 end
 
@@ -241,7 +300,11 @@ local function remove(player: Player, staysThere: boolean?)
 	end
 	Round.LetGo(member)
 	Effects.Stop(player, EFFECT)
-	current.Rules.Left(current, member)
+	current.Notes.Quit[player.UserId] = true
+	-- With fewer the next step ends it.
+	if #current.View.Rows >= math.min(current.Rules.Least, 2) then
+		current.Rules.Left(current, member)
+	end
 	if not staysThere and player.Parent == Players then
 		task.spawn(bringBack, { member })
 	end
@@ -259,6 +322,7 @@ local function close()
 		loop:Disconnect()
 		loop = nil
 	end
+	endAllLate()
 	local members = Round.All(current)
 	for _, member in members do
 		Round.LetGo(member)
@@ -299,17 +363,34 @@ local function look(current: Round, member: Member, now: number)
 	local before = member.Parts
 	member.Notes.From = nil
 	if not parts then
+		member.GoneSince = member.GoneSince or now
 		if before then
 			member.Parts, member.OutsideSince = nil, nil
 			Track.Clear(member.Track)
-			current.Rules.Died(current, member)
+			-- Somebody whose living body was replaced, such as with the refresh command, hasn't died.
+			member.Notes.IsReplaced = before.Humanoid.Health > 0 and player.Character ~= before.Character
+			if not member.Notes.IsReplaced then
+				current.Rules.Died(current, member)
+			end
 		end
 		return
 	elseif not before then
 		member.BackAt = member.BackAt or now + SPAWN_SECONDS
 		if now >= member.BackAt :: number then
-			member.Parts, member.BackAt = parts, nil
-			current.Rules.Spawned(current, member)
+			member.Parts, member.BackAt, member.GoneSince = parts, nil, nil
+			if not member.Before then
+				-- Their first life in the game, so this is where they belong after it.
+				local place = Travel.Level(parts.Root.CFrame)
+				member.Before, member.HadGround = place, isOverGround(place)
+			end
+			local last = member.Notes.LastPlace :: Vector3?
+			local isSame = member.Notes.IsReplaced
+				and last
+				and (parts.Root.Position - last).Magnitude <= SAME_PLACE
+			member.Notes.IsReplaced = nil
+			if not isSame then
+				current.Rules.Spawned(current, member)
+			end
 		end
 		return
 	elseif before.Root ~= parts.Root then
@@ -321,6 +402,9 @@ local function look(current: Round, member: Member, now: number)
 	local place = parts.Root.Position
 	local from, at, isLeap = Track.Note(member.Track, place, now)
 	member.Notes.LastPlace = place
+	if not member.RestAt or (place - member.RestAt).Magnitude > STEP_AWAY then
+		member.RestAt, member.MovedAt = place, now
+	end
 	if isLeap then
 		if now - member.PutAt < 1 then
 			member.Track.LeaptAt = -math.huge
@@ -354,6 +438,12 @@ local function checkFair(current: Round)
 		if why then
 			Network.Toast(player, `You are out of the game, because you {why}.`, "warning")
 			remove(player, true)
+		elseif
+			member.GoneSince
+			and Round.Now() - member.GoneSince > math.max(Players.RespawnTime, SPAWN_SECONDS) + MOST_GONE
+		then
+			Network.Toast(player, "You are out of the game, because you have no character.", "warning")
+			remove(player, true)
 		end
 	end
 end
@@ -368,6 +458,7 @@ local function step(current: Round, now: number)
 	end
 	if view.Phase == "over" then
 		current.Notes.IsCelebrated = true
+		endAllLate()
 		for _, member in Round.All(current) do
 			Round.LetGo(member)
 		end
@@ -378,6 +469,9 @@ local function step(current: Round, now: number)
 	if now >= (current.Notes.CheckAt or 0) then
 		current.Notes.CheckAt = now + SLOW_TICK
 		checkFair(current)
+		if next(late) and not current.Rules.MayJoin(current) then
+			endAllLate()
+		end
 	end
 	for _, member in Round.All(current) do
 		if current.Members[member.Player] then
@@ -429,7 +523,7 @@ end
 
 --- Brings those together who joined, and begins. Yields.
 local function begin(card: Invitation)
-	if card.IsStarting then
+	if card.IsStarting or invitation ~= card then
 		return
 	end
 	card.IsStarting = true
@@ -443,8 +537,11 @@ local function begin(card: Invitation)
 	end
 	local order: { Player } = {}
 	for player in card.Joined do
-		if player.Parent == Players and not whyUnfair(player, options.Kind) then
+		local why = whyUnfair(player, options.Kind)
+		if player.Parent == Players and not why then
 			table.insert(order, player)
+		elseif why then
+			Network.Toast(player, `The game started without you, because you {why}.`, "warning")
 		end
 	end
 	table.sort(order, function(a: Player, b: Player): boolean
@@ -501,7 +598,7 @@ local function begin(card: Invitation)
 		Members = {},
 		Options = { Found = options.Found, IsForAll = options.IsForAll, Asked = card.Cards },
 		Seconds = options.Seconds,
-		Notes = {},
+		Notes = { Quit = {} },
 		Changed = {},
 		ChangedRows = {},
 		Gone = {},
@@ -722,10 +819,12 @@ function Games.Join(player: Player): string?
 			return "This game is only for those who were asked."
 		elseif current.View.Phase == "over" or not current.Rules.MayJoin(current) then
 			return `It's too late to join this game of {string.lower(current.View.Title)}. You can play the next one.`
+		elseif current.Notes.Quit[player.UserId] and not current.Rules.MayReturn(current) then
+			return "You were in this game already and left it. You can play the next one."
 		elseif not Characters.Get(player) then
 			return "You need a living character to join. Try again in a moment."
 		end
-		Effects.Stop(player, INVITE)
+		endLate(player)
 		local member = newMember(player)
 		current.Members[player] = member
 		table.insert(current.View.Rows, member.Row)
@@ -749,7 +848,8 @@ function Games.Leave(player: Player): string?
 		Effects.Stop(player, INVITE)
 		updateCards(card)
 		return "You don't play this time."
-	elseif Effects.Stop(player, INVITE) then
+	elseif late[player] then
+		endLate(player)
 		return "You don't play this time."
 	end
 	return nil
@@ -790,6 +890,28 @@ end
 
 --------------------------------------------------------------------------------- who comes and goes
 
+--- When staff take somebody elsewhere with a command, they mean it, so nothing brings that person back into the game. On the
+--- field it goes on, but a race would only be unfair after that.
+Travel.Sent:Connect(function(player)
+	local current = round
+	local member = if current then current.Members[player] else nil
+	returning[player] = nil
+	if not current or not member then
+		return
+	end
+	local parts = Characters.Get(player)
+	local away = if parts
+		then (parts.Root.Position - current.View.Middle) * Vector3.new(1, 0, 1)
+		else Vector3.zero
+	local isOnField = current.View.Radius <= 0 or away.Magnitude <= current.View.Radius
+	if current.View.Phase == "over" then
+		member.Before = nil
+	elseif current.View.Kind == "race" or not isOnField then
+		Network.Toast(player, "You are out of the game, because you were taken elsewhere.", "info")
+		remove(player, true)
+	end
+end)
+
 Players.PlayerAdded:Connect(function(player)
 	task.delay(SETTLE, function()
 		local card, current = invitation, round
@@ -810,6 +932,7 @@ Players.PlayerAdded:Connect(function(player)
 			and not Games.IsPlaying(player)
 			and not current.Options.Asked[player]
 			and current.Rules.MayJoin(current)
+			and (not current.Notes.Quit[player.UserId] or current.Rules.MayReturn(current))
 		then
 			local host = current.Host
 			local text = {
@@ -818,13 +941,20 @@ Players.PlayerAdded:Connect(function(player)
 				From = if host then Format.Sender(host) else "Staff",
 				Least = 0,
 			}
-			ask(player, text, Round.Now() + LATE_SECONDS, true)
-			task.delay(LATE_SECONDS, Effects.Stop, player, INVITE)
+			local ends = Round.Now() + LATE_SECONDS
+			late[player] = ends
+			ask(player, text, ends, true)
+			task.delay(LATE_SECONDS, function()
+				if late[player] == ends then
+					endLate(player)
+				end
+			end)
 		end
 	end)
 end)
 
 Players.PlayerRemoving:Connect(function(player)
+	late[player], returning[player] = nil, nil
 	local card = invitation
 	if card then
 		card.Cards[player], card.Joined[player], card.Answered[player] = nil, nil, nil

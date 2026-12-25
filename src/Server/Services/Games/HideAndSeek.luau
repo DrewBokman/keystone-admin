@@ -31,6 +31,8 @@ local HINT_OFF = 20
 --- Studs next to where a seeker clicks in which somebody still counts, and more than FIND_REACH that the server allows for
 --- what moved meanwhile.
 local ASSIST, SLACK = 2.5, 3
+--- Seconds without a step after which nobody waits for the seekers any more.
+local IDLE = 40
 --- Seconds between two clicks of a seeker, so that nobody finds people by clicking everywhere.
 local CLICK_EVERY = 0.4
 
@@ -118,6 +120,26 @@ local function giveHints(round: Round)
 	end
 end
 
+--- Lets somebody else search: whoever was found and watches, or else somebody who hides.
+local function addSeeker(round: Round, why: string)
+	local member = Round.Pick(Round.With(round, "found")) or Round.Pick(Round.With(round, "hider"))
+	if not member then
+		return
+	end
+	if member.Row.Since then
+		Round.Count(round, member, false)
+	end
+	makeSeeker(round, member)
+	if round.View.Phase == "ready" then
+		Round.PutInMiddle(round, member)
+		Round.Hold(member)
+	else
+		-- A moment for those who hid next to them.
+		member.Blocked = Round.Now() + 10
+	end
+	Round.Call(member, "plain", "You search now", why)
+end
+
 local rules: Round.Rules = {
 	Title = "Hide and seek",
 	About = "Hide while nobody looks. Then don't get found.",
@@ -127,6 +149,10 @@ local rules: Round.Rules = {
 	MayJoin = function(round)
 		return round.View.Phase == "ready"
 			or (round.Options.Found == "seek" and round.View.Ends - Round.Now() > 30)
+	end,
+	-- As a seeker. Before that they could get out of being one.
+	MayReturn = function(round)
+		return round.View.Phase == "play"
 	end,
 
 	Prepare = function(round, members)
@@ -156,6 +182,8 @@ local rules: Round.Rules = {
 				Round.Call(member, "plain", "Ready or not!", "Touch or click those you find.")
 			end
 		end
+		-- Everybody who hid may have left by now.
+		finishIfOver(round)
 	end,
 
 	Step = function(round, now)
@@ -181,6 +209,15 @@ local rules: Round.Rules = {
 				end
 			end
 		end
+		if #hiders > 1 or #Round.With(round, "found") > 0 then
+			local isAnyoneSearching = false
+			for _, seeker in Round.With(round, "seeker") do
+				isAnyoneSearching = isAnyoneSearching or not Round.IsIdle(round, seeker, IDLE)
+			end
+			if not isAnyoneSearching then
+				addSeeker(round, "The seeker doesn't move.")
+			end
+		end
 		if now >= round.Notes.HintAt then
 			round.Notes.HintAt = now + HINT_EVERY
 			giveHints(round)
@@ -199,21 +236,7 @@ local rules: Round.Rules = {
 
 	Left = function(round)
 		if #Round.With(round, "seeker") == 0 then
-			local member = Round.Pick(Round.With(round, "found")) or Round.Pick(Round.With(round, "hider"))
-			if member then
-				if member.Row.Since then
-					Round.Count(round, member, false)
-				end
-				makeSeeker(round, member)
-				if round.View.Phase == "ready" then
-					Round.PutInMiddle(round, member)
-					Round.Hold(member)
-				else
-					-- A moment for those who hid next to them.
-					member.Blocked = Round.Now() + 10
-				end
-				Round.Call(member, "plain", "You search now", "The seeker has left.")
-			end
+			addSeeker(round, "The seeker has left.")
 		end
 		if round.View.Phase == "play" then
 			finishIfOver(round)
@@ -292,7 +315,7 @@ Network.Handle("find", function(player, payload)
 		local place = target.Parts.Root.Position
 		if
 			(place - parts.Root.Position).Magnitude <= reach
-			and not Track.IsBlocked(parts.Root.Position, place)
+			and Track.IsInSight(parts.Root.Position, place)
 		then
 			find(round, seeker, target)
 		end

@@ -377,7 +377,7 @@ test("freeze tag: a touch freezes, a friend frees, and with nobody left it is ov
 	expect(rootOf(free[1]).Anchored, true, "whether they are held")
 	expect(has(world, free[1], "Ice"), true, "whether there is ice")
 	-- The hunter goes, and a friend comes.
-	put(hunter, 60, 60)
+	put(hunter, 100, -560)
 	world:run(1)
 	meet(world, free[2], free[1])
 	world:run(0.3)
@@ -385,7 +385,7 @@ test("freeze tag: a touch freezes, a friend frees, and with nobody left it is ov
 	expect(rootOf(free[1]).Anchored, false, "whether they are still held")
 	expect(rowOf(world, hunter, free[2]).Score, 1, "what the friend gets for it")
 	-- Dying doesn't get anybody out of the ice.
-	put(free[2], -60, 60)
+	put(free[2], -100, -500)
 	world:run(5)
 	meet(world, hunter, free[1])
 	expect(roleOf(world, free[1]), "frozen", "whoever was touched again")
@@ -401,6 +401,22 @@ test("freeze tag: a touch freezes, a friend frees, and with nobody left it is ov
 	expect(view.Phase, "over", "the phase with everyone frozen")
 	expect(view.Result.Winners[1], hunter.UserId, "who won")
 	expect(rootOf(free[1]).Anchored, false, "whether anybody is still held")
+	world:assertNoErrors()
+end)
+
+test("whoever is frozen high in the air stands on the ground, where a friend can get to them", function()
+	local world, people = start({ count = 4 })
+	play(world, people, "tag all 3 freeze now")
+	scatter(world, people)
+	world:run(4)
+	local hunter = withRole(world, people, "it")[1]
+	local target = withRole(world, people, "free")[1]
+	local place = rootOf(target).Position
+	put(target, place.X, place.Z, 28)
+	put(hunter, place.X + 3, place.Z, 28)
+	world:run(3)
+	expect(roleOf(world, target), "frozen", "whoever was touched")
+	near(rootOf(target).Position, place, 0.5, "where they stand")
 	world:assertNoErrors()
 end)
 
@@ -438,6 +454,113 @@ test("the game goes on when whoever is it leaves the server", function()
 		found += if row.Role == "it" then 1 else 0
 	end
 	expect(found, 1, "how many are it")
+	world:assertNoErrors()
+end)
+
+test("nobody gets out of being it or frozen by leaving for a moment", function()
+	local world, people = start({ count = 5 })
+	play(world, people, "tag all 3 freeze now")
+	scatter(world, people)
+	world:run(4)
+	local hunter = withRole(world, people, "it")[1]
+	local target = withRole(world, people, "free")[1]
+	meet(world, hunter, target)
+	expect(roleOf(world, target), "frozen", "whoever was touched")
+	run(world, target, "leavegame")
+	says(try(world, target, "joingame"), "left it", "coming back")
+	expect(rootOf(target).Anchored, false, "whether they are held after they left")
+	run(world, people.owner, "stopgame")
+	world:assertNoErrors()
+end)
+
+test("the last one who is free doesn't lose just because nobody can catch them", function()
+	for _, mode in { "infection", "freeze" } do
+		local world, people = start({ count = 3 })
+		play(world, people, `tag all 3 {mode} now`)
+		scatter(world, people)
+		world:run(4)
+		local hunter = withRole(world, people, if mode == "freeze" then "it" else "infected")[1]
+		local target = withRole(world, people, "free")[1]
+		meet(world, hunter, target)
+		local last = withRole(world, people, "free")[1]
+		local place = rootOf(hunter).Position
+		for step = 1, 50 do
+			put(hunter, place.X, place.Z + step % 2 * 12)
+			world:run(1)
+		end
+		expect(roleOf(world, last), "free", `the last one in {mode}`)
+		-- And when nobody comes for them at all.
+		world:run(50)
+		expect(viewOf(world, last).Phase, "play", `the phase of {mode}`)
+		expect(roleOf(world, last), "free", `the last one in {mode} while nobody moves`)
+		world:assertNoErrors()
+	end
+end)
+
+test("whoever becomes it while they are dead doesn't keep the speed after the game", function()
+	local world, people = start({ count = 3 })
+	play(world, people, "tag all 3 classic now")
+	scatter(world, people)
+	world:run(4)
+	local hunter = withRole(world, people, "it")[1]
+	local target = withRole(world, people, "free")[1]
+	local place = rootOf(target).Position
+	put(hunter, place.X + 12, place.Z)
+	world:run(1)
+	target.Character.Humanoid.Health = 0
+	world:run(0.3)
+	expect(roleOf(world, target), "it", "whoever died next to them")
+	run(world, people.owner, "stopgame")
+	world:run(12)
+	expect(has(world, target, "Speed"), false, "whether they still have the effect")
+	expect(target.Character.Humanoid.WalkSpeed, 16, "their speed after the respawn")
+	-- A speed that staff gave meanwhile is theirs, not the game's.
+	play(world, people, "tag all 3 classic now")
+	run(world, people.owner, "speed all 40")
+	run(world, people.owner, "stopgame")
+	world:run(1)
+	for _, player in people do
+		expect(player.Character.Humanoid.WalkSpeed, 40, `the speed of {player.Name} from staff`)
+	end
+	world:assertNoErrors()
+end)
+
+test("a new body changes nothing: the frozen stay frozen, and whoever hides stays there", function()
+	local world, people = start({ count = 5 })
+	play(world, people, "tag all 3 freeze now")
+	scatter(world, people)
+	world:run(4)
+	local target = withRole(world, people, "free")[1]
+	meet(world, withRole(world, people, "it")[1], target)
+	run(world, people.owner, `refresh {target.Name}`)
+	world:run(2)
+	expect(roleOf(world, target), "frozen", "their role after refresh")
+	expect(rootOf(target).Anchored, true, "whether they are held after refresh")
+	run(world, people.owner, "stopgame")
+	world:run(1)
+	play(world, people, "hideandseek all 3 seek now")
+	local hider = withRole(world, people, "hider")[1]
+	local place = rootOf(hider).Position
+	-- In Roblox there is no character for a while.
+	local model = hider.Character
+	hider.Character = nil
+	world:run(0.5)
+	expect(roleOf(world, hider), "hider", "whoever has no body for a moment")
+	hider.Character = model
+	world:run(1)
+	expect(roleOf(world, hider), "hider", "whoever has one again")
+	near(rootOf(hider).Position, place, 1, "where they are")
+	world:assertNoErrors()
+end)
+
+test("with two people, the one who is left hasn't lost when the other one goes", function()
+	local world, people = start({ count = 2 })
+	play(world, people, "tag all 3 infection now")
+	local hunter = withRole(world, people, "infected")[1]
+	local other = withRole(world, people, "free")[1]
+	run(world, hunter, "leavegame")
+	world:run(0.2)
+	expect(viewOf(world, other).Result.Detail, "Everybody else has left.", "what they read")
 	world:assertNoErrors()
 end)
 
@@ -632,6 +755,54 @@ test("nobody can search with something on that shows where people are", function
 	world:assertNoErrors()
 end)
 
+test("a click also finds somebody whom a low wall covers to the shoulders", function()
+	local world, _, seeker, hiders = hiding({ count = 4 }, "hideandseek all 2 watch now")
+	local place = rootOf(hiders[1]).Position
+	G.create(world, "Part", {
+		Anchored = true,
+		Size = Vector3.new(1, 3.6, 12),
+		Position = Vector3.new(place.X + 2, 1.8, place.Z),
+		Parent = world.game.Workspace,
+	})
+	put(seeker, place.X + 10, place.Z)
+	world:run(3)
+	local camera, head = Vector3.new(place.X + 20, 7, place.Z), place + Vector3.new(0, 1.5, 0)
+	request(world, seeker, "find", { Origin = camera, Direction = (head - camera).Unit })
+	expect(roleOf(world, hiders[1]), "found", "whoever looked over a wall")
+	world:assertNoErrors()
+end)
+
+test("somebody else searches when the only seeker is away, but not everybody at once", function()
+	local world, people = start({ count = 5 })
+	play(world, people, "hideandseek all 5 seek now")
+	world:run(38)
+	expect(#withRole(world, people, "seeker"), 1, "seekers before that")
+	world:run(4)
+	expect(#withRole(world, people, "seeker"), 2, "seekers after 40 seconds without a step")
+	world:run(20)
+	expect(#withRole(world, people, "seeker"), 2, "seekers a little later")
+	world:assertNoErrors()
+end)
+
+test("it ends when everybody who hides has left before the search", function()
+	local world, people = start({ count = 6 })
+	people.seven = world:addPlayer({ Name = "Seven", UserId = 78 })
+	world:run(7)
+	run(world, people.owner, "hideandseek all 1 seek now")
+	world:run(1)
+	local seeker
+	for _, player in people do
+		if roleOf(world, player) == "hider" then
+			run(world, player, "leavegame")
+		else
+			seeker = player
+		end
+	end
+	world:run(30)
+	expect(viewOf(world, seeker).Phase, "over", "the phase with nobody to find")
+	world:assertNoErrors()
+end)
+
 test("hints come late, are off by some studs, and only seekers get them", function()
 	local world, people, seeker, hiders = hiding({ count = 3 })
 	local pushed = {}
@@ -643,9 +814,17 @@ test("hints come late, are off by some studs, and only seekers get them", functi
 		end
 		return original(player, kind, payload)
 	end
-	world:run(60)
+	--- Whoever searches walks about, or somebody else would have to.
+	local place = rootOf(seeker).Position
+	local function search(seconds)
+		for step = 1, seconds / 10 do
+			put(seeker, place.X - 12 * (step % 2), place.Z)
+			world:run(10)
+		end
+	end
+	search(60)
 	expect(#pushed, 0, "hints in the first minute")
-	world:run(50)
+	search(50)
 	assert(#pushed >= 2, "there were no hints")
 	for _, hint in pushed do
 		expect(hint.Player, seeker, "who gets a hint")
@@ -804,6 +983,71 @@ test("a fast one doesn't miss a checkpoint, and somebody who jumps goes back to 
 	world:assertNoErrors()
 end)
 
+test("a racer whose connection hangs goes on where they are", function()
+	local world, people = start({ count = 2 })
+	setCourse(world, people.owner)
+	run(world, people.owner, "race me")
+	world:run(6.5)
+	walk(world, people.owner, Vector3.new(30, 3, 0), 100)
+	-- For everybody else they stand still, and then they are where they went meanwhile.
+	world:run(0.6)
+	put(people.owner, 88, 0)
+	world:run(0.3)
+	near(rootOf(people.owner).Position, Vector3.new(88, 3, 0), 1, "where they are")
+	put(people.owner, 120, 0)
+	world:run(0.1)
+	expect(rowOf(world, people.owner, people.owner).Score, 1, "what they passed")
+	world:assertNoErrors()
+end)
+
+test("a racer who is nowhere doesn't stop the race for the others", function()
+	local world, people = start({ count = 5 })
+	setCourse(world, people.owner)
+	run(world, people.owner, "race all 1 now")
+	world:run(6.5)
+	local view = viewOf(world, people.owner)
+	for _ = 1, 20 do
+		rootOf(people.bob).CFrame = CFrame.new(0 / 0, 3, 0)
+		world:run(0.05)
+	end
+	expect(viewOf(world, people.owner), view, "the race of the others")
+	expect(view.Phase, "play", "its phase")
+	world:assertNoErrors()
+end)
+
+test("staff who take somebody elsewhere take them out of a race, or out of the field", function()
+	local world, people = start({ count = 5 })
+	setCourse(world, people.owner)
+	run(world, people.owner, "race bob,eve,me 1 now")
+	world:run(6.5)
+	run(world, people.owner, "jail bob")
+	world:run(1)
+	expect(viewOf(world, people.bob), nil, "the race of somebody in jail")
+	assert(rootOf(people.bob).Position.Y > 1000, "Bob isn't in his cell")
+	put(people.admin, 600, 600)
+	run(world, people.admin, "bring eve")
+	world:run(1)
+	expect(viewOf(world, people.eve), nil, "the race of somebody who was brought")
+	near(rootOf(people.eve).Position, Vector3.new(600, 3, 600), 8, "where Eve is")
+	run(world, people.owner, "stopgame")
+	world:run(1)
+	near(rootOf(people.eve).Position, Vector3.new(600, 3, 600), 8, "where Eve is after the race")
+
+	put(people.owner, 0, 0)
+	run(world, people.owner, "tag mod,eve,me 3 classic now")
+	world:run(8)
+	put(people.admin, 60, 0)
+	run(world, people.admin, "bring eve")
+	world:run(1)
+	assert(viewOf(world, people.eve), "Eve is out, though she is on the field")
+	put(people.admin, 600, 600)
+	run(world, people.admin, "bring eve")
+	world:run(10)
+	expect(viewOf(world, people.eve), nil, "the game of somebody who was brought out of the field")
+	near(rootOf(people.eve).Position, Vector3.new(600, 3, 600), 8, "where Eve is after ten seconds")
+	world:assertNoErrors()
+end)
+
 test("the anti-cheat has nothing against what games do with people", function()
 	local world, people = start({ count = 4 })
 	setCourse(world, people.owner)
@@ -825,6 +1069,52 @@ test("the anti-cheat has nothing against what games do with people", function()
 		expect(details.IsOn, true, "whether the anti-cheat is on")
 		expect(#details.Timeline, 0, `what it has against {name}`)
 	end
+	world:assertNoErrors()
+end)
+
+test("whoever was dead when it began or ended comes back as well", function()
+	local world, people = start({ count = 3 })
+	run(world, people.owner, "tag all 3 classic")
+	run(world, people.bob, "joingame")
+	people.bob.Character.Humanoid.Health = 0
+	run(world, people.admin, "joingame")
+	world:run(9)
+	assert(rootOf(people.bob).Position.Z < -450, "Bob isn't on the field")
+	people.admin.Character.Humanoid.Health = 0
+	run(world, people.owner, "stopgame")
+	world:run(1)
+	assert(rootOf(people.bob).Position.Z > -50, "Bob isn't where he came back to life")
+	world:run(8)
+	near(rootOf(people.admin).Position, Vector3.new(60, 3, -500), 1, "where the admin is")
+	world:assertNoErrors()
+end)
+
+test("a late invitation is gone with its game, and doesn't take the next one with it", function()
+	local world, people = start({ count = 3 })
+	play(world, people, "tag all 3 classic now")
+	local late = world:addPlayer({ Name = "Late", UserId = 77 })
+	world:run(7)
+	expect(has(world, late, "GameInvite"), true, "whether they are asked")
+	run(world, people.owner, "stopgame")
+	expect(has(world, late, "GameInvite"), false, "whether they are asked after it ended")
+	world:run(10)
+	run(world, people.owner, "tag all 3 classic")
+	world:run(12)
+	expect(has(world, late, "GameInvite"), true, "whether the next card is still there")
+	world:assertNoErrors()
+end)
+
+test("a game that was stopped while it was starting doesn't end the next one", function()
+	local world, people = start({ count = 3 })
+	run(world, people.owner, "tag all 3 classic")
+	run(world, people.bob, "joingame")
+	-- With Bob in the air there are too few for the first one, which must not matter to the second.
+	run(world, people.owner, "startgame && stopgame && fly bob && tag me,admin 3 infection")
+	world:run(1)
+	expect(server(world, "Services.Games").IsOn(), true, "whether people are still asked")
+	run(world, people.admin, "joingame")
+	world:run(1)
+	expect(viewOf(world, people.admin).Mode, "infection", "the game after it")
 	world:assertNoErrors()
 end)
 
@@ -941,6 +1231,40 @@ test("a device shows the time, the board and who is it, and nothing of it is lef
 		"how much is left in the world"
 	)
 	run(world, people.owner, "stopgame")
+	world:assertNoErrors()
+end)
+
+test("with streaming the word over whoever is it comes back with their head", function()
+	local world, people = start({ count = 3 })
+	local clients = {}
+	for name, player in people do
+		clients[name] = world:bootClient(player)
+	end
+	world:run(2)
+	play(world, people, "tag all 1 classic now")
+	world:run(0.5)
+	local it = withRole(world, people, "it")[1]
+	local viewer = if it == people.owner then clients.bob else clients.owner
+	local function adornee()
+		for _, thing in
+			viewer:run(function()
+				return world.game.Workspace:GetDescendants()
+			end)
+		do
+			if thing:IsA("BillboardGui") and thing.Name == "KeystoneRole" then
+				return thing.Adornee
+			end
+		end
+		return nil
+	end
+	local head = it.Character.Head
+	expect(adornee(), head, "what the word is over")
+	head.Name = "Gone"
+	world:run(1)
+	expect(adornee(), rootOf(it), "what it is over without a head")
+	head.Name = "Head"
+	world:run(1)
+	expect(adornee(), head, "what it is over with one again")
 	world:assertNoErrors()
 end)
 

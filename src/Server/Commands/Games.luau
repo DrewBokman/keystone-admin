@@ -10,6 +10,7 @@ local Format = require(Server.Format)
 local Games = require(Server.Services.Games)
 local Registry = require(Server.Registry)
 local Settings = require(Server.Settings)
+local StandIn = require(Server.StandIn)
 local Types = require(Server.Parent.Shared.Types)
 
 type Context = Registry.Context
@@ -46,7 +47,7 @@ local function minutes(default: string): Types.ArgSpec
 	}
 end
 
---- Asks people to play and says so.
+--- Asks people to play and says so. An event has nobody behind it, so it can only ask, and nobody is taken along.
 local function invite(
 	context: Context,
 	kind: string,
@@ -58,7 +59,7 @@ local function invite(
 	local asked, taken, problem = Games.Invite({
 		Kind = kind,
 		Mode = extra.Mode,
-		Host = context.Executor,
+		Host = if StandIn.Is(context.Executor) then nil else context.Executor,
 		Players = players,
 		IsForAll = #players >= #Players:GetPlayers(),
 		IsNow = when == "now",
@@ -94,176 +95,188 @@ local function describeCourse(): string
 	return `The course has {Format.Count(count, "point")}. "race" starts one.`
 end
 
-return {
+--- Those that are about whoever runs them.
+local PERSONAL = { "racepoint", "joingame", "leavegame" }
+
+return Registry.AllowUnattended(
 	{
-		Name = "hideandseek",
-		Aliases = { "hide", "hns" },
-		Category = "Fun",
-		Description = "Asks players to play hide and seek. Some of them search, the others hide first.",
-		Cooldown = COOLDOWN,
-		Args = {
-			WHO,
-			minutes("5"),
-			{
-				Name = "found",
-				Type = "option",
-				Options = { "seek", "watch" },
-				Description = "What those do who are found: search as well, or only watch",
-				Default = "seek",
+		{
+			Name = "hideandseek",
+			Aliases = { "hide", "hns" },
+			Category = "Fun",
+			Description = "Asks players to play hide and seek. Some of them search, the others hide first.",
+			Cooldown = COOLDOWN,
+			Args = {
+				WHO,
+				minutes("5"),
+				{
+					Name = "found",
+					Type = "option",
+					Options = { "seek", "watch" },
+					Description = "What those do who are found: search as well, or only watch",
+					Default = "seek",
+				},
+				WHEN,
 			},
-			WHEN,
+			Run = function(
+				context: Context,
+				players: { Player },
+				length: number,
+				found: string,
+				when: string
+			)
+				return invite(context, "hideandseek", players, when, length * 60, { Found = found })
+			end,
 		},
-		Run = function(context: Context, players: { Player }, length: number, found: string, when: string)
-			return invite(context, "hideandseek", players, when, length * 60, { Found = found })
-		end,
-	},
-	{
-		Name = "tag",
-		Category = "Fun",
-		Description = "Asks players to play tag. In freeze tag friends free each other, and an infection spreads.",
-		Cooldown = COOLDOWN,
-		Args = {
-			WHO,
-			minutes("3"),
-			{
-				Name = "mode",
-				Type = "option",
-				Options = { "classic", "freeze", "infection" },
-				Description = "How it is played",
-				Default = "classic",
+		{
+			Name = "tag",
+			Category = "Fun",
+			Description = "Asks players to play tag. In freeze tag friends free each other, and an infection spreads.",
+			Cooldown = COOLDOWN,
+			Args = {
+				WHO,
+				minutes("3"),
+				{
+					Name = "mode",
+					Type = "option",
+					Options = { "classic", "freeze", "infection" },
+					Description = "How it is played",
+					Default = "classic",
+				},
+				WHEN,
 			},
-			WHEN,
+			Run = function(context: Context, players: { Player }, length: number, mode: string, when: string)
+				return invite(context, "tag", players, when, length * 60, { Mode = mode })
+			end,
 		},
-		Run = function(context: Context, players: { Player }, length: number, mode: string, when: string)
-			return invite(context, "tag", players, when, length * 60, { Mode = mode })
-		end,
-	},
-	{
-		Name = "race",
-		Category = "Fun",
-		Description = "Asks players to race along the course that was set with racepoint.",
-		Cooldown = COOLDOWN,
-		Args = {
-			WHO,
-			{
-				Name = "laps",
-				Type = "integer",
-				Min = 1,
-				Max = 20,
-				Description = "One goes from the start to the last point. More go around and end at the start",
-				Default = "1",
+		{
+			Name = "race",
+			Category = "Fun",
+			Description = "Asks players to race along the course that was set with racepoint.",
+			Cooldown = COOLDOWN,
+			Args = {
+				WHO,
+				{
+					Name = "laps",
+					Type = "integer",
+					Min = 1,
+					Max = 20,
+					Description = "One goes from the start to the last point. More go around and end at the start",
+					Default = "1",
+				},
+				WHEN,
 			},
-			WHEN,
-		},
-		Run = function(context: Context, players: { Player }, laps: number, when: string)
-			if laps > 1 and #Course.Get() == 2 then
-				context:Fail("Laps need at least three points. Set another one with racepoint.", true)
-			end
-			return invite(context, "race", players, when, RACE_MINUTES * 60, { Laps = laps })
-		end,
-	},
-	{
-		Name = "racepoint",
-		Aliases = { "checkpoint" },
-		Category = "Fun",
-		Description = "Sets the course for races: the start line, checkpoints and the finish, each where you stand.",
-		Args = {
-			{
-				Name = "what",
-				Type = "option",
-				Options = { "add", "undo", "clear", "show", "hide" },
-				Description = "undo takes the last one away, show lets you see all of them",
-				Default = "add",
-			},
-		},
-		Run = function(context: Context, what: string)
-			local player = context.Executor
-			if what == "hide" then
-				if not Course.Hide(player) then
-					context:Nothing("You don't see the course right now.")
+			Run = function(context: Context, players: { Player }, laps: number, when: string)
+				if laps > 1 and #Course.Get() == 2 then
+					context:Fail("Laps need at least three points. Set another one with racepoint.", true)
 				end
-				return "The course is hidden."
-			elseif what == "show" then
-				if #Course.Get() == 0 then
-					context:Fail(`There is no course yet. "racepoint" sets its start where you stand.`)
+				return invite(context, "race", players, when, RACE_MINUTES * 60, { Laps = laps })
+			end,
+		},
+		{
+			Name = "racepoint",
+			Aliases = { "checkpoint" },
+			Category = "Fun",
+			Description = "Sets the course for races: the start line, checkpoints and the finish, each where you stand.",
+			Args = {
+				{
+					Name = "what",
+					Type = "option",
+					Options = { "add", "undo", "clear", "show", "hide" },
+					Description = "undo takes the last one away, show lets you see all of them",
+					Default = "add",
+				},
+			},
+			Run = function(context: Context, what: string)
+				local player = context.Executor
+				if what == "hide" then
+					if not Course.Hide(player) then
+						context:Nothing("You don't see the course right now.")
+					end
+					return "The course is hidden."
+				elseif what == "show" then
+					if #Course.Get() == 0 then
+						context:Fail(`There is no course yet. "racepoint" sets its start where you stand.`)
+					end
+					Course.Show(player)
+					return `You see the course for a minute. {describeCourse()}`
 				end
-				Course.Show(player)
-				return `You see the course for a minute. {describeCourse()}`
-			end
-			checkCourse(context)
-			if what == "add" then
-				local parts = Characters.Get(player)
-				if not parts then
-					context:Fail("You need a living character to set a point.")
+				checkCourse(context)
+				if what == "add" then
+					local parts = Characters.Get(player)
+					if not parts then
+						context:Fail("You need a living character to set a point.")
+					end
+					local problem = Course.Add((parts :: Characters.Parts).Root.Position)
+					if problem then
+						context:Fail(problem)
+					end
+					Course.Show(player)
+					local count = #Course.Get()
+					return `{if count == 1 then "Set the start line." else `Set checkpoint {count - 1}.`} {describeCourse()}`
+				elseif what == "undo" then
+					if not Course.Undo() then
+						context:Nothing("The course is empty already.")
+					end
+					Course.Show(player)
+					return `Took the last point away. {describeCourse()}`
 				end
-				local problem = Course.Add((parts :: Characters.Parts).Root.Position)
+				if not Course.Clear() then
+					context:Nothing("The course is empty already.")
+				end
+				Course.HideAll()
+				return "Cleared the course."
+			end,
+		},
+		{
+			Name = "startgame",
+			Category = "Fun",
+			Description = "Starts the game that people are being asked for, without waiting for the others.",
+			Run = function(context: Context)
+				local problem = Games.StartNow()
 				if problem then
 					context:Fail(problem)
 				end
-				Course.Show(player)
-				local count = #Course.Get()
-				return `{if count == 1 then "Set the start line." else `Set checkpoint {count - 1}.`} {describeCourse()}`
-			elseif what == "undo" then
-				if not Course.Undo() then
-					context:Nothing("The course is empty already.")
+				return "The game starts."
+			end,
+		},
+		{
+			Name = "stopgame",
+			Aliases = { "endgame" },
+			Category = "Fun",
+			Description = "Ends the game that is on, or calls it off. Everybody goes back to where they were.",
+			Run = function(context: Context)
+				local title = Games.Stop(Format.Sender(context.Executor))
+				if not title then
+					context:Nothing("There is no game to stop.")
 				end
-				Course.Show(player)
-				return `Took the last point away. {describeCourse()}`
-			end
-			if not Course.Clear() then
-				context:Nothing("The course is empty already.")
-			end
-			Course.HideAll()
-			return "Cleared the course."
-		end,
-	},
-	{
-		Name = "startgame",
-		Category = "Fun",
-		Description = "Starts the game that people are being asked for, without waiting for the others.",
-		Run = function(context: Context)
-			local problem = Games.StartNow()
-			if problem then
-				context:Fail(problem)
-			end
-			return "The game starts."
-		end,
-	},
-	{
-		Name = "stopgame",
-		Aliases = { "endgame" },
-		Category = "Fun",
-		Description = "Ends the game that is on, or calls it off. Everybody goes back to where they were.",
-		Run = function(context: Context)
-			local title = Games.Stop(Format.Sender(context.Executor))
-			if not title then
-				context:Nothing("There is no game to stop.")
-			end
-			return `Stopped: {title}.`
-		end,
-	},
-	{
-		Name = "joingame",
-		Category = "General",
-		Description = "Joins the game that you were asked to play, or one that is on already.",
-		Run = function(context: Context)
-			local problem = Games.Join(context.Executor)
-			if problem then
-				context:Fail(problem)
-			end
-			return "You're in."
-		end,
-	},
-	{
-		Name = "leavegame",
-		Category = "General",
-		Description = "Leaves the game that you play, or says no to one that you were asked to play.",
-		Run = function(context: Context)
-			local answer = Games.Leave(context.Executor)
-			if not answer then
-				context:Nothing("You aren't in a game.")
-			end
-			return answer
-		end,
-	},
-} :: { Registry.Definition }
+				return `Stopped: {title}.`
+			end,
+		},
+		{
+			Name = "joingame",
+			Category = "General",
+			Description = "Joins the game that you were asked to play, or one that is on already.",
+			Run = function(context: Context)
+				local problem = Games.Join(context.Executor)
+				if problem then
+					context:Fail(problem)
+				end
+				return "You're in."
+			end,
+		},
+		{
+			Name = "leavegame",
+			Category = "General",
+			Description = "Leaves the game that you play, or says no to one that you were asked to play.",
+			Run = function(context: Context)
+				local answer = Games.Leave(context.Executor)
+				if not answer then
+					context:Nothing("You aren't in a game.")
+				end
+				return answer
+			end,
+		},
+	} :: { Registry.Definition },
+	PERSONAL
+)

@@ -44,6 +44,9 @@ return function(scope: Scope.Scope, middle: Vector3, radius: number, outside: St
 		local character = (Players.LocalPlayer :: Player).Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not root or not root:IsA("BasePart") then
+			-- Between two lives nobody has to come back.
+			since = nil
+			outside:set(nil)
 			return
 		end
 		local away = (root.Position - middle) * FLAT

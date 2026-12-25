@@ -78,6 +78,7 @@ Harness.typeof = Datatypes.typeof
 ---   datastores, bus, memory, bans      state shared with another world of the same experience
 ---   users          list of { Name, UserId, ... } that exist without being in the game
 ---   groups, products, places, filteredWords, chatVersion, httpEnabled, studioApiAccess
+---   secrets        { [name] = text } that HttpService:GetSecret finds
 ---   platformChat: Player.Chatted only gives empty texts, as with platform-integrated chat
 ---   silentCommands: Player.Chatted doesn't fire for commands that a TextChatCommand keeps from being sent
 ---   guessDefaults  properties the harness knows nothing about read as zero or the first enum item instead of

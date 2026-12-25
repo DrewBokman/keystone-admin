@@ -18,6 +18,9 @@
 	used and not when a module loads, since it can change while the server runs. What has to be made anew then
 	follows it with Settings.Follow.
 
+	Config.Discord.Webhook has no entry on purpose. It is a password, and what has one is sent to the page. Only
+	Services/Alerts/Webhook reads it, and takes it out of the configuration.
+
 	A table whose keys are names, such as AntiCheat.Checks, has one entry for each name and is listed in Maps.
 	Tests/Settings.spec.luau fails when Config.luau and this file don't have the same settings.
 ]]
@@ -124,6 +127,13 @@ Schema.Groups = {
 		Label = "Anti-cheat",
 		Icon = "Shield",
 		Explain = "How strict it is, and who it leaves alone.",
+	},
+	{
+		Id = "discord",
+		Label = "Discord",
+		Icon = "Chat",
+		Explain = "Posts what happens in your game to a channel in Discord. Everyone who can read that channel sees it, so "
+			.. "make it one for your staff.",
 	},
 	{
 		Id = "limits",
@@ -741,6 +751,92 @@ do
 	addAll("Checks: others", nil)
 end
 
+--------------------------------------------------------------------------------------------- discord
+
+add("discord", nil, {
+	Path = "Discord.Enabled",
+	Label = "Post to Discord",
+	Explain = "Tests work while this is off as well, so try it first.",
+	Rule = { Kind = "boolean" },
+	Default = false,
+	Keywords = "webhook alerts log channel notify notifications messages",
+})
+for _, entry in
+	{
+		{ "Bans", "Bans and unbans", "Who, for how long, why and by whom.", "ban unban" },
+		{ "Kicks", "Kicks", "Those by staff. The ones of the anti-cheat are below.", "kick" },
+		{ "Warnings", "Warnings", "With how many somebody has by now.", "warn strikes" },
+		{
+			"Reports",
+			"Reports by players",
+			"Without the name of who reported. Reports about staff aren't posted, since they could read them there.",
+			"report flag complaint",
+		},
+	}
+do
+	add("discord", "What is posted", {
+		Path = `Discord.{entry[1]}`,
+		Label = entry[2],
+		Explain = entry[3],
+		Rule = { Kind = "boolean" },
+		Default = true,
+		Keywords = `webhook alerts {entry[4]}`,
+	})
+end
+add("discord", "What is posted", {
+	Path = "Discord.AntiCheat",
+	Label = "What the anti-cheat finds",
+	Explain = "Everyone it kicks, and why.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Keywords = "webhook alerts exploiter hacker cheater",
+})
+add("discord", "What is posted", {
+	Path = "Discord.AntiCheatAt",
+	Label = "Points before it is posted",
+	Explain = "Posts players whose score gets this high, before anybody is kicked. They may be innocent. Staff aren't "
+		.. "posted, since they could read it there.",
+	Rule = { Kind = "number", Min = 10, Max = 200, Unit = "points", Zero = "Only kicks" },
+	Default = 50,
+	Step = 5,
+	Caution = function(value)
+		return if value > 0 and value < 30 then "Below 30, many honest players are posted." else nil
+	end,
+	Keywords = "webhook alerts exploiter hacker cheater score threshold",
+})
+add("discord", "What is posted", {
+	Path = "Discord.StaffJoins",
+	Label = "Staff who join",
+	Explain = "At most once in 15 minutes for each of them in a server. Those who arrive invisible aren't posted.",
+	Rule = { Kind = "boolean" },
+	Default = false,
+	Keywords = "webhook alerts admin moderator online activity",
+})
+add("discord", "What is posted", {
+	Path = "Discord.Shutdowns",
+	Label = "Servers that are shut down",
+	Explain = "With the command shutdown. Servers that close because nobody is left aren't posted.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Keywords = "webhook alerts close",
+})
+add("discord", "What is posted", {
+	Path = "Discord.SettingChanges",
+	Label = "Changes to settings",
+	Explain = "Who changed which settings, without the values. The change that turns alerts off is still posted.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Keywords = "webhook alerts settings audit",
+})
+add("discord", "How it looks", {
+	Path = "Discord.Links",
+	Label = "Links to profiles and servers",
+	Explain = "Into a server only while whoever it is about is still there, and never into a private one.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Keywords = "webhook alerts join url",
+})
+
 ---------------------------------------------------------------------------------------------- limits
 
 add("limits", nil, {
@@ -1092,6 +1188,15 @@ add("file", nil, {
 	Default = true,
 	Lock = "It is needed before anything that is saved can be read.",
 	Keywords = "secret names replicated storage client",
+})
+add("file", nil, {
+	Path = "Discord.Secret",
+	Label = "Secret for Discord",
+	Explain = "The name of the secret with the address of the webhook, on create.roblox.com.",
+	Rule = { Kind = "text", Min = 1, Max = 60, IsSecretName = true },
+	Default = "DiscordWebhook",
+	Lock = "Nobody should be able to have the game send another secret.",
+	Keywords = "webhook alerts address url",
 })
 add("file", nil, {
 	Path = "InGameSettings.Enabled",

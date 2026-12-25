@@ -4,6 +4,7 @@
 local Client = script.Parent.Parent.Parent.Parent
 local Blocks = require(script.Parent.Blocks)
 local Context = require(script.Parent.Parent.Context)
+local Discord = require(script.Parent.Discord)
 local GameSettings = require(Client.Stores.GameSettings)
 local Measure = require(Client.Core.Measure)
 local Motion = require(Client.Theme.Motion)
@@ -92,10 +93,14 @@ function Group.Build(
 	about.Name = "About"
 	Blocks.Prose(scope, about, 1, group.Explain)
 
+	if id == "discord" then
+		Discord(scope, column, 3)
+	end
+
 	local section: Frame? = nil
 	local width: State.State<number>
 	local heading: string? = nil
-	local order = 2
+	local order = 3
 	local place = 0
 	for _, option in outline.Options do
 		if option.Group ~= id then

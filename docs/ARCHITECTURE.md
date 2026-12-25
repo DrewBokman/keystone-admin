@@ -431,6 +431,29 @@ numbers of reports and replays skip some, so that a missing one says nothing. A 
 higher role can take it over. `Reports.Added` fires with every report for others that want to pass it on, with text that is
 filtered already.
 
+**Alerts in Discord.** `Alerts.Post(kind, data)` in `Services/Alerts` is all that others call, and it never yields or raises.
+[DISCORD.md](DISCORD.md) is about using it.
+
+- `Kinds` has what can be posted, with its switch in `Config.Discord`. What commands do is posted by them, since they know who
+  did it and have the filtered reason. `Sources` posts the rest, such as `Reports.Added` and `Score.Noted`. It leaves out
+  reports about staff and their scores, which would tell them, and staff who arrive invisible.
+- **The address is a password.** Only `Webhook` has it, gives it to nobody, and never repeats what Roblox or Discord say
+  about a request, which can have it in it. `Config.Discord.Webhook` has no entry in the schema, or it would be sent to the
+  page, and is taken out of the table when the module loads. The rule of `Discord.Secret` refuses what looks like an address,
+  since the name of the secret is shown. Code that may run on the server can still get at the address, as DISCORD.md says.
+  A secret can't be read, so it is asked once, without any data, whether a webhook answers there. Messages then go to
+  `https://discord.com/api/v10/webhooks/` and what follows, never to an address as it was typed. The name of the secret can
+  only be changed in `Config.luau`.
+- `Message` builds the cards. `Escape` has to be used for everything that people typed, and `allowed_mentions` is empty in
+  every message besides. It also leaves out what has nothing to see in it, because Discord refuses a whole message for one
+  empty field.
+- `Outbox` sends one message after another. It waits 2 seconds for more, then at least 4 between messages and as long as
+  Discord says after a 429. It stops for good after a 401 or 404, until somebody sends a test, turns alerts on again or a
+  new server starts, because Discord locks out servers that go on. Six tries when nothing answers, 80 alerts and 15 minutes
+  at most, 12 seconds when the server closes. What it leaves out is counted and said. Turning alerts off drops what waits.
+- The page asks with the action `discord` of the request `settings`, which only exists for creators. It gets a state and
+  sentences. With `Test` it posts one message, at most every 5 seconds and not while Discord wants a pause.
+
 **Reports in other servers.** `Services/Calls` decides when a report calls staff of other servers and brings them there.
 `Calls/Board` is the one list that all servers share, under a single key of a MemoryStore, so that taking a report is one
 `UpdateAsync` that only one can win. `Bus` only says that the list changed: messages can get lost, so servers with staff also

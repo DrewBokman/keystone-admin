@@ -6,6 +6,7 @@ local StarterPack = game:GetService("StarterPack")
 local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
+local Alerts = require(Server.Services.Alerts)
 local Beat = require(script.Parent.Beat)
 local Calls = require(Server.Services.Calls)
 local Calibration = require(script.Parent.Calibration)
@@ -164,6 +165,10 @@ function Doctor.Report(): { Finding }
 	end
 
 	describeServers(add)
+	local discord = if Settings.Discord.Enabled then Alerts.GetProblem() else nil
+	if discord then
+		add("problem", `Alerts don't reach Discord: {discord}. The Settings page says what to do.`)
+	end
 
 	if #loose > 0 then
 		add(

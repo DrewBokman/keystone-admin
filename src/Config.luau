@@ -245,6 +245,36 @@ Config.Moderation = {
 }
 
 --[[
+	Posts what happens in your game to a channel in Discord. Off until you set it up, which docs/DISCORD.md shows step by
+	step: make a webhook in Discord, put its address into a secret of your experience, and turn this on.
+]]
+Config.Discord = {
+	Enabled = false,
+	--- The name of the secret that has the address of the webhook. Secrets are on create.roblox.com, below your
+	--- experience. The address itself doesn't belong here.
+	Secret = "DiscordWebhook",
+	--- Only if you can't use a secret: the address itself. WARNING: anyone who has it can post in your channel, and here
+	--- everyone reads it who can open the place in Studio or gets a copy of it. Only addresses of Discord work.
+	Webhook = "",
+	--- What is posted. AntiCheat is every kick by the anti-cheat, and everyone whose score reaches AntiCheatAt points, from
+	--- 10 on. 0 is only the kicks.
+	Bans = true,
+	Kicks = true,
+	Warnings = true,
+	Reports = true,
+	AntiCheat = true,
+	AntiCheatAt = 50,
+	--- Staff who join, but not those who arrive invisible while HideInvisibleStaff is on.
+	StaffJoins = false,
+	--- When somebody shuts a server down with ;shutdown. Servers that close because nobody is left aren't posted.
+	Shutdowns = true,
+	--- Who changed settings in the game and which, without the values.
+	SettingChanges = true,
+	--- Links to the profiles of people, and into the server while whoever it is about is still there.
+	Links = true,
+}
+
+--[[
 	Finds and stops cheating. Works as it is.
 
 	Most checks first watch your game for a while and only act once they know what is normal in it.

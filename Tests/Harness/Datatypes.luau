@@ -1810,6 +1810,37 @@ local function formatMethod(self, format, locale)
 	end
 	return formatDate(self, format)
 end
+---------------------------------------------------------------------------------------------------- Secret
+
+-- What secrets have in them, out of reach of scripts.
+local sealed: { [any]: string } = setmetatable({}, { __mode = "k" }) :: any
+local secret
+secret = define("Secret", { "Name" }, {
+	methods = {
+		AddPrefix = function(self, prefix)
+			return Datatypes.secret(self.Name, prefix .. sealed[self])
+		end,
+		AddSuffix = function(self, suffix)
+			return Datatypes.secret(self.Name, sealed[self] .. suffix)
+		end,
+	},
+	tostring = function(self)
+		return `Secret({self.Name})`
+	end,
+})
+
+--- A secret of an experience, as HttpService:GetSecret gives it. Scripts can use it but not read it.
+function Datatypes.secret(name: string, content: string)
+	local value = secret({ Name = name })
+	sealed[value] = content
+	return value
+end
+
+--- What a secret has in it, for the harness itself. Nil for everything else.
+function Datatypes.unseal(value): string?
+	return sealed[value]
+end
+
 local makeDateTime = define("DateTime", { "UnixTimestampMillis" }, {
 	methods = {
 		ToIsoDate = function(self)

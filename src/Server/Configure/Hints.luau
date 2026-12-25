@@ -2,6 +2,7 @@
 --- What there is to know about single settings right now, besides their values: why one does nothing at the moment.
 
 local Server = script.Parent.Parent
+local Alerts = require(Server.Services.Alerts)
 local Actions = require(Server.AntiCheat.Actions)
 local Calibration = require(Server.AntiCheat.Calibration)
 local Checks = require(Server.AntiCheat.Checks)
@@ -13,6 +14,21 @@ local Hints = {}
 local NEEDS_KICK: { [string]: boolean } = { ["AntiCheat.KickAt"] = true, ["AntiCheat.Ban"] = true }
 local NEEDS_CODE: { [string]: boolean } =
 	{ ["CodeExecution.Server"] = true, ["CodeExecution.Clients"] = true }
+
+--- What the alerts for Discord depend on besides themselves.
+local function describeAlert(name: string): string?
+	if name == "Enabled" then
+		local problem = if Settings.Discord.Enabled then Alerts.GetProblem() else nil
+		return if problem then `{problem}, so nothing arrives. See above.` else nil
+	elseif name == "Reports" and not Settings.Moderation.Reports then
+		return "Does nothing while players can't report others."
+	elseif (name == "AntiCheat" or name == "AntiCheatAt") and not Settings.AntiCheat.Enabled then
+		return "Does nothing while the anti-cheat is off."
+	elseif name == "AntiCheatAt" and not Settings.Discord.AntiCheat then
+		return "Does nothing while the setting above is off."
+	end
+	return nil
+end
 
 --- Why a check doesn't do yet what its mode says, or nil.
 local function describeCheck(check: string): string?
@@ -36,6 +52,10 @@ function Hints.Get(path: string): string?
 		return if Actions.IsPossible() then nil else `Does nothing yet. {Schema.NO_KICK}`
 	elseif NEEDS_CODE[path] then
 		return if Settings.CodeExecution.Enabled then nil else "Does nothing while running code is off."
+	end
+	local alert = string.match(path, "^Discord%.(%a+)$")
+	if alert then
+		return describeAlert(alert)
 	end
 	local check = string.match(path, "^AntiCheat%.Checks%.([%w_]+)$")
 	return if check then describeCheck(check) else nil

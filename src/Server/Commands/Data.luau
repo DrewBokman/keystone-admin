@@ -2,6 +2,7 @@
 --- Deleting what is saved about people.
 
 local Server = script.Parent.Parent
+local Alerts = require(Server.Services.Alerts)
 local Calls = require(Server.Services.Calls)
 local CapeStyles = require(Server.Services.CapeStyles)
 local CustomCommands = require(Server.Automation.CustomCommands)
@@ -75,6 +76,12 @@ return {
 				{ Label = "Old versions", Detail = "Gone from Roblox in 30 days" },
 				{ Label = "Config.luau", Detail = "Only you can change it" },
 			}
+			if Alerts.IsUsed() then
+				table.insert(
+					rows,
+					{ Label = "Discord", Detail = "Search for their ID there, delete by hand" }
+				)
+			end
 			Network.ShowList(context.Executor, { Title = `Erased user {userId}`, Rows = rows })
 			if failed then
 				context:Fail("Not everything could be deleted. Run it again in a moment.")

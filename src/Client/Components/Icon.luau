@@ -53,6 +53,7 @@ export type Name =
 	| "SkipForward"
 	| "Pin"
 	| "Pinned"
+	| "Chat"
 	| "Bolt"
 
 export type Options = {
@@ -342,6 +343,14 @@ local DRAW: { [string]: (pen: Pen) -> () } = {
 		pen.Fill(5, 1.5, 6, 7, 1.5)
 		pen.Fill(3, 8, 10, 2.5, 1.25)
 		pen.Fill(7.25, 10, 1.5, 4.75, 0.75)
+	end,
+	Chat = function(pen)
+		pen.Outline(1.5, 2, 13, 9.5, 3)
+		pen.Line(4.5, 11.5, 4.5, 14.25)
+		pen.Line(4.5, 14.25, 7.75, 11.5)
+		pen.Fill(4.5, 6, 1.5, 1.5)
+		pen.Fill(7.25, 6, 1.5, 1.5)
+		pen.Fill(10, 6, 1.5, 1.5)
 	end,
 	Bolt = function(pen)
 		pen.Line(9, 1.5, 3.5, 9)

@@ -39,6 +39,8 @@ export type Rule = {
 	Unit: string?,
 	--- text: what a path can't begin with, whatever the case of its letters.
 	Except: { string }?,
+	--- text: the name of a secret. What looks like the secret itself is refused, since names are shown.
+	IsSecretName: boolean?,
 	--- number, asset: what 0 means, which is then allowed whatever Min says.
 	Zero: string?,
 
@@ -62,6 +64,8 @@ local OptionRules = {}
 local MAX_ID = 2 ^ 53
 local MAX_PREFIX = 3
 local MAX_PERMISSION = 100
+--- Longer than anybody names a secret, and shorter than most keys.
+local MAX_SECRET_NAME = 60
 --- Leaves room for a reason in the 400 characters that Roblox allows for a ban.
 local MAX_APPEAL_BYTES = 200
 --- What can't be in a prefix: "&&" joins commands, and quotes hold words together.
@@ -72,6 +76,14 @@ type Reader = (rule: Rule, value: any) -> (any, { string })
 
 local function show(value: any): string
 	return if type(value) == "string" then `"{value}"` else tostring(value)
+end
+
+--- Whether a text can be the name of a secret, and not an address, a key or another part of what is in it.
+function OptionRules.IsSecretName(value: unknown): boolean
+	return type(value) == "string"
+		and #value <= MAX_SECRET_NAME
+		and string.find(value, "%S") ~= nil
+		and string.find(value, "[/:%c]") == nil
 end
 
 local function isWhole(value: any, min: number, max: number): boolean
@@ -197,6 +209,9 @@ local READERS: { [string]: Reader } = {
 			return nil, { "can't be empty" }
 		elseif length < (rule.Min or 0) then
 			return nil, { `needs at least {rule.Min} characters` }
+		end
+		if rule.IsSecretName and not OptionRules.IsSecretName(value) then
+			return nil, { "must be the name of a secret, and not what is in it" }
 		end
 		local first = string.lower(string.match(value, "^%s*([^%.]*)") :: string)
 		for _, name in rule.Except or {} do

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent
+local Alerts = require(Server.Services.Alerts)
 local Bus = require(Server.Bus)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local Duration = require(Server.Parent.Shared.Duration)
@@ -177,6 +178,7 @@ return Registry.AllowUnattended({
 		},
 		Run = function(context: Context, reason: string?)
 			local message = "This server was shut down."
+			local shown: string? = nil
 			if reason and string.find(reason, "%S") then
 				if Moderation.IsMuted(context.Executor) then
 					context:Fail("You are muted, so others can't see what you write.")
@@ -187,9 +189,16 @@ return Registry.AllowUnattended({
 					context:Fail(`{problem} It works right away without a reason.`)
 				end
 				message ..= ` Reason: {filtered}`
+				shown = filtered
 			end
 			-- Set first, so nobody can slip back in while the others are being removed.
 			closingMessage = message
+			-- Goes out while the server closes.
+			Alerts.Post("Shutdown", {
+				By = context.Executor,
+				Reason = shown,
+				Fields = { { Name = "Players", Value = tostring(#Players:GetPlayers()) } },
+			})
 			for _, player in Players:GetPlayers() do
 				player:Kick(message)
 			end

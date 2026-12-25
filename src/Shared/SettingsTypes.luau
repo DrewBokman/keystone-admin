@@ -183,6 +183,25 @@ export type Review = {
 	NeedsConfirm: boolean,
 }
 
+--- How something is going, for its color.
+export type Tone = "good" | "neutral" | "warning" | "bad"
+
+--- What is known in this server about posting to Discord. Never says anything about the address.
+export type Discord = {
+	State: string,
+	Tone: Tone,
+	Title: string,
+	Text: string,
+	--- What to do first, one after another.
+	Steps: { string }?,
+	--- Something to know about how it is set up.
+	Note: string?,
+	--- Nothing but tests is posted from there.
+	IsStudio: boolean,
+	--- What came of the test that was asked for.
+	Answer: string?,
+}
+
 export type Request = {
 	Changes: { Change },
 	To: "place" | "all",

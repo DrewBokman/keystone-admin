@@ -545,12 +545,18 @@ local function bodyOf(response)
 	return response.Body
 end
 
+--- Stands for an empty table, which the engine writes as an empty list wherever it is.
+local EMPTY = "\1empty"
+
 --- JSON does not know most Roblox types; the engine writes null for them.
 local function toJson(value)
 	local kind = Datatypes.typeof(value)
 	if kind == "number" and (value ~= value or math.abs(value) == math.huge) then
 		return nil
 	elseif kind == "table" then
+		if next(value) == nil then
+			return EMPTY
+		end
 		local result = {}
 		if #value > 0 then
 			for index = 1, #value do
@@ -574,14 +580,11 @@ Instances.define("methods", "HttpService", {
 		return if wrap == false then id else "{" .. id .. "}"
 	end,
 	JSONEncode = function(_, _, value)
-		if type(value) == "table" and next(value) == nil then
-			return "[]"
-		end
 		local plain = toJson(value)
 		if plain == nil then
 			return "null"
 		end
-		return serde.encode("json", plain)
+		return (string.gsub(serde.encode("json", plain), '"\\u0001empty"', "[]"))
 	end,
 	JSONDecode = function(_, _, text)
 		local ok, result = pcall(serde.decode, "json", text)
@@ -589,6 +592,13 @@ Instances.define("methods", "HttpService", {
 			throw("Can't parse JSON")
 		end
 		return result
+	end,
+	GetSecret = function(_, world, key)
+		local content = (world.options.secrets or {})[key]
+		if not content then
+			throw("Can't find secret with given key")
+		end
+		return Datatypes.secret(key, content)
 	end,
 	UrlEncode = function(_, _, text)
 		return (
@@ -610,11 +620,13 @@ Instances.define("methods", "HttpService", {
 		}))
 	end,
 	RequestAsync = function(_, world, options)
-		if type(options.Url) ~= "string" then
+		-- Secrets are only opened here, on their way out.
+		local url = Datatypes.unseal(options.Url) or options.Url
+		if type(url) ~= "string" then
 			throw("RequestAsync: Url must be a string")
 		end
 		return httpRequest(world, {
-			Url = options.Url,
+			Url = url,
 			Method = options.Method or "GET",
 			Headers = options.Headers or {},
 			Body = options.Body,

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Server = script.Parent.Parent
+local Alerts = require(Server.Services.Alerts)
 local Arguments = require(Server.Arguments)
 local Duration = require(Server.Parent.Shared.Duration)
 local Filter = require(Server.Filter)
@@ -391,6 +392,7 @@ return {
 					filtered
 				)
 			end
+			Alerts.Post("Kick", { People = targets, By = context.Executor, Reason = filtered })
 			return `Kicked {Format.Players(targets)}.`
 		end,
 	},
@@ -430,6 +432,19 @@ return {
 						.. "keeps failing, check that BanningEnabled is on in the Players service."
 				)
 			end
+			Alerts.Post("Ban", {
+				People = { player or user },
+				By = context.Executor,
+				Reason = filtered,
+				Fields = {
+					{
+						Name = "Length",
+						Value = if seconds == Duration.PERMANENT
+							then "Permanent"
+							else Duration.Format(seconds),
+					},
+				},
+			})
 			if RunService:IsStudio() then
 				return `Banned {user.Name} {describeLength(seconds)}. Roblox does not enforce bans in Studio.`
 			end
@@ -455,6 +470,7 @@ return {
 					`Roblox did not accept that, so nothing changed for {user.Name}. Try again in a moment.`
 				)
 			end
+			Alerts.Post("Unban", { People = { user }, By = context.Executor })
 			if not saved then
 				return `Unbanned {user.Name}, but the ban list could not be updated.`
 			end
@@ -543,6 +559,21 @@ return {
 			if #warned == 0 then
 				context:Fail("The warning could not be saved, so nobody was warned. Try again in a moment.")
 			end
+			local fields = {}
+			if #warned == 1 then
+				local most = if limit > 0 then ` of {limit}` else ""
+				table.insert(fields, { Name = "Warnings", Value = `{lastCount}{most}` })
+			end
+			if kicked > 0 then
+				table.insert(fields, {
+					Name = "Kicked",
+					Value = if #warned == 1 then "Yes, for too many" else `{kicked} of them, for too many`,
+				})
+			end
+			Alerts.Post(
+				"Warning",
+				{ People = warned, By = context.Executor, Reason = filtered, Fields = fields }
+			)
 			local message = if #targets == 1
 				then `Warned {Format.Players(warned)}. They now have {Format.Count(lastCount, "warning")}`
 				else `Warned {Format.Players(warned)}`

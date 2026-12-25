@@ -773,6 +773,25 @@ test("http requests are captured and answered by the test", function()
 	world:assertNoErrors()
 end)
 
+test("secrets can be used in an address but not read", function()
+	local world = new({ secrets = { Hook = "https://example.com/abc" } })
+	world.server.running = {}
+	world:execute(PRELUDE .. [==[
+		local HttpService = game:GetService("HttpService")
+		local secret = HttpService:GetSecret("Hook")
+		same(typeof(secret), "Secret")
+		same(tostring(secret), "Secret(Hook)")
+		same(tostring(secret:AddSuffix("?a=1")), "Secret(Hook)")
+		fails("", function() return (secret :: any).Value end)
+		fails("", function() return "x" .. (secret :: any) end)
+		fails("Can't find secret", function() HttpService:GetSecret("Other") end)
+		HttpService:RequestAsync({ Url = secret:AddSuffix("?a=1"), Method = "GET" })
+		same(HttpService:JSONEncode({ a = { b = {} } }), '{"a":{"b":[]}}')
+	]==])
+	same(world.http[1].Url, "https://example.com/abc?a=1")
+	world:assertNoErrors()
+end)
+
 test("memory stores", function()
 	local world = new()
 	world.server.running = {}

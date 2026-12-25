@@ -109,6 +109,9 @@ minutes. `Config.Limits.Clones` is how many a server can have, 50 unless you cha
 
 `;sounds` turns what you hear of commands down or off. [docs/SOUNDS.md](docs/SOUNDS.md) lists every sound and how to replace it.
 
+**Alerts in Discord:** bans, kicks, warnings, reports and what the anti-cheat finds can go to a channel for your staff. It is
+off until you set it up, which takes a webhook and a secret: see [docs/DISCORD.md](docs/DISCORD.md).
+
 ## Dex
 
 `;dex` opens an explorer for looking at the running server and changing it. Give `developer.dex` only to people you would
@@ -274,7 +277,8 @@ learned about your game, without names or user IDs; the theme you chose, how you
 sounds; the lines you pinned or gave a key; warps; the course for races; saved scripts, custom commands and events with the user ID of who
 changed them last; and settings that were changed in the game, with the last changes and the user ID of who made them.
 Warnings go after `Config.Moderation.WarningDays`, and what has ended goes too, with the next change to the same person.
-Chat, commands and joins are kept only while a server runs. Nothing is sent outside Roblox.
+Chat, commands and joins are kept only while a server runs. Nothing is sent outside Roblox, unless you
+turn on [alerts in Discord](docs/DISCORD.md). Messages there have to be deleted by hand.
 
 **What Keystone shares between servers for some hours,** in a MemoryStore of Roblox that forgets it by itself:
 

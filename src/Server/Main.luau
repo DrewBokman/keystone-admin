@@ -4,6 +4,8 @@
 local Players = game:GetService("Players")
 
 local Keystone = script.Parent.Parent
+local Alerts = require(script.Parent.Services.Alerts)
+local AlertSources = require(script.Parent.Services.Alerts.Sources)
 local AntiCheat = require(script.Parent.AntiCheat)
 local Arguments = require(script.Parent.Arguments)
 local Bus = require(script.Parent.Bus)
@@ -236,6 +238,8 @@ function Main.Start(replicated: Folder)
 	Sounds.Start()
 	Reports.Start()
 	Calls.Start()
+	Alerts.Start()
+	AlertSources.Start()
 	Replay.Start()
 	Dispatcher.Start()
 	CustomCommands.Start()

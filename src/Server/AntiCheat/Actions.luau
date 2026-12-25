@@ -16,6 +16,7 @@
 local Players = game:GetService("Players")
 
 local Server = script.Parent.Parent
+local Alerts = require(Server.Services.Alerts)
 local Calibration = require(script.Parent.Calibration)
 local Checks = require(script.Parent.Checks)
 local Kinds = require(script.Parent.Kinds)
@@ -249,8 +250,17 @@ local function remove(player: Player, code: Types.Code): boolean
 	local user = { UserId = player.UserId, Name = player.Name }
 	if action == "ban" and Moderation.Ban(nil, user, TEXTS[code], BAN_SECONDS) then
 		Notices.TellNow(player, `was banned for 7 days, for the second {code} in 30 days: {why}`)
+		Alerts.Post("AntiCheatBan", {
+			People = { player },
+			Reason = why,
+			Fields = { { Name = "Length", Value = "7 days" }, { Name = "Code", Value = code } },
+		})
 	else
 		Notices.TellNow(player, `was removed with code {code}: {why}`)
+		Alerts.Post(
+			"AntiCheatKick",
+			{ People = { player }, Reason = why, Fields = { { Name = "Code", Value = code } } }
+		)
 	end
 	-- Also after a ban, which does this by itself: nobody stays because that took a while.
 	Moderation.Kick(player, TEXTS[code])

@@ -8,6 +8,7 @@
 		save     does it, if nothing has been saved since the review that somebody saw
 		names    names of people, groups, game passes and places
 		find     one of them, or a sound or mesh, by what somebody typed
+		discord  what is known about posting to Discord, and with Test = true, tries it
 
 	A review and a save run the same function over the same document, so what is written is what was reviewed. Nothing
 	from a client is trusted: each request is checked for its shape and size here, and each value by the rules in
@@ -19,6 +20,7 @@ local Players = game:GetService("Players")
 
 local Server = script.Parent
 local Keystone = Server.Parent
+local Alerts = require(Server.Services.Alerts)
 local Calibration = require(Server.AntiCheat.Calibration)
 local Creators = require(Server.Creators)
 local Document = require(Server.Settings.Document)
@@ -45,6 +47,8 @@ local MAX_PATH = 200
 local MAX_PLACES = 100
 --- People whose names are looked up for one review.
 local MAX_NAMES = 200
+--- Settings that a message to Discord names.
+local MAX_LABELS = 8
 
 local MALFORMED = "This request can't be understood."
 local TOO_LARGE = "This is too much for one change. Save some of it first."
@@ -220,8 +224,9 @@ local function checkTexts(player: Player, wishes: { Wishes.Wish }): (string?, bo
 end
 
 --- Notes in the command log that somebody changed settings, without the values: more people read logs than may see
---- those.
-local function note(player: Player, wishes: { Wishes.Wish })
+--- those. Discord gets the same with the names of the settings, also when this is what turned that off.
+local function note(player: Player, wishes: { Wishes.Wish }, wasPosted: boolean)
+	local labels: { string } = {}
 	local groups: { string } = {}
 	local levels: { [string]: boolean } = {}
 	for _, wish in wishes do
@@ -231,6 +236,10 @@ local function note(player: Player, wishes: { Wishes.Wish })
 			if group.Id == id and not table.find(groups, group.Label) then
 				table.insert(groups, group.Label)
 			end
+		end
+		local label = if found then found.Option.Label elseif id then "A role" else nil
+		if label and not table.find(labels, label) then
+			table.insert(labels, label)
 		end
 		levels[if wish.In == "all" or wish.In == place then wish.In else "others"] = true
 	end
@@ -242,11 +251,23 @@ local function note(player: Player, wishes: { Wishes.Wish })
 	local count = if #wishes == 1 then "a setting" else `{#wishes} settings`
 	local about = if #groups > 0 then ` ({table.concat(groups, ", ")})` else ""
 	Log.Add("commands", player, `Changed {count} {where}{about}`, true)
+	local more = #labels - MAX_LABELS
+	Alerts.Post("Settings", {
+		By = player,
+		Fields = {
+			{ Name = "Changed", Value = `{count} {where}` },
+			{
+				Name = "Which",
+				Value = table.concat(labels, ", ", 1, math.min(#labels, MAX_LABELS))
+					.. (if more > 0 then ` and {more} more` else ""),
+			},
+		},
+	}, wasPosted)
 end
 
 --- What has to happen in this server once something is saved, besides that it counts. Yields.
-local function follow(player: Player, wishes: { Wishes.Wish })
-	note(player, wishes)
+local function follow(player: Player, wishes: { Wishes.Wish }, wasPosted: boolean)
+	note(player, wishes, wasPosted)
 	local checks: { string } = {}
 	local target: string? = nil
 	for index, wish in wishes do
@@ -319,6 +340,7 @@ local function save(player: Player, params: any): any
 	local review: Review? = nil
 	local written: { Wishes.Wish }? = nil
 	local isRefused = false
+	local wasPosted = Alerts.IsOn("Settings")
 	local isSaved, problem = Saved.Change(id, function(document)
 		written, isRefused = nil, Creators.Get(player) ~= "yes"
 		if isRefused then
@@ -352,7 +374,7 @@ local function save(player: Player, params: any): any
 		return sendBack(review, params)
 	end
 	if written then
-		follow(player, written)
+		follow(player, written, wasPosted)
 	elseif not Document.IsSame(Saved.GetDocument(), id, params.Stamp, player.UserId) then
 		return { Saved = false, Message = USED, Snapshot = Snapshot.Build(params.Outline) }
 	end
@@ -400,6 +422,8 @@ local function onRequest(player: Player, payload: any): any
 		data = Lookup.Names(params)
 	elseif action == "find" then
 		data = Lookup.Find(params)
+	elseif action == "discord" then
+		data = if params.Test == true then Alerts.Test(player) else Alerts.GetStatus()
 	else
 		problem = MALFORMED
 	end

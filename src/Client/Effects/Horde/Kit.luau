@@ -25,6 +25,8 @@ export type Body = {
 	Place: number,
 	--- Whether it does nothing that a script has to change, as long as its bot stands still.
 	IsAtRest: boolean,
+	--- Whether another one took over from it, and it only stays until that one is sure to be seen.
+	IsLeaving: boolean,
 	--- Whether an Animator moves it, see Full. All others are a Puppet.
 	IsAnimated: boolean,
 	--- What only its own module knows.

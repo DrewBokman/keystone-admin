@@ -35,6 +35,7 @@ local made = {}
 local KINDS = { "doll", "far", "near", "full" }
 
 --- What is drawn where: a list of { Kind, Model, Place, At, Body } of everything that isn't put away. Place is where its root is.
+--- Without those that only stay for a moment where another one took over.
 local function drawn(world)
 	local list = {}
 	local folder = folderOf(world)
@@ -42,6 +43,9 @@ local function drawn(world)
 		local root = model:FindFirstChild("HumanoidRootPart")
 		if root.Position.Y < 5e4 then
 			local body = made[model]
+			if body and body.IsLeaving then
+				continue
+			end
 			local kind = if not body then nil elseif body.Look then KINDS[body.Level] else "gray"
 			table.insert(list, {
 				Kind = kind,
@@ -815,6 +819,56 @@ test("bots that take too long become fewer at once, and more again later", funct
 		Levels.Measure(load, details, details.Budget * 50, 1 / 60)
 	end
 	assert(load.Share > 0, "nothing is left")
+end)
+
+test("the old body stays with a bot until the new one is sure to be seen", function()
+	local world, owner, client, sender, look = start()
+	for id = 1, 30 do
+		sender.Put(id, { X = (id - 15) * 3, Z = -40, Look = look })
+	end
+	sender.Start(owner)
+	sender.Run(2)
+	local seen, changes, stays = {}, 0, {}
+	sender.Run(3, function(now)
+		for id = 1, 30 do
+			sender.Put(id, { X = (id - 15) * 3, Z = -40 - now * 12 })
+		end
+	end, function(now)
+		HordeSender.look(world, client, Vector3.new(0, 10, 20 + now * 60), Vector3.new(0, 3, -60))
+		local places = {}
+		for _, one in drawn(world) do
+			places[math.round(one.Place.X / 3)] = one
+		end
+		for model, body in made do
+			local place = body.Root.Position
+			if not body.IsLeaving then
+				if stays[body] then
+					local frames = stays[body]
+					stays[body] = nil
+					assert(frames >= 14, `a body stayed for {frames} frames only`)
+				end
+				if place.Y < 5e4 then
+					seen[body] = true
+				end
+				continue
+			end
+			changes += if stays[body] then 0 else 1
+			stays[body] = (stays[body] or 0) + 1
+			assert(model.Parent and place.Y < 5e4, "one that stays is out of sight")
+			local new = places[math.round(place.X / 3)]
+			assert(new, "nobody took over from it")
+			near(place, new.Place, 0.3, "where it stays")
+		end
+	end)
+	assert(changes >= 20, `only {changes} bodies stayed`)
+	HordeSender.look(world, client, Vector3.new(0, 10, 200), Vector3.new(0, 3, -60))
+	sender.Run(1)
+	for _, body in made do
+		assert(not body.IsLeaving, "one never goes")
+	end
+	sender.Stop()
+	world:run(0.5)
+	world:assertNoErrors()
 end)
 
 test("a camera that flies through a crowd never finds one missing, doubled or jumping", function()

@@ -20,7 +20,8 @@
 
 	One loop does it all, right before the physics, where animations have been worked out and joints can still be turned. All bodies
 	move with one call. A bot that needs another body keeps the one it has until that is there and Roblox has had some time to put
-	clothes on it. So none is ever missing, and only a few bodies are made in a frame. Nothing about how a body looks is changed
+	clothes on it. One that takes over comes from far away, and Roblox may not draw it at once, so the old one stays with the bot for
+	another moment. So none is ever missing, and only a few bodies are made in a frame. Nothing about how a body looks is changed
 	later, nor is it moved to another parent. Roblox would put it together again each time, which is the slowest thing about it.
 
 	Something of the server can hold a bot. Then there is a real body with a tag and the id of the bot, and this one waits out of
@@ -84,6 +85,9 @@ local ALL = 5
 local LONG_FRAME = 4
 --- Seconds that a new body waits before anybody sees it, since its clothes come a moment later.
 local SETTLES = 0.25
+--- Seconds and frames for which the old body of a bot stays where the new one is by now. With hundreds of bots some change their
+--- body all the time, and each would blink if the new one weren't drawn at once.
+local STAYS, STAYS_FRAMES = 0.25, 5
 --- Seconds of making bodies in which slow frames say nothing about how many bots a device can draw.
 local MAKES = 5
 --- Seconds for which one isn't drawn whose look hasn't arrived yet. After that it is gray.
@@ -103,6 +107,9 @@ type Real = { Id: number, Root: BasePart?, Place: Vector3? }
 
 --- A body that is about to take over, since when that has been, and whether it is in step.
 type Warming = { Entry: Entry, Body: Body, Since: number, IsInStep: boolean }
+
+--- A body that another one took over from, since when, and how many frames ago.
+type Leaving = { Entry: Entry, Body: Body, Since: number, Frames: number }
 
 local FULL = 4
 --- By level, what the MicroProfiler shows.
@@ -128,6 +135,8 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	--- Those that need another body, the nearest first, how many, and those that are about to take over.
 	local queue: { Entry }, queued = {}, 0
 	local warming: { Warming } = {}
+	--- Those that somebody else took over from.
+	local leaving: { Leaving } = {}
 	--- What is moved at the end of a frame, where to, how many of those there are, and how many times that happened.
 	local parts: { BasePart }, frames: { CFrame }, moved, flushes = {}, {}, 0, 1
 	local state, load = Levels.NewState(), Levels.NewLoad()
@@ -259,8 +268,48 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	end
 
 	local function putAway(body: Body)
+		body.IsLeaving = false
 		hide(body)
 		Stock.Give(stock, body)
+	end
+
+	--- Takes those away that stayed long enough, or whose bot isn't there any more, and moves the others with it. IsAll is for a bot
+	--- that has to be out of sight at once.
+	local function finishLeaving(now: number, isAll: Entry?)
+		local left = 0
+		for _, one in leaving do
+			local entry, body = one.Entry, one.Body
+			local isOver = isAll == entry
+				or entry.IsReal
+				or entry.Pose == BROKEN
+				or not entry.Body
+				or book.ById[entry.Id] ~= entry
+				or one.Frames >= STAYS_FRAMES and now - one.Since >= STAYS
+			if isOver then
+				putAway(body)
+				continue
+			end
+			if not isAll then
+				one.Frames += 1
+				-- As the new one was drawn last, so that they look like one.
+				if body.IsAnimated then
+					Full.Show(body, entry, entry.EasedAt, false)
+				else
+					Puppet.Show(body, entry, entry.EasedAt, true, 0)
+				end
+				local new: Body = entry.Body
+				if new.Look == body.Look then
+					put(body, if new.Flush == flushes then frames[new.Place] else new.Root.CFrame)
+				else
+					put(body, frameOf(entry, body))
+				end
+			end
+			left += 1
+			leaving[left] = one
+		end
+		for index = #leaving, left + 1, -1 do
+			leaving[index] = nil
+		end
 	end
 
 	--- Gives a bot another body, in one moment.
@@ -270,7 +319,12 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			if old.IsAnimated then
 				Full.Leave(old, entry)
 			end
-			putAway(old)
+			if entry.IsReal then
+				putAway(old)
+			else
+				old.IsLeaving = true
+				table.insert(leaving, { Entry = entry, Body = old, Since = now, Frames = 0 })
+			end
 			-- Its feet go on from there too, instead of making up for the time since they were last seen to.
 			entry.GroundSeen = now
 			Book.Ease(entry, now)
@@ -552,7 +606,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	end
 
 	local function step(delta: number)
-		if #book.List == 0 and bits.Count() == 0 and #warming == 0 and moved == 0 then
+		if #book.List == 0 and bits.Count() == 0 and #warming == 0 and #leaving == 0 and moved == 0 then
 			return
 		end
 		local now = os.clock()
@@ -602,6 +656,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			takeTurns(level, details.Kinds[level].Rate, room, now, delta, ends)
 			debug.profileend()
 		end
+		finishLeaving(now)
 		bits.Step(now)
 		if pace.Step > 1 then
 			raise(dusty, stock.Looks, now)
@@ -715,6 +770,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			if entry.Body then
 				hide(entry.Body)
 			end
+			finishLeaving(now, entry)
 		elseif entry.Body then
 			draw(entry, entry.Body, now, true)
 		elseif entry.Pose ~= BROKEN and entry.Want > 0 then

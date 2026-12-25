@@ -172,9 +172,9 @@ local RINGS = 100
 --- As far as a doll counts at most, since a small one counts as farther away than it is.
 local FARTHEST = RING * RINGS - 1
 --- How much farther away one counts that isn't on the screen, and how much nearer one that has a level already. In its first
---- moments it holds on to that even more.
+--- seconds it holds on to that even more, since each change costs something and can be seen near by.
 local UNSEEN, HOLDS, HOLDS_FIRST = 1.5, 1.2, 1.5
-local FIRST = 1
+local FIRST = 4
 --- Studs around the camera in which everything counts as seen, because a body is wider than its middle.
 local BESIDE = 12
 --- Below this share of the most full ones there are few again, so that one that comes and goes changes nothing.

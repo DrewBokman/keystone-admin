@@ -96,6 +96,7 @@ function Puppet.new(
 		Flush = 0,
 		Place = 0,
 		IsAtRest = false,
+		IsLeaving = false,
 		IsAnimated = false,
 		Own = own,
 	}

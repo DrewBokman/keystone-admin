@@ -1,7 +1,7 @@
 # Sounds
 
 Keystone plays sounds for announcements, polls, countdowns, `;explode`, `;rocket`, `;launch`, `;confetti`, `;jail`,
-`;nuke`, `;meteors`, `;volcano`, `;earthquake`, `;blackhole`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
+`;nuke`, `;meteors`, `;volcano`, `;earthquake`, `;flood`, `;blackhole`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
 there is nothing to upload or credit. The volumes are a first choice from measurements: listen to them in your own
 experience and change what doesn't fit.
 
@@ -33,7 +33,7 @@ loaded ahead are tried once more after half a minute, and the others whenever th
 line of its own about each attempt in the console.
 
 At most 12 play at once, besides those that go on, such as rain and music. When there are more, the bang of a
-nuke, a giant meteor or a volcano, announcements, notices and warnings stay and others give way. What would be very loud together is held back a little.
+nuke, a giant meteor, a volcano or a flood, announcements, notices and warnings stay and others give way. What would be very loud together is held back a little.
 
 Music in an experience can lead to claims against videos that people make of it, which is why it is off. With it on,
 only those near the lights hear it, and not while `;music` plays.
@@ -174,6 +174,24 @@ The lightning staff has the thunder of the weather. Carrying something is silent
 | HoleEats | It swallows somebody | 9120769456 Wind Whoosh Sonic Boom Low End Impact 2 (SFX) |
 | HoleFalls | It falls in, and everything rushes after it | 9120704346 Whoosh Deep Booming Blast Reversed At Tail 1 (SFX) |
 | HoleFlash | The flash at its end | 9117876720 Power Explosions Big Heavy Searing Boom 1 (SFX) |
+
+### Flood
+
+| Name | When | IDs and titles |
+| --- | --- | --- |
+| FloodRumble | The wave is still far away | 9112775181 Earthquake Rumble 2 (SFX) |
+| FloodWave | The roar of the wave | 9114492707 Flood Massive Flowing Water 2 (SFX) |
+| FloodRush | The current behind the wave | 9114492638 Flood Massive Flowing Water 1 (SFX) |
+| FloodStands | The water is high | 9114492663 Flood Bubbling Water 2 (SFX) |
+| FloodUnder | Under water | 9112889917 Underwater Ambience 1 (SFX) |
+| FloodBreaks | The wave breaks over somebody | 9119677123 Surf Ocean Wave Impact On Zuma Beach 2 (SFX)<br>9119677145 Surf Ocean Wave Impact On Zuma Beach 3 (SFX) |
+| FloodSurge | Water beats against walls | 9120618797 Wave Spraying 3 (SFX)<br>9119476515 Splash Deep Thunking Impact 1 (SFX) |
+| FloodPlunge | The head goes under water | 9120585780 Water Splash Big Water Splash Dive In 2 (SFX) |
+| FloodTumble | The water tumbles somebody | 9120312514 Underwater Bubbles Overmodulated 1 (SFX)<br>9120312572 Underwater Bubbles Overmodulated 2 (SFX) |
+| FloodSlam | The water throws somebody against something | 9119481909 Splash Thunking Impact 1 (SFX)<br>9116325857 Logs And Boards Splash Thrown In Water 7 (SFX) |
+| FloodGasp | Somebody comes up out of the water | 9114554782 Gasp Deep Inhale And Exhale 2 (SFX) |
+| FloodCough | Somebody nearly ran out of air | 9113948417 Cough Human Male Reflex 1 (SFX)<br>9113948416 Cough Dry 3 (SFX) |
+| FloodRunsOff | The water runs off | 9120583776 Water Spill Interior Floor 1 (SFX) |
 
 ### Music at a disco or party
 

@@ -23,11 +23,13 @@ build() {
 }
 
 # Several at a time, each printed when it is done. Fails if any of them did, after all have run.
+# Clean takes far longer than any other, so its tests are split again.
 tests() {
 	printf '%s\n' Tests/*.spec.luau Tests/NewDex/*.spec.luau |
+		awk '/\/Clean\.spec/ { for (i = 1; i <= 4; i++) print $0 " " i "/4"; next } { print }' |
 		awk -v part="${1%/*}" -v parts="${1#*/}" 'NR % parts == part % parts' |
 		xargs -P "$(getconf _NPROCESSORS_ONLN)" -I {} sh -c '
-			output=$(lune run "$1" 2>&1) && status=0 || status=1
+			output=$(lune run $1 2>&1) && status=0 || status=1
 			printf "== %s\n%s\n" "$1" "$output"
 			exit $status
 		' check {}

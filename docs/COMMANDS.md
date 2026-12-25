@@ -253,6 +253,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;face [players]` | Gives players their face back after noface. | `unnoface` | `fun.face` | Admin |
 | `;fire [players]` | Surrounds players with harmless fire. |  | `fun.fire` | Admin |
 | `;fireworks [target] [length] [style]` | Shows fireworks in the sky, for everyone to see. |  | `fun.fireworks` | Admin |
+| `;flood [height] [seconds] [deadly]` | Lets a wave flood the whole map. It sweeps people away, they swim, and the water runs off again. Asks first. | `tsunami` | `fun.flood` | Admin |
 | `;freezeray [players] [seconds]` | Gives players a ray that freezes people in a block of ice. | `icegun` | `fun.freezeray` | Admin |
 | `;giant [players]` | Makes players three times as big. |  | `fun.giant` | Admin |
 | `;gravitygun [players]` | Gives players a gun that carries and throws loose things and people. | `gravgun`, `physgun` | `fun.gravitygun` | Admin |
@@ -285,6 +286,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;stopblackhole` | Lets a black hole fade right now. Everybody and everything that it took comes back. | `unblackhole`, `stophole` | `fun.stopblackhole` | Admin |
 | `;stopearthquake` | Lets an earthquake calm down right now, and the ground close. | `unearthquake`, `stopquake` | `fun.stopearthquake` | Admin |
 | `;stopfireworks` | Ends the fireworks, which fade within a moment. | `unfireworks` | `fun.stopfireworks` | Admin |
+| `;stopflood` | Lets the water of a flood run off right away. | `unflood` | `fun.stopflood` | Admin |
 | `;stopgame` | Ends the game that is on, or calls it off. Everybody goes back to where they were. | `endgame` | `fun.stopgame` | Admin |
 | `;stopmeteors` | Lets a meteor shower fade away right now. | `unmeteors` | `fun.stopmeteors` | Admin |
 | `;stopnuke` | Ends a nuke at once and cleans up after it. | `unnuke` | `fun.stopnuke` | Admin |

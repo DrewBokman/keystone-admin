@@ -133,10 +133,19 @@ end
 local passed, failed = 0, {}
 local silent = {}
 local filter = process.args[1]
+--- Which of how many parts of the tests to run, for "2/4".
+local part, parts = string.match(filter or "", "^(%d+)/(%d+)$")
+local position = 0
 
---- Runs one test. `lune run Tests/X.spec.luau word` only runs tests whose name contains the word.
+--- Runs one test. `lune run Tests/X.spec.luau word` only runs tests whose name contains the word, and with 2/4 instead of a
+--- word every fourth one, from the second on.
 function Harness.test(name: string, callback: () -> ())
-	if filter and not name:lower():find(filter:lower(), 1, true) then
+	position += 1
+	if part then
+		if position % tonumber(parts) ~= tonumber(part) % tonumber(parts) then
+			return
+		end
+	elseif filter and not name:lower():find(filter:lower(), 1, true) then
 		return
 	end
 	local ok, problem = xpcall(callback, function(problem)

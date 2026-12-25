@@ -179,6 +179,8 @@ Kinds.Hits = {
 	--- The flash of a black hole that falls in.
 	Collapse = { Feel = "Blast", Strength = 0.75, Full = 60, Reach = 700, Speed = SOUND },
 	LavaBomb = { Feel = "Slam", Strength = 0.35, Full = 8, Reach = 90, Speed = GROUND },
+	--- The front of a flood runs into whoever stands there.
+	Wave = { Feel = "Blast", Strength = 0.7, Full = 14, Reach = 110, Speed = GROUND },
 	Thunder = { Feel = "Thud", Strength = 1, Full = 25, Reach = 500, Speed = THUNDER },
 	Explosion = { Feel = "Kick", Strength = 0.9, Full = 8, Reach = 90, Speed = SOUND },
 	Rocket = { Feel = "Kick", Strength = 1, Full = 10, Reach = 130, Speed = SOUND },

@@ -66,6 +66,7 @@ local function open(options)
 				"volcano",
 				"earthquake",
 				"blackhole",
+				"flood",
 			}
 		do
 			config.Commands[name] = { Cooldown = 0 }
@@ -248,6 +249,7 @@ local PRANKS = {
 	"volcano 1 WHO",
 	"earthquake 9 WHO",
 	"blackhole WHO",
+	"flood 18 10",
 	"unbounce WHO",
 	"moongravity WHO",
 	"unmoongravity WHO",
@@ -528,6 +530,142 @@ test("nobody is blamed for standing on a volcano while it grows, but for the sam
 		else
 			assert(#place.incidents > 0, "standing in the air is fine without a volcano as well")
 		end
+	end
+end)
+
+--- Starts a flood on a place and returns it with the moment that it began. The wave runs through where people are.
+local function floodPlace(place, owner, line)
+	local flood = nil
+	local Water = place:module("Services.Water")
+	local new = Water.new
+	Water.new = function(options)
+		flood = options.Flood
+		return new(options)
+	end
+	place:module("Characters").Teleport(owner, CFrame.new(0, 3, 300))
+	live(place, 1)
+	local ok, message = run(place, owner, line)
+	Water.new = new
+	assert(ok, message)
+	return flood, place.world.game.Workspace:GetServerTimeNow()
+end
+
+test("nobody is blamed for being swept away and swimming in a flood, but for the same without one", function()
+	for _, isThere in { true, false } do
+		local place = open()
+		local owner = join(place, "Olga", OWNER)
+		local people = {}
+		for index, net in { "good", "bad" } do
+			people[index] = join(place, `Person{index}`, 40 + index, NETS[net])
+		end
+		live(place, 6)
+		table.clear(place.devices)
+		local Timeline = place.world:require(place.world.root.proxy.Shared.FloodTimeline)
+		local Body = place.world:require(place.world.root.proxy.Shared.FloodBody)
+		local Characters = place:module("Characters")
+		local workspace = place.world.game.Workspace
+		local flood, at
+		if isThere then
+			flood, at = floodPlace(place, owner, "flood 18 8 no")
+		else
+			flood = {
+				Position = Vector3.zero,
+				Heading = 1,
+				Height = 18,
+				Seconds = 8,
+				Reach = 450,
+				Seed = 5,
+			}
+			at = workspace:GetServerTimeNow()
+		end
+		local frame = Timeline.frame(flood)
+		local _, ebb, gone = Timeline.times(flood)
+		local places, speeds, heights, lifted = {}, {}, { 3, 3 }, 0
+		for index, player in people do
+			places[index] = frame * Vector3.new(-60, 0, 20 * index)
+			speeds[index] = 0
+			Characters.Teleport(player, CFrame.new(places[index] + Vector3.new(0, 3, 0)))
+		end
+		-- They stand there, are swept away and tumbled, swim in circles at the surface, jump, are pulled back, and end up lying.
+		while true do
+			local t = workspace:GetServerTimeNow() - at
+			if t > gone + 2 then
+				break
+			end
+			for index, player in people do
+				local own = frame:PointToObjectSpace(places[index])
+				local since = Timeline.since(flood, own.X, own.Z, t)
+				local level = if since < 0 then 0 else Timeline.level(flood, since, t)
+				local goal = math.max(level - 0.9, 3)
+				if since > 0 and since < 0.1 then
+					speeds[index] = Body.SWEPT
+				elseif since > 0 then
+					local stream = Timeline.stream(flood, since, t)
+					speeds[index] += (stream - speeds[index]) * 2.4 * FRAME
+					if since < 2.4 then
+						-- Under water, close to the ground.
+						goal = 4 + 2.5 * math.sin(3 * since)
+					elseif level > 3 then
+						places[index] += Vector3.new(math.cos(t), 0, math.sin(t)) * 13 * FRAME
+					elseif t > ebb and level > 0 then
+						goal = 0.7
+					end
+					places[index] += frame.XVector * speeds[index] * FRAME
+				end
+				heights[index] += math.clamp(goal - heights[index], -20 * FRAME, 14 * FRAME)
+				local leap = if level > 15 and since > 4 then math.max(0, 6 * math.sin(1.3 * t)) else 0
+				lifted = math.max(lifted, heights[index])
+				place.world:moveCharacter(player, places[index] + Vector3.new(0, heights[index] + leap, 0))
+			end
+			place.world:step(FRAME)
+		end
+		assert(lifted > 15, `they only got {lifted} studs up`)
+		if isThere then
+			needClean(place, "in the flood")
+		else
+			assert(#place.incidents > 0, "swimming in the air is fine without a flood as well")
+		end
+	end
+end)
+
+test("a flood is no excuse for hovering over it, or for being faster than the water", function()
+	for _, how in { "hovers", "races", "stays up" } do
+		local place = open()
+		local owner = join(place, "Olga", OWNER)
+		local cheat = join(place, "Cheat", 41, NETS.good)
+		live(place, 6)
+		table.clear(place.devices)
+		local Timeline = place.world:require(place.world.root.proxy.Shared.FloodTimeline)
+		local flood, at = floodPlace(place, owner, "flood 18 12 no")
+		local frame = Timeline.frame(flood)
+		local high, _, gone = Timeline.times(flood)
+		local spot = frame * Vector3.new(-60, 3, 20)
+		place:module("Characters").Teleport(cheat, CFrame.new(spot))
+		local height = 3
+		while true do
+			local t = place.world.game.Workspace:GetServerTimeNow() - at
+			if t > gone + 4 then
+				break
+			end
+			local own = frame:PointToObjectSpace(spot)
+			local since = Timeline.since(flood, own.X, own.Z, t)
+			local level = if since < 0 then -1 else Timeline.level(flood, since, t)
+			local goal = math.max(level - 0.9, 3)
+			if how == "hovers" and t > high then
+				goal = 34
+			elseif how == "stays up" and t > high then
+				goal = 17
+			end
+			height += math.clamp(goal - height, -14 * FRAME, 14 * FRAME)
+			local speed = if level > 0 then Timeline.stream(flood, since, t) else 0
+			if how == "races" and t > high and t < high + 8 then
+				speed = 60
+			end
+			spot += frame.XVector * speed * FRAME
+			place.world:moveCharacter(cheat, Vector3.new(spot.X, height, spot.Z))
+			place.world:step(FRAME)
+		end
+		assert(#place.incidents > 0, `nobody notices somebody who {how}`)
 	end
 end)
 

@@ -291,7 +291,7 @@ is decided when they start, so many can be planned ahead. Everything has to work
 be turned off, replaced, or taken out of the Creator Store. `Tests/Sounds.spec.luau` checks when and where they play; how
 they sound has to be heard in Studio.
 
-**A show for everyone**, such as `;nuke`, `;tornado`, `;meteors`, `;volcano`, `;earthquake` or `;blackhole`. The server decides everything that matters and sends one
+**A show for everyone**, such as `;nuke`, `;tornado`, `;meteors`, `;volcano`, `;earthquake`, `;flood` or `;blackhole`. The server decides everything that matters and sends one
 message with a place, a server time and a seed. `Client/Effects/<Name>` works out every frame from the shared clock, so
 all devices show the same and whoever joins late sees the right moment. What both sides have to know, such as when a
 tornado is where, is in `Shared/<Name>Timeline.luau`. Tell late players from `Players.PlayerAdded`. `Services/Ground`
@@ -343,6 +343,32 @@ and nobody who is protected, sits, is held or has a wall or roof over them. It s
 device draws how they are stretched while the server takes them to a spawn. Loose things fly by their velocity without
 colliding, wait in the black, and are put back during the flash. `Services/Loose` finds those and notices what others have
 taken, for this and for `;earthquake`.
+
+**The water of `;flood`** is no terrain and is on no server: `Shared/FloodTimeline.luau` says for any place and time how high it
+stands, how it slopes and how fast it runs, and each device lays pieces of water on that around its camera. So the size of
+the map doesn't matter. Something new that swims or floats should ask `FloodTimeline` as well.
+
+**What the water does to people** is decided by modules that devices and the server share, so that what somebody feels and
+what it costs them fit together. `Shared/FloodBody` has the rules: running water takes the feet away by depth times speed, the
+wave hits like a car at its foot and only splashes half way up, and air lasts for 15 seconds. `Shared/FloodCourse` lets water
+run around whatever stands in it, with rays, and says how calm it is behind something. `Shared/FloodTumble` turns a body over. `Shared/FloodHolders` says who is left alone,
+because something else holds or moves them. Whoever isn't moved by the water must not be hurt for staying where they are, so
+both sides ask it. A new effect that holds or moves a character belongs into its list.
+
+- On devices `Effects/Flood/Swim` moves the player's own character: they wade, are tumbled, swim, or lie there. `Carry` holds the
+  constraints and humanoid states for that and gives everything back, also in the middle of it when something of `FloodHolders`
+  begins. Whole bodies are turned, and joints are left alone, so it is the same for every kind of avatar. On touch screens
+  jumping is never switched off, since Roblox takes the button away then and nobody could swim up.
+- `Services/WaterPeople` decides what that costs. It believes nothing that a device says: it looks at where people are and get
+  to, and casts its own rays. Whoever doesn't let the water take them is hit by what drifts in it, so a changed device gains
+  nothing. It tells the anti-cheat how fast the water is right there and who is in it, and puts whoever has no ground below
+  them, or no way out, back to where they last stood. Below a ceiling there is always some air left, so nobody drowns only
+  because they were indoors.
+- `Services/WaterCopies` does the same to clones and bots, a few of them in every step.
+
+`Effects/Flood/Reel` tilts the view while somebody is tumbled. It is the one thing in a flood that turns the camera itself,
+since that is far more than shaking may do, and it is still wherever `Client/Shake` is. `Breath` shows the air. `Tests/FloodMap`
+moves bodies by the constraints on them, as far as that can be told without Roblox.
 
 **Smoke behind something that flies** must not look like a row of balls. An emitter on the thing itself leaves its puffs at even
 distances. Those of meteors and lava bombs come out of a long, unseen part behind it instead, called `Wake`, at random places

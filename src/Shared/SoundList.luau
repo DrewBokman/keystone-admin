@@ -28,6 +28,7 @@ export type Entry = {
 		| "Volcano"
 		| "Earthquake"
 		| "Blackhole"
+		| "Flood"
 		| "Music",
 	--- With several, each time another one plays.
 	Files: { { Id: number, Title: string } },
@@ -877,6 +878,134 @@ local List: { Entry } = {
 		Far = 1200,
 		Speed = 0.85,
 		IsImportant = true,
+	},
+
+	-- The flood
+	{
+		Name = "FloodRumble",
+		Use = "The wave is still far away",
+		Group = "Flood",
+		Files = { { Id = 9112775181, Title = "Earthquake Rumble 2 (SFX)" } },
+		Volume = 0.6,
+		Overlap = 1,
+	},
+	{
+		Name = "FloodWave",
+		Use = "The roar of the wave",
+		Group = "Flood",
+		Files = { { Id = 9114492707, Title = "Flood Massive Flowing Water 2 (SFX)" } },
+		Volume = 0.8,
+		Overlap = 1.5,
+	},
+	{
+		Name = "FloodRush",
+		Use = "The current behind the wave",
+		Group = "Flood",
+		Files = { { Id = 9114492638, Title = "Flood Massive Flowing Water 1 (SFX)" } },
+		Volume = 0.45,
+		Overlap = 1.5,
+	},
+	{
+		Name = "FloodStands",
+		Use = "The water is high",
+		Group = "Flood",
+		Files = { { Id = 9114492663, Title = "Flood Bubbling Water 2 (SFX)" } },
+		Volume = 0.35,
+		Overlap = 1.5,
+	},
+	{
+		Name = "FloodUnder",
+		Use = "Under water",
+		Group = "Flood",
+		Files = { { Id = 9112889917, Title = "Underwater Ambience 1 (SFX)" } },
+		Volume = 0.6,
+		Overlap = 1.5,
+	},
+	{
+		Name = "FloodBreaks",
+		Use = "The wave breaks over somebody",
+		Group = "Flood",
+		Files = {
+			{ Id = 9119677123, Title = "Surf Ocean Wave Impact On Zuma Beach 2 (SFX)" },
+			{ Id = 9119677145, Title = "Surf Ocean Wave Impact On Zuma Beach 3 (SFX)" },
+		},
+		Volume = 0.9,
+		IsImportant = true,
+	},
+	{
+		Name = "FloodSurge",
+		Use = "Water beats against walls",
+		Group = "Flood",
+		Files = {
+			{ Id = 9120618797, Title = "Wave Spraying 3 (SFX)" },
+			{ Id = 9119476515, Title = "Splash Deep Thunking Impact 1 (SFX)" },
+		},
+		Volume = 0.4,
+		Near = 25,
+		Far = 200,
+		Vary = 0.1,
+		Most = 2,
+	},
+	{
+		Name = "FloodPlunge",
+		Use = "The head goes under water",
+		Group = "Flood",
+		Files = { { Id = 9120585780, Title = "Water Splash Big Water Splash Dive In 2 (SFX)" } },
+		Volume = 0.45,
+		Vary = 0.08,
+		Most = 1,
+	},
+	{
+		Name = "FloodTumble",
+		Use = "The water tumbles somebody",
+		Group = "Flood",
+		Files = {
+			{ Id = 9120312514, Title = "Underwater Bubbles Overmodulated 1 (SFX)" },
+			{ Id = 9120312572, Title = "Underwater Bubbles Overmodulated 2 (SFX)" },
+		},
+		Volume = 0.6,
+		Vary = 0.1,
+		Most = 1,
+	},
+	{
+		Name = "FloodSlam",
+		Use = "The water throws somebody against something",
+		Group = "Flood",
+		Files = {
+			{ Id = 9119481909, Title = "Splash Thunking Impact 1 (SFX)" },
+			{ Id = 9116325857, Title = "Logs And Boards Splash Thrown In Water 7 (SFX)" },
+		},
+		Volume = 0.6,
+		Vary = 0.1,
+		Most = 2,
+	},
+	{
+		Name = "FloodGasp",
+		Use = "Somebody comes up out of the water",
+		Group = "Flood",
+		Files = { { Id = 9114554782, Title = "Gasp Deep Inhale And Exhale 2 (SFX)" } },
+		Volume = 0.45,
+		Vary = 0.05,
+		Most = 1,
+	},
+	{
+		Name = "FloodCough",
+		Use = "Somebody nearly ran out of air",
+		Group = "Flood",
+		Files = {
+			{ Id = 9113948417, Title = "Cough Human Male Reflex 1 (SFX)" },
+			{ Id = 9113948416, Title = "Cough Dry 3 (SFX)" },
+		},
+		Volume = 0.35,
+		Vary = 0.05,
+		Most = 1,
+	},
+	{
+		Name = "FloodRunsOff",
+		Use = "The water runs off",
+		Group = "Flood",
+		Files = { { Id = 9120583776, Title = "Water Spill Interior Floor 1 (SFX)" } },
+		Volume = 0.5,
 	},
 
 	-- Music, only when Config.Sounds.PartyMusic is on

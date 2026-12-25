@@ -253,6 +253,10 @@ Instances.define("methods", "BasePart", {
 	GetJoints = function(record)
 		local joints = {}
 		Instances.descend(record.parent or record, function(child)
+			-- What a device made for itself is there for nobody else.
+			if not Instances.visible(child, Context.side) then
+				return
+			end
 			if Api.isA(child.class, "JointInstance") then
 				if child.props.Part0 == record.proxy or child.props.Part1 == record.proxy then
 					table.insert(joints, child.proxy)

@@ -246,7 +246,7 @@ like that: don't use them to make your game look fuller, neither in the game nor
 Community Standards forbid misleading content that is "used to drive discoverability, monetization, or engagement".
 
 **Fill in the maturity questionnaire again.** Answer for the most extreme thing a player can see. If your staff can use
-`explode`, `smite`, `lightningtool`, `rocketlauncher`, `kill`, `damage`, `volcano`, `blackhole`, or `nuke`, `tornado` or `meteors` with `deadly`, your game contains violence against people, even if the rest of it
+`explode`, `smite`, `lightningtool`, `rocketlauncher`, `kill`, `damage`, `volcano`, `flood`, `blackhole`, or `nuke`, `tornado` or `meteors` with `deadly`, your game contains violence against people, even if the rest of it
 doesn't. If you don't want that, turn these commands off in `Config.Commands`. Whenever an update changes an answer,
 submit the questionnaire again.
 

@@ -41,6 +41,7 @@ function ShowWorld.start(options)
 		hidden = options.hidden,
 		viewport = options.viewport,
 		platform = options.platform,
+		newJoints = options.newJoints,
 		configure = function(config)
 			for _, role in config.Roles do
 				if role.Id == "admin" then

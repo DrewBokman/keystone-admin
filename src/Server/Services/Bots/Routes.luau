@@ -90,7 +90,7 @@ local function read(request: Request, waypoints: { PathWaypoint }): { Leg }?
 	local before: PathWaypoint? = nil
 	local length = 0
 	for index, waypoint in waypoints do
-		if waypoint.Action == Enum.PathWaypointAction.Custom then
+		if waypoint.Action == Enum.PathWaypointAction.Custom and waypoint.Label ~= "Climb" then
 			return nil
 		end
 		local place = waypoint.Position

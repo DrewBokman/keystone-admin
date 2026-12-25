@@ -42,10 +42,15 @@ export type Poses = {
 	TurnedAt: number,
 	IsWaistTurned: boolean,
 	IsFrozen: boolean,
+	Tag: BillboardGui,
+	--- How fast it plays standing around, so that a group doesn't breathe in step.
+	Calm: number,
 	Parts: Characters.Parts,
 }
 
 local Poses = {}
+
+local random = Random.new()
 
 --- What Roblox's scripts play for avatars without a pack. Every experience may.
 local USUAL: { [string]: { R15: { number }, R6: { number } } } = {
@@ -70,6 +75,8 @@ local WALK_SPEED, RUN_SPEED, R6_SPEED, CLIMB_SPEED = 6.4, 12.8, 14.5, 5
 local RUNS, WALKS = 13, 12
 --- Seconds in which one thing turns into another.
 local FADE, GESTURE_FADE = 0.2, 0.25
+--- How often it stands in its other way, if there is one, and how much its speed differs then.
+local OTHER_IDLE, CALM = 0.2, 0.1
 --- A speed has to change by this share before devices are told.
 local NOTICED = 0.12
 --- How far a head turns to the side and up or down, in radians, and how much the waist adds once that isn't enough. What is
@@ -99,7 +106,7 @@ function Poses.Read(container: Instance, into: Set)
 end
 
 --- The tag, which nobody can take for that of a player: those have no background.
-local function tag(parts: Characters.Parts, text: string, scale: number)
+local function tag(parts: Characters.Parts, text: string, scale: number): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Name = Disguise.Get("KeystoneBotTag")
 	local head = parts.Character:FindFirstChild("Head")
@@ -130,6 +137,7 @@ local function tag(parts: Characters.Parts, text: string, scale: number)
 	label.Parent = back
 	back.Parent = gui
 	gui.Parent = parts.Character
+	return gui
 end
 
 --- Finds a joint by its name in the parts of a body that can have one. What it wears has joints of its own.
@@ -158,7 +166,6 @@ function Poses.new(parts: Characters.Parts, set: Set, name: string): Poses
 		animator.Parent = parts.Humanoid
 	end
 	local scale = parts.Character:GetScale()
-	tag(parts, name, scale)
 	local neck, waist = jointOf(parts, "Neck"), jointOf(parts, "Waist")
 	return {
 		Set = set,
@@ -177,11 +184,13 @@ function Poses.new(parts: Characters.Parts, set: Set, name: string): Poses
 		TurnedAt = 0,
 		IsWaistTurned = false,
 		IsFrozen = false,
+		Tag = tag(parts, name, scale),
+		Calm = random:NextNumber(1 - CALM, 1 + CALM),
 		Parts = parts,
 	}
 end
 
---- The track of an animation, by its name. Of several it is the first, or another one now and then.
+--- The track of an animation, by its name. Of several it is the first, or the one with an index.
 function Poses.Track(poses: Poses, name: string, index: number?): AnimationTrack
 	local usual = USUAL[name]
 	local ids = poses.Set[name]
@@ -205,7 +214,8 @@ end
 local function setBase(poses: Poses, name: string, speed: number)
 	if poses.BaseName ~= name then
 		local old = poses.Base
-		local track = Poses.Track(poses, name)
+		local index = if name == "idle" and random:NextNumber() < OTHER_IDLE then 2 else 1
+		local track = Poses.Track(poses, name, index)
 		if old and old ~= track then
 			old:Stop(FADE)
 		end
@@ -235,7 +245,7 @@ function Poses.Move(poses: Poses, mode: string, speed: number, isSeated: boolean
 		local usual = if not poses.IsR15 then R6_SPEED elseif isRunning then RUN_SPEED else WALK_SPEED
 		setBase(poses, if isRunning then "run" else "walk", pace / usual)
 	else
-		setBase(poses, "idle", 1)
+		setBase(poses, "idle", poses.Calm)
 	end
 end
 
@@ -266,6 +276,12 @@ function Poses.Freeze(poses: Poses, isFrozen: boolean)
 	end
 	poses.BaseSpeed = if isFrozen then 0 else 1
 	poses.IsFrozen = isFrozen
+end
+
+--- Its body has come apart: nobody reads a tag over a head that rolls away, and there is nothing to turn.
+function Poses.End(poses: Poses)
+	poses.Tag:Destroy()
+	poses.Neck, poses.Waist = nil, nil
 end
 
 --- Shows that something throws or carries it. The track is the one that Copies slows down and speeds up.

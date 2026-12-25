@@ -415,6 +415,8 @@ test("no command acts on someone who outranks the caller", function()
 		"tag.players",
 		"trace.player",
 		"track.players",
+		-- Whose look bots have says nothing about who made them, which is what counts.
+		"unbot.players",
 		"view.player",
 		"warnings.user",
 		"whois.player",

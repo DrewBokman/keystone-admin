@@ -50,6 +50,8 @@ export type Legs = {
 	--- Studs per second up and to the sides while it falls.
 	Up: number,
 	Drift: Vector3,
+	--- Seconds that it has been falling.
+	FallsFor: number,
 	Leap: Leap?,
 	Glide: Glide?,
 	--- The nearest that it has come to the next place of its way, and when.
@@ -87,12 +89,16 @@ local ROOM = 1.3
 local SHOULDERS = 1.2
 --- The same for its shoulder while it walks, and studs per second that it steps to the side when that isn't free.
 local SHOULDER, SIDEWAYS = 0.9, 9
+--- Studs per second from which on it runs.
+local RUNS = 12
 --- Ground that is steeper is a wall.
 local STEEP = 0.5
 --- How near is near enough: to a place on the way and to the last one.
 local PASSED, REACHED = 1.1, 0.35
 --- The same for places on the way that it doesn't get nearer to for some seconds.
 local NEAR_ENOUGH, NEAR_ENOUGH_AFTER = 2.6, 0.35
+--- Studs over a place on its way, or below it, from which on it isn't there.
+local OFF_WAY = 3.5
 --- Seconds in which it has to come so many studs, whatever it tries.
 local ON_THE_SPOT, MARKS = 5, 3
 --- Studs that it may go down off an edge when its way leads there.
@@ -113,8 +119,9 @@ local MOST_TRIES = 2
 local SEES, WIDE, CLOSE = 6, 2.6, 2.1
 --- Seconds that it stands before it is anchored, and between looks at the ground below it then.
 local RESTS_AFTER, LOOKS = 1.5, 0.5
---- Studs over the depth in which Roblox destroys everything.
-local DEPTH = 25
+--- Studs over the depth in which Roblox destroys everything, and seconds after which one that falls won't land any more. Some
+--- experiences put that depth very far down.
+local DEPTH, LONGEST_FALL = 25, 8
 
 --- The angle around Y at which something looks that way.
 function Legs.AngleOf(way: Vector3): number
@@ -154,6 +161,7 @@ function Legs.new(copy: Copies.Copy): Legs
 		Speed = 0,
 		Up = 0,
 		Drift = Vector3.zero,
+		FallsFor = 0,
 		Nearest = math.huge,
 		NearestAt = 0,
 		Tries = 0,
@@ -255,7 +263,7 @@ end
 
 local function fall(legs: Legs, drift: Vector3, up: number)
 	legs.Leap, legs.Glide = nil, nil
-	legs.Drift, legs.Up = drift, up
+	legs.Drift, legs.Up, legs.FallsFor = drift, up, 0
 	setMode(legs, "falls")
 end
 
@@ -321,7 +329,9 @@ local function flyOn(legs: Legs, delta: number): string?
 		return land(legs)
 	end
 	legs.Place = place + Vector3.new(0, legs.Up * delta, 0)
-	return if legs.Place.Y < Workspace.FallenPartsDestroyHeight + DEPTH then "lost" else nil
+	legs.FallsFor += delta
+	local isLost = legs.FallsFor > LONGEST_FALL or legs.Place.Y < Workspace.FallenPartsDestroyHeight + DEPTH
+	return if isLost then "lost" else nil
 end
 
 ------------------------------------------------------------------------------------- on the ground
@@ -494,8 +504,9 @@ local function walkOn(legs: Legs, now: number, delta: number): string?
 			or isClearTo(legs, legs.Route[legs.Index + 1].Place)
 		)
 	then
-		-- Right over or below it isn't there.
-		if math.abs(middle.Y - legs.Place.Y) > 4 * scale and isLast then
+		-- Right over or below it isn't there. One that is high above it means that it walks next to stairs instead of on them.
+		local above = middle.Y - legs.Place.Y
+		if above > OFF_WAY * scale or (isLast and above < -OFF_WAY * scale) then
 			Legs.Stop(legs)
 			return "stuck"
 		end
@@ -569,15 +580,18 @@ local function walkOn(legs: Legs, now: number, delta: number): string?
 		studs *= along.Magnitude
 	end
 
-	-- Around corners its shoulders keep off the wall too.
+	-- Around corners its shoulders keep off the wall too. Whoever runs has to look ahead for that.
 	local side = Vector3.new(-way.Z, 0, way.X) * (if legs.Turn % 2 == 0 then 1 else -1)
 	local beside = Workspace:Raycast(
 		legs.Place + Vector3.new(0, Places.KNEE * scale, 0),
-		(if legs.Turn % 4 < 2 then side else (side + way).Unit) * SHOULDERS * scale,
+		(if legs.Turn % 4 < 2 and legs.Speed < RUNS * scale then side else (side + way).Unit)
+			* SHOULDERS
+			* scale,
 		Readings.SolidParams()
 	)
 	if beside and beside.Normal.Y < STEEP then
-		way = (way - side * 0.7).Unit
+		-- The nearer, the more.
+		way = (way - side * (0.7 + math.max(SHOULDER - beside.Distance / scale, 0) * 1.5)).Unit
 	end
 
 	-- Ground: nothing goes where there is none.

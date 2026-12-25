@@ -293,7 +293,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;tornado [strength] [target] [deadly]` | Sends a tornado over the map. People are only thrown around, unless deadly is on. Asks first. | `twister` | `fun.tornado` | Admin |
 | `;trail [players] [color]` | Leaves a colored trail behind players. |  | `fun.trail` | Admin |
 | `;unballoon [players]` | Removes balloon. |  | `fun.unballoon` | Admin |
-| `;unbot [players]` | Takes bots away: those that look like some players, or all. | `nobots` | `fun.unbot` | Admin |
+| `;unbot [players]` | Takes bots away: those that look like some players, or all. Not those that higher roles made. | `nobots` | `fun.unbot` | Admin |
 | `;unbounce [players]` | Stops players from bouncing. |  | `fun.unbounce` | Admin |
 | `;unbubbles [players]` | Removes bubbles. |  | `fun.unbubbles` | Admin |
 | `;uncape [players]` | Removes cape. |  | `fun.uncape` | Admin |

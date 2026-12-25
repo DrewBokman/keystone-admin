@@ -61,6 +61,8 @@ type Bot = Mind.Bot & {
 	--- Whether something else has its body, and whether that holds it still.
 	IsTaken: boolean,
 	IsFrozen: boolean,
+	--- Whether its body has come apart.
+	IsApart: boolean,
 	Health: number,
 	HurtAt: number,
 	ThinksAt: number,
@@ -128,6 +130,7 @@ local function lookAround(now: number)
 	end
 	lookedAt = now
 	local list: { Places.Person } = {}
+	local found: { Characters.Parts } = {}
 	for _, player in Players:GetPlayers() do
 		local parts = if Effects.Has(player, "Invisible") then nil else Characters.Get(player)
 		local head = parts and parts.Character:FindFirstChild("Head")
@@ -138,13 +141,18 @@ local function lookAround(now: number)
 				Place = parts.Root.Position,
 				Speed = parts.Root.AssemblyLinearVelocity * Vector3.new(1, 0, 1),
 			})
+			table.insert(found, parts)
 		end
 	end
 	people = list
-	-- What somebody stands on is no trap. One of them at a time is enough.
+	-- What somebody stands on unhurt is no trap. One of them at a time is enough.
 	if #list > 0 then
-		learned = learned % #list + 1
-		Places.Learn(list[learned].Place)
+		learned = math.clamp(learned, 1, #list)
+		if
+			Effects.Has(list[learned].Player, "God") or not Places.Learn(list[learned].Player, found[learned])
+		then
+			learned = learned % #list + 1
+		end
 	end
 end
 
@@ -179,9 +187,9 @@ end
 
 --- A place for one that follows somebody, also where there is little room, such as on a tower.
 local function findNextTo(place: Vector3, scale: number, accept: (spot: Vector3) -> boolean): Vector3?
-	local spot = Places.Around(place, 5, 16, scale, accept)
-	if spot then
-		return spot
+	local spot, tight = Places.Around(place, 5, 16, scale, accept)
+	if spot or tight then
+		return spot or tight
 	end
 	local first = random:NextNumber(0, 2 * math.pi)
 	for index = 1, 8 do
@@ -218,12 +226,20 @@ local function findStart(bot: Bot): Vector3?
 		end
 	end
 	local host = findHost(bot)
-	if bot.Behavior == "follow" then
-		return if host then findNextTo(host.Place, scale, accept) else nil
+	if bot.Behavior == "follow" and host then
+		return findNextTo(host.Place, scale, accept)
 	end
-	return (if host then Places.Around(host.Place, 8, 26, scale, accept) else nil)
-		or Places.Around(bot.Home, 0, 20, scale, accept)
-		or (if host then Places.Around(host.Place, 3, 60, scale, accept) else nil)
+	-- One whose leader isn't there or can't be seen waits where it began.
+	local tight: Vector3? = nil
+	local function try(center: Vector3, least: number, most: number): Vector3?
+		local spot, other = Places.Around(center, least, most, scale, accept)
+		tight = tight or other
+		return spot
+	end
+	return (if host then try(host.Place, 8, 26) else nil)
+		or try(bot.Home, 0, 20)
+		or (if host then try(host.Place, 3, 60) else nil)
+		or tight
 end
 
 local lose: (bot: Bot) -> ()
@@ -249,7 +265,7 @@ local function embody(bot: Bot, spot: Vector3, facing: number)
 	end)
 	bot.Copy, bot.Poses, bot.Legs = copy, poses, Legs.new(copy)
 	bot.Health = humanoid.Health
-	bot.IsTaken, bot.IsFrozen, bot.Owed = false, false, 0
+	bot.IsTaken, bot.IsFrozen, bot.IsApart, bot.Owed = false, false, false, 0
 	bot.Fails, bot.ThinksAt = 0, 0
 	Poses.Move(poses, "stands", 0, false)
 	Mind.Forget(bot)
@@ -277,6 +293,9 @@ local function finish(bot: Bot)
 	if #all == 0 and stepping then
 		stepping:Disconnect()
 		stepping = nil
+		-- Nobody who leaves is kept in here.
+		people = {}
+		Places.Rest()
 	end
 end
 
@@ -356,6 +375,10 @@ end
 
 local function move(bot: Bot, sight: Mind.Sight, now: number, delta: number)
 	local copy, legs, poses = bot.Copy, bot.Legs, bot.Poses
+	if bot.Leader and bot.Leader.Parent ~= Players then
+		-- They have left, so it goes its own way.
+		bot.Behavior, bot.Leader = "wander", nil
+	end
 	if not copy or not legs or not poses then
 		if now < bot.ReturnsAt then
 			return
@@ -374,9 +397,12 @@ local function move(bot: Bot, sight: Mind.Sight, now: number, delta: number)
 		-- It fades, and then it is lost.
 		if not copy.Parts.Root:IsDescendantOf(Workspace) then
 			loseToOthers(bot)
+		elseif not bot.IsApart then
+			bot.IsApart = true
+			Poses.End(poses)
 		end
 		return
-	elseif not Copies.IsThere(copy) then
+	elseif not Copies.IsThere(copy) or copy.Parts.Humanoid.Parent ~= copy.Parts.Character then
 		loseToOthers(bot)
 		return
 	end
@@ -449,7 +475,12 @@ local function step(delta: number)
 		elseif now > bot.EndsAt then
 			finish(bot)
 		else
-			move(bot, sight, now, delta)
+			-- What scripts of the experience do to one of them mustn't stop the others.
+			local ok, problem = pcall(move, bot, sight, now, delta)
+			if not ok then
+				warn(`[Keystone] A bot had to go: {problem}`)
+				finish(bot)
+			end
 		end
 	end
 end
@@ -500,10 +531,18 @@ function Bots.Add(player: Player, options: Options): (number, string?)
 		return 0, `The avatar of {player.DisplayName} could not be copied. Try again in a moment.`
 	end
 
+	if Effects.Has(player, "Invisible") then
+		(body :: Characters.Parts).Character:Destroy()
+		return 0, `{player.DisplayName} is invisible now, and this would show where.`
+	end
+
 	-- They may have moved or died meanwhile.
 	local now = os.clock()
 	local host = Characters.Get(player)
 	local center = (host or parts).Root.Position
+	if host then
+		Places.TrustBelow(host)
+	end
 	local _, heading = (host or parts).Root.CFrame:ToOrientation()
 	local look: Look = { Body = body :: Characters.Parts, Set = set, Users = 1 }
 	local made = 0
@@ -534,6 +573,7 @@ function Bots.Add(player: Player, options: Options): (number, string?)
 			IsOver = false,
 			IsTaken = false,
 			IsFrozen = false,
+			IsApart = false,
 			Health = 0,
 			HurtAt = 0,
 			ThinksAt = 0,
@@ -550,9 +590,15 @@ function Bots.Add(player: Player, options: Options): (number, string?)
 			end
 			return true
 		end
-		local spot = Places.Around(center, 4, 9, scale, accept, heading, math.pi * 0.6)
-			or Places.Around(center, 4, 25, scale, accept)
-			or Places.Around(center, 2, 12, scale)
+		local spot: Vector3?, tight: Vector3? =
+			Places.Around(center, 4, 9, scale, accept, heading, math.pi * 0.6)
+		if not spot then
+			spot = Places.Around(center, 4, 25, scale, accept)
+		end
+		if not spot and not tight then
+			spot, tight = Places.Around(center, 2, 12, scale)
+		end
+		spot = spot or tight
 		if not spot then
 			-- Better at their feet than not at all, if there is anything to stand on.
 			local ground = Places.Below(center, 60)
@@ -580,20 +626,23 @@ function Bots.Add(player: Player, options: Options): (number, string?)
 	return made, nil
 end
 
---- Takes bots away: all of them, or those with the look of some people. Returns how many.
-function Bots.Remove(looks: { Player }?): number
-	local count = 0
+--- Takes bots away: all of them, or those with the look of some people. Those that somebody of a higher level made stay.
+--- Returns how many went and how many stay for that.
+function Bots.Remove(looks: { Player }?, level: number): (number, number)
+	local count, spared = 0, 0
 	for _, bot in table.clone(all) do
 		local isMeant = looks == nil
 		for _, player in looks or {} do
 			isMeant = isMeant or player.UserId == bot.UserId
 		end
-		if isMeant then
+		if isMeant and bot.Level > level then
+			spared += 1
+		elseif isMeant then
 			finish(bot)
 			count += 1
 		end
 	end
-	return count
+	return count, spared
 end
 
 --- What a bot is up to, for a list.
@@ -616,6 +665,8 @@ function Bots.GetAll(): { Report }
 		local doing = DOING[bot.Plan.Kind]
 		if not bot.Copy then
 			doing = "Coming back in a moment"
+		elseif bot.IsApart then
+			doing = "Defeated"
 		elseif bot.IsTaken then
 			doing = if bot.IsFrozen then "Frozen" else "In the air"
 		elseif bot.Behavior == "follow" and bot.Leader then

@@ -423,13 +423,14 @@ says who is what and what happens at each step. There is one round at a time in 
 **Bots that walk around**, with `;bot`. `Services/Bots` owns them, at most 15 in a server. Their bodies are copies like those
 of `;clone`, so all of the above works on them without knowing them. They touch and block nobody, use nothing of the
 game, and stay until `;unbot` or for a time, also when their maker leaves. No effect belongs to them, so `;refresh`
-leaves them alone.
+leaves them alone. Staff can't take away what a higher role made.
 
 - **`Mind`** decides what one does next: walk somewhere, stand around, greet somebody and walk along, stand with another
   bot, sit on a free seat, dance, or run from something. It only gets to know players who can be seen. Anything else would
   tell where somebody invisible is, so don't give it a list of all players.
 - **`Places`** knows the ground: where walls, edges, doors, spawns, water and pads are. Something called lava or the like,
-  and parts that wait for a touch, are avoided until a player has stood on them.
+  and parts that wait for a touch, are avoided until a player has stood unhurt on one that looks the same for some
+  seconds. Where there is no good place, such as on the small platforms of an obby, one that can be stood on has to do.
 - **`Routes`** asks PathfindingService, three times a second for all bots together. Labels of the game's
   `PathfindingModifier`s count, and places behind a `PathfindingLink` are left out.
 - **`Legs`** goes along a way, with a few rays for every step. Humanoids could walk by themselves, but only with bodies that

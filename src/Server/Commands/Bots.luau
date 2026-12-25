@@ -137,7 +137,7 @@ local definitions: { Registry.Definition } = {
 		Name = "unbot",
 		Aliases = { "nobots" },
 		Category = "Fun",
-		Description = "Takes bots away: those that look like some players, or all.",
+		Description = "Takes bots away: those that look like some players, or all. Not those that higher roles made.",
 		Args = {
 			{
 				Name = "players",
@@ -148,8 +148,19 @@ local definitions: { Registry.Definition } = {
 			},
 		},
 		Run = function(context: Context, players: { Player }?)
-			local count = Bots.Remove(players)
-			if count == 0 then
+			local count, spared = Bots.Remove(players, Permissions.GetRole(context.Executor).Level)
+			if spared > 0 then
+				local verb, them = "were", "them"
+				if spared == 1 then
+					verb, them = "was", "it"
+				end
+				local reason =
+					`{Format.Count(spared, "bot")} {verb} made by somebody who ranks above you. Ask them to take {them} away.`
+				if count == 0 then
+					context:Fail(reason)
+				end
+				context:Reply(reason, "warning")
+			elseif count == 0 then
 				context:Nothing(
 					if players
 						then `There is no bot that looks like {Format.Players(players)}.`

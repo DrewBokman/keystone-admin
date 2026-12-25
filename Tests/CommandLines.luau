@@ -31,6 +31,7 @@ local VALUES = {
 	warp = "home",
 	steps = "night && day",
 	clone = "bob",
+	bot = "bob",
 }
 
 --- What makes a custom command and an event for the commands about them.

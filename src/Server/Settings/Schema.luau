@@ -183,6 +183,7 @@ Schema.CommandFields = {} :: { [string]: Option }
 ---   { "^Commands%.oldname%.(%w+)$", "Commands.newname.%1" }
 Schema.Renamed = {
 	{ "^Commands%.unclone%.(%w+)$", "Commands.clearclones.%1" },
+	{ "^Commands%.unbot%.(%w+)$", "Commands.clearbots.%1" },
 } :: { { string } }
 
 --- Permissions that no category gives, or that aren't those of a command, in words.
@@ -919,6 +920,22 @@ add("limits", nil, {
 			else nil
 	end,
 	Keywords = "clone copies dancing most maximum",
+})
+
+add("limits", nil, {
+	Path = "Limits.Bots",
+	Label = "Bots in a server",
+	Explain = "How many bots there can be at once. Devices draw the nearest ones in full and simplify the others. "
+		.. "With hundreds near a player, their device gets up to 30 KB a second.",
+	Rule = { Kind = "number", Min = 1, Max = 3000, IsWhole = true, Unit = "bots" },
+	Default = 1000,
+	Step = 50,
+	Caution = function(value)
+		return if value > 1000
+			then "Each player sees about the nearest 1000 of them, and with this many they think later."
+			else nil
+	end,
+	Keywords = "bot npc walk follow most maximum",
 })
 
 ----------------------------------------------------------------------------------- places and sounds

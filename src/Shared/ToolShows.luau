@@ -11,7 +11,15 @@ local ToolShows = {}
 ---------------------------------------------------------------------- the gravity gun, for Client/Effects/Tether
 
 --- Something that somebody carries. Thing is nil on devices to which that part of the map hasn't come.
-export type Hold = { Id: number, Holder: Player, Thing: BasePart?, Who: Player?, At: number }
+--- Mark is there for bodies that were only made for this, and can get to a device later: the number in their attribute Bot.
+export type Hold = {
+	Id: number,
+	Holder: Player,
+	Thing: BasePart?,
+	Who: Player?,
+	Mark: number?,
+	At: number,
+}
 --- One more, or the ID of one that is over and whether it was thrown.
 export type TetherNews = { Hold: Hold? } | { Over: number, IsThrown: boolean }
 
@@ -26,14 +34,24 @@ export type Ray = {
 	--- Whom it hits, or the copy of somebody, and whether it does nothing to them.
 	Who: Player?,
 	Copy: Model?,
+	--- Whether it hits a copy at all, since some of those have no body. Then Place is where that is.
+	IsBody: boolean?,
 	IsShielded: boolean,
 	At: number,
 	--- When the ray has charged again.
 	Ready: number,
 }
 --- Somebody in a block of ice, or the copy of somebody. Neither is there on devices to which that part of the map hasn't
---- come.
-export type Ice = { Id: number, Who: Player?, Copy: Model?, At: number, Until: number, Seed: number }
+--- come. Mark is that of a Hold.
+export type Ice = {
+	Id: number,
+	Who: Player?,
+	Copy: Model?,
+	Mark: number?,
+	At: number,
+	Until: number,
+	Seed: number,
+}
 export type FrostNews = { Ray: Ray? } | { Ice: Ice? } | { Over: number, At: number }
 
 --- Seconds that a ray takes to where it ends, and how long it can be seen.

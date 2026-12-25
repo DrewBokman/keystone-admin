@@ -144,13 +144,13 @@ end
 local function explode(flight: Flying, burst: ToolShows.Burst)
 	local grant, place = flight.Grant, burst.Place
 	--- Which way somebody is thrown.
-	local function wayOf(parts: Characters.Parts): Vector3
-		local away = (parts.Root.Position - place) * Vector3.new(1, 0, 1)
+	local function wayTo(middle: Vector3): Vector3
+		local away = (middle - place) * Vector3.new(1, 0, 1)
 		return if away.Magnitude > 0.5 then away.Unit else Vector3.zero
 	end
 	local function push(player: Player, parts: Characters.Parts, share: number, out: number, up: number)
 		if share >= LEAST_PUSH then
-			Blast.Push(player, parts, wayOf(parts) * out * share, up * share)
+			Blast.Push(player, parts, wayTo(parts.Root.Position) * out * share, up * share)
 		end
 	end
 	for _, reached in PowerTools.Reach(grant, place, burst.Normal, ToolShows.BLAST_RADIUS) do
@@ -163,7 +163,7 @@ local function explode(flight: Flying, burst: ToolShows.Burst)
 	end
 	for _, reached in PowerTools.ReachCopies(grant, place, burst.Normal, ToolShows.BLAST_RADIUS) do
 		local share = reached.Share
-		local speed = wayOf(reached.Copy.Parts) * OUT * share + Vector3.new(0, UP * share, 0)
+		local speed = wayTo((Copies.PlaceOf(reached.Copy))) * OUT * share + Vector3.new(0, UP * share, 0)
 		Copies.Hurt(reached.Copy, grant.Power * share, if share >= LEAST_PUSH then speed else nil)
 	end
 	local holder = grant.Player

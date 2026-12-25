@@ -54,7 +54,7 @@ Many commands then mean you. `;fly` lets you fly, and `;heal me` can be just `;h
 
 - `;esp` and `;hitboxes` show everyone else.
 - `;conga me` puts everyone else in the line behind you.
-- `;clearclones` and `;unbot` take all of them away.
+- `;clearclones` and `;clearbots` take all of them away.
 - Disasters and fireworks come in front of you.
 - `;tag`, `;hideandseek` and `;race` ask everyone.
 

@@ -465,27 +465,63 @@ says who is what and what happens at each step. There is one round at a time in 
 - Seekers are blind only on their own screen while the others hide. Somebody who changes their client can look, as they
   could see through walls in any game.
 
-**Bots that walk around**, with `;bot`. `Services/Bots` owns them, at most 15 in a server. Their bodies are copies like those
-of `;clone`, so all of the above works on them without knowing them. They touch and block nobody, use nothing of the
-game, and stay until `;unbot` or for a time, also when their maker leaves. No effect belongs to them, so `;refresh`
-leaves them alone. Staff can't take away what a higher role made.
+**Bots that walk around**, with `;bot`. `Services/Bots` owns them, up to `Limits.Bots` in a server, which is 1000 unless
+a server says something else and can be 3000. They touch and block nobody, use nothing of the game, and stay until
+`;clearbots` or for a time, also when their maker leaves. No effect belongs to them, so `;refresh` leaves them alone.
+Staff can't take away what a higher role made.
+
+A bot is no model on the server, only numbers. Ten times a second `Sender` packs where they are into buffers for
+`Client/Effects/Horde`, which draws them: each player gets those nearby often and those far away seldom, and none beyond
+500 studs or about the nearest 1000. A device stops
+a walker soon after the last word about it, so whoever comes into another tile is told of at once, also far away.
+`Shared/HordeWire` says what is in there. To every tool and disaster a bot is a copy like those of `;clone`, but a light
+one: `Services/Copies` moves, throws and breaks it without parts. Only what holds one, such as the gravity gun or ice,
+asks `Copies.Hold` for a real body, and that is gone when nobody needs it any more. So don't look for bots in Workspace,
+and take where they are from `Copies.PlaceOf`.
 
 - **`Mind`** decides what one does next: walk somewhere, stand around, greet somebody and walk along, stand with another
-  bot, sit on a free seat, dance, or run from something. It only gets to know players who can be seen. Anything else would
-  tell where somebody invisible is, so don't give it a list of all players.
-- **`Places`** knows the ground: where walls, edges, doors, spawns, water and pads are. Something called lava or the like,
-  and parts that wait for a touch, are avoided until a player has stood unhurt on one that looks the same for some
+  bot, sit on a free seat, dance, or run from something. It only gets to know players who can be seen. Anything else
+  would tell where somebody invisible is, so don't give it a list of all players.
+- **`Pack`** gives everybody who follows somebody a place of their own, in a disc that the leader pulls along as if on a
+  rope. It doesn't turn with the leader, so nobody has to run around when the leader looks somewhere else. `Crew` has
+  the numbers of it.
+- **`Places`** knows the ground: where walls, edges, doors, spawns, water and pads are. Something called lava or the
+  like, and parts that wait for a touch, are avoided until a player has stood unhurt on one that looks the same for some
   seconds. Where there is no good place, such as on the small platforms of an obby, one that can be stood on has to do.
-- **`Routes`** asks PathfindingService, three times a second for all bots together. Labels of the game's
-  `PathfindingModifier`s count, and places behind a `PathfindingLink` are left out.
-- **`Legs`** goes along a way, with a few rays for every step. Humanoids could walk by themselves, but only with bodies that
-  collide, which can push people or lock them in. When nothing helps it says "stuck", and `Mind` tries another way, then
-  another goal. One that can't get anywhere for long is put elsewhere.
-- **`Poses`** plays Roblox's own animations or those of the avatar, turns the head and holds the tag.
+- **`Routes`** is the only one that asks PathfindingService. Whoever sees a free straight way to their place needs none.
+  All others ask for a way of their own, those near players first, but waiting counts too. How many it asks for in a
+  second follows from how long the answers take: more as long as they come within 0.15 s, half as many when they take
+  over 0.25 s or fail. Labels of the game's `PathfindingModifier`s count, and places behind a `PathfindingLink` are left
+  out.
+- **`Joins`** puts somebody onto a way that has just come, where they are by now. Nobody waits for an answer or goes
+  back to where they were when they asked.
+- **`Lanes`** lets a group pass corners side by side. Ways from Roblox lead everybody close around the corner, so each
+  passes it as far beside that as their lane is, as wide as there is room. In a door all lanes are one.
+- **`Apart`** knows who is near whom. Whoever walks behind others goes no faster than they do, so there is a queue in
+  front of a door and not a heap, and those side by side push each other apart, never into a wall or off an edge.
+- **`Legs`** goes along a way. Near players it looks down in every step, and ahead as far as it doesn't know yet, and
+  farther away seldom. Rays miss corners, so a sphere as wide as its hips goes along the way too. Next to walls a
+  narrower one follows, because Roblox leaves out what a sphere touches at first. When nothing helps it says "stuck",
+  and `Mind` tries another way, then another goal. One that can't get anywhere for long is put elsewhere.
+- **`Rays`** counts every ray of all that: at most 350 in a frame, and up to 250 more while new bots look for their
+  places. New code for bots casts rays through it only, and does without when there are none left. Disasters and tools
+  that look at bots cast their own, which aren't in there.
+- **`Looks`** has one model for each avatar, which devices draw their bots with. **`Poses`** knows Roblox's own
+  animations and those of the avatar, and holds the tag of a real body.
 
-`Services/Dangers` tells bots what goes off where. A new command that hurts or throws whoever is near calls `Dangers.Note`
-and they run from it. `Tests/BotMap.luau` is a small map with everything that can be in the way.
-`BOT_MINUTES=10 lune run Tests/Bots.spec.luau minutes` lets 15 of them walk around in it for longer than the usual test.
+All of it happens in ticks of a tenth of a second, whose work is spread over the frames, and every kind of work has its
+own share of a frame, see `Bots.Budget`. It looks at the clock after every few bots, so it can take a little longer. With
+too many bots they think and look less often instead of taking more of the frame. To see what they cost, start the
+server's MicroProfiler (in the game press F9, open MicroProfiler and record the server, or press Ctrl+Alt+F6 in Studio)
+and look for `KeystoneBots ways`, `KeystoneBots step`, `KeystoneBots send` and `KeystoneBots think`. All other scripts
+are next to them, so that also shows whether something else is slow.
+
+`Services/Dangers` tells bots what goes off where. A new command that hurts or throws whoever is near calls
+`Dangers.Note` and they run from it. `Tests/BotMap.luau` is a small map with everything that can be in the way, and
+`Tests/BotCourse.luau` a course for a thousand of them that measures how wide they walk, who is too near to whom, and
+what a frame needs. `Tests/BotTools.spec.luau` lets disasters, tools and a real client loose on hundreds.
+`BOT_MINUTES=10 lune run Tests/Bots.spec.luau minutes` lets 15 of them walk around for longer than the usual test, and
+`BOT_CROWD=300 lune run Tests/BotCrowd.spec.luau` takes that many instead of 1000.
 
 **Reports.** `Services/Reports` keeps them, limits who can send how many, and decides who sees which: staff with a higher role
 than whom it is about. The button sends the request `report` and the command calls the same function, so both have the

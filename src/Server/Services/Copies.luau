@@ -12,8 +12,13 @@
 	the server moves it along a way that it checks for walls and ground, with constraints, so that devices see it move
 	smoothly. Only what is left of one that fell apart lies in the map as loose parts, for a moment.
 
+	Clones have a body all the time. Bots are light: numbers here, which every device draws for itself. Being thrown, lying, getting
+	up, being hurt and falling apart are numbers too, so a storm over a thousand of them makes no instances. Only Hold gives a
+	light one a body, because something real has to be there for a tool to carry, and it goes away again soon after that. So
+	Parts can be nil, and PlaceOf, HealthOf and the others work either way.
+
 	Whoever was copied doesn't notice any of it. When one ends is up to whoever made it, see Services/Clones and Services/Bots,
-	and it can end in whatever state it is. Bots are also moved by theirs, with Walk, while nothing else does.
+	and it can end in whatever state it is.
 ]]
 
 local Players = game:GetService("Players")
@@ -24,19 +29,38 @@ local Server = script.Parent.Parent
 local Blast = require(script.Parent.Blast)
 local Characters = require(Server.Characters)
 local Disguise = require(Server.Parent.Shared.Disguise)
+local Rays = require(script.Parent.Bots.Rays)
 local Readings = require(script.Parent.Readings)
 
 --- What it does: it dances or walks, somebody holds it, it flies or slides, it lies there, it gets up, or it fell apart.
 type State = "stands" | "held" | "flies" | "lies" | "rises" | "broken"
 
---- Somebody's copy. Only Parts, Name and Level are for others.
+--- What a light copy needs from whoever draws it.
+export type Light = {
+	--- Where its middle is on devices, which are a moment behind, and which way it faces there, as the angle around Y.
+	See: () -> (Vector3, number),
+	--- Makes a body for it with its middle at that place, in the world and with an anchored root, and the animation that it
+	--- plays there. IsLoose is whether it will be carried and not stand still.
+	Solidify: (isLoose: boolean) -> (Characters.Parts?, AnimationTrack?),
+	--- Its body goes away at the end of this step.
+	Dissolve: () -> (),
+}
+
+--- Somebody's copy. Only Name, Level, Scale and Foot are for others, and Parts through PartsOf.
 export type Copy = {
-	Parts: Characters.Parts,
+	--- Its body, which light ones only have while something holds them and a moment longer.
+	Parts: Characters.Parts?,
+	Light: Light?,
+	--- That of a light one. Those with a body have it in their Humanoid.
+	Health: number,
+	MaxHealth: number,
+	--- Its place in the list of all.
+	Index: number,
 	--- Such as "Bob's clone".
 	Name: string,
 	--- Level of whoever made it, at that time.
 	Level: number,
-	Track: AnimationTrack,
+	Track: AnimationTrack?,
 	Scale: number,
 	--- Studs from its middle to the ground while it stands.
 	Foot: number,
@@ -63,6 +87,11 @@ export type Copy = {
 	--- The way that it turns to, and until when nothing pulls it down, as with people who are pushed.
 	Towards: number,
 	RisesUntil: number,
+	--- For light ones: where it was when somebody last looked for walls behind it, how high the ground was where it was thrown from, and
+	--- how long it has been standing with a body.
+	Checked: Vector3,
+	Floor: number,
+	StandsFor: number,
 	--- Takes it away for good.
 	OnEnd: () -> (),
 	IsGone: boolean,
@@ -71,6 +100,12 @@ export type Copy = {
 local Copies = {
 	--- Studs around the middle of a body, from head to foot, that count as a hit.
 	BODY = 1.3,
+	--- The most light ones that can have a body at once.
+	MOST_HELD = 40,
+	--- Seconds that one that fell apart is still there, until nothing of it is left.
+	FALLS_APART = 3.1,
+	--- Rays that light ones which fly may still use in this frame. Whoever moves them sets it.
+	Rays = 0,
 }
 
 --- Half of how long that middle is.
@@ -108,9 +143,14 @@ local DEEP = 2000
 --- How fast it dances while it flies, which looks like it flails.
 local FLAILS = 1.7
 
+--- Seconds after which a light one that stands loses its body: devices have to know by then where it stands.
+local SOLID = 0.25
+
 local LEVEL = Vector3.new(1, 0, 1)
 
 local all: { Copy } = {}
+--- How many light ones have a body.
+local solid = 0
 local stepping: RBXScriptConnection? = nil
 local random = Random.new()
 
@@ -122,6 +162,13 @@ end
 
 local function setState(copy: Copy, state: State)
 	copy.State, copy.Since = state, os.clock()
+	copy.StandsFor = 0
+end
+
+local function setTempo(copy: Copy, tempo: number)
+	if copy.Track then
+		copy.Track:AdjustSpeed(tempo)
+	end
 end
 
 --- Studs from its middle to the ground, however far it leans.
@@ -145,6 +192,15 @@ local function angleOf(look: Vector3): number
 	return math.atan2(-look.X, -look.Z)
 end
 
+--- Which way it faces, without up and down.
+local function lookOf(copy: Copy): Vector3
+	local parts = copy.Parts
+	if parts then
+		return facingOf(parts.Root)
+	end
+	return Vector3.new(-math.sin(copy.Facing), 0, -math.cos(copy.Facing))
+end
+
 local function dropConstraints(copy: Copy)
 	if copy.Holder then
 		copy.Holder:Destroy()
@@ -154,19 +210,23 @@ end
 
 --- Anchors it upright with its middle at a place.
 local function plant(copy: Copy, place: Vector3)
-	local root = copy.Parts.Root
+	copy.Place, copy.Lean = place, 0
+	local parts = copy.Parts
+	if not parts then
+		return
+	end
+	local root = parts.Root
 	dropConstraints(copy)
 	root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 	root.Anchored = true
-	local model = copy.Parts.Character
+	local model = parts.Character
 	model:PivotTo(
 		CFrame.new(place) * CFrame.Angles(0, copy.Facing, 0) * root.CFrame:ToObjectSpace(model:GetPivot())
 	)
 end
 
 --- Gives it what moves it, from where it is now.
-local function attach(copy: Copy)
-	local root = copy.Parts.Root
+local function attach(copy: Copy, root: BasePart)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = Disguise.Get("KeystoneCopy")
 	local pull = Instance.new("AlignPosition")
@@ -195,8 +255,7 @@ local function touchNothing(copy: Copy)
 end
 
 --- Lets something move it. It goes on not touching anything.
-local function loosen(copy: Copy)
-	local root = copy.Parts.Root
+local function loosen(root: BasePart)
 	if root.Anchored then
 		root.Anchored = false
 		-- No device may move it another way.
@@ -207,6 +266,31 @@ local function loosen(copy: Copy)
 end
 
 ------------------------------------------------------------------------------------- how it flies
+
+--- It is on the ground with its middle at a place: bounces, slides, or comes to rest.
+local function touchDown(copy: Copy, place: Vector3, delta: number)
+	copy.Place = place
+	local impact, slide = -copy.Speed.Y, copy.Speed * LEVEL
+	if not copy.Lying and copy.Spin == 0 and impact < HARD then
+		plant(copy, place)
+		setTempo(copy, 1)
+		setState(copy, "stands")
+		return
+	end
+	-- Onto its back or its face, whichever is nearer.
+	local lying = copy.Lying or math.pi / 2 + math.round((copy.Lean - math.pi / 2) / math.pi) * math.pi
+	copy.Lying = lying
+	if impact > BOUNCES then
+		copy.Speed = slide * 0.7 + Vector3.new(0, impact * OFF_GROUND, 0)
+		return
+	end
+	local speed = math.max(slide.Magnitude - FRICTION * delta, 0)
+	copy.Speed = if speed > 0 then slide.Unit * speed else Vector3.zero
+	if speed < STOPPED and math.abs(lying - copy.Lean) < 0.05 then
+		setTempo(copy, 0)
+		setState(copy, "lies")
+	end
+end
 
 --- Moves it one step along its way, in front of walls and over the ground.
 local function fly(copy: Copy, now: number, delta: number)
@@ -251,35 +335,14 @@ local function fly(copy: Copy, now: number, delta: number)
 		if
 			now - copy.Since > LONGEST
 			or copy.Place.Y < Workspace.FallenPartsDestroyHeight + DEPTH
-			or not copy.Parts.Root:IsDescendantOf(Workspace)
+			or not Copies.IsThere(copy)
 		then
 			copy.OnEnd()
 		end
 		return
 	end
 
-	-- It came down.
-	copy.Place = Vector3.new(place.X, ground.Y + foot, place.Z)
-	local impact, slide = -copy.Speed.Y, copy.Speed * LEVEL
-	if not copy.Lying and copy.Spin == 0 and impact < HARD then
-		plant(copy, copy.Place)
-		copy.Track:AdjustSpeed(1)
-		setState(copy, "stands")
-		return
-	end
-	-- Onto its back or its face, whichever is nearer.
-	local lying = copy.Lying or math.pi / 2 + math.round((copy.Lean - math.pi / 2) / math.pi) * math.pi
-	copy.Lying = lying
-	if impact > BOUNCES then
-		copy.Speed = slide * 0.7 + Vector3.new(0, impact * OFF_GROUND, 0)
-		return
-	end
-	local speed = math.max(slide.Magnitude - FRICTION * delta, 0)
-	copy.Speed = if speed > 0 then slide.Unit * speed else Vector3.zero
-	if speed < STOPPED and math.abs(lying - copy.Lean) < 0.05 then
-		copy.Track:AdjustSpeed(0)
-		setState(copy, "lies")
-	end
+	touchDown(copy, Vector3.new(place.X, ground.Y + foot, place.Z), delta)
 end
 
 --- Gets it up, from its back or its face.
@@ -292,8 +355,20 @@ local function rise(copy: Copy, now: number)
 	copy.Place = Vector3.new(copy.Place.X, ground + footOf(copy), copy.Place.Z)
 	if share == 1 then
 		plant(copy, copy.Place)
-		copy.Track:AdjustSpeed(1)
+		setTempo(copy, 1)
 		setState(copy, "stands")
+	end
+end
+
+--- Tells whoever looks after a light one that it needs no body any more.
+local function dissolve(copy: Copy)
+	local light = copy.Light
+	if light and copy.Parts then
+		solid -= 1
+		dropConstraints(copy)
+		light.Dissolve()
+		copy.Parts, copy.Track = nil, nil
+		copy.Pieces = {}
 	end
 end
 
@@ -301,7 +376,17 @@ local function step(delta: number)
 	local now = os.clock()
 	local isBusy = false
 	for _, copy in table.clone(all) do
-		if copy.IsGone or copy.State == "stands" or copy.State == "broken" or copy.Parts.Root.Anchored then
+		local parts = copy.Parts
+		if copy.IsGone or not parts or copy.State == "broken" then
+			continue
+		elseif copy.State == "stands" and copy.Light then
+			isBusy = true
+			copy.StandsFor += delta
+			if copy.StandsFor > SOLID then
+				dissolve(copy)
+			end
+			continue
+		elseif copy.State == "stands" or parts.Root.Anchored then
 			continue
 		end
 		isBusy = true
@@ -331,18 +416,99 @@ end
 
 --- Sends it off from where it is, or from another place if it has to be put there first.
 local function launch(copy: Copy, speed: Vector3, spin: number, pushedFor: number, from: Vector3?)
-	local root = copy.Parts.Root
-	loosen(copy)
-	if not copy.Pull then
-		attach(copy)
-		copy.Place, copy.Facing, copy.Lean = from or root.Position, angleOf(facingOf(root)), 0
+	local root = if copy.Parts then copy.Parts.Root else nil
+	if root then
+		loosen(root)
+		if not copy.Pull then
+			attach(copy, root)
+			copy.Place, copy.Facing, copy.Lean = from or root.Position, angleOf(facingOf(root)), 0
+		end
+	end
+	copy.Checked = copy.Place
+	if copy.State == "stands" or copy.State == "lies" then
+		copy.Floor = copy.Place.Y - footOf(copy)
 	end
 	copy.Speed, copy.Spin, copy.Lying = speed, spin, nil
 	copy.Towards = copy.Facing
 	copy.RisesUntil = os.clock() + pushedFor
-	copy.Track:AdjustSpeed(FLAILS)
+	setTempo(copy, FLAILS)
 	setState(copy, "flies")
-	run()
+	if root then
+		run()
+	end
+end
+
+--[[
+	The same for one without a body, a tenth of a second or more at a time. It goes on by its speed at once. One ray for all of
+	the way since the last one finds walls, slopes and floors, when there is one left, and otherwise it comes down as high as where it
+	was thrown from. So with very many in the air one can be in a wall for a moment, and is put back in front of it.
+]]
+local function glide(copy: Copy, now: number, delta: number)
+	local floats = math.clamp(copy.RisesUntil - (now - delta), 0, delta)
+	local falls = delta - floats
+	local gravity = math.max(Workspace.Gravity, LEAST_GRAVITY)
+	local move = copy.Speed * delta - Vector3.new(0, gravity * falls * falls / 2, 0)
+	copy.Speed -= Vector3.new(0, gravity * falls, 0)
+	if copy.Lying then
+		copy.Lean += math.clamp(copy.Lying - copy.Lean, -LEANS * delta, LEANS * delta)
+	else
+		copy.Lean += copy.Spin * delta
+	end
+	local left = (copy.Towards - copy.Facing + math.pi) % (2 * math.pi) - math.pi
+	copy.Facing += left * math.min(delta * TURNS, 1)
+
+	local before = copy.Place
+	local place = before + move
+	local foot, room = footOf(copy), ROOM * copy.Scale
+	local ground: number? = nil
+	if Copies.Rays > 0 and Rays.Used + 2 <= Rays.MOST then
+		Copies.Rays -= 1
+		local way = place - copy.Checked
+		local flat = way * LEVEL
+		if flat.Magnitude > 1e-3 then
+			way += flat.Unit * room
+		end
+		local isDown = way.Y <= 0
+		way += Vector3.new(0, if isDown then -foot else room, 0)
+		local hit = Rays.Cast(copy.Checked, way)
+		if hit and hit.Normal.Y >= STEEP then
+			-- The way to its feet crosses the ground earlier than its feet do. They are on it where it is that deep.
+			if place.Y - foot <= hit.Position.Y + 0.01 or hit.Distance < 0.05 then
+				ground = hit.Position.Y
+			end
+		elseif hit then
+			local normal = hit.Normal * LEVEL
+			if normal.Magnitude > 0.3 then
+				normal = normal.Unit
+				local into = math.min(copy.Speed:Dot(normal), 0)
+				copy.Speed -= normal * into * (1 + OFF_WALL)
+				local spot = hit.Position + normal * room
+				place = Vector3.new(spot.X, place.Y, spot.Z)
+			else
+				copy.Speed = Vector3.new(copy.Speed.X, math.min(copy.Speed.Y, 0), copy.Speed.Z)
+				place = Vector3.new(before.X, math.min(before.Y, hit.Position.Y - room), before.Z)
+			end
+		end
+		if not ground and isDown then
+			-- Its feet are ahead of that ray when it flies far to the side, or it has come to a wall.
+			local over = Vector3.new(place.X, math.max(copy.Checked.Y, place.Y), place.Z)
+			local under = Rays.Cast(over, Vector3.new(0, place.Y - over.Y - foot, 0))
+			if under and under.Normal.Y >= STEEP then
+				ground = under.Position.Y
+			end
+		end
+		copy.Checked = place
+	elseif copy.Speed.Y <= 0 and place.Y - foot <= copy.Floor then
+		-- Without a ray the ground is as high as where it came from. If that is wrong it falls on when somebody looks.
+		ground = copy.Floor
+	end
+	copy.Place = place
+	if ground and copy.Speed.Y <= 0 then
+		touchDown(copy, Vector3.new(place.X, ground + foot, place.Z), delta)
+		copy.Checked = copy.Place
+	elseif now - copy.Since > LONGEST or place.Y < Workspace.FallenPartsDestroyHeight + DEPTH then
+		copy.OnEnd()
+	end
 end
 
 ------------------------------------------------------------------------------------- how it ends
@@ -360,9 +526,20 @@ end
 local function fallApart(copy: Copy, speed: Vector3)
 	setState(copy, "broken")
 	free(copy)
+	local parts = copy.Parts
+	if not parts or copy.Light then
+		-- Devices let it fly apart, and whoever looks after it ends it when nothing is left.
+		if parts then
+			copy.Place = parts.Root.Position
+			dissolve(copy)
+		end
+		return
+	end
 	dropConstraints(copy)
-	copy.Track:Stop(0)
-	local model, root = copy.Parts.Character, copy.Parts.Root
+	if copy.Track then
+		copy.Track:Stop(0)
+	end
+	local model, root = parts.Character, parts.Root
 	root.Anchored = true
 	for _, joint in model:GetDescendants() do
 		if joint:IsA("Motor6D") or joint:IsA("AnimationConstraint") or joint:IsA("BallSocketConstraint") then
@@ -452,6 +629,18 @@ function Copies.Build(parts: Characters.Parts, read: ((container: Instance) -> (
 	return { Character = model, Humanoid = humanoid, Root = root }
 end
 
+local function enlist(copy: Copy)
+	table.insert(all, copy)
+	copy.Index = #all
+end
+
+--- Takes it off the list. The last one gets its place.
+local function strike(copy: Copy)
+	local last = all[#all]
+	all[copy.Index], last.Index = last, copy.Index
+	all[#all] = nil
+end
+
 --- Takes on a copy that stands in the world, whose root is anchored. OnEnd is called when it has fallen apart or off the map,
 --- and has to end up in what this returns first, which destroys it. The second is the copy.
 function Copies.Add(
@@ -469,6 +658,9 @@ function Copies.Add(
 	end
 	local copy: Copy = {
 		Parts = parts,
+		Health = parts.Humanoid.Health,
+		MaxHealth = parts.Humanoid.MaxHealth,
+		Index = 0,
 		Name = name,
 		Level = level,
 		Track = track,
@@ -485,25 +677,135 @@ function Copies.Add(
 		Leant = 0,
 		Towards = 0,
 		RisesUntil = 0,
+		Checked = parts.Root.Position,
+		Floor = 0,
+		StandsFor = 0,
 		OnEnd = onEnd,
 		IsGone = false,
 	}
-	table.insert(all, copy)
+	enlist(copy)
 	return function()
 		if copy.IsGone then
 			return
 		end
 		copy.IsGone = true
-		table.remove(all, table.find(all, copy))
+		strike(copy)
 		free(copy)
 		parts.Character:Destroy()
 	end,
 		copy
 end
 
+--- Takes on one without a body. Whoever does moves it with Step ten times a second or less, and with Place, Facing and Walk
+--- while it stands. OnEnd is called when it has fallen off the map. Returns what ends it, and the copy.
+function Copies.AddLight(
+	light: Light,
+	name: string,
+	level: number,
+	scale: number,
+	foot: number,
+	health: number,
+	onEnd: () -> ()
+): (() -> (), Copy)
+	local copy: Copy = {
+		Light = light,
+		Health = health,
+		MaxHealth = health,
+		Index = 0,
+		Name = name,
+		Level = level,
+		Scale = scale,
+		Foot = foot,
+		State = "stands",
+		Since = os.clock(),
+		Pieces = {},
+		Place = Vector3.zero,
+		Facing = 0,
+		Lean = 0,
+		Speed = Vector3.zero,
+		Spin = 0,
+		Leant = 0,
+		Towards = 0,
+		RisesUntil = 0,
+		Checked = Vector3.zero,
+		Floor = 0,
+		StandsFor = 0,
+		OnEnd = onEnd,
+		IsGone = false,
+	}
+	enlist(copy)
+	return function()
+		if copy.IsGone then
+			return
+		end
+		copy.IsGone = true
+		strike(copy)
+		free(copy)
+		dissolve(copy)
+	end,
+		copy
+end
+
+--- Moves one without a body on while something throws it or it gets up. With a body that happens by itself.
+function Copies.Step(copy: Copy, now: number, delta: number)
+	if copy.Parts or copy.IsGone then
+		return
+	elseif copy.State == "flies" then
+		glide(copy, now, delta)
+	elseif copy.State == "lies" and now - copy.Since > LIES then
+		copy.Leant = copy.Lean
+		setState(copy, "rises")
+	elseif copy.State == "rises" then
+		rise(copy, now)
+	end
+end
+
 --- Whether it is there and in one piece.
 function Copies.IsThere(copy: Copy): boolean
-	return not copy.IsGone and copy.State ~= "broken" and copy.Parts.Root:IsDescendantOf(Workspace)
+	if copy.IsGone or copy.State == "broken" then
+		return false
+	end
+	local parts = copy.Parts
+	return parts == nil or parts.Root:IsDescendantOf(Workspace)
+end
+
+--- Its body, or nil while it has none.
+function Copies.PartsOf(copy: Copy): Characters.Parts?
+	return copy.Parts
+end
+
+--- What devices know its body by, if it only has one while something holds it: the number in its attribute Bot. A body that has just
+--- been made can get to a device later than the news about it, and is nil in them.
+function Copies.MarkOf(copy: Copy): number?
+	local parts = copy.Parts
+	local mark = if copy.Light and parts then parts.Character:GetAttribute(Disguise.Get("Bot")) else nil
+	return if type(mark) == "number" then mark else nil
+end
+
+--- Where its middle is, as people see it, and which way it faces, as the angle around Y.
+function Copies.PlaceOf(copy: Copy): (Vector3, number)
+	local parts = copy.Parts
+	if parts then
+		return parts.Root.Position, angleOf(facingOf(parts.Root))
+	elseif copy.Light then
+		return copy.Light.See()
+	end
+	return copy.Place, copy.Facing
+end
+
+function Copies.HealthOf(copy: Copy): number
+	local parts = copy.Parts
+	return if parts then parts.Humanoid.Health else copy.Health
+end
+
+function Copies.MaxHealthOf(copy: Copy): number
+	local parts = copy.Parts
+	return if parts then parts.Humanoid.MaxHealth else copy.MaxHealth
+end
+
+--- Whether something could hold one more now, as far as that is up to how many are held already.
+function Copies.CanHold(copy: Copy): boolean
+	return copy.Light == nil or copy.Parts ~= nil or solid < Copies.MOST_HELD
 end
 
 --- Whether somebody holds it, such as a gravity gun or the ice of a freeze ray.
@@ -534,8 +836,19 @@ function Copies.Find(from: Vector3, direction: Vector3, length: number, reach: n
 	local first = length
 	for _, copy in Copies.GetAll() do
 		-- Where the way comes closest to the middle of the body, from head to foot.
-		local frame, half = copy.Parts.Root.CFrame, HALF * copy.Scale
-		local up, offset = frame.UpVector, from - frame.Position
+		local half = HALF * copy.Scale
+		local place, up = Vector3.zero, Vector3.yAxis
+		if copy.Parts then
+			local frame = copy.Parts.Root.CFrame
+			place, up = frame.Position, frame.UpVector
+		else
+			local facing
+			place, facing = Copies.PlaceOf(copy)
+			if copy.Lean ~= 0 then
+				up = (CFrame.Angles(0, facing, 0) * CFrame.Angles(copy.Lean, 0, 0)).UpVector
+			end
+		end
+		local offset = from - place
 		local tilt, ahead = direction:Dot(up), direction:Dot(offset)
 		local flat = 1 - tilt * tilt
 		local at = if flat > 1e-4 then (up:Dot(offset) - tilt * ahead) / flat else 0
@@ -555,29 +868,14 @@ function Copies.OverGround(copy: Copy, place: Vector3): Vector3
 	return if ground then Vector3.new(place.X, ground.Position.Y + copy.Foot, place.Z) else place
 end
 
---- Moves one that stands a small step on: where its middle is and which way it faces then, as the angle around Y. For whoever
---- lets it walk, before every step of the physics and with a way that they have checked. Returns false when something else
---- has it, such as a gravity gun or a push.
+--- Says where one without a body is by now and which way it faces, as the angle around Y. For whoever lets it walk, on a way that
+--- they have checked. Returns false when something else has it, such as a gravity gun or a push, or it still has its body.
 function Copies.Walk(copy: Copy, place: Vector3, facing: number): boolean
-	if not Copies.IsThere(copy) or copy.State ~= "stands" then
+	if copy.IsGone or copy.State ~= "stands" or copy.Parts then
 		return false
 	end
-	if not copy.Pull then
-		loosen(copy)
-		attach(copy)
-	end
-	touchNothing(copy)
 	copy.Place, copy.Facing, copy.Lean = place, facing, 0
-	(copy.Pull :: AlignPosition).Position = place;
-	(copy.Turn :: AlignOrientation).CFrame = CFrame.Angles(0, facing, 0)
 	return true
-end
-
---- Anchors one that walked where it is, so that it costs nothing until it walks on.
-function Copies.Rest(copy: Copy)
-	if copy.Pull and copy.State == "stands" and Copies.IsThere(copy) then
-		plant(copy, copy.Place)
-	end
 end
 
 --- Throws it at so many studs per second. It turns over, lands, and gets up again. Returns false when somebody holds it.
@@ -586,7 +884,7 @@ function Copies.Push(copy: Copy, speed: Vector3): boolean
 		return false
 	end
 	-- Backwards when it is pushed from ahead, and over its face from behind.
-	local back = facingOf(copy.Parts.Root):Dot(speed) <= 0
+	local back = lookOf(copy):Dot(speed) <= 0
 	local spin = if speed.Magnitude < TURNS_OVER then 0 elseif back then SPIN else -SPIN
 	launch(copy, speed, spin, Blast.SECONDS)
 	-- It turns to the side that it flies to, so that it doesn't roll sideways.
@@ -602,9 +900,11 @@ function Copies.Hurt(copy: Copy, damage: number, speed: Vector3?)
 	if not Copies.IsThere(copy) then
 		return
 	end
-	local humanoid = copy.Parts.Humanoid
-	humanoid.Health = math.max(humanoid.Health - damage, 0)
-	if humanoid.Health <= 0 then
+	copy.Health = math.max(Copies.HealthOf(copy) - damage, 0)
+	if copy.Parts then
+		copy.Parts.Humanoid.Health = copy.Health
+	end
+	if copy.Health <= 0 then
 		fallApart(copy, speed or Vector3.zero)
 	elseif speed then
 		Copies.Push(copy, speed)
@@ -613,8 +913,7 @@ end
 
 --- Where it can be let go of, for somebody who sees it from a place. Nothing stopped it on the way there, so it may be in the
 --- ground or below it. Then it is put back in front of what is between them.
-local function clearPlace(copy: Copy, eyes: Vector3): Vector3
-	local place = copy.Parts.Root.Position
+local function clearPlace(copy: Copy, place: Vector3, eyes: Vector3): Vector3
 	if below(place, DEEP) then
 		return place
 	end
@@ -627,16 +926,39 @@ local function clearPlace(copy: Copy, eyes: Vector3): Vector3
 end
 
 --- Holds it: in one place on the ground, or loose for something that moves it. Nothing else can until it is released with what
---- this returns, which gets the eyes of whoever moved it. OnFree is called then, or when it is gone.
-function Copies.Hold(copy: Copy, isLoose: boolean, onFree: () -> ()): (eyes: Vector3?) -> ()
-	local root = copy.Parts.Root
+--- this returns, which gets the eyes of whoever moved it. OnFree is called then, or when it is gone. It has a body as soon as this
+--- returns. Nil when too many have one already, or it got none.
+function Copies.Hold(copy: Copy, isLoose: boolean, onFree: () -> ()): ((eyes: Vector3?) -> ())?
+	if not copy.Parts and copy.Light then
+		if solid >= Copies.MOST_HELD then
+			return nil
+		end
+		copy.Place, copy.Facing = copy.Light.See()
+		local made, track = copy.Light.Solidify(isLoose)
+		if not made then
+			return nil
+		end
+		solid += 1
+		made.Humanoid.Health = copy.Health
+		copy.Parts, copy.Track = made, track
+		for _, instance in made.Character:GetDescendants() do
+			if instance:IsA("BasePart") then
+				table.insert(copy.Pieces, instance)
+			end
+		end
+	end
+	local parts = copy.Parts
+	if not parts then
+		return nil
+	end
+	local root = parts.Root
 	copy.Facing = angleOf(facingOf(root))
 	copy.Lean = 0
 	copy.OnFree = onFree
 	if isLoose then
 		dropConstraints(copy)
-		loosen(copy)
-		copy.Track:AdjustSpeed(FLAILS)
+		loosen(root)
+		setTempo(copy, FLAILS)
 		run()
 	else
 		local ground = below(root.Position, copy.Foot + JUMP)
@@ -646,7 +968,7 @@ function Copies.Hold(copy: Copy, isLoose: boolean, onFree: () -> ()): (eyes: Vec
 				then Vector3.new(root.Position.X, ground.Position.Y + copy.Foot, root.Position.Z)
 				else root.Position
 		)
-		copy.Track:AdjustSpeed(0)
+		setTempo(copy, 0)
 	end
 	setState(copy, "held")
 	return function(eyes)
@@ -655,11 +977,15 @@ function Copies.Hold(copy: Copy, isLoose: boolean, onFree: () -> ()): (eyes: Vec
 		end
 		if isLoose or not below(root.Position, copy.Foot + 0.5) then
 			local speed = root.AssemblyLinearVelocity
-			local from = if eyes then clearPlace(copy, eyes) else nil
+			local from = if eyes then clearPlace(copy, root.Position, eyes) else nil
 			launch(copy, if speed.Magnitude > LOOSE then speed.Unit * LOOSE else speed, 0, 0, from)
 		else
-			copy.Track:AdjustSpeed(1)
+			copy.Place = root.Position
+			setTempo(copy, 1)
 			setState(copy, "stands")
+			if copy.Light then
+				run()
+			end
 		end
 		free(copy)
 	end

@@ -10,6 +10,7 @@
 	back in the hand when it fires.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -44,6 +45,16 @@ local LOOK, SEEN = 0.25, 160
 local SETTLE = 0.45
 
 local Held = {}
+
+--- The body with a mark, see ToolShows.Hold, once it is on this device.
+function Held.FindMarked(mark: number): Model?
+	for _, body in CollectionService:GetTagged(Disguise.Get("KeystoneBody")) do
+		if body:IsA("Model") and body:GetAttribute(Disguise.Get("Bot")) == mark then
+			return body
+		end
+	end
+	return nil
+end
 
 --- The parts with a name that Disguise is asked for, in the order that they were made.
 function Held.Pieces(tool: Tool, name: string): { Piece }

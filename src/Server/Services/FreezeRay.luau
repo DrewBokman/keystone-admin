@@ -176,13 +176,14 @@ local function check(grant: PowerTools.Grant, who: Player, parts: Characters.Par
 end
 
 --- Puts ice around somebody or a copy, for every device to draw.
-local function newIce(who: Player?, character: Model?, seconds: number): ToolShows.Ice
+local function newIce(who: Player?, character: Model?, seconds: number, mark: number?): ToolShows.Ice
 	lastId += 1
 	local now = Workspace:GetServerTimeNow()
 	local ice: ToolShows.Ice = {
 		Id = lastId,
 		Who = who,
 		Copy = character,
+		Mark = mark,
 		At = now,
 		Until = now + seconds,
 		Seed = random:NextInteger(1, 1e6),
@@ -229,10 +230,17 @@ end
 
 --- The same for a copy. The ice also ends when the copy does.
 local function freezeCopy(copy: Copies.Copy, seconds: number)
-	local ice = newIce(nil, copy.Parts.Character, seconds)
+	local ice: ToolShows.Ice? = nil
 	local release = Copies.Hold(copy, false, function()
-		endIce(ice)
+		if ice then
+			endIce(ice)
+		end
 	end)
+	local body = Copies.PartsOf(copy)
+	if not release or not body then
+		return
+	end
+	ice = newIce(nil, body.Character, seconds, Copies.MarkOf(copy))
 	audience.Wake()
 	audience.Send({ Ice = ice })
 	task.delay(seconds, function()
@@ -272,12 +280,13 @@ local function shoot(grant: PowerTools.Grant, parts: Characters.Parts, aim: Aim.
 	if not who and not copy then
 		who, copy = Aim.FindBody(holder, start, aim.Direction, length, ASSIST)
 	end
-	local body = if copy then copy.Parts elseif who then Characters.Get(who) else nil
-	local place = if body
-		then body.Root.Position
+	local body = if copy then Copies.PartsOf(copy) elseif who then Characters.Get(who) else nil
+	local place = if copy
+		then Copies.PlaceOf(copy)
+		elseif body then body.Root.Position
 		elseif hit then hit.Position
 		else start + aim.Direction * REACH
-	local normal = if hit and not body then hit.Normal else nil
+	local normal = if hit and not body and not copy then hit.Normal else nil
 
 	-- From the holder it can be another way than from their camera, and a longer one.
 	local way = place - parts.Root.Position
@@ -303,7 +312,8 @@ local function shoot(grant: PowerTools.Grant, parts: Characters.Parts, aim: Aim.
 		Place = place,
 		Normal = normal,
 		Who = who,
-		Copy = if copy then copy.Parts.Character else nil,
+		Copy = if copy and body then body.Character else nil,
+		IsBody = copy ~= nil,
 		IsShielded = problem ~= nil,
 		At = now,
 		Ready = grant.Ready,

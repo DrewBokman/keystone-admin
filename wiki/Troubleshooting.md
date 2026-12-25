@@ -145,7 +145,7 @@ The glass effect uses something that Roblox still has in beta, so it is only on 
 
 ### The game is slow on phones
 
-Every device draws all clones and bots. Take them away with `;clearclones` and `;unbot`. For capes, each player can use `;capes simple`.
+Every device draws all clones and bots. Take them away with `;clearclones` and `;clearbots`. For capes, each player can use `;capes simple`.
 
 ## Lines in the output
 

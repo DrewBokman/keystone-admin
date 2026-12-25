@@ -92,6 +92,7 @@ type Values = {
 		MaxInputLength: number,
 		LogLength: number,
 		Clones: number,
+		Bots: number,
 		[string]: any,
 	},
 	InGameSettings: { Enabled: boolean, Users: { [number]: boolean }, IgnoreSaved: boolean },

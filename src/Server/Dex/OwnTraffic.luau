@@ -13,6 +13,7 @@
 	    from somebody.
 	  * Requests and pushes of the Settings page are only for those who have it, and so is what would show that somebody
 	    else has it.
+	  * Where bots are goes to everybody many times a second, so that is one line a second with how much it was, and not what.
 	  * Nobody learns that somebody else sent a report: it could be about whoever watches.
 	  * Of others, only what is listed here is shown, and the rest is "hidden". What they type isn't filtered yet, and
 	    what they are told can be about things that whoever watches has no permission for, or about who watches. A new
@@ -350,10 +351,46 @@ local function onBeat(
 	end
 end
 
+type Streamed = { At: number, Packets: number, Bytes: number }
+--- What has gone to each player since their last line about bots.
+local streamed: { [Player]: Streamed } = setmetatable({}, { __mode = "k" }) :: any
+
+local function onStream(spy: RemoteSpy.RemoteSpy, player: Player, bytes: number)
+	local now = os.clock()
+	local sum = streamed[player]
+	if not sum then
+		sum = { At = now, Packets = 0, Bytes = 0 }
+		streamed[player] = sum
+	end
+	sum.Packets += 1
+	sum.Bytes += bytes
+	if now - sum.At < 1 then
+		return
+	end
+	streamed[player] = nil
+	local finish = spy:BeginOwn({
+		Name = "Keystone: Bots",
+		ClassName = "UnreliableRemoteEvent",
+		Direction = "ToClient",
+		Method = "FireClient",
+		Player = player,
+		MaySee = function(viewer)
+			return maySee(viewer, player, nil)
+		end,
+		Arguments = function()
+			return table.pack("bots", { Packets = sum.Packets, Bytes = sum.Bytes })
+		end,
+	})
+	if finish then
+		finish(nil)
+	end
+end
+
 --- Starts or stops recording for a spy. There is only one.
 function OwnTraffic.SetOn(spy: RemoteSpy.RemoteSpy, isOn: boolean)
 	if not isOn then
-		Tap.Request, Tap.Push, Tap.Beat = nil, nil, nil
+		Tap.Request, Tap.Push, Tap.Beat, Tap.Stream = nil, nil, nil, nil
+		table.clear(streamed)
 		return
 	end
 	Tap.Request = guard(function(player: Player, arguments: Table): any
@@ -361,6 +398,10 @@ function OwnTraffic.SetOn(spy: RemoteSpy.RemoteSpy, isOn: boolean)
 	end)
 	Tap.Push = guard(function(player: Player, kind: string, payload: any)
 		onPush(spy, player, kind, payload)
+		return nil
+	end) :: any
+	Tap.Stream = guard(function(player: Player, bytes: number)
+		onStream(spy, player, bytes)
 		return nil
 	end) :: any
 	Tap.Beat = guard(

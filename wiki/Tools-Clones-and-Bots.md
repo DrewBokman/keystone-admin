@@ -83,21 +83,23 @@ There can be 50 in a server. You can change that with `Config.Limits.Clones`, bu
 
 ```text
 ;bot
-;bot bob 3 follow
-;bot me 2 wander 10m
+;bot bob 200 follow
+;bot me 20 wander 10m
 ;bots
-;unbot
+;clearbots
 ```
 
-First whose look they get, then how many, what they do, and for how long. Without a time they stay until `;unbot`.
+First whose look they get, then how many, what they do, and for how long. Without a time they stay until `;clearbots`.
 
 | Behavior | What they do |
 | --- | --- |
 | `wander` | Walk around, look at things, sit down, wave and talk to each other. This is what you get without a word |
-| `follow` | Keep next to the player they look like |
+| `follow` | Keep next to the player they look like. A group goes around corners side by side, and one after another through doors. Hundreds need a while for both |
 | `stay` | Stay where they are and look at people |
 
-They run away from disasters and explosions. One that is defeated comes back after some seconds. `;bots` lists them and what they are doing, and `;unbot bob` only takes those that look like bob. There can be 200 in a server.
+They run away from disasters and explosions. One that is defeated comes back after some seconds. `;bots` lists them and what they are doing, and `;clearbots bob` only takes those that look like bob. `;unbot` does the same.
+
+There can be 1000 in a server. You can change that with `Config.Limits.Bots`, or on the Settings page, up to 3000. Devices draw the nearest ones in full and simplify those farther away. Nobody sees bots more than 500 studs away, or more than about the nearest 1000, and weaker devices draw fewer.
 
 > [!WARNING]
 > Bots are not players. They have a tag that says so, and they don't count in the list of players. Don't use them to make your game look fuller than it is.

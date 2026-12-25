@@ -154,15 +154,16 @@ end
 --- What an impact does to a clone. It hurts it as it would hurt somebody, unless whoever made it has a higher role.
 local function hitCopy(shower: Shower, rock: Timeline.Rock, copy: Copies.Copy)
 	local hurts, pushes = Timeline.danger(rock.Size, rock.IsGiant)
-	local offset = copy.Parts.Root.Position - rock.Place
+	local place = Copies.PlaceOf(copy)
+	local offset = place - rock.Place
 	local distance = offset.Magnitude
 	if distance >= pushes then
 		return
 	end
-	local isSheltered = isBehind(rock, copy.Parts.Root.Position)
+	local isSheltered = isBehind(rock, place)
 	local damage = 0
 	if shower.Deadly and distance < hurts and not isSheltered and shower.Level >= copy.Level then
-		damage = copy.Parts.Humanoid.MaxHealth * DAMAGE * (1 - distance / hurts)
+		damage = Copies.MaxHealthOf(copy) * DAMAGE * (1 - distance / hurts)
 	end
 	local out, up = Blast.At(offset, (1 - distance / pushes) * if isSheltered then SHELTERED else 1)
 	Copies.Hurt(copy, damage, if out then out + Vector3.new(0, up, 0) else nil)

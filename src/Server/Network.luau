@@ -8,6 +8,7 @@
 	                            from players who report somebody, and "find" from seekers in a game of hide
 	                            and seek
 	  Push    (RemoteEvent)     server -> client: messages, effects and updates
+	  Stream  (UnreliableRemoteEvent)  server -> client: where bots are, several times a second, see Shared/HordeWire
 
 	Players see them under other names, see Shared/Disguise. What isn't in their tree is told those by Network.Describe.
 
@@ -79,6 +80,7 @@ local filters: { [string]: (player: Player) -> boolean } = {}
 --- By player, then by kind for those with their own allowance. "" is shared by all others.
 local buckets: { [Player]: { [string]: Bucket } } = {}
 local push: RemoteEvent? = nil
+local stream: UnreliableRemoteEvent? = nil
 local replicated: Instance? = nil
 
 local function getAllowance(kind: string): Allowance
@@ -206,6 +208,17 @@ function Network.Push(player: Player, kind: string, payload: any)
 	end
 end
 
+--- Sends where bots are to one player. It may get lost or come late, so whoever sends it says everything again now and then.
+function Network.Stream(player: Player, packet: buffer)
+	if stream and player.Parent == Players then
+		stream:FireClient(player, packet)
+		local tap = Tap.Stream
+		if tap then
+			tap(player, buffer.len(packet))
+		end
+	end
+end
+
 function Network.Toast(player: Player, text: string, kind: Types.MessageKind?, title: string?)
 	local toast: Types.Toast = { Kind = kind or "info", Text = text, Title = title }
 	Network.Push(player, "toast", toast)
@@ -245,13 +258,18 @@ function Network.Start(folder: Instance)
 	pushRemote.Name = Disguise.Get("Push")
 	push = pushRemote
 
+	local streamRemote = Instance.new("UnreliableRemoteEvent")
+	streamRemote.Name = Disguise.Get("Stream")
+	stream = streamRemote
+
 	local request = Instance.new("RemoteFunction")
 	request.Name = Disguise.Get("Request")
 	request.OnServerInvoke = onRequest
 
-	-- Clients only ever talk through Request. Nothing acts on what comes in through Push: the anti-cheat listens
-	-- there, because only a cheat uses it that way.
+	-- Clients only ever talk through Request. Nothing acts on what comes in through Push or Stream: the
+	-- anti-cheat listens there, because only a cheat uses them that way.
 	pushRemote.Parent = folder
+	streamRemote.Parent = folder
 	request.Parent = folder
 
 	Players.PlayerRemoving:Connect(function(player)

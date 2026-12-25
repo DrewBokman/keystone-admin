@@ -3,7 +3,7 @@
 <!-- Written by scripts/commands.luau. Change the commands and run it again instead of editing this file. -->
 
 `<name>` has to be filled in and `[name]` can be left out. If you leave out the players, a command is for you. These
-are different: `;esp`, `;hitboxes` and `;conga` take everyone else, `;clearclones` and `;unbot` take all clones or bots,
+are different: `;esp`, `;hitboxes` and `;conga` take everyone else, `;clearclones` and `;clearbots` take all clones or bots,
 and `;hideandseek`, `;tag` and `;race` ask everyone. Disasters and fireworks without a target come in front of you.
 "Asks first" means that the command bar and the panel ask for confirmation, and "for a group" that they
 only do so for words such as `all`.
@@ -238,6 +238,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;bounce [players]` | Makes players bounce whenever they touch the ground. |  | `fun.bounce` | Admin |
 | `;bubbles [players]` | Lets bubbles float around players. |  | `fun.bubbles` | Admin |
 | `;cape [players] [color]` | Puts a cape on players. |  | `fun.cape` | Admin |
+| `;clearbots [players]` | Takes bots away: those that look like some players, also people who have left, or all. | `unbot`, `nobots` | `fun.clearbots` | Admin |
 | `;clearclones [players]` | Takes dancing clones away: those of some players, also of people who have left, or all. | `unclone` | `fun.clearclones` | Admin |
 | `;clearfx [players]` | Ends every fun effect on players and gives them their normal size. |  | `fun.clearfx` | Admin |
 | `;clone [players] [count] [duration]` | Makes dancing clones of players that stay. Tools such as the gravity gun and the rocket launcher work on them. |  | `fun.clone` | Admin |
@@ -300,7 +301,6 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;tornado [strength] [target] [deadly]` | Sends a tornado over the map. People are only thrown around, unless deadly is on. Asks first. | `twister` | `fun.tornado` | Admin |
 | `;trail [players] [color]` | Leaves a colored trail behind players. |  | `fun.trail` | Admin |
 | `;unballoon [players]` | Removes balloon. |  | `fun.unballoon` | Admin |
-| `;unbot [players]` | Takes bots away: those that look like some players, or all. Not those that higher roles made. | `nobots` | `fun.unbot` | Admin |
 | `;unbounce [players]` | Stops players from bouncing. |  | `fun.unbounce` | Admin |
 | `;unbubbles [players]` | Removes bubbles. |  | `fun.unbubbles` | Admin |
 | `;uncape [players]` | Removes cape. |  | `fun.uncape` | Admin |

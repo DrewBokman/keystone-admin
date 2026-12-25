@@ -334,7 +334,7 @@ function Mountain.new(options: Options): Mountain
 	--- The same for a clone, unless whoever made it has a higher role: then it is only pushed.
 	local function landOnCopy(bomb: Landing, copy: Copies.Copy)
 		local reach = REACH + REACH_SIZE * bomb.Size
-		local offset = copy.Parts.Root.Position - bomb.Place
+		local offset = Copies.PlaceOf(copy) - bomb.Place
 		if offset.Magnitude >= reach then
 			return
 		end
@@ -343,7 +343,7 @@ function Mountain.new(options: Options): Mountain
 		local out, up = Blast.At(offset, PUSH * strength)
 		Copies.Hurt(
 			copy,
-			if isHurt then copy.Parts.Humanoid.MaxHealth * HITS * strength else 0,
+			if isHurt then Copies.MaxHealthOf(copy) * HITS * strength else 0,
 			if out then out + Vector3.new(0, up, 0) else nil
 		)
 	end
@@ -351,11 +351,13 @@ function Mountain.new(options: Options): Mountain
 	--- Throws a clone off the mountain that comes up under it, as often as it takes: on the server there is nothing for it to
 	--- stand on.
 	local function shed(copy: Copies.Copy, sunk: number)
-		local offset = copy.Parts.Root.Position - origin
+		if not Copies.Stands(copy) then
+			return
+		end
+		local offset = Copies.PlaceOf(copy) - origin
 		local out = level(offset).Magnitude
 		if
-			not Copies.Stands(copy)
-			or out > kind.Radius
+			out > kind.Radius
 			or offset.Y - copy.Foot > shape.At(math.atan2(offset.Z, offset.X), out).Y + sunk
 		then
 			return

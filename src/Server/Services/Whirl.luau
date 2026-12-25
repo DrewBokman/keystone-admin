@@ -576,16 +576,13 @@ function Whirl.new(storm: Storm): Whirl
 
 	--- Throws a dancing copy that is as near as somebody would be held.
 	local function throwCopy(copy: Copies.Copy, wind: Wind)
-		local position = copy.Parts.Root.Position
+		if not Copies.Stands(copy) or wind.Power < LEAST_POWER then
+			return
+		end
+		local position = Copies.PlaceOf(copy)
 		local offset = level(position - wind.Foot)
 		local distance, above = offset.Magnitude, position.Y - wind.Foot.Y
-		if
-			not Copies.Stands(copy)
-			or wind.Power < LEAST_POWER
-			or distance >= wind.Grown * force.Hold
-			or above > TOO_HIGH * kind.Height
-			or above < -TOO_LOW
-		then
+		if distance >= wind.Grown * force.Hold or above > TOO_HIGH * kind.Height or above < -TOO_LOW then
 			return
 		end
 		local out = if distance > 0.1 then offset / distance else Vector3.xAxis

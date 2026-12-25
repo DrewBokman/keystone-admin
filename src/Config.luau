@@ -371,6 +371,8 @@ Config.Limits = {
 	--- Dancing clones of ;clone that can be in a server. Every device draws and animates each of them, so more than about
 	--- 100 can make the game slow on phones.
 	Clones = 50,
+	--- Bots of ;bot that can be in a server, 3000 at most. Devices draw the nearest ones in full and simplify the others.
+	Bots = 1000,
 	--- Entries kept for each log. The commands of staff and those of everyone else count separately.
 	LogLength = 500,
 }

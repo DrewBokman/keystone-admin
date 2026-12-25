@@ -6,7 +6,8 @@
 
 	There can be hundreds of them. So each is only looked at when something can have changed: the later, the longer it takes until the
 	wave gets there. Those in the water are moved in turns, a few in every step, so with many of them each is moved
-	less often but as smoothly, since constraints do the way in between. Whoever has no place in the water is only pushed.
+	less often but as smoothly, since constraints do the way in between. Whoever has no place in the water is only pushed, again and
+	again, and that goes for most bots when there are many, because only so many of them can have a body at once.
 
 	Everything goes through Services/Copies, so a bot whose own legs have it again simply walks on.
 ]]
@@ -101,7 +102,7 @@ function WaterCopies.new(options: Options): Swarm
 
 	local function hurt(copy: Copies.Copy, share: number)
 		if options.Deadly and options.Level >= copy.Level and share > 0 then
-			Copies.Hurt(copy, share * copy.Parts.Humanoid.MaxHealth)
+			Copies.Hurt(copy, share * Copies.MaxHealthOf(copy))
 		end
 	end
 
@@ -114,9 +115,13 @@ function WaterCopies.new(options: Options): Swarm
 		drifter.Release(nil)
 	end
 
+	--- Whether there is room for one more in the water.
+	local function hasPlace(copy: Copies.Copy): boolean
+		return #drifters < WaterCopies.MOST and Copies.CanHold(copy)
+	end
+
 	--- The water has it from now on, tumbling if there is a hit.
 	local function take(copy: Copies.Copy, hit: number, t: number)
-		local root = copy.Parts.Root
 		local drifter: Drifter
 		local release = Copies.Hold(copy, true, function()
 			local index = table.find(drifters, drifter)
@@ -124,6 +129,11 @@ function WaterCopies.new(options: Options): Swarm
 				drop(index)
 			end
 		end)
+		local parts = Copies.PartsOf(copy)
+		if not release or not parts then
+			return
+		end
+		local root = parts.Root
 		local mass = root.AssemblyMass
 		local attachment = Instance.new("Attachment")
 		local pull = Instance.new("AlignPosition")
@@ -178,32 +188,36 @@ function WaterCopies.new(options: Options): Swarm
 	local function look(copy: Copies.Copy, about: Known, t: number)
 		local dt = t - about.LastAt
 		about.LastAt = t
-		local place = frame:PointToObjectSpace(copy.Parts.Root.Position)
+		local position = Copies.PlaceOf(copy)
+		local place = frame:PointToObjectSpace(position)
 		local since = Timeline.since(flood, place.X, place.Z, t)
 		if since < 0 then
 			about.NextAt = t + math.clamp(-since * SHARE, SOON, LATE)
 			return
 		end
 		about.NextAt = t + 0.4
-		local isHeld = Copies.IsHeld(copy)
+		local isHeld, isFree = Copies.IsHeld(copy), hasPlace(copy)
 		local surface = Timeline.level(flood, since, t)
 		local feet = place.Y - copy.Foot
 		local depth, over = surface - feet, surface - place.Y
 		local isFirst = not about.IsMet
 		about.IsMet = true
-		if isHeld then
-			-- What something else has, such as ice, only runs out of air.
+		if isHeld or not isFree then
+			-- What something else has, such as ice, only runs out of air. So does whoever can't swim.
 			about.Under = if over > Body.HEAD * copy.Scale then about.Under + dt else 0
 			if about.Under > Body.AIR then
 				hurt(copy, Body.CHOKES * dt)
 			end
-			return
+			if isHeld or not Copies.IsThere(copy) then
+				return
+			end
+		else
+			about.Under = 0
 		end
-		about.Under = 0
 		if isFirst and since < 1.5 then
-			local hit = Body.reach(flood, feet) * Course.lee(cast, copy.Parts.Root.Position, along)
+			local hit = Body.reach(flood, feet) * Course.lee(cast, position, along)
 			if hit > Body.SPRAY then
-				if #drifters < WaterCopies.MOST then
+				if isFree then
 					take(copy, hit, t)
 				else
 					Copies.Push(copy, along * THROWS * hit + Vector3.new(0, THROWS_UP * hit, 0))
@@ -212,7 +226,7 @@ function WaterCopies.new(options: Options): Swarm
 				return
 			end
 		end
-		if over > 0.3 and #drifters < WaterCopies.MOST then
+		if over > 0.3 and isFree then
 			take(copy, 0, t)
 		elseif depth > Body.KNOCKS and t > about.SteadyAt then
 			local stream = along * Timeline.stream(flood, since, t)

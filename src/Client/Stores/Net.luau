@@ -103,6 +103,25 @@ function Net.Off(kind: string)
 	handlers[kind] = nil
 end
 
+--- Handles what comes on the stream of bots. Returns a function that stops it. There can be one at a time.
+function Net.OnStream(handler: (packet: buffer) -> ()): () -> ()
+	local connection: RBXScriptConnection? = nil
+	local hasStopped = false
+	task.spawn(function()
+		-- A server that is older than this module never makes it, which is no reason to warn anybody.
+		local stream = Keystone:WaitForChild(Disguise.Get("Stream"), math.huge) :: UnreliableRemoteEvent
+		if not hasStopped then
+			connection = stream.OnClientEvent:Connect(handler)
+		end
+	end)
+	return function()
+		hasStopped = true
+		if connection then
+			connection:Disconnect()
+		end
+	end
+end
+
 local function runWaiting()
 	while waiting[1] and not Parts.IsBusy() do
 		task.spawn((table.remove(waiting, 1) :: any).Run)

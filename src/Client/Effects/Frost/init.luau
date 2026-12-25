@@ -103,8 +103,9 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 	end
 
 	--- The character that a ray hits or that ice is around: somebody's, or a copy of it.
-	local function characterOf(one: ToolShows.Ray | ToolShows.Ice): Model?
-		return one.Copy or if one.Who then one.Who.Character else nil
+	local function characterOf(one: any): Model?
+		local mark: number? = one.Mark
+		return one.Copy or if one.Who then one.Who.Character elseif mark then Held.FindMarked(mark) else nil
 	end
 
 	--- Where a ray ends now. Whoever it hits may be on their way.
@@ -160,7 +161,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		if not one.HasHit and t >= ToolShows.RAY_HITS then
 			one.HasHit = true
 			local normal = one.Ray.Normal
-			if normal or one.Ray.Who or one.Ray.Copy then
+			if normal or one.Ray.Who or one.Ray.Copy or one.Ray.IsBody then
 				local count = FLAKES[Tiers.pick().Name]
 				spray(Make.Upon(to, normal or -way.Unit), Vector3.one, count, math.ceil(count / 4))
 			end
@@ -281,7 +282,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 	end
 
 	local function addIce(ice: ToolShows.Ice)
-		if frozen[ice.Id] or not (ice.Who or ice.Copy) then
+		if frozen[ice.Id] or not (ice.Who or ice.Copy or ice.Mark) then
 			return
 		end
 		frozen[ice.Id] = { Ice = ice, Scope = remains:Child(), HasCracked = false }

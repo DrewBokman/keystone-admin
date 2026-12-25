@@ -269,7 +269,7 @@ local function send(self: Tremor, jolt: Timeline.Jolt)
 		if jolt.Power >= LEAST then
 			for _, copy in copies do
 				if self.Random:NextNumber() < chance and Copies.Stands(copy) then
-					wait(self, jolt, copy.Parts.Root.Position, function(power)
+					wait(self, jolt, (Copies.PlaceOf(copy)), function(power)
 						if Copies.IsThere(copy) and Copies.Stands(copy) then
 							Copies.Push(
 								copy,

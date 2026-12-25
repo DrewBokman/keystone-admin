@@ -164,6 +164,8 @@ function PowerTools.CheckCopy(grant: Grant, copy: Copies.Copy): string?
 		return `{copy.Name} was made by somebody who ranks above whoever gave you the {grant.Kind.Noun}.`
 	elseif Copies.IsHeld(copy) then
 		return `Something else holds {copy.Name} right now. Try again when it is free.`
+	elseif not Copies.CanHold(copy) then
+		return "Too many are being held. Let one go first."
 	end
 	return nil
 end
@@ -177,6 +179,16 @@ end
 --- tools could take turns and never let go of them.
 function PowerTools.IsResting(player: Player): boolean
 	return os.clock() < (restsUntil[player] or -math.huge)
+end
+
+--- How much of something that goes off at a place gets to the middle of a body, or 0 beyond the radius.
+local function shareAt(middle: Vector3, place: Vector3, radius: number): number
+	local away = math.max((middle - place).Magnitude - BODY, 0)
+	return if away > radius then 0 else 1 - (1 - LEAST) * math.clamp((away - FULL) / (radius - FULL), 0, 1)
+end
+
+local function isFreeTo(from: Vector3, middle: Vector3): boolean
+	return Workspace:Raycast(from, middle - from, Readings.SolidParams()) == nil
 end
 
 --- Everyone whom something reaches that goes off at a place, and how much of it, from 1 in the middle to a quarter at the
@@ -213,8 +225,9 @@ function PowerTools.ReachCopies(
 	local reached: { ReachedCopy } = {}
 	local from = place + (normal or Vector3.zero) * OVER
 	for _, copy in Copies.GetAll() do
-		local share = PowerTools.GetShare(copy.Parts, place, radius)
-		if share > 0 and PowerTools.MayTouchCopy(grant, copy) and PowerTools.IsFree(from, copy.Parts) then
+		local middle = Copies.PlaceOf(copy)
+		local share = shareAt(middle, place, radius)
+		if share > 0 and PowerTools.MayTouchCopy(grant, copy) and isFreeTo(from, middle) then
 			table.insert(reached, { Copy = copy, Share = share })
 		end
 	end
@@ -223,13 +236,12 @@ end
 
 --- How much of something that goes off at a place gets to somebody, or 0 beyond the radius.
 function PowerTools.GetShare(parts: Characters.Parts, place: Vector3, radius: number): number
-	local away = math.max((parts.Root.Position - place).Magnitude - BODY, 0)
-	return if away > radius then 0 else 1 - (1 - LEAST) * math.clamp((away - FULL) / (radius - FULL), 0, 1)
+	return shareAt(parts.Root.Position, place, radius)
 end
 
 --- Whether nothing solid is between a place and somebody.
 function PowerTools.IsFree(from: Vector3, parts: Characters.Parts): boolean
-	return Workspace:Raycast(from, parts.Root.Position - from, Readings.SolidParams()) == nil
+	return isFreeTo(from, parts.Root.Position)
 end
 
 --- Allows only so many of something in the whole server: at once, and per second. Returns a function that says whether

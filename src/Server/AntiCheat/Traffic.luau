@@ -146,6 +146,10 @@ function Traffic.Start()
 	if push and push:IsA("RemoteEvent") then
 		push.OnServerEvent:Connect(onBackwards)
 	end
+	local stream = if folder then folder:FindFirstChild(Disguise.Get("Stream")) else nil
+	if stream and stream:IsA("UnreliableRemoteEvent") then
+		stream.OnServerEvent:Connect(onBackwards)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		-- What they sent last still arrives.
 		task.defer(function()

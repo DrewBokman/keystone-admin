@@ -232,7 +232,7 @@ end
 local function lookAround(): { Formation.Taken }
 	local taken: { Formation.Taken } = {}
 	for _, copy in Copies.GetAll() do
-		table.insert(taken, { Place = copy.Parts.Root.Position, Scale = copy.Scale })
+		table.insert(taken, { Place = Copies.PlaceOf(copy), Scale = copy.Scale })
 	end
 	for _, player in Players:GetPlayers() do
 		local parts = if Effects.Has(player, "Invisible") then nil else Characters.Get(player)

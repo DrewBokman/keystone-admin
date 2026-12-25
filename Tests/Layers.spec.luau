@@ -14,9 +14,10 @@ local ALLOWED = {
 	Shake = { "Core", "Theme", "Stores", "EffectRunner" },
 	Shell = { "Core", "Theme", "Components", "Stores", "Sounds" },
 	Apps = { "Core", "Theme", "Components", "Stores", "Shell" },
-	-- EffectRunner says which other effects are on.
+	-- EffectRunner says which other effects are on, and Capes how much detail this device can take.
 	Effects = {
 		"Core",
+		"Capes",
 		"Theme",
 		"Components",
 		"Stores",
@@ -49,6 +50,7 @@ local EXEMPT = {
 	["Effects/Disco"] = true,
 	["Effects/Fireworks/Look"] = true,
 	["Effects/Fullbright"] = true,
+	["Effects/Horde/Look"] = true,
 	["Effects/Lightning/Look"] = true,
 	["Effects/Meteors/Look"] = true,
 	["Effects/Nuke/Look"] = true,

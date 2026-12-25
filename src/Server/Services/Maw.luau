@@ -78,6 +78,8 @@ type Held = {
 }
 type Clone = {
 	Copy: Copies.Copy,
+	--- The body that it has for as long as it is held.
+	Parts: Parts,
 	Start: CFrame,
 	Since: number,
 	EatenAt: number?,
@@ -557,7 +559,7 @@ local function letGoOf(clone: Clone)
 		return
 	end
 	clone.IsGone = true
-	local root = clone.Copy.Parts.Root
+	local root = clone.Parts.Root
 	if Copies.IsThere(clone.Copy) then
 		root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 		root.CFrame = clone.Start
@@ -571,7 +573,7 @@ local function lookAtClones(self: Maw, t: number, pull: number)
 	local scale = self.Options.Scale
 	for index = #self.Clones, 1, -1 do
 		local clone = self.Clones[index]
-		local root = clone.Copy.Parts.Root
+		local root = clone.Parts.Root
 		if clone.IsGone then
 			table.remove(self.Clones, index)
 		elseif
@@ -585,7 +587,7 @@ local function lookAtClones(self: Maw, t: number, pull: number)
 			steer(clone.Pusher, root.AssemblyMass, 4 * (self.Middle - root.Position))
 		elseif (self.Middle - root.Position).Magnitude <= edge(self, t) then
 			clone.EatenAt = t
-			self.Options.OnEaten(clone.Copy.Parts.Character)
+			self.Options.OnEaten(clone.Parts.Character)
 		else
 			steer(clone.Pusher, root.AssemblyMass, flow(self, root.Position))
 		end
@@ -595,12 +597,14 @@ local function lookAtClones(self: Maw, t: number, pull: number)
 	end
 	local near: { Copies.Copy } = {}
 	for _, copy in Copies.GetAll() do
-		local offset = copy.Parts.Root.Position - self.Middle
+		if self.Taken[copy] then
+			continue
+		end
+		local offset = Copies.PlaceOf(copy) - self.Middle
 		if
 			(offset * LEVEL).Magnitude < TAKES * scale
 			and offset.Y > -BELOW * scale
 			and offset.Y < 0
-			and not self.Taken[copy]
 			and self.Lowest >= copy.Level
 			and Copies.Stands(copy)
 		then
@@ -612,12 +616,10 @@ local function lookAtClones(self: Maw, t: number, pull: number)
 			return
 		end
 		local copy = table.remove(near, self.Random:NextInteger(1, #near)) :: Copies.Copy
-		local root = copy.Parts.Root
 		self.Taken[copy] = true
-		if isSheltered(self, root.Position) then
+		if isSheltered(self, (Copies.PlaceOf(copy))) then
 			continue
 		end
-		local start = root.CFrame
 		local clone: Clone
 		local letGo = Copies.Hold(copy, true, function()
 			-- It fell apart, or its time is over.
@@ -626,10 +628,18 @@ local function lookAtClones(self: Maw, t: number, pull: number)
 				(clone.Pusher.Parent :: Instance):Destroy()
 			end
 		end)
+		-- A bot has one only from here on, and none while too many others do.
+		local parts = Copies.PartsOf(copy)
+		if not letGo or not parts then
+			continue
+		end
+		local root = parts.Root
+		local start = root.CFrame
 		local _, pusher = attach(root, DEVOUR_NAME)
 		pusher.ForceLimitMode = Enum.ForceLimitMode.Magnitude
 		local new: Clone = {
 			Copy = copy,
+			Parts = parts,
 			Start = start,
 			Since = t,
 			EatenAt = nil,

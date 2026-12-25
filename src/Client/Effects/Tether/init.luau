@@ -124,7 +124,9 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			return if root and root:IsA("BasePart") then root else nil
 		end
-		return hold.Thing
+		local body = if hold.Mark and not hold.Thing then Held.FindMarked(hold.Mark) else nil
+		local root = body and body:FindFirstChild("HumanoidRootPart")
+		return hold.Thing or if root and root:IsA("BasePart") then root else nil
 	end
 	--- What is outlined: all of a person or of a copy of one, or a model that hangs together, as built by somebody. Otherwise
 	--- one part, since maps are models as well.

@@ -1,7 +1,8 @@
 --!nocheck
 --[[
-	A small map with everything that bots have to cope with, and what the harness lacks for watching them: it has no physics, so
-	`live` moves every body to where its constraints pull it, as Roblox does with rigid ones.
+	A small map with everything that bots have to cope with, and a way to watch them. Bots are numbers on the server, so
+	`map.bodies()` has a stand-in for each one that has a place, with what devices are told of it: HumanoidRootPart.Position and
+	CFrame, and Entry.Shown. What devices make of that is in Horde.spec. A real body, while something holds one, is Real.
 
 		local map = BotMap.new({ creatorId = 1 })
 		map.run(map.owner, "bot me 3")
@@ -145,8 +146,59 @@ function BotMap.new(options)
 		return last.Ok, last.Message
 	end
 
-	--- The bodies in the world.
+	local Services = world.root.proxy.Server.Services
+	local Copies = world:require(Services.Copies)
+	local Sender = world:require(Services.Bots.Sender)
+	-- Which entry of the stream belongs to which copy: it is the last one that was new before that.
+	local newest, entries, standins, order = nil, {}, setmetatable({}, { __mode = "k" }), 0
+	local put, addLight = Sender.Put, Copies.AddLight
+	Sender.Put = function(entry)
+		if not entries[entry] then
+			entries[entry] = true
+			newest = entry
+		end
+		return put(entry)
+	end
+	Copies.AddLight = function(...)
+		local entry = newest
+		local remove, copy = addLight(...)
+		order += 1
+		local root = setmetatable({}, {
+			__index = function(_, key)
+				local place, facing = Copies.PlaceOf(copy)
+				if key == "Position" then
+					return place
+				elseif key == "CFrame" then
+					return CFrame.new(place) * CFrame.Angles(0, facing, 0)
+				end
+				error(`the stand-in has no {key}`)
+			end,
+		})
+		standins[copy] = {
+			Order = order,
+			Copy = copy,
+			Entry = entry,
+			HumanoidRootPart = root,
+		}
+		return remove, copy
+	end
+
+	--- A stand-in for everyone that has a place, from the oldest on.
 	function map.bodies()
+		local list = {}
+		for _, copy in Copies.GetAll() do
+			if standins[copy] then
+				table.insert(list, standins[copy])
+			end
+		end
+		table.sort(list, function(a, b)
+			return a.Order < b.Order
+		end)
+		return list
+	end
+
+	--- The real bodies in the world, of whoever something holds.
+	function map.real()
 		local list, name = {}, Harness.nameOf(world, "KeystoneCopy")
 		for _, child in workspace:GetChildren() do
 			if child.Name == name then
@@ -166,28 +218,8 @@ function BotMap.new(options)
 		step = step or 1 / 30
 		for _ = 1, math.ceil(seconds / step - 1e-6) do
 			world:step(step)
-			local bodies = map.bodies()
-			for _, body in bodies do
-				local root = body:FindFirstChild("HumanoidRootPart")
-				if not root or root.Anchored then
-					continue
-				end
-				local pull, turn
-				for _, attachment in root:GetChildren() do
-					pull = pull or attachment:FindFirstChildOfClass("AlignPosition")
-					turn = turn or attachment:FindFirstChildOfClass("AlignOrientation")
-				end
-				if pull and turn then
-					local way = pull.Position - root.Position
-					local most = pull.MaxVelocity * step
-					if not pull.RigidityEnabled and way.Magnitude > most then
-						way = way.Unit * most
-					end
-					root.CFrame = turn.CFrame.Rotation + (root.Position + way)
-				end
-			end
 			if after then
-				after(bodies, step)
+				after(map.bodies(), step)
 			end
 		end
 	end

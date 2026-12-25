@@ -680,13 +680,14 @@ local function grab(
 		return PowerTools.Refuse("A lot is being carried already. Try again in a moment.")
 	end
 	local who, part, copy = find(parts, holder, aim)
-	local body = if copy then copy.Parts elseif who then Characters.Get(who) else nil
+	local body = if copy then Copies.PartsOf(copy) elseif who then Characters.Get(who) else nil
 	if body then
 		part = body.Root
 	end
-	if not part then
+	local place = if copy then Copies.PlaceOf(copy) elseif part then part.Position else nil
+	if not place then
 		return PowerTools.Refuse("Nothing to grab there. Point at something loose.")
-	elseif (part.Position - parts.Root.Position).Magnitude > GravityGun.REACH + 20 then
+	elseif (place - parts.Root.Position).Magnitude > GravityGun.REACH + 20 then
 		return PowerTools.Refuse("That is too far away.")
 	end
 	local problem: string?, thing: Thing? = nil, nil
@@ -694,13 +695,32 @@ local function grab(
 		problem = PowerTools.CheckCopy(grant, copy)
 	elseif who and body then
 		problem = checkPerson(grant, who, body)
-	else
+	elseif part then
 		problem, thing = explore(part)
 	end
 	if problem then
 		return PowerTools.Refuse(problem)
-	elseif not canReach(parts, part.Position, if thing then thing.IsPiece else {}) then
+	elseif not canReach(parts, place, if thing then thing.IsPiece else {}) then
 		return PowerTools.Refuse("Something is in the way.")
+	end
+	local carry: Carry? = nil
+	local release: ((eyes: Vector3?) -> ())? = nil
+	if copy then
+		release = Copies.Hold(copy, true, function()
+			-- It fell apart or its time is over, unless its holder let go of it.
+			if carry then
+				letGo(carry, false, `{copy.Name} is gone.`)
+			end
+		end)
+		-- Those of ;bot only have a body from now on.
+		body = Copies.PartsOf(copy)
+		if not release or not body then
+			return PowerTools.Refuse(`{copy.Name} can't be grabbed right now. Try again in a moment.`)
+		end
+		part = body.Root
+	end
+	if not part then
+		return PowerTools.Refuse("Nothing to grab there. Point at something loose.")
 	end
 
 	local rootPart = if body then part else (part.AssemblyRootPart or part)
@@ -724,7 +744,6 @@ local function grab(
 	local start = rootPart.CFrame
 	local pull: AlignPosition, turn: AlignOrientation, cleanup: () -> ()
 	local shield: ForceField? = nil
-	local carry: Carry? = nil
 
 	if who and body then
 		Characters.LeaveSeat(body)
@@ -756,18 +775,14 @@ local function grab(
 			Landing.Watch(who, character, if carry then carry.Start else start, protection)
 		end
 	elseif copy then
-		local release = Copies.Hold(copy, true, function()
-			-- It fell apart or its time is over, unless its holder let go of it.
-			if carry then
-				letGo(carry, false, `{copy.Name} is gone.`)
-			end
-		end)
 		local detach: () -> ()
 		pull, turn, detach = attach(rootPart, half, rootPart.AssemblyMass)
 		pull.MaxVelocity = PERSON_SPEED
 		cleanup = function()
 			detach()
-			release(if carry then carry.Eyes else nil)
+			if release then
+				release(if carry then carry.Eyes else nil)
+			end
 		end
 	elseif thing then
 		borrow(thing.Roots)
@@ -778,8 +793,14 @@ local function grab(
 	local nearest = math.clamp(math.min(radius, LARGEST) + ROOM, GravityGun.NEAREST, GravityGun.FARTHEST)
 	lastId += 1
 	local now = os.clock()
-	local hold: ToolShows.Hold =
-		{ Id = lastId, Holder = holder, Thing = rootPart, Who = who, At = Workspace:GetServerTimeNow() }
+	local hold: ToolShows.Hold = {
+		Id = lastId,
+		Holder = holder,
+		Thing = rootPart,
+		Who = who,
+		Mark = if copy then Copies.MarkOf(copy) else nil,
+		At = Workspace:GetServerTimeNow(),
+	}
 	local new: Carry = {
 		Hold = hold,
 		Grant = grant,

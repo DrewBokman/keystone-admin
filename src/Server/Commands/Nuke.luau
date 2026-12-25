@@ -126,7 +126,7 @@ local function play(nuke: Nuke)
 			end
 		end
 		for _, copy in Copies.GetAll() do
-			local offset = copy.Parts.Root.Position - origin
+			local offset = Copies.PlaceOf(copy) - origin
 			if not nuke.Reached[copy] and offset.Magnitude <= math.min(front, Timeline.PUSH * R) then
 				nuke.Reached[copy] = true
 				reachCopy(nuke, copy, offset)

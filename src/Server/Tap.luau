@@ -16,6 +16,9 @@ Tap.Request = nil :: ((player: Player, arguments: { [any]: any }) -> ((result: a
 --- Hears of what is sent to a player.
 Tap.Push = nil :: ((player: Player, kind: string, payload: any) -> ())?
 
+--- Hears of news about bots for a player, only how many bytes they have.
+Tap.Stream = nil :: ((player: Player, bytes: number) -> ())?
+
 --- Hears of messages between the server and a script of the anti-cheat on a player's device.
 Tap.Beat =
 	nil :: ((player: Player, slot: number, isToServer: boolean, isReliable: boolean, message: unknown) -> ())?

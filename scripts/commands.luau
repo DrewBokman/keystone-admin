@@ -36,7 +36,7 @@ local INTRO = [[
 <!-- Written by scripts/commands.luau. Change the commands and run it again instead of editing this file. -->
 
 `<name>` has to be filled in and `[name]` can be left out. If you leave out the players, a command is for you. These
-are different: `;esp`, `;hitboxes` and `;conga` take everyone else, `;clearclones` and `;unbot` take all clones or bots,
+are different: `;esp`, `;hitboxes` and `;conga` take everyone else, `;clearclones` and `;clearbots` take all clones or bots,
 and `;hideandseek`, `;tag` and `;race` ask everyone. Disasters and fireworks without a target come in front of you.
 "Asks first" means that the command bar and the panel ask for confirmation, and "for a group" that they
 only do so for words such as `all`.

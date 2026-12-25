@@ -9,15 +9,23 @@
 		"talks"    stands together with another bot
 		"sits", "leaves" (its seat), "dances", "flees"
 
+	It never looks at all other bots, only at those that the grid of Legs has near it, so a thought costs the same however many
+	there are. Where it can see that the way is free it goes straight, and otherwise it asks for a way, see Routes. Until that is there it goes
+	on along the one that it has, and then joins the new one where it is.
+
 	Every bot has a nature of its own, drawn once, so that they don't all do the same. Whoever can't be seen doesn't exist for
 	them: nobody may find out from a bot where somebody invisible is.
 ]]
 
 local Server = script.Parent.Parent.Parent
+local Apart = require(script.Parent.Apart)
 local Dangers = require(Server.Services.Dangers)
+local HordeWire = require(Server.Parent.Shared.HordeWire)
+local Joins = require(script.Parent.Joins)
 local Legs = require(script.Parent.Legs)
+local Pack = require(script.Parent.Pack)
 local Places = require(script.Parent.Places)
-local Poses = require(script.Parent.Poses)
+local Rays = require(script.Parent.Rays)
 local Routes = require(script.Parent.Routes)
 
 type Person = Places.Person
@@ -42,12 +50,14 @@ export type Plan = {
 	Next: number?,
 	--- For "stands": whether it knows that it isn't in a door.
 	IsClear: boolean?,
-	--- For "escorts": until when it goes on although it is near enough, because another bot stands there.
-	ShiftsUntil: number?,
-	--- And to which side of them it goes then, as an angle.
-	ShiftsTo: number?,
 	--- For "escorts": since when whom it is about has been standing.
 	StandsSince: number?,
+	--- Whether it goes straight to its place while that moves, and when it looks again whether it can.
+	IsDirect: boolean?,
+	LooksAt: number?,
+	--- When it may ask for a way again, and until when only somewhere near the leader is good enough, because no way leads to its place.
+	AsksAt: number?,
+	NearUntil: number?,
 }
 
 export type Nature = {
@@ -57,12 +67,14 @@ export type Nature = {
 	Calm: number,
 	--- How much it cares about others, from 0 to 1.
 	Social: number,
-	--- The angle at which it walks next to somebody.
-	Side: number,
+	--- A number of its own from 0 to 1, spread evenly over all bots: when it starts after others, how fast it is among them, and its lane.
+	Share: number,
 }
 
 --- A bot, as far as thinking needs it. The rest is in Bots.
 export type Bot = {
+	--- Its number in the grids.
+	Id: number,
 	Behavior: Behavior,
 	--- Whom it follows, if that is what it does.
 	Leader: Player?,
@@ -71,12 +83,15 @@ export type Bot = {
 	HomeFacing: number,
 	Nature: Nature,
 	Legs: Legs.Legs?,
-	Poses: Poses.Poses?,
 	Plan: Plan,
+	--- What it does on top of standing, by the names of HordeWire.Pose, and until when.
+	Gesture: string?,
+	GestureUntil: number,
 	--- From when on it may look for a seat again. Whoever gets up has sat enough for a while.
 	SitsAgainAt: number?,
-	--- Takes back the request for a way.
+	--- Takes back the request for a way that it waits for, and how often in a row the answer was of no use any more.
 	Unask: (() -> ())?,
+	Misses: number,
 	--- Whom it has greeted, by their user ID, and when.
 	Greeted: { [number]: number },
 	--- Places where it couldn't get through or was hurt: until when it keeps away from them, and how far.
@@ -88,16 +103,18 @@ export type Bot = {
 	FailsSince: number,
 	--- When it last got somewhere, so that it doesn't stand with others for ever.
 	WalkedAt: number,
-	--- Whom its head follows.
+	--- Whom its head follows, somebody or another bot, or how far to the side it looks, in radians.
 	Watches: Player?,
+	WatchesBot: Bot?,
+	Aside: number?,
 	--- Since when somebody has been too close to it.
 	CrowdedSince: number?,
-	--- When it looks for a shorter way again, while it walks.
-	CutsAt: number?,
+	--- Studs to the nearest person.
+	Away: number,
 }
 
---- What a thought can see: everybody who stands in the world, and the bots.
-export type Sight = { People: { Person }, Bots: { Bot } }
+--- What a thought can see: everybody who stands in the world, and the bots by their number.
+export type Sight = { People: { Person }, Bots: { [number]: Bot }, Count: number }
 
 local Mind = {}
 
@@ -118,12 +135,24 @@ local PLATFORMS = 24
 local GREETS_AGAIN = 100
 --- How likely it is that it notices somebody in a thought, and how many greet at once in one place.
 local NOTICES_AT_ONCE, GREETERS = 0.25, 3
---- Studs between those who talk, and between somebody and a bot that walks with them.
-local TALK_ROOM, WALK_ROOM = 4.5, 6
---- How far to each side those who walk with somebody spread out behind them, in radians.
-local FAN = 1.1
---- Studs that it looks ahead for a straight way, places on a way that it may leave out at once, and seconds between tries.
-local STRAIGHT, CUTS, CUT_SECONDS = 70, 10, 0.5
+--- Studs between those who talk.
+local TALK_ROOM = 4.5
+--- Studs that it looks ahead for a straight way: to a place of its own choice, and to one that moves.
+local STRAIGHT, STRAIGHT_AFTER = 70, 45
+--- Seconds for which it looks ahead where its place is going.
+local LOOKS_AHEAD = 0.75
+--- Seconds between two looks whether it can go straight to its place.
+local LOOKS_AFTER = 0.45
+--- Seconds between two requests for a way after somebody, by the studs that are left.
+local ASKS = { { 40, 0.5 }, { 120, 1 }, { math.huge, 2 } }
+--- Studs that the goal has to have moved until it asks again, at least and as the share of what is left to go.
+local MOVED, MOVED_SHARE = 3, 0.15
+--- How often in a row an answer can come too late until it waits for the next one where it is.
+local MISSES = 3
+--- Studs to each side that those who go somewhere by themselves are off the shortest way at most, and those who run from something.
+local BY_ITSELF, IN_PANIC = 2.5, 6
+--- Seconds in which it doesn't try to get to its own place again when no way leads there.
+local ELSEWHERE = 4
 --- Studs up or down from which on somebody is on another floor.
 local FLOOR = 3.5
 --- Studs that a leader can be away, or seconds without a way to them, until a bot appears next to them.
@@ -148,6 +177,14 @@ local NECK = 1.6
 --- sitting down takes.
 local SEAT_FRONT, SEAT_HEIGHT, SEAT_SECONDS = 2.6, 1.5, 0.45
 local GESTURES = { "wave", "point", "cheer", "laugh" }
+--- Seconds that a gesture takes.
+local GESTURE_SECONDS = 2.2
+--- With more bots than this in a server they look for others only near by.
+local FEW = 20
+--- Farther around than this it doesn't look at anybody.
+local BEHIND = 1.9
+--- Studs from its place among many at which one stops, and at which each starts again, at least and how much more some wait.
+local STARTS, STARTS_MORE = 3, 4
 local TALK_GESTURES = { "point", "laugh", "point", "cheer" }
 local DANCES = { "dance", "dance2", "dance3" }
 
@@ -155,6 +192,9 @@ local random = Random.new()
 
 --- Seats that a bot sits on or goes to.
 local taken: { [Seat]: Bot } = {}
+--- Where bots are going to, so that no other one goes there.
+local goals = Apart.new()
+local around: { number } = {}
 
 local function away(a: Vector3, b: Vector3): number
 	return ((a - b) * FLAT).Magnitude
@@ -162,6 +202,51 @@ end
 
 local function between(least: number, most: number): number
 	return random:NextNumber(least, most)
+end
+
+--- Lets its head follow somebody or another bot, or turn to the side by so many radians, or look ahead.
+local function lookAt(bot: Bot, player: Player?, other: Bot?, aside: number?)
+	bot.Watches, bot.WatchesBot, bot.Aside = player, other, aside
+end
+
+--- Waves, points, cheers, laughs or dances. Dances go on until something else begins.
+local function play(bot: Bot, name: string)
+	bot.Gesture = name
+	bot.GestureUntil = if string.find(name, "dance", 1, true) then math.huge else os.clock() + GESTURE_SECONDS
+end
+
+--- Other bots around a place, in no particular order.
+local function botsNear(bot: Bot, sight: Sight, place: Vector3, reach: number): { Bot }
+	local found: { Bot } = {}
+	for index = 1, Apart.Near(Legs.Grid, place.X, place.Z, reach, around) do
+		local other = sight.Bots[around[index]]
+		if other and other ~= bot and other.Legs then
+			table.insert(found, other)
+		end
+	end
+	return found
+end
+
+--- Whether no other bot is nearer to a place than so many studs, or on its way there.
+local function isUntaken(bot: Bot, place: Vector3, reach: number): boolean
+	for _, grid in { Legs.Grid, goals } do
+		for index = 1, Apart.Near(grid, place.X, place.Z, reach, around) do
+			if around[index] ~= bot.Id and math.abs(grid.Y[around[index]] - place.Y) < 6 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+--- Whether there are walls on both sides of where it stands, as in a door.
+local function isNarrow(legs: Legs.Legs): boolean
+	return Rays.Has(8) and Places.IsNarrow(legs.Place, legs.Scale)
+end
+
+--- Where its feet are.
+local function feetOf(legs: Legs.Legs): Vector3
+	return legs.Place - Vector3.new(0, legs.Foot, 0)
 end
 
 ------------------------------------------------------------------------------------- plans
@@ -176,9 +261,13 @@ local function drop(bot: Bot)
 	if plan.Seat and taken[plan.Seat] == bot then
 		taken[plan.Seat] = nil
 	end
-	if bot.Poses then
-		Poses.EndGesture(bot.Poses)
+	if plan.Goal then
+		Apart.Remove(goals, bot.Id)
 	end
+	if plan.Kind == "escorts" and plan.Person and bot.Behavior ~= "follow" then
+		Pack.Leave(plan.Person, bot.Id)
+	end
+	bot.Gesture = nil
 end
 
 local function begin(bot: Bot, plan: Plan): Plan
@@ -199,6 +288,7 @@ end
 function Mind.Forget(bot: Bot)
 	begin(bot, { Kind = "stands", Until = os.clock() + between(0.6, 1.6) })
 	bot.CrowdedSince = nil
+	lookAt(bot)
 end
 
 --- Remembers to keep away from a place for a while.
@@ -225,6 +315,23 @@ local function isAvoided(bot: Bot, place: Vector3): boolean
 	return Dangers.Find(place, 0) ~= nil
 end
 
+--- The same for a straight way between two places. What it stands in already doesn't count, so that it can leave that.
+local function isAvoidedBetween(bot: Bot, from: Vector3, to: Vector3): boolean
+	local now = os.clock()
+	local way = to - from
+	local square = math.max(way:Dot(way), 0.01)
+	for _, avoided in bot.Avoids do
+		if avoided.Until > now and (avoided.Place - from).Magnitude >= avoided.Radius then
+			local share = math.clamp((avoided.Place - from):Dot(way) / square, 0, 1)
+			if (from + way * share - avoided.Place).Magnitude < avoided.Radius then
+				return true
+			end
+		end
+	end
+	return Dangers.Find(from, 0) == nil
+		and (Dangers.Find(to, 0) ~= nil or Dangers.Find(from:Lerp(to, 0.5), 0) ~= nil)
+end
+
 --- Counts that it didn't get anywhere.
 local function countFail(bot: Bot)
 	if bot.Fails == 0 then
@@ -239,23 +346,63 @@ local function fail(bot: Bot)
 	rest(bot, if bot.Fails < 3 then between(0.3, 0.9) else between(1.5, 3.5))
 end
 
---- Whether it can walk straight to a place on the ground, and nothing that it keeps away from is on the way.
-local function isStraightTo(bot: Bot, place: Vector3): boolean
+--- Whether it can walk straight to a place on the ground. Nil when there are no rays left to find out.
+local function canWalk(bot: Bot, place: Vector3): boolean?
 	local legs = bot.Legs :: Legs.Legs
-	return away(place, legs.Place) < STRAIGHT
-		and Places.IsStraight(legs.Place, place, legs.Foot, legs.Scale)
-		and not isAvoided(bot, legs.Place:Lerp(place, 0.5))
+	return Places.IsFree(feetOf(legs), place, legs.Scale)
 end
 
---- Leaves out what it doesn't have to walk to, from one place of a way on. A way begins where the bot was when it asked for
---- it, so without this it would turn around first, and Roblox's ways have corners where there is nothing to go around.
-local function cut(bot: Bot, route: { Routes.Leg }, first: number): { Routes.Leg }?
-	for index = math.min(#route, first + CUTS), first, -1 do
-		if route[index].How == "walk" and isStraightTo(bot, route[index].Place) then
-			return table.move(route, index, #route, 1, {})
+--- The same if it isn't farther than so many studs, and nothing that it keeps away from is on the way.
+local function isStraightTo(bot: Bot, place: Vector3, most: number): boolean?
+	local from = feetOf(bot.Legs :: Legs.Legs)
+	return away(place, from) < most and not isAvoidedBetween(bot, from, place) and canWalk(bot, place)
+end
+
+--- Takes a way that has come, from where it is on it now. Returns false when it doesn't lead past here any more.
+local function take(bot: Bot, route: { Joins.Leg }, start: Vector3, pace: number): boolean
+	local legs = bot.Legs :: Legs.Legs
+	-- In the middle of a jump or a climb a way from somewhere else is of no use.
+	if not Legs.IsFree(legs) then
+		return false
+	end
+	local feet = feetOf(legs)
+	local first, aside = Joins.Find(feet, start, route, legs.Speed * 0.3)
+	if not first then
+		return false
+	elseif legs.Mode == "walks" then
+		if Joins.IsOldBetter(feet, Legs.WayOf(legs.Facing), legs.Route, legs.Index, route, first) then
+			return true
+		elseif aside > 1.5 and route[first].How == "walk" and canWalk(bot, route[first].Place) == false then
+			return false
 		end
 	end
-	return nil
+	Legs.Go(legs, if first == 1 then route else table.move(route, first, #route, 1, {}), pace)
+	return true
+end
+
+--- Asks for a way to a place on the ground, instead of what it waits for now. Done gets it, or nil when there is none.
+local function ask(bot: Bot, goal: Vector3, done: (route: { Joins.Leg }?, start: Vector3) -> ())
+	local legs = bot.Legs :: Legs.Legs
+	if bot.Unask then
+		bot.Unask()
+	end
+	bot.Unask = Routes.Ask({
+		From = function(seconds)
+			return Legs.Ahead(legs, seconds)
+		end,
+		Goal = goal,
+		Scale = legs.Scale,
+		Away = bot.Away,
+		IsAvoided = function(from, to)
+			return isAvoidedBetween(bot, from, to)
+		end,
+		Answer = function(route, start)
+			bot.Unask = nil
+			if bot.Legs == legs then
+				done(route, start)
+			end
+		end,
+	})
 end
 
 --- Sends it to a place on the ground. What comes there is done when it has arrived.
@@ -264,11 +411,14 @@ local function go(bot: Bot, goal: Vector3, pace: number, afterwards: (() -> ())?
 	local plan = base
 		or begin(bot, { Kind = "goes", Until = os.clock() + 60, Goal = goal, Pace = pace, Then = afterwards })
 	plan.Goal, plan.Pace = goal, pace
+	Apart.Set(goals, bot.Id, goal.X, goal.Z, goal.Y)
+	legs.Lane = bot.Nature.Share * 2 - 1
+	legs.Width = if plan.Kind == "flees" then IN_PANIC else BY_ITSELF
 	local ahead = goal - legs.Place
 	if (ahead * FLAT).Magnitude > 3 then
 		bot.Heading = Legs.AngleOf(ahead)
 	end
-	if isStraightTo(bot, goal) then
+	if isStraightTo(bot, goal, STRAIGHT) then
 		if bot.Unask then
 			bot.Unask()
 			bot.Unask = nil
@@ -277,30 +427,19 @@ local function go(bot: Bot, goal: Vector3, pace: number, afterwards: (() -> ())?
 		Legs.Go(legs, { { Place = goal, How = "walk" } }, pace)
 		return true
 	end
-	if bot.Unask then
-		bot.Unask()
-	end
 	plan.Asked = true
-	bot.Unask = Routes.Ask(legs.Place, goal, legs.Scale, function(place)
-		return isAvoided(bot, place)
-	end, function(route)
-		bot.Unask = nil
-		if bot.Plan ~= plan or bot.Legs ~= legs then
+	local function answer(route: { Joins.Leg }?, start: Vector3)
+		if bot.Plan ~= plan then
 			return
 		end
 		plan.Asked = false
-		-- In the middle of a jump or a climb a way from somewhere else is of no use. It asks again.
-		if route and Legs.IsFree(legs) then
-			Legs.Go(legs, cut(bot, route, 1) or route, plan.Pace or pace)
-		elseif plan.Kind == "goes" then
+		if not route then
 			fail(bot)
-		elseif route then
-			plan.Next = os.clock() + 0.3
-		else
-			countFail(bot)
-			plan.Next = os.clock() + between(1, 2)
+		elseif not take(bot, route, start, plan.Pace or pace) then
+			go(bot, goal, pace, nil, plan)
 		end
-	end)
+	end
+	ask(bot, goal, answer)
 	return false
 end
 
@@ -318,19 +457,13 @@ local function wander(bot: Bot, sight: Sight)
 		if isAvoided(bot, spot) or away(spot, legs.Place) < 6 then
 			return false
 		end
-		for _, other in sight.Bots do
-			local where = if other ~= bot and other.Legs then other.Plan.Goal or other.Legs.Place else nil
-			if where and away(where, spot) < 5 then
-				return false
-			end
-		end
-		return true
+		return isUntaken(bot, spot, 5)
 	end
 	if bot.Fails >= 2 then
 		-- Nothing is known about ways, so it takes what it sees.
 		for _ = 1, 4 do
 			local spot, tight = Places.Around(legs.Place, 6, 22, legs.Scale, function(place)
-				return accept(place) and Places.IsStraight(legs.Place, place, legs.Foot, legs.Scale)
+				return accept(place) and canWalk(bot, place) == true
 			end)
 			goal = spot or tight
 			if goal then
@@ -373,14 +506,16 @@ local function wander(bot: Bot, sight: Sight)
 end
 
 local function escort(bot: Bot, player: Player, seconds: number)
+	local legs = bot.Legs :: Legs.Legs
 	begin(bot, { Kind = "escorts", Until = os.clock() + seconds, Person = player })
+	Pack.Join(player, bot.Id, feetOf(legs), legs.Scale)
 end
 
 --- How many greet anybody right now around a place. A whole crowd that waves at once isn't what people do.
-local function countGreeters(sight: Sight, place: Vector3): number
+local function countGreeters(bot: Bot, sight: Sight, place: Vector3): number
 	local count = 0
-	for _, other in sight.Bots do
-		if other.Plan.Kind == "greets" and other.Legs and away(other.Legs.Place, place) < NOTICES * 2 then
+	for _, other in botsNear(bot, sight, place, NOTICES * 2) do
+		if other.Plan.Kind == "greets" then
 			count += 1
 		end
 	end
@@ -388,31 +523,27 @@ local function countGreeters(sight: Sight, place: Vector3): number
 end
 
 local function greet(bot: Bot, person: Person)
-	local legs, poses = bot.Legs :: Legs.Legs, bot.Poses :: Poses.Poses
+	local legs = bot.Legs :: Legs.Legs
 	bot.Greeted[person.Player.UserId] = os.clock()
 	begin(bot, { Kind = "greets", Until = os.clock() + between(2.2, 3.2), Person = person.Player })
 	Legs.Stop(legs)
 	Legs.Face(legs, person.Place)
-	Poses.LookAt(poses, person.Head)
-	bot.Watches = person.Player
-	Poses.Play(
-		poses,
-		if random:NextNumber() < 0.8 then "wave" else GESTURES[random:NextInteger(1, #GESTURES)]
-	)
+	lookAt(bot, person.Player)
+	play(bot, if random:NextNumber() < 0.8 then "wave" else GESTURES[random:NextInteger(1, #GESTURES)])
 end
 
 --- Goes to another bot that stands around too, to stand together for a while.
 local function meet(bot: Bot, sight: Sight): boolean
 	local legs = bot.Legs :: Legs.Legs
-	for _, other in sight.Bots do
+	local tries = 0
+	for _, other in botsNear(bot, sight, legs.Place, if sight.Count > FEW then TALKS / 2 else TALKS) do
 		local others = other.Legs
 		if
-			other == bot
-			or not others
+			not others
 			or other.Plan.Kind ~= "stands"
 			or other.Behavior == "follow"
-			or away(others.Place, legs.Place) > TALKS
-			or Places.IsNarrow(others.Place, others.Scale)
+			or math.abs(others.Place.Y - legs.Place.Y) > TALKS / 2
+			or isNarrow(others)
 		then
 			continue
 		end
@@ -420,6 +551,10 @@ local function meet(bot: Bot, sight: Sight): boolean
 		local spot =
 			Places.Around(others.Place, TALK_ROOM, TALK_ROOM + 0.5, legs.Scale, nil, toward, math.pi / 2)
 		if not spot then
+			tries += 1
+			if tries >= 3 then
+				return false
+			end
 			continue
 		end
 		go(bot, spot, bot.Nature.Pace, function()
@@ -491,56 +626,63 @@ local function leaveSeat(bot: Bot)
 end
 
 local function dance(bot: Bot, sight: Sight)
-	local legs, poses = bot.Legs :: Legs.Legs, bot.Poses :: Poses.Poses
+	local legs = bot.Legs :: Legs.Legs
 	local ends, name = os.clock() + between(6, 12), DANCES[random:NextInteger(1, #DANCES)]
 	begin(bot, { Kind = "dances", Until = ends })
-	Poses.LookAt(poses)
-	Poses.Play(poses, name)
+	lookAt(bot)
+	play(bot, name)
 	-- It is catching.
-	for _, other in sight.Bots do
-		if
-			other ~= bot
-			and other.Legs
-			and other.Poses
-			and other.Plan.Kind == "stands"
-			and away(other.Legs.Place, legs.Place) < 14
-			and random:NextNumber() < 0.5
-		then
+	for _, other in botsNear(bot, sight, legs.Place, 14) do
+		if other.Legs and other.Plan.Kind == "stands" and random:NextNumber() < 0.5 then
 			begin(other, { Kind = "dances", Until = ends + between(-1.5, 1.5) })
 			Legs.Face(other.Legs, legs.Place)
-			Poses.LookAt(other.Poses)
-			Poses.Play(other.Poses, name)
+			lookAt(other)
+			play(other, name)
 		end
 	end
 end
 
---- Runs away from something that goes off.
-local function flee(bot: Bot, danger: Dangers.Danger)
+--- Runs away from something that goes off. Returns false when there were too few rays for finding out where to, so that it has to
+--- try again soon.
+local function flee(bot: Bot, sight: Sight, danger: Dangers.Danger): boolean
 	local legs = bot.Legs :: Legs.Legs
 	local out = (legs.Place - danger.Place) * FLAT
 	local heading = if out.Magnitude > 0.5 then Legs.AngleOf(out) else between(0, 2 * math.pi)
 	local plan = begin(bot, { Kind = "flees", Until = os.clock() + between(2.5, 4) })
-	if bot.Poses then
-		Poses.LookAt(bot.Poses)
-	end
+	lookAt(bot)
 	-- What is straight ahead is good enough, and quicker.
+	local pace = HURRY + between(-1, 2)
+	local from = feetOf(legs)
 	for _, studs in { 45, 30, 18, 9 } do
-		local good, tight = Places.Around(legs.Place, studs * 0.8, studs, legs.Scale, function(place)
-			return (place - danger.Place).Magnitude > (legs.Place - danger.Place).Magnitude + 3
-				and Places.IsStraight(legs.Place, place, legs.Foot, legs.Scale)
-		end, heading, math.pi * 0.45)
-		local spot = good or tight
-		if spot then
-			plan.Goal = spot
-			Legs.Go(legs, { { Place = spot, How = "walk" } }, HURRY + between(-1, 2))
-			return
+		for step = 0, 4 do
+			if not Rays.Has(6) then
+				return false
+			end
+			local aside = (step + 1) // 2 * (if step % 2 == 0 then 0.35 else -0.35) + between(-0.15, 0.15)
+			local to = from + Legs.WayOf(heading + aside) * studs * between(0.8, 1)
+			local isGood, height = Places.Ground(to.X, to.Y, to.Z)
+			if isGood and height then
+				to = Vector3.new(to.X, height, to.Z)
+				if Places.IsFree(from, to, legs.Scale) then
+					plan.Goal = to
+					Legs.Go(legs, { { Place = to, How = "walk" } }, pace)
+					return true
+				end
+			end
 		end
+	end
+	-- Not on along the way that it was on, which may lead right into it.
+	Legs.Stop(legs)
+	if sight.Count > FEW * 5 then
+		-- Whoever has nowhere to go stands there with the others.
+		return true
 	end
 	local good, tight = Places.Around(legs.Place, 15, 45, legs.Scale, nil, heading, math.pi * 0.6)
 	local spot = good or tight
 	if spot then
 		go(bot, spot, HURRY, nil, plan)
 	end
+	return true
 end
 
 --- Thinks of something to do.
@@ -602,7 +744,7 @@ end
 
 --- Lets its head follow whoever is near, or look around.
 local function look(bot: Bot, sight: Sight, now: number)
-	local legs, poses, plan = bot.Legs :: Legs.Legs, bot.Poses :: Poses.Poses, bot.Plan
+	local legs, plan = bot.Legs :: Legs.Legs, bot.Plan
 	local nearest: Person?, distance = nil, NOTICES
 	for _, person in sight.People do
 		local studs = (person.Place - legs.Place).Magnitude
@@ -614,8 +756,7 @@ local function look(bot: Bot, sight: Sight, now: number)
 		local way = (nearest.Place - legs.Place) * FLAT
 		local turn = (Legs.AngleOf(way) - legs.Facing + math.pi) % (2 * math.pi) - math.pi
 		if math.abs(turn) < NECK then
-			Poses.LookAt(poses, nearest.Head)
-			bot.Watches = nearest.Player
+			lookAt(bot, nearest.Player)
 			return
 		elseif plan.Kind == "stands" and distance < TURNS_TO and now > (plan.Next or 0) then
 			plan.Next = now + between(2, 4)
@@ -629,9 +770,9 @@ local function look(bot: Bot, sight: Sight, now: number)
 	plan.Next = now + between(1.2, 4)
 	local roll = random:NextNumber()
 	if roll < 0.55 then
-		Poses.LookAt(poses, nil, between(-0.9, 0.9))
+		lookAt(bot, nil, nil, between(-0.9, 0.9))
 	else
-		Poses.LookAt(poses)
+		lookAt(bot)
 		if roll > 0.75 and plan.Kind == "stands" then
 			legs.Towards = legs.Facing + between(0.5, 1.8) * (if roll > 0.87 then 1 else -1)
 		end
@@ -655,17 +796,13 @@ end
 --- Whether another bot stands in the same place. Only one of both is told, so that they don't both go.
 local function hasTwin(bot: Bot, sight: Sight): boolean
 	local legs = bot.Legs :: Legs.Legs
-	for _, other in sight.Bots do
-		if other == bot then
-			return false
-		end
-		local others = other.Legs
-		if
-			others
-			and others.Mode == "stands"
-			and (others.Place - legs.Place).Magnitude < TWINS * legs.Scale
-		then
-			return true
+	for index = 1, Apart.Near(Legs.Grid, legs.Place.X, legs.Place.Z, TWINS * legs.Scale, around) do
+		local other = sight.Bots[around[index]]
+		if other and other.Id < bot.Id then
+			local others = other.Legs
+			if others and others.Mode == "stands" and math.abs(others.Place.Y - legs.Place.Y) < 3 then
+				return true
+			end
 		end
 	end
 	return false
@@ -682,7 +819,7 @@ local function makeRoom(bot: Bot, from: Vector3)
 				return false
 			end
 		end
-		return Places.IsStraight(legs.Place, place, legs.Foot, legs.Scale)
+		return isUntaken(bot, place, 3) and canWalk(bot, place) == true
 	end, if out.Magnitude > 0.1 then Legs.AngleOf(out) else nil, math.pi * 0.7)
 	local spot = good or tight
 	if spot then
@@ -693,20 +830,171 @@ local function makeRoom(bot: Bot, from: Vector3)
 	end
 end
 
---- Whether it is on the same floor as somebody, or right below them while they jump or fly.
-local function isLevel(legs: Legs.Legs, person: Person): boolean
-	if math.abs(person.Place.Y - legs.Place.Y) < FLOOR * legs.Scale then
-		return true
+--- Sends it straight to a place, which may be another one all the time.
+local function aim(bot: Bot, place: Vector3, pace: number)
+	local legs = bot.Legs :: Legs.Legs
+	local leg = legs.Route[legs.Index]
+	if
+		legs.Mode == "walks"
+		and leg
+		and legs.Index == #legs.Route
+		and leg.How == "walk"
+		and not leg.IsAside
+	then
+		if (leg.Place - place).Magnitude > 0.5 then
+			legs.Nearest, legs.NearestAt = math.huge, os.clock()
+		end
+		leg.Place, leg.Spot, legs.Pace = place, nil, pace
+	else
+		Legs.Go(legs, { { Place = place, How = "walk" } }, pace)
 	end
-	local ground = Places.Below(person.Place, 100)
-	return not ground or math.abs(ground.Position.Y + legs.Foot - legs.Place.Y) < FLOOR * legs.Scale
+end
+
+--- How fast it goes with so many studs left to somebody who goes at a speed. Each a little faster or slower than the others, so
+--- that they don't walk like one.
+local function paceTo(bot: Bot, studs: number, speed: number): number
+	local wanted = math.max(7 + 1.5 * studs, speed + 1.5 * (studs - 2))
+	return math.min(wanted * (0.94 + 0.12 * bot.Nature.Share), FASTEST)
+end
+
+--- Lets one that goes straight to its place keep to it while that moves. In every step.
+function Mind.Trail(bot: Bot, sight: Sight)
+	local plan, legs = bot.Plan, bot.Legs
+	local pack = if plan.IsDirect then Pack.Get(plan.Person) else nil
+	if not pack or not legs or legs.Mode ~= "walks" or legs.Index ~= #legs.Route then
+		return
+	end
+	local x, z = Pack.PlaceOf(pack, bot.Id)
+	if x then
+		local place = Vector3.new(x, legs.Route[legs.Index].Place.Y, z)
+		local person = findPerson(sight, plan.Person)
+		aim(bot, place, paceTo(bot, away(place, legs.Place), if person then person.Speed.Magnitude else 0))
+	end
+end
+
+--- Whether one that isn't at its place stays where it is all the same: it is nearly there, has gone a little too far because the
+--- leader stopped, or is as near as it gets among others.
+local function isNearEnough(bot: Bot, pack: Pack.Pack, goal: Vector3, isOwn: boolean, far: number): boolean
+	local legs = bot.Legs :: Legs.Legs
+	if
+		far < STARTS + bot.Nature.Share * STARTS_MORE
+		and (legs.Mode == "stands" or Legs.WayOf(legs.Facing):Dot((goal - legs.Place) * FLAT) < 0)
+	then
+		return true
+	elseif isOwn then
+		return false
+	end
+	return far < 5
+		or far < Pack.RadiusOf(pack) + 6
+			and Apart.Near(Legs.Grid, legs.Place.X, legs.Place.Z, 2.8 * legs.Scale, around) > 2
+end
+
+--- Goes to its own place next to somebody, and stays there while they stand.
+local function keepPlace(bot: Bot, sight: Sight, now: number, person: Person, pack: Pack.Pack)
+	local legs, plan = bot.Legs :: Legs.Legs, bot.Plan
+	local goal, isOwn = Pack.GoalOf(pack, bot.Id)
+	if now < (plan.NearUntil or 0) then
+		goal, isOwn = pack.Leader, false
+	end
+	local feet = feetOf(legs)
+	local far = away(goal, feet)
+	local isLevel = math.abs(goal.Y - feet.Y) < FLOOR * legs.Scale + far * 0.3
+	local isCalm = person.Speed.Magnitude < 2
+	if isLevel and isNearEnough(bot, pack, goal, isOwn, far) and (legs.Mode == "stands" or isCalm) then
+		if legs.Mode == "walks" then
+			Legs.Stop(legs)
+		end
+		-- Whatever went wrong on the way here doesn't count any more.
+		bot.Fails, bot.Misses = 0, 0
+		if far < 1 or not (isCalm and isCrowded(bot, sight, now) or hasTwin(bot, sight)) then
+			if isCalm and away(person.Place, feet) > 1 then
+				Legs.Face(legs, person.Place)
+			end
+			look(bot, sight, now)
+			return
+		end
+	end
+
+	if legs.Mode == "stands" then
+		legs.Lane, legs.Width = Pack.LaneOf(pack, bot.Id)
+	end
+	local left = if legs.Mode == "walks" and not plan.IsDirect
+		then math.max(Legs.LengthOf(legs), far)
+		else far
+	local speed = person.Speed.Magnitude
+	local pace = paceTo(bot, left, speed)
+	legs.Pace = pace
+	-- Its place may be about to go behind a wall. Then it takes the way around right now, and doesn't run into that first.
+	local soon = if speed > 4 then Pack.Ahead(goal, person.Speed * LOOKS_AHEAD, legs.Scale) else nil
+	if now >= (plan.LooksAt or 0) and not Legs.IsInLane(legs, goal) then
+		local isStraight = isStraightTo(bot, goal, STRAIGHT_AFTER)
+		if isStraight and soon then
+			isStraight = isStraightTo(bot, soon, math.huge)
+		end
+		if isStraight == nil then
+			-- Next time. It has a way or a place to go to.
+			return
+		end
+		plan.LooksAt = now + LOOKS_AFTER * between(0.9, 1.1)
+		plan.IsDirect = isStraight and isOwn
+		if isStraight then
+			if bot.Unask then
+				bot.Unask()
+				bot.Unask = nil
+			end
+			bot.Fails, bot.Misses = 0, 0
+			plan.Goal = goal
+			aim(bot, goal, pace)
+			return
+		end
+	elseif plan.IsDirect then
+		return
+	end
+
+	goal = soon or goal
+	if bot.Unask or now < (plan.AsksAt or 0) then
+		return
+	elseif
+		legs.Mode == "walks"
+		and plan.Goal
+		and (goal - plan.Goal).Magnitude < math.max(MOVED, left * MOVED_SHARE)
+	then
+		return
+	end
+	for _, step in ASKS do
+		if left < step[1] then
+			plan.AsksAt = now + step[2] * between(0.9, 1.1)
+			break
+		end
+	end
+	plan.Goal = goal
+	ask(bot, goal, function(route, start)
+		if bot.Plan ~= plan or plan.IsDirect then
+			return
+		elseif not route then
+			countFail(bot)
+			if isOwn then
+				plan.NearUntil = os.clock() + ELSEWHERE
+			end
+			plan.Goal, plan.AsksAt = nil, os.clock() + between(0.3, 1)
+		elseif take(bot, route, start, paceTo(bot, Joins.LengthOf(start, route, 1), speed)) then
+			bot.Misses = 0
+		else
+			-- It asks again from where it is by then, and waits for that if this goes on.
+			bot.Misses += 1
+			plan.Goal, plan.AsksAt = nil, 0
+			if bot.Misses >= MISSES and legs.Mode == "walks" then
+				Legs.Stop(legs)
+			end
+		end
+	end)
 end
 
 --- Keeps next to somebody.
 local function keepUp(bot: Bot, sight: Sight, now: number)
 	local legs, plan = bot.Legs :: Legs.Legs, bot.Plan
-	local person = findPerson(sight, plan.Person)
-	if not person then
+	local person, pack = findPerson(sight, plan.Person), Pack.Get(plan.Person)
+	if not person or not pack then
 		if bot.Behavior == "follow" then
 			-- They are dead, on their way back or can't be seen.
 			if legs.Mode == "walks" then
@@ -718,83 +1006,12 @@ local function keepUp(bot: Bot, sight: Sight, now: number)
 		end
 		return
 	end
-	local speed = person.Speed.Magnitude
-	plan.StandsSince = if speed < 2 then plan.StandsSince or now else nil
+	plan.StandsSince = if person.Speed.Magnitude < 2 then plan.StandsSince or now else nil
 	if bot.Behavior ~= "follow" and plan.StandsSince and now - plan.StandsSince > WAITS then
 		rest(bot, between(0.5, 2))
 		return
 	end
-	local far = away(person.Place, legs.Place)
-	-- Each on its own side: behind somebody who walks, and otherwise where it comes from, so that it never has to go past them.
-	local back = if speed > 2 then -person.Speed else (legs.Place - person.Place) * FLAT
-	local side = (bot.Nature.Side % (2 * math.pi)) / math.pi - 1
-	local angle = Legs.AngleOf(back) + side * (if speed > 2 then FAN else FAN / 3)
-	if legs.Mode == "stands" and speed < 2 and hasTwin(bot, sight) then
-		plan.ShiftsTo = Legs.AngleOf(back) + between(0.7, 1.4) * (if side < 0 then -1 else 1)
-		plan.ShiftsUntil = now + 1.2
-	end
-	local shifts = speed < 2 and now < (plan.ShiftsUntil or 0)
-	if shifts and plan.ShiftsTo then
-		angle = plan.ShiftsTo
-	end
-	local spot = person.Place + Legs.WayOf(angle) * WALK_ROOM * legs.Scale + person.Speed * 0.35
-	local isNear = far < WALK_ROOM * legs.Scale + 8 and isLevel(legs, person)
-	if isNear then
-		-- Whatever went wrong on the way here doesn't count any more.
-		bot.Fails = 0
-	end
-	local isThere = isNear and far < WALK_ROOM * legs.Scale + 3.5 and far > 3
-	if isThere and speed < 2 and not shifts then
-		if legs.Mode == "walks" then
-			Legs.Stop(legs)
-		end
-		if legs.Mode == "stands" then
-			Legs.Face(legs, person.Place)
-			look(bot, sight, now)
-		end
-		return
-	end
-	if speed > 2 and far < 16 and (spot - legs.Place):Dot(person.Speed) < 0 then
-		-- They come past it in a moment, so it waits instead of going back.
-		if legs.Mode == "walks" then
-			Legs.Stop(legs)
-		end
-		if legs.Mode == "stands" then
-			look(bot, sight, now)
-		end
-		return
-	end
-	local pace = if far > 16
-		then math.max(HURRY, math.min(speed + 5, FASTEST))
-		else math.clamp(speed + (far - WALK_ROOM) * 0.8, 6, FASTEST)
-	legs.Pace, plan.Pace = pace, pace
-	if plan.Asked or now < (plan.Next or 0) then
-		return
-	end
-	if legs.Mode == "walks" and plan.Goal and away(plan.Goal, spot) < 3 + far * 0.15 then
-		return
-	end
-	plan.Next = now + (if far > 30 then 0.8 else 0.4)
-	local ground = Places.Below(spot + Vector3.new(0, 3, 0), 40)
-	if ground and not isStraightTo(bot, ground.Position) then
-		-- There may be something at its side only.
-		local toward = (person.Place - legs.Place) * FLAT
-		local near = if toward.Magnitude > WALK_ROOM
-			then Places.Below(
-				person.Place - toward.Unit * WALK_ROOM * 0.7 * legs.Scale + Vector3.new(0, 1, 0),
-				40
-			)
-			else nil
-		if near and isStraightTo(bot, near.Position) then
-			ground = near
-		end
-	end
-	if not ground or Places.IsBad(ground) or isAvoided(bot, ground.Position) then
-		ground = Places.Below(person.Place + Vector3.new(0, 1, 0), 60)
-	end
-	if ground then
-		go(bot, ground.Position, pace, nil, plan)
-	end
+	keepPlace(bot, sight, now, person, pack)
 end
 
 --- Whether it can't get anywhere by itself any more, or not to whom it follows, and has to be put somewhere else.
@@ -831,6 +1048,7 @@ function Mind.Hear(bot: Bot, news: string)
 	for _, other in legs.Others do
 		isPerson = isPerson or away(other, legs.Place) < 3.5
 	end
+	isPerson = isPerson or Apart.Near(Legs.Grid, legs.Place.X, legs.Place.Z, 3, around) > 1
 	if not isPerson then
 		Mind.Avoid(
 			bot,
@@ -848,8 +1066,8 @@ function Mind.Hear(bot: Bot, news: string)
 		end
 		go(bot, plan.Goal, plan.Pace or bot.Nature.Pace, nil, plan)
 	elseif plan.Kind == "escorts" then
-		plan.Goal = nil
-		plan.Next = os.clock() + 0.5
+		plan.Goal, plan.IsDirect = nil, false
+		plan.AsksAt = os.clock() + 0.3
 		legs.ThroughUntil = os.clock() + 2
 		countFail(bot)
 	else
@@ -861,31 +1079,18 @@ end
 
 --- Thinks once. Only for a bot that nothing else has.
 function Mind.Think(bot: Bot, sight: Sight, now: number)
-	local legs, poses, plan = bot.Legs :: Legs.Legs, bot.Poses :: Poses.Poses, bot.Plan
-	if bot.Watches and not findPerson(sight, bot.Watches) then
-		-- They can't be seen any more, and its eyes would tell where they are.
-		bot.Watches = nil
-		Poses.LookAt(poses)
-	end
+	local legs, plan = bot.Legs :: Legs.Legs, bot.Plan
 	if legs.Mode ~= "stands" and legs.Mode ~= "walks" then
 		return
 	end
 
 	local danger = Dangers.Find(legs.Place, SAFETY)
 	if danger and plan.Kind ~= "sits" and plan.Kind ~= "leaves" then
-		if plan.Kind ~= "flees" or (legs.Mode == "stands" and now > (plan.Next or 0)) then
-			flee(bot, danger)
-			bot.Plan.Next = now + 1
+		if plan.Kind ~= "flees" or ((legs.Mode == "stands" or not plan.Goal) and now > (plan.Next or 0)) then
+			local hasLooked = flee(bot, sight, danger)
+			bot.Plan.Next = if hasLooked then now + 1 else now
 		end
 		return
-	end
-
-	if legs.Mode == "walks" and #legs.Route > legs.Index and now > (bot.CutsAt or 0) then
-		bot.CutsAt = now + CUT_SECONDS
-		local shorter = cut(bot, legs.Route, legs.Index + 1)
-		if shorter then
-			Legs.Go(legs, shorter, legs.Pace)
-		end
 	end
 
 	local kind = plan.Kind
@@ -917,7 +1122,7 @@ function Mind.Think(bot: Bot, sight: Sight, now: number)
 			look(bot, sight, now)
 		end
 	elseif kind == "flees" then
-		if now > plan.Until or (legs.Mode == "stands" and not plan.Asked) then
+		if now > plan.Until or not plan.Goal or (legs.Mode == "stands" and not plan.Asked) then
 			-- It looks back at what that was.
 			rest(bot, between(1.5, 3))
 			legs.Towards = legs.Facing + math.pi
@@ -956,13 +1161,10 @@ function Mind.Think(bot: Bot, sight: Sight, now: number)
 			return
 		end
 		Legs.Face(legs, others.Place)
-		local head = others.Copy.Parts.Character:FindFirstChild("Head")
-		if head and head:IsA("BasePart") then
-			Poses.LookAt(poses, head)
-		end
+		lookAt(bot, nil, other)
 		if now > (plan.Next or 0) then
 			plan.Next = now + between(3, 6)
-			Poses.Play(poses, TALK_GESTURES[random:NextInteger(1, #TALK_GESTURES)])
+			play(bot, TALK_GESTURES[random:NextInteger(1, #TALK_GESTURES)])
 		end
 	elseif kind == "dances" then
 		if now > plan.Until then
@@ -986,12 +1188,12 @@ function Mind.Think(bot: Bot, sight: Sight, now: number)
 				(person.Place - legs.Place).Magnitude < NOTICES - 2
 				and now - (bot.Greeted[person.Player.UserId] or -math.huge) > GREETS_AGAIN
 				and legs.Mode ~= "jumps"
-				and not Places.IsNarrow(legs.Place, legs.Scale)
+				and not isNarrow(legs)
 			then
 				if random:NextNumber() > NOTICES_AT_ONCE then
 					break
 				elseif
-					countGreeters(sight, person.Place) < GREETERS
+					countGreeters(bot, sight, person.Place) < GREETERS
 					and random:NextNumber() < 0.3 + 0.7 * bot.Nature.Social
 				then
 					greet(bot, person)
@@ -1009,7 +1211,7 @@ function Mind.Think(bot: Bot, sight: Sight, now: number)
 			decide(bot, sight)
 		elseif not plan.IsClear and bot.Behavior == "wander" then
 			plan.IsClear = true
-			if Places.IsNarrow(legs.Place, legs.Scale) then
+			if isNarrow(legs) then
 				-- Nobody has to squeeze past it in a door.
 				plan.Until = math.min(plan.Until, now + 0.5)
 			end
@@ -1017,21 +1219,55 @@ function Mind.Think(bot: Bot, sight: Sight, now: number)
 	end
 end
 
---- What everybody who stands around gets to know: whom to go around.
+--- What everybody who walks gets to know: whom to go around.
 function Mind.SeeOthers(bot: Bot, sight: Sight)
 	local legs = bot.Legs :: Legs.Legs
-	local others: { Vector3 } = {}
+	table.clear(legs.Others)
 	for _, person in sight.People do
 		if (person.Place - legs.Place).Magnitude < 12 then
-			table.insert(others, person.Place)
+			table.insert(legs.Others, person.Place)
 		end
 	end
-	for _, other in sight.Bots do
-		if other ~= bot and other.Legs and (other.Legs.Place - legs.Place).Magnitude < 12 then
-			table.insert(others, other.Legs.Place)
+end
+
+--- Where it looks, in radians to the side of where it faces and up. Whoever can't be seen any more isn't looked at from that
+--- moment on, or its eyes would tell where they are. What is behind it isn't followed.
+function Mind.Gaze(bot: Bot, sight: Sight): (number, number)
+	local target: Vector3? = nil
+	local legs = bot.Legs :: Legs.Legs
+	if bot.Watches then
+		local person = findPerson(sight, bot.Watches)
+		if not person then
+			bot.Watches = nil
+			return 0, 0
 		end
+		target = person.Eyes
+	elseif bot.WatchesBot then
+		local others = bot.WatchesBot.Legs
+		target = if others then others.Place + Vector3.new(0, 1.5 * others.Scale, 0) else nil
+	elseif bot.Aside then
+		return bot.Aside, 0
 	end
-	legs.Others = others
+	if not target then
+		return 0, 0
+	end
+	local offset = target - legs.Place - Vector3.new(0, 1.5 * legs.Scale, 0)
+	local flat = math.sqrt(offset.X * offset.X + offset.Z * offset.Z)
+	if flat < 0.05 then
+		return 0, 0
+	end
+	local yaw = (math.atan2(-offset.X, -offset.Z) - legs.Facing + math.pi) % (2 * math.pi) - math.pi
+	if math.abs(yaw) > BEHIND then
+		return 0, 0
+	end
+	return math.clamp(yaw, -HordeWire.MOST_YAW, HordeWire.MOST_YAW),
+		math.clamp(math.atan2(offset.Y, flat), -HordeWire.MOST_PITCH, HordeWire.MOST_PITCH)
+end
+
+--- Forgets all seats and goals, for when the last bot is gone.
+function Mind.Clear()
+	table.clear(taken)
+	goals = Apart.new()
 end
 
 function Mind.NewNature(index: number): Nature
@@ -1039,8 +1275,7 @@ function Mind.NewNature(index: number): Nature
 		Pace = between(7, 11),
 		Calm = between(0.6, 1.3),
 		Social = between(0.35, 1),
-		-- The golden angle, so that any number of them spreads evenly.
-		Side = index * 2.39996,
+		Share = index * 0.618034 % 1,
 	}
 end
 

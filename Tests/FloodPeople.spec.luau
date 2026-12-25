@@ -26,6 +26,17 @@ local function near(actual, wanted, most, what)
 	assert(math.abs(actual - wanted) <= most, `{what} is {actual}, not {wanted}`)
 end
 
+--- Where the water is at a place in a flood: how high it stands there with its waves, how fast it runs, and how long ago the wave
+--- came.
+local function waterAt(map, position, t)
+	local Timeline, flood = map.Timeline, map.params
+	local place = Timeline.frame(flood):PointToObjectSpace(position)
+	local since = Timeline.since(flood, place.X, place.Z, t)
+	local wave = Timeline.rough(flood, since, t)
+		* Timeline.wave(Timeline.swells(flood), place.X, place.Z, t, 3)
+	return Timeline.level(flood, since, t) + wave, Timeline.stream(flood, since, t), since
+end
+
 --- What a flood of a height is like, for what only does sums.
 local function plan(height)
 	return { Position = Vector3.zero, Heading = 0, Height = height, Seconds = 30, Reach = 450, Seed = 5 }
@@ -715,12 +726,14 @@ test("on a phone the button for jumping stays there, swims up and gets out", fun
 	end)
 	bob.Player.Character:PivotTo(CFrame.new(60, 5, 70))
 	bob.Client:holdJump(true)
-	local highest = 0
-	map.live(4, function()
+	-- Over the water, since every flood has other waves.
+	local highest = -math.huge
+	map.live(4, function(t)
 		assert(hasButton(), "there is no button for jumping while he swims up")
-		highest = math.max(highest, bob.Root().Position.Y)
+		local place = bob.Root().Position
+		highest = math.max(highest, place.Y - waterAt(map, place, t))
 	end)
-	assert(highest > 19 and highest < 26, `he gets {highest} studs up`)
+	assert(highest > 2.8 and highest < 5.5, `he gets {highest} studs over the water`)
 	assert(bob.Jumps == 0, `he jumped {bob.Jumps} times out of a swim`)
 	bob.Client:holdJump(false)
 	map.live(2)
@@ -737,14 +750,18 @@ test("a jump out of the water is as high with little gravity, and is no force fi
 		map.flood("flood 18 20 no")
 		map.liveTo(map.arrival(bob.Root().Position) + 14)
 		bob.Client:holdJump(true)
-		local highest = 0
-		map.live(4, function()
-			highest = math.max(highest, bob.Root().Position.Y)
+		local highest = -math.huge
+		map.live(4, function(t)
+			local place = bob.Root().Position
+			highest = math.max(highest, place.Y - waterAt(map, place, t))
 			for _, child in bob.Player.Character:GetChildren() do
 				assert(not child:IsA("ForceField"), "whoever jumps in the water can't be hurt")
 			end
 		end)
-		assert(highest > 20.5 and highest < 25, `with a gravity of {gravity} he gets {highest} studs up`)
+		assert(
+			highest > 2.8 and highest < 5.5,
+			`with a gravity of {gravity} he gets {highest} studs over the water`
+		)
 		map.world:shutdown()
 	end
 end)
@@ -760,21 +777,21 @@ test("whoever was knocked over in shallow water gets up again and doesn't swim i
 	})
 	local bob = map.join(map.people.bob, 0, 0, 14)
 	map.flood("flood 18 20")
-	local Timeline, flood = map.Timeline, map.params
-	local swells = Timeline.swells(flood)
+	local Body = shared(map.world, "FloodBody")
 	local fell, swam = false, 0
 	map.liveTo(map.arrival(bob.Root().Position) + 20, function(t)
 		local state = bob.Player.Character.Humanoid:GetState()
 		fell = fell or state == State.Physics
-		local place = Timeline.frame(flood):PointToObjectSpace(bob.Root().Position)
-		local since = Timeline.since(flood, place.X, place.Z, t)
-		local wave = Timeline.rough(flood, since, t) * Timeline.wave(swells, place.X, place.Z, t, 3)
-		local isLow = since > 0 and Timeline.level(flood, since, t) + wave - 14 < 2.4
+		local surface, speed, since = waterAt(map, bob.Root().Position, t)
+		local depth = surface - 14
+		-- Water that would take his feet away again at once carries him for a little longer.
+		local load = Body.load(depth, Vector3.new(speed, 0, 0), Vector3.zero)
+		local isLow = since > 0 and depth < (if load < Body.UNSTEADY then 2.4 else 1.7)
 		swam += if isLow and state == State.Swimming then FloodMap.STEP else 0
 	end)
 	assert(fell, "nothing knocks him over")
 	assert(math.abs(bob.Root().Position.Z) < 120, "he isn't on the deck any more")
-	assert(swam < 1, `he swims for {swam} seconds where the water isn't up to his hips`)
+	assert(swam < 0.3, `he swims for {swam} seconds where the water isn't up to his hips`)
 	map.world:shutdown()
 end)
 

@@ -422,6 +422,59 @@ test("no body goes through the corner of a crate, however it is sent past it or 
 	map.world:assertNoErrors()
 end)
 
+test("nobody is pushed into a crate that they walk past, however others press", function()
+	local map = BotMap.new({ furniture = false })
+	BotMap.part(map.world, "Crate", Vector3.new(12, 1.5, -45), Vector3.new(6, 3, 6))
+	local parts = map.world.root.proxy.Server.Services.Bots
+	local legs, mind, apart =
+		map.world:require(parts.Legs), map.world:require(parts.Mind), map.world:require(parts.Apart)
+	local all, make = {}, legs.new
+	legs.new = function(...)
+		local made = make(...)
+		table.insert(all, made)
+		return made
+	end
+	mind.Think = function() end
+	mind.IsTrapped = function()
+		return false
+	end
+	run(map, "bot me 15")
+	map.live(0.5)
+	math.randomseed(11)
+	-- Now and then everybody feels a strong push to where the crate is.
+	local places = {}
+	apart.Feel = function(_, id)
+		local offset = Vector3.new(12, 3, -45) - (places[id] or Vector3.zero)
+		local push = if math.random() < 0.3 then offset.Unit * (0.5 + math.random()) else Vector3.zero
+		return push.X, push.Z, math.huge
+	end
+	for _ = 1, 24 do
+		for _, one in all do
+			local from = math.random() * 2 * math.pi
+			local to = from + math.pi + math.random() * 2 - 1
+			one.Mode, one.Leap = "stands", nil
+			one.Place = Vector3.new(12 + math.cos(from) * 8, 3, -45 + math.sin(from) * 8)
+			places[one.Id] = one.Place
+			legs.Stop(one)
+			local place = Vector3.new(12 + math.cos(to) * 14, 0, -45 + math.sin(to) * 14)
+			legs.Go(one, { { Place = place, How = "walk" } }, if math.random() < 0.5 then 17 else 8)
+		end
+		map.live(3, function()
+			for _, one in all do
+				one.Others = {}
+				places[one.Id] = one.Place
+				local offset = one.Place - Vector3.new(12, 0, -45)
+				local x, z = math.max(math.abs(offset.X) - 3, 0), math.max(math.abs(offset.Z) - 3, 0)
+				assert(
+					offset.Y > 5.5 or one.Mode == "jumps" or math.sqrt(x * x + z * z) > 0.45,
+					`one that {one.Mode} is {math.sqrt(x * x + z * z)} studs from the crate at {one.Place}`
+				)
+			end
+		end)
+	end
+	map.world:assertNoErrors()
+end)
+
 test("one that stays gets back to its place, wherever it was put", function()
 	local map = BotMap.new()
 	run(map, "bot me 1 stay")

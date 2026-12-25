@@ -694,10 +694,11 @@ local function isClearTo(legs: Legs, place: Vector3): boolean
 		and not isWallAhead(legs, offset.Unit, studs, Places.KNEE, -1.1)
 end
 
---- What its hips run into on a way, and how wide they are. Away from walls it looks as far to the sides as it may get off its line.
-local function castHips(legs: Legs, way: Vector3): (RaycastResult?, number)
+--- What its hips run into on a way, and how wide they are. Away from walls it looks as far to the sides as it may get off its line,
+--- unless this is about one step only: what is so near already is left out of that, and the step may lead into it.
+local function castHips(legs: Legs, way: Vector3, isStep: boolean?): (RaycastResult?, number)
 	local hips = HIPS * legs.Scale
-	if legs.ByWall <= 0 then
+	if legs.ByWall <= 0 and not isStep then
 		return Rays.CastWide(legs.Place, hips + OFF_LINE * 1.3, way), hips
 	end
 	local hit = Rays.CastWide(legs.Place, hips, way)
@@ -716,7 +717,7 @@ local function isOpen(legs: Legs, move: Vector3): boolean
 	elseif not Rays.Has(1) then
 		return false
 	end
-	local hit = castHips(legs, move + move.Unit * 0.05)
+	local hit = castHips(legs, move + move.Unit * 0.05, true)
 	return not hit or hit.Normal.Y >= STEEP
 end
 
@@ -982,10 +983,9 @@ local function walkOn(legs: Legs, now: number, delta: number): string?
 	local isNear = legs.Away <= Legs.Within
 	local room = ROOM * scale
 	-- What it knows is about one line, and it may be a little off that at the end.
-	legs.OffLine += math.abs(aside)
 	local turned = math.abs(way.X * legs.FreeWay.Z - way.Z * legs.FreeWay.X)
 	local most = if legs.ByWall > 0 then OFF_LINE_BY_WALL else OFF_LINE
-	if turned * legs.Free + legs.OffLine > most or way:Dot(legs.FreeWay) <= 0 then
+	if turned * legs.Free + legs.OffLine + math.abs(aside) > most or way:Dot(legs.FreeWay) <= 0 then
 		legs.Free = 0
 	end
 	local isAlong = false
@@ -1089,8 +1089,6 @@ local function walkOn(legs: Legs, now: number, delta: number): string?
 		studs, aside = math.min(studs, math.max(legs.Free, 0)), 0
 	end
 	legs.Free -= studs
-	legs.ByWall = math.max(legs.ByWall - math.abs(studs), 0)
-
 	if (legs.ByWall > 0 and (isAlong or aside ~= 0)) or math.abs(aside) > FAR_ASIDE then
 		-- What it knows is about other ways than this one, so its hips go there first.
 		if aside ~= 0 and not isOpen(legs, way * studs + Vector3.new(-way.Z, 0, way.X) * aside) then
@@ -1101,6 +1099,15 @@ local function walkOn(legs: Legs, now: number, delta: number): string?
 			legs.BlockedFor += delta
 			return if legs.BlockedFor > BLOCKED and mustLook(TROUBLE) then struggle(legs, way) else nil
 		end
+	end
+
+	-- Only now, because this step was still next to the wall.
+	legs.ByWall = math.max(legs.ByWall - math.abs(studs), 0)
+	-- Also when it has just looked, because that was along the line that it leaves now.
+	legs.OffLine += math.abs(aside)
+	if math.abs(aside) > OFF_LINE then
+		-- It is where it hasn't looked. The next look is as wide as its hips, because a wider one may touch a wall there already.
+		legs.ByWall = math.max(legs.ByWall, 0.01)
 	end
 
 	-- Up or down as its way does, unless it looks.

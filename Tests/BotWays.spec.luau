@@ -142,9 +142,10 @@ test("300 in the middle of a danger: each soon knows where to run", function()
 		end
 	end)
 	assert(longest < 0.6, `one ran for {longest} s without knowing where to`)
+	-- In 3 seconds they get 51 studs far at most, without turning around first.
 	for _, copy in course.Copies.GetAll() do
 		local away = ((copy.Place - place) * Vector3.new(1, 0, 1)).Magnitude
-		assert(away > 50, `one is still {away} studs from the middle of it`)
+		assert(away > 40, `one is still {away} studs from the middle of it`)
 	end
 	course.world:assertNoErrors()
 end)

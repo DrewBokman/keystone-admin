@@ -906,6 +906,67 @@ test("never more than three flashes in a second, with five staffs, smite and a s
 	world:assertNoErrors()
 end)
 
+test("a crawler of the storm is one flash for the eyes, however its arms spread", function()
+	local world, people = start()
+	local client = world:bootClient(people.eve)
+	world:run(1)
+	local keystone = world.game.ReplicatedStorage.Keystone
+	local lightning = keystone.Client.Effects.Lightning
+	local Timeline = client:require(keystone.Shared.LightningTimeline)
+	local Bolt, Glow, Path =
+		client:require(lightning.Bolt), client:require(lightning.Glow), client:require(lightning.Path)
+	local Pool, Tiers = client:require(lightning.Pool), client:require(lightning.Tiers)
+	local New, Scope = client:require(keystone.Client.Core.New), client:require(keystone.Client.Core.Scope)
+	local crawlers = {}
+	for piece = 0, 200 do
+		for _, flash in Timeline.plan(7, piece) do
+			if flash.Kind == "crawler" and #crawlers < 12 then
+				table.insert(crawlers, flash)
+			end
+		end
+	end
+	expect(#crawlers, 12, "the crawlers")
+	client:run(function()
+		local scope = Scope.new()
+		local pool = Pool(scope, New(scope, "Part", { Anchored = true, Parent = world.game.Workspace }))
+		local eye = Vector3.new(0, 20, 120)
+		for index, flash in crawlers do
+			local source = flash.Offset + Vector3.yAxis * Timeline.height(flash)
+			pool:Clear()
+			-- As the storm draws them.
+			Bolt(pool, {
+				Channels = Path.crawler(flash.Seed, source),
+				Tier = if index % 2 == 0 then Tiers.All.low else Tiers.All.high,
+				Seed = flash.Seed,
+				Leader = flash.Strokes[1].At,
+				Back = Glow.BACK,
+				Eye = eye,
+				Away = (source - eye).Magnitude,
+				Along = function(part)
+					return 0.75 * (1 - 0.8 * part)
+				end,
+				Thick = 0.7,
+			})
+			local glow = Glow.new(pool, flash, false, true)
+			local core = newCounter(2.6 * COUNTS)
+			for frame = 0, math.ceil(60 * (flash.Length + 0.2)) do
+				glow(frame / 60, 1)
+				local channel = 0
+				for _, ribbon in pool.Used do
+					local beam = ribbon.Beam
+					if beam.Enabled and beam.Name == "Ribbon" and beam.Texture == "" then
+						channel = math.max(channel, beam.Brightness)
+					end
+				end
+				core.Add(frame / 60, channel)
+			end
+			expect(#core.Peaks, 1, `the flashes of crawler {index}`)
+		end
+		scope:Destroy()
+	end)
+	world:assertNoErrors()
+end)
+
 test("a device allows no more than three rises in a second, whatever it is sent", function()
 	local world, people = start()
 	local client = world:bootClient(people.eve)

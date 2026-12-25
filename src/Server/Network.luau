@@ -4,8 +4,9 @@
 
 	  Request (RemoteFunction)  client -> server: "hello", "run", "query" and "dex", "code" from devices
 	                            that run code, when that is turned on, "settings" from the creator, "strike",
-	                            "grab", "freeze" and "rocket" from whoever has the tool for it, and "report"
-	                            from players who report somebody
+	                            "grab", "freeze" and "rocket" from whoever has the tool for it, "report"
+	                            from players who report somebody, and "find" from seekers in a game of hide
+	                            and seek
 	  Push    (RemoteEvent)     server -> client: messages, effects and updates
 
 	Players see them under other names, see Shared/Disguise. What isn't in their tree is told those by Network.Describe.
@@ -45,6 +46,7 @@ local COSTS: { [string]: number } = {
 	grab = 1,
 	freeze = 1,
 	rocket = 1,
+	find = 1,
 	report = 1,
 }
 
@@ -63,6 +65,7 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 	report = { Burst = 6, Rate = 0.5, MaxActive = 1 },
 	freeze = { Burst = 8, Rate = 4, MaxActive = 2 },
 	rocket = { Burst = 8, Rate = 4, MaxActive = 2 },
+	find = { Burst = 8, Rate = 4, MaxActive = 2 },
 	-- Whoever carries something says up to 12 times a second where they aim, see Client/Effects/GravityGun.
 	grab = { Burst = 40, Rate = 20, MaxActive = 8 },
 }

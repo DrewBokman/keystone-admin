@@ -9,6 +9,7 @@ local Server = script.Parent.Parent
 local CapeMesh = require(Server.Services.CapeMesh)
 local CharacterActions = require(Server.Services.CharacterActions)
 local Characters = require(Server.Characters)
+local Confetti = require(Server.Services.Confetti)
 local Copies = require(Server.Services.Copies)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
@@ -17,27 +18,17 @@ local Format = require(Server.Format)
 local Looks = require(Server.Services.Looks)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
-local Sounds = require(Server.Services.Sounds)
 local Types = require(Server.Parent.Shared.Types)
 
 type Context = Registry.Context
 type Parts = Characters.Parts
 type Layer = Looks.Layer
 
---- A particle texture that is part of Roblox.
-local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
-
 --- Seconds in which a rainbow goes through every colour, and between two steps of it.
 local RAINBOW_SECONDS = 8
 local RAINBOW_STEP = 0.1
 --- With more rainbows than this, each changes less often, so that they send no more.
 local FULL_RAINBOWS = 10
-
---- Seconds for which a burst gives off particles, and until the last one is gone.
-local BURST_SECONDS = 0.2
-local BURST_LIFETIME = 3
---- Showers of confetti that can fall at once.
-local MAX_BURSTS = 20
 
 --- Copies that can dance in the server at once, and for how many seconds: the least, the usual and the most.
 local MAX_CLONES = 10
@@ -115,14 +106,6 @@ local ACCESSORIES: { [number]: string } = {
 	[Enum.AssetType.FrontAccessory.Value] = "FrontAccessory",
 	[Enum.AssetType.BackAccessory.Value] = "BackAccessory",
 	[Enum.AssetType.WaistAccessory.Value] = "WaistAccessory",
-}
-
-local PARTY_COLORS = {
-	Color3.fromRGB(235, 95, 95),
-	Color3.fromRGB(245, 200, 80),
-	Color3.fromRGB(100, 200, 120),
-	Color3.fromRGB(90, 160, 240),
-	Color3.fromRGB(190, 120, 230),
 }
 
 --- Splits players into those who stay and those a condition leaves out.
@@ -833,57 +816,6 @@ local function wearHat(parts: Parts, layer: Layer, template: Accessory)
 	parts.Humanoid:AddAccessory(hat)
 end
 
--------------------------------------------------------------------------------------------- bursts
-
---- Showers of confetti that are falling.
-local bursts = 0
-
---- Gives off particles in several colours at one place, and cleans up after itself.
-local function burst(position: Vector3, colors: { Color3 }, shape: (emitter: ParticleEmitter) -> ())
-	local attachment = Instance.new("Attachment")
-	attachment.Name = Disguise.Get("KeystoneBurst")
-	attachment.CFrame = CFrame.new(position)
-	local emitters: { ParticleEmitter } = {}
-	for _, color in colors do
-		local emitter = Instance.new("ParticleEmitter")
-		emitter.Texture = SPARK
-		emitter.Color = ColorSequence.new(color)
-		shape(emitter)
-		emitter.Parent = attachment
-		table.insert(emitters, emitter)
-	end
-	attachment.Parent = Workspace.Terrain
-	-- Switching them off reaches every client, while Emit is lost on those that don't have the
-	-- new emitter yet.
-	task.delay(BURST_SECONDS, function()
-		for _, emitter in emitters do
-			emitter.Enabled = false
-		end
-	end)
-	task.delay(BURST_LIFETIME, attachment.Destroy, attachment)
-end
-
-local function throwConfetti(parts: Parts)
-	bursts += 1
-	local above = Vector3.new(0, 2.5 * parts.Character:GetScale(), 0)
-	burst(parts.Root.Position + above, PARTY_COLORS, function(emitter)
-		emitter.Rate = 60
-		emitter.Lifetime = NumberRange.new(1.8, 2.5)
-		emitter.Speed = NumberRange.new(12, 20)
-		emitter.SpreadAngle = Vector2.new(40, 40)
-		emitter.Acceleration = Vector3.new(0, -14, 0)
-		emitter.Drag = 2
-		emitter.Rotation = NumberRange.new(0, 360)
-		emitter.RotSpeed = NumberRange.new(-180, 180)
-		emitter.Size = NumberSequence.new(0.35)
-		emitter.Transparency = NumberSequence.new(0, 1)
-	end)
-	Sounds.At("Confetti", parts.Root.Position)
-	task.delay(BURST_LIFETIME, function()
-		bursts -= 1
-	end)
-end
-
 -------------------------------------------------------------------------------------------- copies
 
 --- Copies that exist, including those that are still being made.
@@ -1337,9 +1269,9 @@ addRemoval("unhat", "Hat", "hat", "Takes off what hat put on. Other accessories 
 
 add("confetti", "Throws confetti over players.", { ANYONE }, function(context, players)
 	local visible = onlyVisible(context, players)
-	local chosen = onlyRoomFor(context, visible, MAX_BURSTS - bursts, "shows")
+	local chosen = onlyRoomFor(context, visible, Confetti.Room(), "shows")
 	local names = CharacterActions.Each(context, chosen, function(_, parts)
-		throwConfetti(parts)
+		Confetti.Throw(parts)
 	end)
 	return `Threw confetti over {names}.`
 end)

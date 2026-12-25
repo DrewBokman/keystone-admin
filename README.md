@@ -168,6 +168,23 @@ way, so you can tell cheating from a bad connection.
 The panel's Anti-cheat page shows who stands out, why, and how far each check is. [docs/ANTICHEAT.md](docs/ANTICHEAT.md) has the
 rest: Guard, your own dashes and teleports, false alarms, and what to try before you rely on it.
 
+## Games
+
+`;hideandseek`, `;tag` and `;race` start a game for everyone, or for the players you name. They get a small card and can
+play or ignore it, also people without a role. The game starts after 20 seconds, or as soon as everyone has answered.
+Put `now` at the end to start without asking: `;tag all 3 freeze now`.
+
+- `;tag` has the modes `classic`, `freeze` and `infection`. In `;hideandseek` those who are found search as well, or only
+  `watch`.
+- `;race` needs a course. Walk along it and use `;racepoint` for the start line, every checkpoint and the finish.
+  `;racepoint undo` takes the last one away. The course is saved for each place.
+- `;stopgame` ends any game, `;leavegame` only takes yourself out. There is one game at a time.
+- Touches, finds and times are decided by the server. Teams, leaderstats, spawns and tools of your game are left alone, and
+  everybody goes back to where they were in the end.
+- Nobody can play while they fly, go through walls, are invisible or have ESP on in hide and seek. A speed that staff gave
+  somebody stays, so `;resetstats` first if a game should be fair.
+- `Config.Games` has the time to answer, the size of the field and the fireworks for the winner.
+
 ## Your part
 
 Keystone uses Roblox's own kicks, bans, mutes and text filter. Some things only you can do.
@@ -216,7 +233,7 @@ and so does the note about it, with the name of who banned. If you changed `Conf
 **What Keystone saves:** the user IDs, names and roles of staff; warnings, mutes and bans with their reason, their time
 and the user ID of who gave them; the code and date of a kick by the anti-cheat, for 30 days; what the anti-cheat
 learned about your game, without names or user IDs; the theme you chose, how you have capes shown and how loud you have
-sounds; the lines you pinned or gave a key; warps; saved scripts, custom commands and events with the user ID of who
+sounds; the lines you pinned or gave a key; warps; the course for races; saved scripts, custom commands and events with the user ID of who
 changed them last; and settings that were changed in the game, with the last changes and the user ID of who made them.
 Warnings go after `Config.Moderation.WarningDays`, and what has ended goes too, with the next change to the same person.
 Chat, commands and joins are kept only while a server runs. Nothing is sent outside Roblox.

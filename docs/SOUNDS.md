@@ -1,7 +1,7 @@
 # Sounds
 
 Keystone plays sounds for announcements, polls, countdowns, `;explode`, `;rocket`, `;launch`, `;confetti`, `;jail`,
-`;nuke`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
+`;nuke`, `;smite`, the lightning staff, the gravity gun, the freeze ray, the rocket launcher, games and weather. They come from Roblox's own library in the Creator Store, so any experience may play them, and
 there is nothing to upload or credit. The volumes are a first choice from measurements: listen to them in your own
 experience and change what doesn't fit.
 
@@ -50,9 +50,9 @@ teleports; and everything that lasts and that people would soon be tired of, suc
 | Announcement | An announcement or broadcast appears | 17208361335 Roblox GUI - Notification High |
 | Message | A notice from the staff appears, for whoever gets it | 17208204604 Roblox GUI - Bubble |
 | Warning | Somebody is warned, for them only | 17208372272 Roblox GUI - Notification Low |
-| Poll | A poll starts | 15675043410 Roblox_UI_Tonal_Stinger |
-| CountdownTick | Each of the last 10 seconds of a countdown | 15675059323 Roblox_UI_Bright_Click |
-| CountdownEnd | A countdown is over | 15675085146 Roblox_UI_Indicator |
+| Poll | A poll starts, or somebody is asked to play a game | 15675043410 Roblox_UI_Tonal_Stinger |
+| CountdownTick | Each of the last 10 seconds of a countdown, the last 3 before and in a game, and each checkpoint of a race | 15675059323 Roblox_UI_Bright_Click |
+| CountdownEnd | A countdown is over, and a game begins or ends | 15675085146 Roblox_UI_Indicator |
 
 ### Commands
 
@@ -61,7 +61,7 @@ teleports; and everything that lasts and that people would soon be tired of, suc
 | Explode | explode | 9114086455 Dirt Explosion 3 (SFX) |
 | Rocket | rocket, until the engine stops | 9118591417 Rocket Amateur Model Ignite Quick Burn 2 (SFX) |
 | Launch | launch | 9125647857 Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) |
-| Confetti | confetti, and the start of a party | 9119669295 Suction Pop 2 (SFX) |
+| Confetti | confetti, the start of a party, and the winners of a game | 9119669295 Suction Pop 2 (SFX) |
 | Jail | jail | 9114884923 Jail Cell Door 1 (SFX) |
 | Unjail | unjail | 9114885622 Jail Cell Door 13 (SFX) |
 
@@ -71,7 +71,7 @@ The lightning staff has the thunder of the weather. Carrying something is silent
 
 | Name | When | IDs and titles |
 | --- | --- | --- |
-| GravityGrab | A gravity gun takes hold of something | 9119669295 Suction Pop 2 (SFX) |
+| GravityGrab | A gravity gun takes hold of something, and somebody is tagged, found or finishes a race | 9119669295 Suction Pop 2 (SFX) |
 | GravityThrow | A gravity gun throws something | 9125647857 Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) |
 | FreezeShot | A freeze ray fires | 9125647857 Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) |
 | IceGrows | A freeze ray freezes somebody | 9125611312 Ice Freeze Large Piece Crackles Liquid Nitro (SFX)<br>9125611419 Ice Freeze Large Piece Crackles Liquid Nitro (SFX) |

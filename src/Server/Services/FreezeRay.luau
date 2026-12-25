@@ -191,8 +191,8 @@ local function endIce(ice: ToolShows.Ice)
 	audience.Send({ Over = ice.Id, At = Workspace:GetServerTimeNow() })
 end
 
---- Freezes somebody for some seconds, from a moment on.
-local function freeze(who: Player, parts: Characters.Parts, seconds: number)
+--- Freezes somebody for some seconds, from a moment on. Whether that may be is for the caller to say.
+function FreezeRay.Encase(who: Player, parts: Characters.Parts, seconds: number)
 	local height = Readings.HeightOverGround(parts, Readings.SolidParams())
 	Characters.LeaveSeat(parts)
 	if height and height > 0.1 and height < JUMP then
@@ -240,7 +240,7 @@ end
 local function hitPerson(grant: PowerTools.Grant, who: Player, character: Model)
 	local parts = Characters.Get(who)
 	if parts and parts.Character == character and not check(grant, who, parts) then
-		freeze(who, parts, grant.Power)
+		FreezeRay.Encase(who, parts, grant.Power)
 	end
 end
 

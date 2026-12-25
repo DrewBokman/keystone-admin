@@ -25,6 +25,8 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;coinflip` | Flips a coin. People near you see the result. | `flipcoin` | `general.coinflip` | Player |
 | `;eightball <question>` | Answers a question by chance. People near you see the answer, but not the question. | `8ball` | `general.eightball` | Player |
 | `;help [command]` | Lists the commands you can use, or explains one. | `commands`, `cmds` | `general.help` | Player |
+| `;joingame` | Joins the game that you were asked to play, or one that is on already. |  | `general.joingame` | Player |
+| `;leavegame` | Leaves the game that you play, or says no to one that you were asked to play. |  | `general.leavegame` | Player |
 | `;panel` | Opens the panel, or a list of what you can type. |  | `general.panel` | Player |
 | `;ping` | Shows how long messages take between you and the server. |  | `general.ping` | Player |
 | `;rejoin` | Leaves and joins this server again. | `rj` | `general.rejoin` | Player |
@@ -249,6 +251,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;hat <players> <catalogId>` | Puts a hat or another accessory from the Roblox catalogue on players. |  | `fun.hat` | Admin |
 | `;headsize <players> <scale>` | Changes the size of players' heads. 1 is the normal size. |  | `fun.headsize` | Admin |
 | `;hearts [players]` | Lets hearts circle around players. |  | `fun.hearts` | Admin |
+| `;hideandseek [players] [minutes] [found] [when]` | Asks players to play hide and seek. Some of them search, the others hide first. | `hide`, `hns` | `fun.hideandseek` | Admin |
 | `;launch <players> [height]` | Shoots players into the air. They come down gently. |  | `fun.launch` | Admin |
 | `;light [players] [color]` | Makes players give off light. |  | `fun.light` | Admin |
 | `;lightningtool [players] [damage]` | Gives players a staff that calls lightning to where they click. | `zeus` | `fun.lightningtool` | Admin |
@@ -258,6 +261,8 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;nuke [target] [size] [deadly]` | Drops a huge bomb with a mushroom cloud. People are only pushed, unless deadly is on. Asks first. |  | `fun.nuke` | Admin |
 | `;paper [players]` | Makes players as flat as paper. |  | `fun.paper` | Admin |
 | `;party [seconds]` | Starts a short party with disco lights, confetti and dancing. |  | `fun.party` | Admin |
+| `;race [players] [laps] [when]` | Asks players to race along the course that was set with racepoint. |  | `fun.race` | Admin |
+| `;racepoint [what]` | Sets the course for races: the start line, checkpoints and the finish, each where you stand. | `checkpoint` | `fun.racepoint` | Admin |
 | `;rainbow [players]` | Lets players shine in slowly changing colors. |  | `fun.rainbow` | Admin |
 | `;rocket [players]` | Takes players for a short ride on a rocket. They come down gently. |  | `fun.rocket` | Admin |
 | `;rocketlauncher [players] [damage]` | Gives players a launcher whose rockets hurt and push people. The map stays whole. | `rpg`, `bazooka` | `fun.rocketlauncher` | Admin |
@@ -266,10 +271,13 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;smoke [players]` | Surrounds players with smoke. |  | `fun.smoke` | Admin |
 | `;sparkles [players]` | Makes players sparkle. |  | `fun.sparkles` | Admin |
 | `;spin <players> [speed]` | Makes players spin. |  | `fun.spin` | Admin |
+| `;startgame` | Starts the game that people are being asked for, without waiting for the others. |  | `fun.startgame` | Admin |
 | `;stopfireworks` | Ends the fireworks, which fade within a moment. | `unfireworks` | `fun.stopfireworks` | Admin |
+| `;stopgame` | Ends the game that is on, or calls it off. Everybody goes back to where they were. | `endgame` | `fun.stopgame` | Admin |
 | `;stopnuke` | Ends a nuke at once and cleans up after it. | `unnuke` | `fun.stopnuke` | Admin |
 | `;stoptornado` | Ends a tornado at once and cleans up after it. | `untornado` | `fun.stoptornado` | Admin |
 | `;swap <first> [second]` | Makes two players trade places. |  | `fun.swap` | Admin |
+| `;tag [players] [minutes] [mode] [when]` | Asks players to play tag. In freeze tag friends free each other, and an infection spreads. |  | `fun.tag` | Admin |
 | `;tiny [players]` | Makes players less than half as big. |  | `fun.tiny` | Admin |
 | `;title <players> <text>` | Shows a text above players, filtered by Roblox. |  | `fun.title` | Admin |
 | `;tornado [strength] [target] [deadly]` | Sends a tornado over the map. People are only thrown around, unless deadly is on. Asks first. | `twister` | `fun.tornado` | Admin |

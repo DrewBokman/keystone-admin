@@ -138,6 +138,12 @@ Schema.Groups = {
 		Icon = "Play",
 		Explain = "What is heard and seen with some commands.",
 	},
+	{
+		Id = "games",
+		Label = "Games",
+		Icon = "People",
+		Explain = "Hide and seek, tag and races, which staff start for everyone.",
+	},
 	{ Id = "dex", Label = "Dex", Icon = "List", Explain = "The explorer that the dex command opens." },
 	{
 		Id = "code",
@@ -859,6 +865,37 @@ for _, sound in SoundList.List do
 		aboutOwn = nil
 	end
 end
+
+---------------------------------------------------------------------------------------------- games
+
+add("games", "Games", {
+	Path = "Games.InviteSeconds",
+	Label = "Time to answer an invitation",
+	Explain = "A game starts earlier when everyone has answered.",
+	Rule = { Kind = "number", Min = 5, Max = 120, Unit = "s" },
+	Default = 20,
+	Step = 5,
+	When = "Counts from the next game on.",
+	Keywords = "hide seek tag race minigame invite wait join",
+})
+add("games", "Games", {
+	Path = "Games.Area",
+	Label = "Size of the field",
+	Explain = "How far people can go from where hide and seek or tag starts. Whoever stays outside is brought back.",
+	Rule = { Kind = "number", Min = 0, Max = 5000, Unit = "studs", Zero = "The whole map" },
+	Default = 200,
+	Step = 20,
+	When = "Counts from the next game on.",
+	Keywords = "hide seek tag minigame area border radius distance",
+})
+add("games", "Games", {
+	Path = "Games.Fireworks",
+	Label = "Fireworks for the winner",
+	Explain = "Everyone in the server sees them. Only for games with three or more players.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Keywords = "hide seek tag race minigame win celebration",
+})
 
 ---------------------------------------------------------------------------------------------------- dex
 

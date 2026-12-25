@@ -43,7 +43,7 @@ local history: { [Player]: { CFrame } } = {}
 local senders: { [Player]: Player } = {}
 
 --- The same position and heading without any tilt, so people arrive standing up.
-local function level(cframe: CFrame): CFrame
+function Travel.Level(cframe: CFrame): CFrame
 	local look = cframe.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude < 0.01 then
@@ -55,7 +55,7 @@ end
 --- Finds spots for people around an anchor, which should already be level.
 --- When the anchor is occupied they stand around it and face it. Otherwise the first stands
 --- on it and everyone looks the way it does.
-local function findSpots(anchor: CFrame, count: number, occupied: boolean): { CFrame }
+function Travel.FindSpots(anchor: CFrame, count: number, occupied: boolean): { CFrame }
 	local origin = anchor.Position
 	local params = RaycastParams.new()
 	params.RespectCanCollide = true
@@ -112,7 +112,7 @@ end
 
 --- Asks for destinations to be streamed in before anyone moves there. Yields for a few
 --- seconds at most, and not at all without streaming.
-local function stream(destinations: { [Player]: Vector3 })
+function Travel.Load(destinations: { [Player]: Vector3 })
 	if not Workspace.StreamingEnabled then
 		return
 	end
@@ -139,7 +139,7 @@ local function move(player: Player, destination: CFrame): boolean
 	if not parts then
 		return false
 	end
-	local previous = level(parts.Root.CFrame)
+	local previous = Travel.Level(parts.Root.CFrame)
 	if not Characters.Teleport(player, destination) then
 		return false
 	end
@@ -167,7 +167,7 @@ function Travel.Send(players: { Player }, getAnchor: () -> CFrame?, occupied: bo
 		for _, player in players do
 			destinations[player] = anchor.Position
 		end
-		stream(destinations)
+		Travel.Load(destinations)
 		anchor = getAnchor()
 	end
 	if not anchor then
@@ -175,7 +175,7 @@ function Travel.Send(players: { Player }, getAnchor: () -> CFrame?, occupied: bo
 	end
 
 	local outcome: Outcome = { Moved = {}, Missing = {} }
-	local spots = findSpots(level(anchor), #players, occupied)
+	local spots = Travel.FindSpots(Travel.Level(anchor), #players, occupied)
 	for _, player in players do
 		if move(player, spots[#outcome.Moved + 1]) then
 			table.insert(outcome.Moved, player)
@@ -192,12 +192,12 @@ end
 function Travel.Swap(first: Player, second: Player, check: () -> ()): { Player }
 	local one, other = Characters.Get(first), Characters.Get(second)
 	if one and other then
-		stream({ [first] = other.Root.Position, [second] = one.Root.Position })
+		Travel.Load({ [first] = other.Root.Position, [second] = one.Root.Position })
 		one, other = Characters.Get(first), Characters.Get(second)
 	end
 	check()
 	if one and other then
-		local place, otherPlace = level(one.Root.CFrame), level(other.Root.CFrame)
+		local place, otherPlace = Travel.Level(one.Root.CFrame), Travel.Level(other.Root.CFrame)
 		move(first, otherPlace)
 		move(second, place)
 		return {}
@@ -223,7 +223,7 @@ function Travel.GoBack(players: { Player }): (Outcome, { Player })
 			destinations[player] = past[#past].Position
 		end
 	end
-	stream(destinations)
+	Travel.Load(destinations)
 
 	for _, player in players do
 		local past = history[player]

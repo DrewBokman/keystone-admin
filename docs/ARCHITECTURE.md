@@ -57,14 +57,15 @@ Two remotes connect the sides, both made in `Server/Network.luau`:
 
 | Remote | Direction | Carries |
 | --- | --- | --- |
-| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings`, `strike`, `freeze`, `rocket`, `grab`, `report` |
+| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings`, `strike`, `freeze`, `rocket`, `grab`, `report`, `find` |
 | `Push` | server to client | messages, new catalogs, effects to start and stop |
 
 They have other names in the game, see above. There are two more RemoteEvents, `Channel` and `Relay`. Nothing uses them, so whoever calls one is trying everything.
 
 Requests are limited in rate and in how many can run at once. `dex` only answers players for whom the server has opened
 Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decides what stays out of its reach. `settings`
-only exists for the creator, see below, `strike`, `freeze`, `rocket` and `grab` for whoever has the tool that sends them, and `report` for whoever has the button for it.
+only exists for the creator, see below, `strike`, `freeze`, `rocket` and `grab` for whoever has the tool that sends them, `report` for whoever has the button for it, and
+`find` for a seeker while they search.
 
 ## Dex
 
@@ -357,6 +358,23 @@ in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of 
   with `Copies.Hurt` or `Copies.Push`.
 - `Tests/PowerTools.spec.luau` tests all three. The harness has no physics, so how a carried thing swings and how far
   somebody flies has to be tried in Roblox.
+
+**Games**: hide and seek, tag and races. `Services/Games` is what they share: the invitation, the start, the clock, the
+rows of the scoreboard, the field, the end and going back. A game is a table of `Rules`, see `Games/Round.luau`, and only
+says who is what and what happens at each step. There is one round at a time in a server.
+
+- The state of a round is a `View`, see `Shared/GameTypes.luau`. It is the params of the effect `Game`, so whoever comes
+  late gets all of it, and everybody else only what changed. Who hides where is never in it, but for hints.
+- Nothing is asked of devices but `find`, the ray of a seeker's click. `Games/Track.luau` keeps where each player was for
+  the last half second, so a tag counts by what the one who chases saw. That goes back by their ping and never by more than
+  `MOST_LAG`. Walls count, and whoever was suddenly somewhere else can't tag for a moment.
+- A checkpoint counts when the way between two looks goes through it, in order. Whoever jumps goes back to the last one.
+- `UNFAIR` and `SEES` in `Games/init.luau` list the effects that nobody can play with. **A new effect that helps to move or
+  to see belongs there.**
+- People are moved with `Characters.Teleport` and held with the effect `GameHold`, which the anti-cheat knows. It isn't
+  told anything else, and watches as always.
+- Seekers are blind only on their own screen while the others hide. Somebody who changes their client can look, as they
+  could see through walls in any game.
 
 **Reports.** `Services/Reports` keeps them, limits who can send how many, and decides who sees which: staff with a higher role
 than whom it is about. The button sends the request `report` and the command calls the same function, so both have the

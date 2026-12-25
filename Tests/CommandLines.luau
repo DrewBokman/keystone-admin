@@ -61,6 +61,10 @@ local LINES = {
 	copytools = "copytools bob me",
 	send = "send bob ann",
 	swap = "swap bob ann",
+	hideandseek = "hideandseek me,bob 1 seek now",
+	tag = "tag me,bob 1 infection now",
+	race = "race me,bob 1 now",
+	racepoint = "racepoint",
 	savecommand = COMMAND,
 	deletecommand = "deletecommand testing",
 	restorecommand = "restorecommand testing",
@@ -118,11 +122,18 @@ local UNDO = {
 	theme = "theme graphite",
 	capes = "capes smooth",
 	sounds = "sounds full",
+	hideandseek = "stopgame",
+	tag = "stopgame",
+	race = "stopgame",
+	racepoint = "racepoint clear",
 	report = "closereport {report} handled",
 	savecommand = "deletecommand testing",
 	testcommand = "restorelighting",
 	saveevent = "deleteevent tester",
 }
+
+--- A short course for a race.
+local COURSE = "position 5 3 5 && racepoint && position 45 3 5 && racepoint"
 
 --- What has to be going on before a command does anything: a line, or a list of them.
 local BEFORE = {
@@ -145,6 +156,10 @@ local BEFORE = {
 	warp = "setwarp home",
 	removerole = "setrole bob helper",
 	unwarn = "warn bob Too loud && warn bob Too loud",
+	race = COURSE,
+	startgame = `{COURSE} && race me,bob 1`,
+	joingame = "tag me,bob 1 && leavegame",
+	leavegame = "tag me,bob 1",
 	restorecommand = { COMMAND, "deletecommand testing" },
 	stopcustom = "testcommand night && wait 60 && day",
 	restoreevent = { EVENT, "deleteevent tester" },
@@ -157,6 +172,10 @@ local BEFORE = {
 --- Takes back what BEFORE did, for commands that don't.
 CommandLines.AFTER = {
 	warp = "removewarp home",
+	race = "racepoint clear",
+	startgame = "stopgame && racepoint clear",
+	joingame = "stopgame",
+	leavegame = "stopgame",
 	restorecommand = "deletecommand testing",
 	stopcustom = "restorelighting",
 	restoreevent = "deleteevent tester",

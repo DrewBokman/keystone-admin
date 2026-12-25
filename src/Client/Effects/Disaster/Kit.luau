@@ -87,7 +87,7 @@ function Kit.numbers(list: { number }, times: number?, spread: number?): NumberS
 	local keys = {}
 	for index = 1, #list, 2 do
 		local value = list[index + 1] * (times or 1)
-		table.insert(keys, point(list[index], value, value * (spread or 0)))
+		table.insert(keys, point(list[index], value, math.abs(value) * (spread or 0)))
 	end
 	return NumberSequence.new(keys)
 end

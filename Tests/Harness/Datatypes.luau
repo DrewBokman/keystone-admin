@@ -870,6 +870,9 @@ local function sequence(name, keypointName, valueKind, keypointExtra)
 			if index > 1 and point.Time < points[index - 1].Time then
 				error(`{name}.new(): all keypoints must be ordered by time`, 3)
 			end
+			if keypointExtra and point[keypointExtra] < 0 then
+				error(`{name}: {string.lower(keypointExtra)} must be non-negative`, 3)
+			end
 		end
 		if points[1].Time ~= 0 then
 			error(`{name} must start at time=0.0`, 3)

@@ -8,7 +8,7 @@ set -e
 cd "$(dirname "$0")"
 
 build() {
-	[ -f globalTypes.d.luau ] || curl -sSfLo globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.71.0/scripts/globalTypes.d.luau
+	[ -f globalTypes.d.luau ] || curl -sSfL --retry 5 --retry-all-errors --retry-max-time 120 -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.71.0/scripts/globalTypes.d.luau
 	[ -f roblox.yml ] || selene generate-roblox-std
 	stylua --check src Tests scripts
 	selene src

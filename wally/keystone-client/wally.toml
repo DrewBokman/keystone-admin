@@ -1,0 +1,9 @@
+[package]
+name = "drewbokman/keystone-client"
+description = "Half of drewbokman/keystone, which installs it. There is nothing in it to use by itself"
+version = "0.1.0"
+license = "MIT"
+authors = ["DrewBokman"]
+registry = "https://github.com/UpliftGames/wally-index"
+repository = "https://github.com/DrewBokman/keystone-admin"
+realm = "server"

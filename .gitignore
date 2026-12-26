@@ -6,3 +6,4 @@ globalTypes.d.luau
 *.lock
 Tests/Preview/out/
 node_modules/
+build/

@@ -6,7 +6,7 @@ You need Roblox Studio and a place that you may edit. Use a test place the first
 
 ## 1. Get the file
 
-You need one file, `Keystone.rbxm`. There are three ways to get it.
+You need one file, `Keystone.rbxm`. There are three ways to get it. Do you use Rojo and [Wally](https://wally.run)? Then see [With Wally](#with-wally) instead.
 
 **From the releases.** Look at the [Releases page](https://github.com/DrewBokman/keystone-admin/releases). Once there is a release, the file is attached to it.
 
@@ -153,6 +153,28 @@ A setting that is new and missing from your `Config` has its usual value, so an 
 - If you changed anything other than `Config`, your changes are gone with the old folder. So keep a copy.
 
 Something went wrong? See [Troubleshooting](Troubleshooting.md).
+
+## With Wally
+
+For projects that are built with Rojo. The package is `drewbokman/keystone`, and brings `drewbokman/keystone-client` along, which is its other half.
+
+1. Add it to `wally.toml`, and run `wally install`:
+
+```toml
+[server-dependencies]
+Keystone = "drewbokman/keystone@0.1.0"
+```
+
+2. Have the folder `ServerPackages` in **ServerScriptService** or **ServerStorage**.
+3. Put a Script into ServerScriptService, with a ModuleScript called `Config` in it. Begin with a copy of [the usual one](https://github.com/DrewBokman/keystone-admin/blob/main/src/Config.luau).
+
+```lua
+local ServerScriptService = game:GetService("ServerScriptService")
+
+require(ServerScriptService.ServerPackages.Keystone).Start({ Config = script.Config })
+```
+
+Your settings stay in your project, so an update is a higher version in `wally.toml`. `Start` also takes `Themes` and `Addons`, folders with your own.
 
 ## See also
 

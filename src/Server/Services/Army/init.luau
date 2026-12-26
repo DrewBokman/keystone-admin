@@ -10,10 +10,15 @@
 
 		Field    where that is, and what its ground is like
 		Soldier  what they wear
+		Herald   tells everybody near how it is going
+
+	Each has 100 health, and swords take some of it, now and then a lot at once. Whatever else hurts bots does so here as well. Devices
+	show that with bars and numbers, see Services/Blows.
 
 	Everything about it is numbers. Soldiers are bots, see Bots.Muster, so devices know them already and whatever works on bots works on
 	them. They walk on what Field knows, without rays, see others with the grid that all bots have, and think only every now and then
-	about whom to fight. While two of them fight nothing is sent at all: devices let them swing their swords until they do something else.
+	about whom to fight. While two of them fight nothing is sent about where they are: devices let them swing their swords until they do
+	something else. Only who was hit goes to those who are near.
 
 	No player is touched or hurt by any of it, and nothing of the map changes.
 ]]
@@ -23,11 +28,13 @@ local RunService = game:GetService("RunService")
 
 local Server = script.Parent.Parent
 local Apart = require(Server.Services.Bots.Apart)
+local Blows = require(Server.Services.Blows)
 local Bots = require(Server.Services.Bots)
 local Characters = require(Server.Characters)
 local Crowd = require(Server.Services.Crowd)
 local Effects = require(Server.Effects)
 local Field = require(script.Field)
+local Herald = require(script.Herald)
 local HordeWire = require(Server.Parent.Shared.HordeWire)
 local Legs = require(Server.Services.Bots.Legs)
 local Mind = require(Server.Services.Bots.Mind)
@@ -63,8 +70,7 @@ type Own = {
 	--- How many fight it.
 	Foes: number,
 	Goal: Vector3?,
-	--- How often it can be hit, and when it hits again.
-	Hearts: number,
+	--- When it hits again.
 	StrikesAt: number,
 	--- Studs per second, which way it goes around others, and which way it swings its sword.
 	Pace: number,
@@ -87,6 +93,10 @@ type Battle = {
 	Started: { number },
 	Winner: number?,
 	Looks: { Look },
+	--- What tells devices about blows, whether the present one is a critical one, and what tells them how it is going.
+	Feed: Blows.Feed,
+	IsCritical: boolean,
+	Herald: Herald.Herald?,
 	--- Those who fell apart in this second, and when that began.
 	Broken: number,
 	BrokenAt: number,
@@ -100,6 +110,10 @@ local Army = {
 	--- Seconds that a fight takes at most. Then those with fewer left give up.
 	LONGEST = 75,
 }
+
+--- What a blow takes from somebody who has 100 health, at least and at most, for the usual ones and for critical ones, and the share of
+--- those. Two or three fell somebody.
+local USUAL, CRITICAL, CRITICAL_SHARE = { 24, 64 }, { 70, 95 }, 0.08
 
 local Pose = HordeWire.Pose
 local FLAT = Vector3.new(1, 0, 1)
@@ -123,8 +137,8 @@ local AT_ONCE = 30
 local SLOWEST, FASTEST = 15, 19
 --- Studs in which a sword hits, from which one goes on, and in which others are seen.
 local REACH, LETS_GO, SEES = 3.5, 4.6, 14
---- Seconds between two strikes, the share of them that hits, and how often somebody can be hit, at least and at most.
-local LEAST_PAUSE, MOST_PAUSE, HITS, LEAST_HEARTS, MOST_HEARTS = 0.7, 1.2, 0.85, 2, 3
+--- Seconds between two strikes, and the share of them that hits.
+local LEAST_PAUSE, MOST_PAUSE, HITS = 0.7, 1.2, 0.85
 --- The share of the beaten who sit down instead of falling apart, and how many fall apart in a second at most.
 local SITS, BREAKS = 0.25, 16
 --- How many others somebody without a foe compares to find the nearest.
@@ -148,6 +162,8 @@ local HOLDS_UP = 3
 local LEAST_CLASH, MOST_CLASH = 0.12, 0.4
 --- Seconds that the winners cheer, and in which all of them go then.
 local CHEERS, LEAVES = 6, 1.2
+--- Seconds after the last blow in which their health is still shown.
+local SHOWS = 1.2
 --- Studs around the field in which people are told who won.
 local HEARS = 300
 --- Studs below somebody in which there is ground to fight on.
@@ -215,6 +231,10 @@ local function close(battle: Battle)
 		battle.Loop:Disconnect()
 		battle.Loop = nil
 	end
+	battle.Feed.Close()
+	if battle.Herald then
+		battle.Herald.Close()
+	end
 	Bots.Disband(battle.Troop)
 	for _, look in battle.Looks do
 		Bots.ReleaseLook(look)
@@ -226,7 +246,7 @@ local function close(battle: Battle)
 	end
 end
 
---- Tells everybody who can see it.
+--- Tells whoever made it and everybody around, unless they see it on the banner.
 local function tellWinner(battle: Battle)
 	local field = battle.Field
 	if not field then
@@ -236,9 +256,12 @@ local function tellWinner(battle: Battle)
 	local text = if winner
 		then `{#battle.Up[winner]} of {battle.Started[winner]} are still standing.`
 		else "Nobody is left standing."
-	local title = if winner then `{battle.Options.Sides[winner].Name} wins` else "It is a draw"
+	local title = if winner then `{battle.Options.Sides[winner].Name} wins` else "It's a draw"
 	for _, player in Players:GetPlayers() do
 		local parts = Characters.Get(player)
+		if battle.Herald and battle.Herald.Reaches(player) then
+			continue
+		end
 		local isNear = parts and (parts.Root.Position - field.Middle).Magnitude <= HEARS + field.Deep / 2
 		if isNear or player.UserId == battle.Options.MakerId then
 			Network.Toast(player, text, "info", title)
@@ -260,6 +283,10 @@ local function finish(battle: Battle, now: number)
 		end
 	end
 	setPhase(battle, "cheers", now)
+	if battle.Herald then
+		battle.Herald.Count(#battle.Up[1], #battle.Up[2])
+		battle.Herald.Finish(battle.Winner)
+	end
 	tellWinner(battle)
 end
 
@@ -319,11 +346,28 @@ local function hit(battle: Battle, bot: Mind.Bot, foe: Mind.Bot, now: number)
 		battle.ClashAt = now + random:NextNumber(LEAST_CLASH, MOST_CLASH)
 		Sounds.At("SwordClash", bot.Legs.Place)
 	end
-	if random:NextNumber() < HITS then
-		local theirs: Own = foe.Own
-		theirs.Hearts -= 1
-		if theirs.Hearts <= 0 then
-			defeat(battle, foe, now)
+	if random:NextNumber() >= HITS then
+		return
+	end
+	local damage, isCritical = Army.Blow()
+	if Bots.HealthOf(foe) <= damage then
+		-- Some of them only sit down, so nothing else would tell.
+		battle.Feed.Note(foe, damage, 0, isCritical)
+		defeat(battle, foe, now)
+	else
+		battle.IsCritical = isCritical
+		Bots.Hurt(foe, damage)
+		battle.IsCritical = false
+	end
+end
+
+--- Something has hurt one: a sword, or a tool of somebody who watches.
+local function noteHurt(battle: Battle, bot: Mind.Bot, damage: number, left: number)
+	local own: Own? = bot.Own
+	if own and not own.IsBeaten then
+		battle.Feed.Note(bot, damage, left, battle.IsCritical)
+		if left <= 0 then
+			strike(battle, bot)
 		end
 	end
 end
@@ -528,6 +572,7 @@ local function makeLooks(battle: Battle, side: Side, faces: { Player }, from: nu
 			or nil
 		if look then
 			table.insert(battle.Looks, look)
+			battle.Feed.Add(look, side.Color)
 			table.insert(looks, look)
 		end
 	end
@@ -540,7 +585,6 @@ local function newOwn(side: number): Own
 		Foe = nil,
 		Foes = 0,
 		Goal = nil,
-		Hearts = random:NextInteger(LEAST_HEARTS, MOST_HEARTS),
 		StrikesAt = 0,
 		Pace = random:NextNumber(SLOWEST, FASTEST),
 		Bias = if random:NextNumber() < 0.5 then 1 else -1,
@@ -600,6 +644,9 @@ local function run(battle: Battle, delta: number)
 	elseif not field then
 		return
 	end
+	if battle.Herald and battle.Phase ~= "leaves" then
+		battle.Herald.Count(#battle.Up[1], #battle.Up[2])
+	end
 	local passed = now - battle.Since
 	if battle.Phase == "stands" then
 		if not battle.IsBlown and passed >= HORN then
@@ -629,6 +676,9 @@ local function run(battle: Battle, delta: number)
 			finish(battle, now)
 		end
 	elseif battle.Phase == "cheers" then
+		if passed >= SHOWS then
+			battle.Feed.Close()
+		end
 		if passed >= CHEERS then
 			setPhase(battle, "leaves", now)
 		end
@@ -664,6 +714,10 @@ local function newBattle(options: Options): Battle
 		Step = function(bot: Mind.Bot, now: number, delta: number): (Vector3?, number?, number?)
 			return step(battle, bot, now, delta)
 		end,
+		Hurt = function(bot: Mind.Bot, damage: number, left: number)
+			noteHurt(battle, bot, damage, left)
+		end,
+		StaysHurt = true,
 		Hear = function(bot: Mind.Bot, news: string)
 			if news == "gone" and bot.Own then
 				strike(battle, bot)
@@ -680,6 +734,9 @@ local function newBattle(options: Options): Battle
 		Started = { 0, 0 },
 		Winner = nil,
 		Looks = {},
+		Feed = Blows.Open(),
+		IsCritical = false,
+		Herald = nil,
 		Broken = 0,
 		BrokenAt = 0,
 		ClashAt = 0,
@@ -756,10 +813,18 @@ function Army.Start(options: Options): (string?, number?)
 		return fail("There is no room for soldiers next to the bots that are here. Make some with clearbots.")
 	end
 	setPhase(battle, "stands", os.clock())
+	battle.Herald = Herald.Begin(field, options.Sides, battle.Started)
 	battle.Loop = RunService.Heartbeat:Connect(function(delta)
 		run(battle, delta)
 	end)
 	return nil, each
+end
+
+--- What one blow of a sword takes, and whether it is a critical one.
+function Army.Blow(): (number, boolean)
+	local isCritical = random:NextNumber() < CRITICAL_SHARE
+	local range = if isCritical then CRITICAL else USUAL
+	return random:NextInteger(range[1], range[2]), isCritical
 end
 
 --- Whether there is a battle, also while it is being prepared.

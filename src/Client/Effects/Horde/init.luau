@@ -18,6 +18,7 @@
 		Stock    bodies to use again
 		Bits     those that fall apart
 		Dust     dirt that some of them throw up
+		Sight    where others learn who is drawn where, such as the effect Blows
 
 	One loop does it all, right before the physics, where animations have been worked out and joints can still be turned. All bodies
 	move with one call. A bot that needs another body keeps the one it has until that is there and Roblox has had some time to put
@@ -58,6 +59,7 @@ local Pace = require(Client.Capes.Pace)
 local Puppet = require(script.Puppet)
 local Rig = require(script.Rig)
 local Scope = require(Client.Core.Scope)
+local Sight = require(script.Sight)
 local Stock = require(script.Stock)
 local Wire = require(Client.Parent.Shared.HordeWire)
 
@@ -259,10 +261,17 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	end
 
 	--- Where the root of a bot is at this moment. The same for every body of its look, while a gray one has legs of its own.
-	local function frameOf(entry: Entry, body: Body): CFrame
+	local function frameOf(entry: Entry, body: Body, now: number): CFrame
 		local look = body.Look
 		local foot, scale = if look then look.Foot else 3, if look then look.Scale else 1
 		local height = entry.Y + Wire.RootOver(foot, scale, entry.Lean) + entry.Ground
+		local flinch = if entry.Lean == 0 then Sight.LeanOf(entry, now) else 0
+		if flinch ~= 0 then
+			-- Around the feet, which stay where they are.
+			local feet = height - foot
+			return CFrame.fromOrientation(flinch, entry.Facing, 0) * CFrame.new(0, foot, 0)
+				+ Vector3.new(entry.X, feet, entry.Z)
+		end
 		return CFrame.fromOrientation(entry.Lean, entry.Facing, 0) + Vector3.new(entry.X, height, entry.Z)
 	end
 
@@ -270,7 +279,8 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	local function draw(entry: Entry, body: Body, now: number, isAtOnce: boolean)
 		local wasStill = entry.IsStill and not isAtOnce
 		Book.Ease(entry, now)
-		if wasStill and body.IsAtRest and entry.IsStill then
+		local isFlinching = Sight.IsFlinching(entry, now)
+		if wasStill and body.IsAtRest and entry.IsStill and not isFlinching then
 			body.ShownAt = now
 			return
 		end
@@ -281,8 +291,8 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			if isAtOnce then
 				hide(body)
 			end
-		elseif not wasStill or hasMoved then
-			put(body, frameOf(entry, body))
+		elseif not wasStill or hasMoved or isFlinching then
+			put(body, frameOf(entry, body, now))
 		end
 	end
 
@@ -334,7 +344,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 					Puppet.Show(body, entry, entry.EasedAt, true, 0)
 				end
 				local new: Body = entry.Body
-				put(body, if new.Look == body.Look then new.At else frameOf(entry, body))
+				put(body, if new.Look == body.Look then new.At else frameOf(entry, body, entry.EasedAt))
 			end
 			left += 1
 			leaving[left] = one
@@ -643,7 +653,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 					body = puppet
 				end
 			end
-			local frame = frameOf(entry, body :: Body)
+			local frame = frameOf(entry, body :: Body, now)
 			release(entry)
 			local speed = Vector3.new(entry.VelocityX, entry.VelocityY, entry.VelocityZ)
 			if entry.IsReal or not bits.Break(body :: Body, frame, speed, now) then
@@ -962,6 +972,9 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	for _, body in CollectionService:GetTagged(tag) do
 		onReal(body)
 	end
+	scope:Add(Sight.Open(function(id)
+		return book.ById[id]
+	end))
 	scope:Add(Net.OnStream(read))
 	scope:Connect(RunService.PreSimulation, function(delta: number)
 		local now = os.clock()

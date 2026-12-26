@@ -94,15 +94,21 @@ function Theme.contrast(a: Color3, b: Color3): number
 end
 
 --- Moves a colour towards the text colour until it can be seen on the background.
-local function makeVisible(color: Color3, background: Color3, text: Color3): Color3
+local function makeVisible(color: Color3, background: Color3, text: Color3, contrast: number?): Color3
 	local result = color
 	for step = 1, 10 do
-		if Theme.contrast(result, background) >= MIN_ACCENT_CONTRAST then
+		if Theme.contrast(result, background) >= (contrast or MIN_ACCENT_CONTRAST) then
 			break
 		end
 		result = color:Lerp(text, step / 10)
 	end
 	return result
+end
+
+--- A colour from elsewhere, such as that of a team, so that it can be seen on a surface. It changes no more than it has to.
+--- For small text ask for a contrast of 4.5.
+function Theme.visible(color: Color3, contrast: number?): Color3
+	return makeVisible(color, Theme.color("Base"):get(), Theme.color("Text"):get(), contrast)
 end
 
 --- The value of a token as it is drawn, whether it is a colour, a number or anything else.

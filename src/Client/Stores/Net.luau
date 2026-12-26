@@ -109,7 +109,8 @@ function Net.Off(kind: string)
 	handlers[kind] = nil
 end
 
---- Handles what comes on the stream of bots. Returns a function that stops it. There can be one at a time.
+--- Handles what comes on the stream of bots, together with others who do: the first byte says for whom it is. Returns a function that
+--- stops it.
 function Net.OnStream(handler: (packet: buffer) -> ()): () -> ()
 	local connection: RBXScriptConnection? = nil
 	local hasStopped = false

@@ -80,6 +80,8 @@ After `all` come how many zombies there are at most, then the minutes. Without n
 - High places don't help for long: zombies climb on each other, or come out of the ground up there. Where even that doesn't work, the game says so, and whoever stays there becomes one of them.
 - The end shows who was alive the longest and who caught the most.
 
+A zombie that something has hurt shows a bar with how much health it has left.
+
 Zombies are [bots](Tools-Clones-and-Bots.md#bots). Everything that works on bots works on them, such as `;explode`, the gravity gun and tornadoes, and they count toward `Config.Limits.Bots`. New ones come for those that fall.
 
 ## Race

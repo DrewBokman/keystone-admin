@@ -18,6 +18,7 @@
 local Workspace = game:GetService("Workspace")
 
 local Server = script.Parent.Parent.Parent
+local Blows = require(Server.Services.Blows)
 local Bots = require(Server.Services.Bots)
 local Characters = require(Server.Characters)
 local Effects = require(Server.Effects)
@@ -46,6 +47,8 @@ type State = {
 	--- The most that there are at once.
 	Most: number,
 	Looks: { Look },
+	--- What shows how hurt they are.
+	Feed: Blows.Feed,
 	IsLooking: boolean,
 	--- When each one was lost that hasn't been replaced.
 	Lost: { number },
@@ -299,6 +302,7 @@ local function makeLooks(round: Round, state: State)
 			Bots.ReleaseLook(look)
 		elseif look then
 			table.insert(state.Looks, look)
+			state.Feed.Add(look)
 		end
 	end
 	for index, member in members do
@@ -333,6 +337,9 @@ local function newTroop(state: () -> State, host: Player?): Bots.Troop
 		end,
 		Step = function(bot, now, delta)
 			return Hunt.Step(state().Horde, bot, bot.Own, now, delta)
+		end,
+		Hurt = function(bot, damage, left)
+			state().Feed.Note(bot, damage, left)
 		end,
 		Hear = function(bot, news)
 			Hunt.Hear(bot, bot.Own, news)
@@ -690,6 +697,7 @@ local Zombies: Round.Rules = {
 			Preys = {},
 			Most = round.Options.Count or 100,
 			Looks = {},
+			Feed = Blows.Open(),
 			IsLooking = true,
 			Lost = {},
 			Risen = 0,
@@ -806,6 +814,7 @@ local Zombies: Round.Rules = {
 				Bots.ReleaseLook(look)
 			end
 		end
+		state.Feed.Close()
 		if round.IsClosed then
 			Bots.Disband(state.Troop)
 			return

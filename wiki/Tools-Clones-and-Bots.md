@@ -119,6 +119,8 @@ Two armies of bots line up at both ends of a free place in front of you. A horn 
 
 First come the two sides: colors, or teams of your game by their name. Then how many soldiers each side has, 50 if you don't say, and next to whom they fight. They need a place that is open and nearly level. If there is none, the command says so.
 
+Each soldier has 100 health. Whoever is hurt has a small bar in the color of their side, and numbers show what each blow took. The yellow ones are critical. The bars are on the nearest 40 soldiers, or 15 on a phone, and fewer when a device is slow. At the top of the screen everybody near the field sees how many of both sides are standing, and in the end who won. Rockets, lightning and meteors hurt soldiers too, so you can take sides. Weapons of your own game don't, because soldiers are only drawn on each device.
+
 They touch and hurt nobody. Soldiers count as bots, so two times 500 is the most unless you raise `Config.Limits.Bots`. `;stoparmy` and `;clearbots` end it at once.
 
 ## See also

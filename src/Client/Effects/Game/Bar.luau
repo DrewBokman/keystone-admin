@@ -19,6 +19,7 @@ local Shape = require(Client.Components.Shape)
 local State = require(Client.Core.State)
 local Surface = require(Client.Components.Surface)
 local Theme = require(Client.Theme)
+local Top = require(script.Parent.Parent.Overlay.Top)
 
 export type Options = {
 	Layer: Instance,
@@ -41,6 +42,8 @@ export type Bar = {
 }
 
 local HEIGHT, TOP = 40, 8
+--- Pixels between it and the line below it, and how high that is.
+local UNDER, NOTE = 6, 26
 --- Pixels that it moves up to be gone, past the top bar of Roblox.
 local AWAY = 130
 --- Seconds that a line stays.
@@ -81,6 +84,13 @@ return function(scope: Scope.Scope, options: Options): Bar
 	local isThere = State.computed(scope, { options.Shown }, function(value)
 		return value > 0.02
 	end)
+	-- Also while there is no line, or whatever is below would jump with each one.
+	Top.Take(
+		scope,
+		State.computed(scope, { isThere, isTouch }, function(there, touch): number
+			return if there then TOP + (if touch then Theme.TOUCH_TARGET else HEIGHT) + UNDER + NOTE else 0
+		end)
+	)
 	local width = State.value(0)
 	local bar = Surface(scope, {
 		Class = "TextButton",
@@ -220,10 +230,10 @@ return function(scope: Scope.Scope, options: Options): Bar
 		AutomaticSize = Enum.AutomaticSize.X,
 		Visible = isThere,
 		Position = State.computed(scope, { isTouch, options.Shown }, function(touch, value)
-			local below = (if touch then Theme.TOUCH_TARGET else HEIGHT) + TOP + 6
+			local below = (if touch then Theme.TOUCH_TARGET else HEIGHT) + TOP + UNDER
 			return UDim2.new(0.5, 0, 0, math.round(below * value))
 		end),
-		Size = UDim2.fromOffset(0, 26),
+		Size = UDim2.fromOffset(0, NOTE),
 		BackgroundColor3 = State.computed(
 			scope,
 			{ isOutside, Theme.color("Base"), Theme.color("Danger") },

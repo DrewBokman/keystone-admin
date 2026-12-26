@@ -135,7 +135,11 @@ test("two armies stand in ranks, charge at the horn, fight until one wins, and a
 	assert(table.find(heard, "SwordClash"), "no swords are heard")
 	assert(battle.Winner, "nobody has won")
 	expect(#battle.Up[3 - battle.Winner], 0, "how many of the others still stand")
+	-- Those who are near see it on the banner, see Battle.spec.
 	local said = told[#told].Data
+	for _, one in told do
+		assert(one.Player ~= people.bob, "Bob is told although he sees it")
+	end
 	expect(said.Title, if battle.Winner == 1 then "Red wins" else "Blue wins", "what people are told")
 	expect(said.Text, `{#battle.Up[battle.Winner]} of 30 are still standing.`, "how many are left")
 	world:run(8.5)
@@ -477,7 +481,7 @@ test(
 		local field = battle.Field
 		local away = field.Middle + field.Across * (field.Wide / 2 + 25) + Vector3.new(0, bot.Legs.Foot, 0)
 		server(world, "Services.Bots.Legs").Reset(bot.Legs, away, 0)
-		bot.Own.Hearts = 1000
+		bot.Copy.MaxHealth, bot.Copy.Health = 1e6, 1e6
 		people.bob:Kick()
 		world:run(9)
 		assert(

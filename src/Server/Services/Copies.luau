@@ -44,6 +44,8 @@ export type Light = {
 	Solidify: (isLoose: boolean) -> (Characters.Parts?, AnimationTrack?),
 	--- Its body goes away at the end of this step.
 	Dissolve: () -> (),
+	--- Something has taken that much of its health, and so much is left. Called before it falls apart.
+	Hurt: ((damage: number, left: number) -> ())?,
 }
 
 --- Somebody's copy. Only Name, Level, Scale and Foot are for others, and Parts through PartsOf.
@@ -908,14 +910,32 @@ function Copies.Push(copy: Copy, speed: Vector3): boolean
 	return true
 end
 
+--- Notes what scripts of the experience have done to the health of a light one while it has a body, which they can only do to that.
+function Copies.Notice(copy: Copy)
+	local parts = copy.Parts
+	local light = copy.Light
+	if not parts or not light then
+		return
+	end
+	local before = copy.Health
+	copy.Health = math.clamp(parts.Humanoid.Health, 0, copy.MaxHealth)
+	if copy.Health < before and light.Hurt then
+		light.Hurt(before - copy.Health, copy.Health)
+	end
+end
+
 --- Takes some of its health, and throws it at a speed if there is one. Without any left it falls apart.
 function Copies.Hurt(copy: Copy, damage: number, speed: Vector3?)
 	if not Copies.IsThere(copy) then
 		return
 	end
-	copy.Health = math.max(Copies.HealthOf(copy) - damage, 0)
+	local before = Copies.HealthOf(copy)
+	copy.Health = math.max(before - damage, 0)
 	if copy.Parts then
 		copy.Parts.Humanoid.Health = copy.Health
+	end
+	if damage > 0 and copy.Light and copy.Light.Hurt then
+		copy.Light.Hurt(if damage < math.huge then damage else before, copy.Health)
 	end
 	if copy.Health <= 0 then
 		fallApart(copy, speed or Vector3.zero)

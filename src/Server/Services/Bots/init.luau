@@ -98,6 +98,9 @@ type Bot = Mind.Bot & {
 	Losses: { number },
 }
 
+--- One of a troop, for whoever leads it.
+export type Member = Mind.Bot
+
 export type Options = {
 	Count: number,
 	Behavior: Mind.Behavior,
@@ -134,6 +137,11 @@ export type Troop = {
 	--- In every tick, before its legs move. What it returns is where the middle of its body is, which way that faces and its pose, and
 	--- then its legs do nothing. Nil lets them walk.
 	Step: ((bot: Mind.Bot, now: number, delta: number) -> (Vector3?, number?, number?))?,
+	--- One of them has lost that much health to something, and so much is left, in percent: a tool, an explosion, or whoever called
+	--- Bots.Hurt or Bots.Defeat.
+	Hurt: ((bot: Mind.Bot, damage: number, left: number) -> ())?,
+	--- Whether they don't get better by themselves.
+	StaysHurt: boolean?,
 	--- "arrived" or "stuck" from its legs, "taken" when a tool or an explosion has it, and "gone" when it is gone for good.
 	Hear: (bot: Mind.Bot, news: string) -> (),
 	--- Whether somebody has cleared them. Nobody can add any then.
@@ -514,6 +522,14 @@ local function embody(bot: Bot, spot: Vector3, facing: number)
 			Dissolve = function()
 				dissolve(bot)
 			end,
+			Hurt = if bot.Troop and bot.Troop.Hurt
+				then function(damage: number, left: number)
+					local troop, body = bot.Troop :: Troop?, bot.Copy
+					if troop and troop.Hurt and body then
+						troop.Hurt(bot, damage / body.MaxHealth * 100, left / body.MaxHealth * 100)
+					end
+				end
+				else nil,
 		},
 		if bot.Troop then bot.Troop.Name else bot.Name,
 		bot.Level,
@@ -636,6 +652,7 @@ local function checkBody(bot: Bot, copy: Copies.Copy, parts: Characters.Parts): 
 	local isWhole = head ~= nil
 		and head:IsA("BasePart")
 		and (head.Position - parts.Root.Position).Magnitude < 6 * copy.Scale
+	Copies.Notice(copy)
 	if parts.Humanoid.Health <= 0 or not isWhole then
 		Copies.Hurt(copy, math.huge)
 	end
@@ -813,7 +830,11 @@ local function think(bot: Bot, now: number)
 	if health < bot.Health then
 		bot.HurtAt = now
 		Mind.Avoid(bot, copy.Place, HURT_ROOM, HURT_SECONDS)
-	elseif health < copy.MaxHealth and now - bot.HurtAt > HEALS_AFTER then
+	elseif
+		health < copy.MaxHealth
+		and now - bot.HurtAt > HEALS_AFTER
+		and not (bot.Troop and bot.Troop.StaysHurt)
+	then
 		health = math.min(health + HEALS * passed, copy.MaxHealth)
 		copy.Health = health
 		if copy.Parts then
@@ -1509,6 +1530,25 @@ end
 function Bots.IsUp(bot: Mind.Bot): boolean
 	local copy = (bot :: Bot).Copy
 	return copy ~= nil and not (bot :: Bot).IsTaken and Copies.Stands(copy)
+end
+
+--- How much health one has left, in percent.
+function Bots.HealthOf(bot: Mind.Bot): number
+	local copy = (bot :: Bot).Copy
+	return if copy then Copies.HealthOf(copy) / copy.MaxHealth * 100 else 0
+end
+
+--- Takes some percent of its health from one. Without any left it falls apart.
+function Bots.Hurt(bot: Mind.Bot, damage: number)
+	local copy = (bot :: Bot).Copy
+	if copy then
+		Copies.Hurt(copy, damage / 100 * copy.MaxHealth)
+	end
+end
+
+--- Where devices have one and under which number, or nil when it is gone. Only for reading.
+function Bots.ShownOf(bot: Mind.Bot): HordeWire.Shown?
+	return if (bot :: Bot).Copy then (bot :: Bot).Entry.Shown else nil
 end
 
 --- Lets one fall apart, as if somebody had defeated it.

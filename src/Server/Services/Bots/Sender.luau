@@ -464,6 +464,15 @@ function Sender.Step(tick: number, untilWhen: number): boolean
 	return true
 end
 
+--- Around which place somebody gets bots, or nil when they don't get any. For whoever sends something about them.
+function Sender.PlaceOf(player: Player): (number?, number?)
+	local viewer = viewers[player]
+	if viewer and viewer.Round > 0 then
+		return viewer.X, viewer.Z
+	end
+	return nil, nil
+end
+
 --- Notes where the camera of somebody is, or with nil that it is with their character.
 function Sender.Look(player: Player, x: number?, z: number?)
 	views[player] = if x and z then { X = x, Z = z, Until = os.clock() + BELIEVED } else nil

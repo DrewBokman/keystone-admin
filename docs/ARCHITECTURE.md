@@ -666,8 +666,17 @@ and how it is made differs. `Rig` and `Figure` make the simpler bodies from the 
   A look can have a gait, "undead" or "soldier". `Client/Effects/Horde/Gaits` draws those on every level of detail, and
   adds no traffic: the same poses only look different.
 - **`Services/Army`** is the other troop, for `;army`. `Field` looks at the ground once, as a grid of heights, and after that
-  soldiers need no rays. Those who fight stand still and swing until something changes, so nothing is sent about them. They keep
-  room for their swords with `Bots/Apart`, which everybody who walks uses. The beaten who sit there aren't in it.
+  soldiers need no rays. Those who fight stand still and swing until something changes, so nothing is sent about where they
+  are. They keep room for their swords with `Bots/Apart`, which everybody who walks uses. The beaten who sit there aren't in it.
+  A sword takes part of the 100 health that `Services/Copies` has for each bot, as every tool does. `Herald` tells
+  people near the field how many are standing, for the banner of `Client/Effects/Battle`. That goes below the bar of a game, which
+  `Client/Effects/Overlay/Top` knows of.
+- **`Services/Blows`** shows how hurt the bots of a troop are. Whoever leads one opens a feed, says which looks have bars in
+  which color, and passes on what `Troop.Hurt` tells: every tool and every script that takes health ends up there. Each blow is
+  four bytes on the stream of `Shared/HordeWire`, see `Shared/BlowsWire`. Only those near a player are told to them, and packets
+  may get lost, because everybody who is hurt is told again every two seconds. `Client/Effects/Blows` has a fixed number of bars
+  and labels and makes none in a fight. It learns where a bot is drawn from `Client/Effects/Horde/Sight`, and nothing else
+  outside of `Horde` should look into that.
 - **`Looks`** has one model for each avatar, which devices draw their bots with. **`Poses`** knows Roblox's own
   animations and those of the avatar, and holds the tag of a real body.
 

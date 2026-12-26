@@ -44,6 +44,29 @@ local function begin(world, people, line, before)
 	return view
 end
 
+--- Lets nothing catch some of them, so the round isn't over because of somebody whom a test isn't about. Returns what ends that for one.
+local function spare(world, ...): (player: any) -> ()
+	local Round = server(world, "Services.Games.Round")
+	local With, spared, last = Round.With, {}, nil
+	for _, player in { ... } do
+		spared[player] = true
+	end
+	Round.With = function(round, role)
+		last = round
+		for player in spared do
+			local member = round.Members[player]
+			if member then
+				member.Immune = math.huge
+			end
+		end
+		return With(round, role)
+	end
+	return function(player)
+		spared[player] = nil
+		last.Members[player].Immune = 0
+	end
+end
+
 --- Lets time pass until something is so. Returns the seconds that it took, or nil.
 local function waitFor(world, seconds, isSo)
 	for step = 1, seconds * 10 do
@@ -217,6 +240,7 @@ test("whoever is caught turns, loses nothing, hunts the others and looks like be
 	local tool = G.create(world, "Tool", { Name = "Sword", Parent = bob.Backpack })
 	local before, place = colorsOf(bob), rootOf(bob).Position
 	local body = bob.Character
+	local unspare = spare(world, people.owner, people.admin)
 	begin(world, people, "zombies all 5 3 now")
 	-- The others are far away.
 	put(people.owner, 150, -500)
@@ -247,11 +271,11 @@ test("whoever is caught turns, loses nothing, hunts the others and looks like be
 	assert(rowOf(world, bob, bob).Time > 1, "how long Bob was alive isn't noted")
 
 	-- Now Bob catches somebody.
-	if roleOf(world, people.admin) == "alive" then
-		meet(world, bob, people.admin)
-		world:run(0.3)
-		expect(roleOf(world, people.admin), "zombie", "Admin")
-	end
+	expect(roleOf(world, people.admin), "alive", "Admin before that")
+	unspare(people.admin)
+	meet(world, bob, people.admin)
+	world:run(0.3)
+	expect(roleOf(world, people.admin), "zombie", "Admin")
 	local view = viewOf(world, people.owner)
 	expect(view.Phase, "over", "the phase with one left")
 	assert(string.find(view.Result.Title, "Owner", 1, true), view.Result.Title)
@@ -282,6 +306,7 @@ end)
 
 test("a look that something else changes meanwhile is that in the end", function()
 	local world, people = start({ count = 3 })
+	spare(world, people.owner, people.admin)
 	begin(world, people, "zombies all 5 3 now")
 	put(people.owner, 150, -500)
 	put(people.admin, 150, -400)
@@ -627,6 +652,7 @@ end)
 
 test("whoever is caught lies there also when the server doesn't know what they stand on", function()
 	local world, people = start({ count = 3 })
+	spare(world, people.owner, people.bob)
 	begin(world, people, "zombies all 5 4 now")
 	put(people.admin, 0, -500)
 	put(people.owner, 170, -430)

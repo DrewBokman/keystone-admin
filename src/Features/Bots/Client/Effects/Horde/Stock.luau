@@ -32,8 +32,9 @@ export type Known = {
 	Free: { { Body } },
 	--- How many times the work of a simple body it is to make one. Roblox fits layered clothes to each.
 	Cost: number,
-	--- How many parts and other things its model had when it was last looked at, and when that was.
+	--- How many parts and other things its model had when it was last looked at, since when, and when that look was.
 	Count: number,
+	CountedAt: number,
 	LookedAt: number,
 	IsReady: boolean,
 }
@@ -60,6 +61,8 @@ export type Stock = {
 local SPARE = 1.25
 --- Seconds between two looks for a model that isn't there, and without the number of things in it that the server writes on it.
 local LOOKS = 0.1
+--- After as many seconds without anything new, a model is taken as it is. What never comes must not keep its bots gray.
+local PATIENCE = 5
 --- Of those that wait, how many may, as a share of those in use and at least. The rest goes after some seconds, a few at
 --- once, and more of them when there are hundreds, as after a crowd has come.
 local MAY_WAIT, MAY_WAIT_LEAST, IDLE, AT_ONCE, MOST_AT_ONCE = 0.25, 6, 15, 8, 40
@@ -143,14 +146,15 @@ function Stock.SetLook(stock: Stock, look: Wire.Look): boolean
 		Free = { {}, {}, {}, {}, {}, {} },
 		Cost = 1,
 		Count = -1,
+		CountedAt = -math.huge,
 		LookedAt = -math.huge,
 		IsReady = false,
 	}
 	return old ~= nil
 end
 
---- Whether the whole model of a look is there.
-local function isReady(known: Known, model: Instance?): boolean
+--- Whether the whole model of a look is there, or nothing more has come for a while.
+local function isReady(known: Known, model: Instance?, now: number): boolean
 	if
 		not model
 		or not model:FindFirstChildOfClass("Humanoid")
@@ -160,8 +164,13 @@ local function isReady(known: Known, model: Instance?): boolean
 		return false
 	end
 	local size, count = model:GetAttribute(Disguise.Get(SIZE)), #model:GetDescendants()
-	local isWhole = if type(size) == "number" then count >= size else count == known.Count
-	known.Count = count
+	local isSame = count == known.Count
+	if not isSame then
+		known.Count, known.CountedAt = count, now
+	end
+	local isWhole = if type(size) == "number"
+		then count >= size or (isSame and now - known.CountedAt >= PATIENCE)
+		else isSame
 	return isWhole
 end
 
@@ -173,7 +182,7 @@ local function modelOf(stock: Stock, known: Known, now: number): Model?
 	known.LookedAt = now
 	local models = stock.FindModels()
 	local model = if models then models:FindFirstChild(known.Look.Body) else nil
-	if model and (known.IsReady or isReady(known, model)) then
+	if model and (known.IsReady or isReady(known, model, now)) then
 		if not known.IsReady then
 			known.IsReady = true
 			known.Cost = if model:FindFirstChildWhichIsA("WrapLayer", true) then LAYERED else 1

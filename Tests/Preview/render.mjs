@@ -598,7 +598,8 @@ class Painter {
 	/** Rotation about the centre and CanvasGroup compositing. */
 	wrap(node, content) {
 		const attributes = [];
-		const rotation = node.get("Rotation") ?? 0;
+		// Not Rotation: what a layout places doesn't turn.
+		const rotation = (node.get("AbsoluteRotation") ?? 0) - (node.parent?.get?.("AbsoluteRotation") ?? 0);
 		if (rotation) {
 			attributes.push(`transform="rotate(${n(rotation)} ${n(node.x + node.w / 2)} ${n(node.y + node.h / 2)})"`);
 		}

@@ -1285,6 +1285,27 @@ test("limbs that don't look like one block aren't made one", function()
 	near(copy["Left Arm"].Transparency, 0.6, 1e-4, "how much an arm like glass can be seen through")
 end)
 
+test("a model that is never complete is taken as it is after a while", function()
+	local world, owner, _, sender = start()
+	local index, bring, model = sender.Look(owner, {
+		HasNoModel = true,
+		change = function(model)
+			-- Counted by the server, but Roblox sends no camera.
+			maker(world)("Camera", { Name = "ThumbnailCamera" }, model.Head)
+		end,
+	})
+	sender.Put(1, { X = 0, Z = -10, Look = index })
+	sender.Start(owner)
+	bring()
+	sender.Run(3)
+	expect(countKinds(world).gray, 1, "a gray one at first")
+	assert(model.Head:FindFirstChild("ThumbnailCamera"), "the server has no camera")
+	sender.Run(4)
+	expect(countKinds(world).gray, 0, "how many are still gray")
+	expect(countKinds(world).all, 1, "how many are drawn")
+	world:assertNoErrors()
+end)
+
 test("somebody gray stands on the ground, however tall the avatar is that is still missing", function()
 	local world, owner, _, sender = start()
 	local index = sender.Look(owner, { HasNoModel = true, Foot = 4 })

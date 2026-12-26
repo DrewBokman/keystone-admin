@@ -803,9 +803,16 @@ end)
 test("categories of commands start closed, and the arrow turns when one opens", function()
 	local world, client = start()
 	open(world, client, "commands")
+	--- How far its lines are drawn turned, whatever the property of the icon says.
 	local function arrow()
 		local text = showing(client, "Anti-cheat")
-		return text.Parent:FindFirstChild("ChevronRightIcon", true).Rotation
+		local least = math.huge
+		for _, line in text.Parent:FindFirstChild("ChevronRightIcon", true):GetDescendants() do
+			if line:IsA("Frame") and line.BackgroundTransparency < 1 then
+				least = math.min(least, line.AbsoluteRotation)
+			end
+		end
+		return least - 45
 	end
 	assert(not says(client, "acstatus"), "it is open at first")
 	assert(says(client, "Fun") or says(client, "General"), "the categories aren't there")

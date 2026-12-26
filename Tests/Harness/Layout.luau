@@ -1570,6 +1570,10 @@ local function place(
 		local own = child.scale
 		-- item.w includes the child's UIScale; place() wants the unscaled size and the accumulated scale.
 		local cw, ch = if own > 0 then item.w / own else 0, if own > 0 then item.h / own else 0
+		if layout then
+			-- Roblox ignores the rotation of what a layout places, though not of what is inside of that.
+			child.rotation = 0
+		end
 		place(
 			output,
 			child,

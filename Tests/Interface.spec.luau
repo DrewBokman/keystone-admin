@@ -898,6 +898,64 @@ test("a question can be answered with the mouse, or by asking another", function
 	world:assertNoErrors()
 end)
 
+test("a question is as high as its parts, whatever Roblox makes of a label", function()
+	for _, look in
+		{
+			{ Size = Vector2.new(1300, 900) },
+			{ Size = Vector2.new(390, 844), Platform = "touch" },
+			{ Size = Vector2.new(844, 390), Platform = "touch" },
+		}
+	do
+		for _, danger in { true, false } do
+			local world, client, get = start({ viewport = look.Size, platform = look.Platform })
+			client:env().task.spawn(function()
+				get("Stores/Questions").Ask({
+					Title = "Run nuke?",
+					Text = "Drops a bomb that destroys everything near where you look, and hurts everyone there. It takes a while.",
+					Command = ";nuke me 400",
+					ConfirmLabel = "Run nuke",
+					Danger = danger,
+				})
+			end)
+			world:run(1)
+			local dialog = find(client, "Confirm", "Column")
+			local function check(when)
+				local last, count = dialog.AbsolutePosition.Y, 0
+				for _, name in { "Title", "Text", "Command", "Buttons" } do
+					local part = dialog:FindFirstChild(name, true)
+					assert(part.AbsolutePosition.Y >= last, `{name} lies over what is above it {when}`)
+					last = part.AbsolutePosition.Y + (if name == "Buttons" then part.AbsoluteSize.Y else 10)
+				end
+				for _, button in dialog.Buttons:GetChildren() do
+					if button.Name == "Button" then
+						count += 1
+						local corner = button.AbsolutePosition + button.AbsoluteSize
+						local edge = dialog.Parent.AbsolutePosition + dialog.Parent.AbsoluteSize
+						assert(corner.X <= edge.X and corner.Y <= edge.Y, `a button sticks out {when}`)
+					end
+				end
+				expect(count, 2, "buttons")
+			end
+			check("at first")
+			local height = dialog.AbsoluteSize.Y
+			assert(height > 120 and height < 330, `{height} pixels high`)
+			for _, part in dialog:GetDescendants() do
+				if part:IsA("Frame") then
+					local way = part.AutomaticSize.Name
+					assert(way == "None" or way == "X", `{part.Name} gets its height from what is in it`)
+				end
+			end
+			for _, name in { "Title", "Text", "Command" } do
+				dialog:FindFirstChild(name, true).Size = client:env().UDim2.new(1, 0, 0, 2000)
+			end
+			world:run(0.5)
+			expect(dialog.AbsoluteSize.Y, height, "height with labels that are far too high")
+			check("with such labels")
+			world:assertNoErrors()
+		end
+	end
+end)
+
 ----------------------------------------------------------------------------------------------- listing
 
 test("a long listing only makes rows for what is in view, and can be searched", function()

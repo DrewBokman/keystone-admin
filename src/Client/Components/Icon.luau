@@ -8,6 +8,9 @@
 	strokes inside scrolling lists: Roblox doesn't always clip rotated frames. Alert has none.
 
 	Give Drawn a state from 0 to 1 to have the lines draw themselves, one after another.
+
+	One with a Rotation in its Props has another frame inside that turns, because Roblox ignores the rotation of what a
+	UIListLayout places.
 ]]
 
 local New = require("@Client/Core/New")
@@ -441,10 +444,25 @@ local DRAW: { [string]: (pen: Pen) -> () } = {
 
 return Theme.component("Icon", function(scope: Scope.Scope, options: Options): Frame
 	local size = options.Size or GRID
-	local canvas: Frame = New(scope, "Frame", {
+	local props = options.Props
+	local turn = if props then props.Rotation else nil
+	if props and turn ~= nil then
+		props = table.clone(props)
+		props.Rotation = nil
+	end
+	local root: Frame = New(scope, "Frame", {
 		Name = `{options.Name}Icon`,
 		Size = UDim2.fromOffset(size, size),
-	}, nil, options.Props)
+	}, nil, props)
+	local canvas = root
+	if turn ~= nil then
+		canvas = New(scope, "Frame", {
+			Name = "Turning",
+			Size = UDim2.fromScale(1, 1),
+			Rotation = turn,
+			Parent = root,
+		})
+	end
 	local lines: { Line } = {}
 	DRAW[options.Name](
 		createPen(scope, canvas, size / GRID, options.Color or Theme.color("Secondary"), lines)
@@ -466,5 +484,5 @@ return Theme.component("Icon", function(scope: Scope.Scope, options: Options): F
 		end))
 	end
 
-	return canvas
+	return root
 end)

@@ -129,6 +129,13 @@ function Looks.Add(userId: number, parts: Characters.Parts, set: Poses.Set, tag:
 		Instance.new("Animator").Parent = parts.Humanoid
 	end
 	model:PivotTo(CFrame.identity)
+	-- Some hair has a camera inside, for its picture in the catalog. Roblox sends no camera to devices, so they would wait for
+	-- it for as long as the bot exists.
+	for _, instance in model:GetDescendants() do
+		if instance:IsA("Camera") then
+			instance:Destroy()
+		end
+	end
 	-- So that a device knows when all of it has arrived.
 	model:SetAttribute(Disguise.Get("Size"), #model:GetDescendants())
 	local isR15 = parts.Humanoid.RigType == Enum.HumanoidRigType.R15

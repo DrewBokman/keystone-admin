@@ -176,6 +176,36 @@ test("a bot looks like somebody, says what it is, and is no player", function()
 	map.world:assertNoErrors()
 end)
 
+test("a camera in somebody's hair doesn't come along, which no device would ever get", function()
+	local map = BotMap.new()
+	local Copies = copies(map)
+	local build = Copies.Build
+	Copies.Build = function(...)
+		local parts = build(...)
+		local hair = map.world:env().Instance.new("Accessory")
+		hair.Parent = parts.Character
+		local camera = map.world:env().Instance.new("Camera")
+		camera.Name = "ThumbnailCamera"
+		camera.Parent = hair
+		return parts
+	end
+	run(map, "bot me")
+	map.live(1)
+	local Looks = map.world:require(map.world.root.proxy.Features.Bots.Server.Bots.Looks)
+	local Disguise = map.world:require(map.world.root.proxy.Shared.Disguise)
+	local shown = Looks.Params.Looks[1]
+	local model
+	for _, instance in map.world.game.ReplicatedStorage:GetDescendants() do
+		if instance.Name == shown.Body then
+			model = instance
+		end
+	end
+	assert(model:FindFirstChildOfClass("Accessory"), "the hair is gone")
+	expect(model:FindFirstChildWhichIsA("Camera", true), nil, "the camera")
+	expect(model:GetAttribute(Disguise.Get("Size")), #model:GetDescendants(), "how much a device waits for")
+	map.world:assertNoErrors()
+end)
+
 test("it gets through a door, a gap, up stairs and up a ladder, one step after the other", function()
 	local map = BotMap.new()
 	run(map, "bot me 1 follow")

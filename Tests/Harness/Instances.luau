@@ -165,6 +165,13 @@ local function visibleHere(record, side)
 			return false
 		elseif record.privateTo and record.privateTo ~= side.player then
 			return false
+		elseif
+			record.class.name == "Camera"
+			and not record.side
+			and not (record.parent and record.parent.class.name == "Workspace")
+		then
+			-- Roblox sends none, such as those in accessories from the catalog.
+			return false
 		end
 		local parent = record.parent
 		if parent and parent.serverOnly then

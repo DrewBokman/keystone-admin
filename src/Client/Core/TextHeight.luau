@@ -38,9 +38,11 @@ return function(scope: Scope.Scope, label: TextLabel, width: State.State<number>
 			params.Text, params.Size, params.Font, params.Width = text, size, font, across
 			local ok, bounds = pcall(TextService.GetTextBoundsAsync, TextService, params)
 			params:Destroy()
-			if ok and latest == key then
-				height:set(math.ceil(bounds.Y))
+			if latest ~= key then
+				return
 			end
+			-- What the label says itself is better than nothing, should the font not load.
+			height:set(math.ceil(if ok then bounds.Y else label.TextBounds.Y / Measure.scale(label)))
 		end))
 	end
 	for _, property in { "Text", "TextSize", "FontFace" } do

@@ -46,8 +46,9 @@ function Spectacle.new(effect: string, stop: number): Spectacle
 	-- Undoing doesn't wait until it has gone away by itself.
 	States.DefineShow(effect, function(): any
 		return if self:IsOn() then self._current else nil
-	end, function()
+	end, function(): any
 		self:Finish()
+		return nil
 	end)
 	return self
 end

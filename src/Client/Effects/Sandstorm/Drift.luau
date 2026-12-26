@@ -31,6 +31,8 @@ export type State = {
 	Height: number,
 	--- From 0 to 1: how much of it there is where the camera is.
 	Amount: number,
+	--- The same for the sand that runs over the ground, which comes sooner.
+	Ground: number,
 	Gust: number,
 	Day: number,
 	T: number,
@@ -223,7 +225,9 @@ return function(
 		streaks.Rate = if state.Reduced then 0 else tier.Streaks * amount
 		veils.Rate = tier.Veils * amount * if state.Reduced then 0.5 else 1
 		grains.Rate = if state.Reduced then 0 else tier.Grains * amount
-		snakes.Rate = if state.Height < 40 then tier.Snakes * amount else 0
+		snakes.Rate = if state.Height < 40
+			then tier.Snakes * state.Ground * (0.45 + 0.55 * state.Gust) * state.Strain
+			else 0
 		if math.abs(colored - state.Day) > 0.03 then
 			colored = state.Day
 			local sand = Kit.color(Kit.scale(Look.SAND, state.Day))

@@ -5,7 +5,8 @@
 	They swell out of the front, rise and sink back into it, so it boils. Smoke in the same colors covers them, frays the top,
 	and spills over the ground ahead of the foot, where all of it vanishes.
 
-	It is as far away as the front is from the camera, but never closer than the last shell of Air, which gets thick then and
+	It comes at the same speed all the way, through the houses and over the camera. The last stretch of that is Front, behind
+	which the balls fall back, so that they never get closer than the last shell of Air. That is thick when the front gets here, and
 	shows from there on what it is like inside.
 ]]
 
@@ -31,9 +32,12 @@ local RISES = 5
 local HAZY = 3
 --- Studs to its front from which on there is less smoke, for how much of the screen each cloud covers.
 local FULL = 620
---- How far away clouds swell as if they came at us, as a part of the way to the last shell of Air, and studs at most.
---- That is closer overhead than at the horizon, and would hide them. And studs to the front from which on they do.
-local RUSH, FARTHEST, RUSHES = 0.6, 150, 620
+--- Clouds that run ahead of the front and fly past the camera: how many studs away they come into being, how fast they are, as a
+--- part of the speed of the wall, for how many seconds, and between which distances of the front.
+local RUSH, RUNS, STAYS = 120, NumberRange.new(0.9, 1.25), NumberRange.new(1.7, 2.3)
+local RUSHES = NumberRange.new(-70, 300)
+--- Studs to the front between which the balls fall back behind Front, and how much farther than to the last shell of Air.
+local FALLS, SPARE = NumberRange.new(160, 640), 90
 --- What makes up the mass, in parts of its height: how high the middle of a row is, how large its balls are and how much they
 --- differ, how far behind the foot it is, and how far they are apart, in their own size. The first ones are the inside, which
 --- closes every gap, and dark. All of them end below the top, which is smoke alone, or it would have round outlines.
@@ -360,18 +364,16 @@ return function(
 		end
 	end
 
-	-- The last of the way the clouds would cover the screen many times over. So then there are fewer of them, and others that
-	-- always are as far away and swell as if they came at us.
-	local rushAt = math.min(RUSH * edge, FARTHEST)
-	local rushSize = rushAt / FARTHEST
+	-- The last of the way the clouds of the wall would cover the screen many times over. So then there are fewer of them, and
+	-- others that fly past.
 	local rush: Part = Kit.part(own, "Part", {
 		Name = "Rush",
 		Transparency = 1,
-		Size = Vector3.new(760, 250, 20) * rushSize,
+		Size = Vector3.new(230, 90, 30),
 		Parent = parent,
 	})
 	local rushes: { { Clouds: ParticleEmitter, Rate: number } } = {}
-	for index, tone in { 0.1, 0.35, 0.6 } do
+	for index, tone in { 0, 0.3, 0.9 } do
 		rushes[index] = {
 			-- More of the dark ones, which look closer.
 			Rate = ({ 0.4, 0.33, 0.27 })[index],
@@ -379,14 +381,13 @@ return function(
 				Name = "Rush",
 				Texture = Kit.SMOKE,
 				Color = Kit.color(Look.mass(tone)),
-				LockedToPart = true,
-				Lifetime = NumberRange.new(1.7, 2.7),
-				EmissionDirection = Enum.NormalId.Top,
-				Speed = NumberRange.new(4, 22),
-				SpreadAngle = Vector2.new(50, 50),
-				RotSpeed = NumberRange.new(-26, 26),
-				Size = Kit.numbers({ 0, 0.6, 1, 1.5 }, 128 * tier.Puff * rushSize, 0.45),
-				Transparency = Kit.fade({ 0, 0, 0.35, 0.85, 0.6, 0.8, 1, 0 }),
+				Lifetime = STAYS,
+				EmissionDirection = Enum.NormalId.Front,
+				Speed = NumberRange.new(RUNS.Min * Timeline.SPEED, RUNS.Max * Timeline.SPEED),
+				SpreadAngle = Vector2.new(9, 5),
+				RotSpeed = NumberRange.new(-40, 40),
+				Size = Kit.numbers({ 0, 0.7, 1, 1.4 }, 60 * tier.Puff, 0.45),
+				Transparency = Kit.fade({ 0, 0, 0.25, 0.9, 0.6, 0.8, 1, 0 }),
 				Enabled = true,
 				Parent = rush,
 			}),
@@ -420,16 +421,19 @@ return function(
 			end
 			local much = amount * math.clamp(0.25 + 0.75 * t / RISES, 0, 1)
 			much = much * much * (3 - 2 * much)
-			local front = eye - heading * math.max(distance, edge + 0.2 * height)
+			local front = eye - heading * distance
 			local place = CFrame.lookAlong(Vector3.new(front.X, ground, front.Z), heading)
 			base.CFrame = place
+			local fallen = (edge + SPARE) * math.clamp((FALLS.Max - distance) / (FALLS.Max - FALLS.Min), 0, 1)
 			for index, ball in balls do
-				frames[index] = place * frameOf(ball, t, much)
+				frames[index] = place * CFrame.new(0, 0, fallen) * frameOf(ball, t, much)
 			end
 			Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 
-			rush.CFrame = CFrame.lookAlong(eye - heading * rushAt + Vector3.yAxis * 78 * rushSize, heading)
-			local many = tier.Rush * strain * math.clamp((RUSHES - distance) / 200, 0, 1) * amount
+			rush.CFrame = CFrame.lookAlong(eye - heading * RUSH + Vector3.yAxis * 28, heading)
+			local many = if distance > RUSHES.Min
+				then 1.5 * tier.Rush * strain * math.clamp((RUSHES.Max - distance) / 150, 0, 1) * amount
+				else 0
 			for _, one in rushes do
 				one.Clouds.Rate = many * one.Rate * if isReduced then 0.4 else 1
 			end

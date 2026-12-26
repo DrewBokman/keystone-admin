@@ -32,8 +32,8 @@ local LOWEST = 0.045
 local BACK = 0.3
 --- Sides of a shell. With few one would see its corners on the ground.
 local AROUND = 16
---- How much the dust ahead of the wall hides at angles over the horizon, in degrees.
-local AHEAD = { { 90, 0.12 }, { 50, 0.34 }, { 26, 0.66 }, { 8, 0.82 }, { 0, 0.92 } }
+--- How much the dust ahead of the wall hides at angles over the horizon, in degrees. Not more, or nobody would see it come.
+local AHEAD = { { 90, 0.1 }, { 50, 0.2 }, { 26, 0.32 }, { 8, 0.4 }, { 0, 0.44 } }
 --- What is left of the nearer ones in a room.
 local INSIDE = 0.12
 

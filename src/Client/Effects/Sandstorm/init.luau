@@ -9,6 +9,7 @@
 		Tier        string?, for tests: "low", "medium" or "high"
 
 	  Wall           what comes from the horizon
+	  Front          the last stretch of that, through the houses and over us
 	  Air            the dust around us, which hides what is far away
 	  Drift          what blows past: veils, grains, snakes on the ground, bushes
 	  Bend           people lean into the wind
@@ -30,6 +31,7 @@ local Daylight = require(Client.Effects.Disaster.Daylight)
 local Drift = require(script.Drift)
 local EffectRunner = require(Client.EffectRunner)
 local Flashes = require(Client.Effects.Lightning.Flashes)
+local Front = require(script.Front)
 local Grade = require(Client.Effects.Disaster.Grade)
 local Kit = require(Client.Effects.Disaster.Kit)
 local Look = require(script.Look)
@@ -52,8 +54,11 @@ local NIGHT, AT_NIGHT = 0.52, 1.6
 local LOOKS, DEEP, WALLS = 0.3, 300, 40
 --- Studs from the front between which the dust that runs ahead of it gets here.
 local AIRY = NumberRange.new(260, 1000)
---- Studs to the front at which nothing can be seen of the wall any more, since the dust around us is all there is.
-local CLOSED = 25
+--- Studs to the front between which the dust around us closes, behind the wall that is all over us then, and at which nothing can
+--- be seen of the front any more by whoever looks after it.
+local CLOSES, PASSED = NumberRange.new(-30, 110), -330
+--- Studs to the front between which sand begins to run over the ground, and how much of it there is at most.
+local RUNS, RUNNING = NumberRange.new(150, 800), 0.8
 --- Studs from the front between which the first gust begins.
 local FRONT = NumberRange.new(-20, 170)
 --- Studs from the front at which the sky begins to turn.
@@ -90,9 +95,13 @@ local function build(scope: Scope.Scope, params: Play.Params, first: Play.Stage)
 	local drift = Drift(scope, base, tier, heading, edge, seed)
 	local bend = Bend(scope, tier.Leaning, heading)
 	local clears = Timeline.times(storm.Seconds)
+	local ground = groundAt(storm.Place)
 	-- Someone who comes in the middle has nothing of the wall.
-	local wall: Wall.Wall? = if Timeline.distance(storm, first.Eye, first.T) > CLOSED
-		then Wall(scope, base, tier, heading, kind.Height, groundAt(storm.Place), edge, seed)
+	local wall: Wall.Wall? = if Timeline.distance(storm, first.Eye, first.T) > CLOSES.Min
+		then Wall(scope, base, tier, heading, kind.Height, ground, edge, seed)
+		else nil
+	local front: Front.Front? = if wall
+		then Front(scope, base, tier.Shells < 3, storm.Strength, kind.Height, seed)
 		else nil
 	scope:Add(function()
 		Turn.Lean = 0
@@ -181,7 +190,7 @@ local function build(scope: Scope.Scope, params: Play.Params, first: Play.Stage)
 				density * (1 - 0.5 * kind.Gloom)
 			),
 			-- Or the haze of the game would hide the wall.
-			Clear = 0.9 * smooth(0, 4, t) * smooth(-20, 250, distance) * left,
+			Clear = 0.9 * smooth(0, 4, t) * smooth(PASSED, 60, distance) * left,
 			Air = {
 				Amount = thick,
 				Color = Kit.scale(
@@ -207,20 +216,33 @@ local function build(scope: Scope.Scope, params: Play.Params, first: Play.Stage)
 			wall.Update(eye, distance, t, back, left, stage.Strain, stage.Reduced)
 			local now = flash
 			wall.Glow(if now then now.X else 0, if now then now.Y else 0, 2.2 * flicker * (1 - density))
-			if distance < CLOSED then
+			-- From then on it is behind the dust around us.
+			if distance < CLOSES.Min then
 				wall.Destroy()
 				wall = nil
+			end
+		end
+		if front then
+			local spot = eye - heading * distance
+			front.Update(
+				CFrame.lookAlong(Vector3.new(spot.X, ground, spot.Z), heading),
+				distance,
+				day,
+				if isOn then left else 0
+			)
+			if distance < PASSED then
+				front.Destroy()
+				front = nil
 			end
 		end
 		air({
 			Eye = eye,
 			Height = height,
 			Density = if isOn then dusty else 0,
-			-- It is already dark when the front gets here, and stays so until the dust is thick.
 			Far = if isOn
 				then math.max(
 					density,
-					left * smooth(edge + 60, CLOSED, distance) * smooth(-400, -250, distance)
+					left * smooth(CLOSES.Max, CLOSES.Min, distance) * smooth(-400, -250, distance)
 				)
 				else 0,
 			Ahead = if isOn
@@ -237,6 +259,12 @@ local function build(scope: Scope.Scope, params: Play.Params, first: Play.Stage)
 			Look = stage.Camera.CFrame.LookVector,
 			Height = height,
 			Amount = if isOn then dusty * (1 - shelter) else 0,
+			Ground = if isOn
+				then (1 - shelter) * math.max(
+					dusty,
+					RUNNING * left * smooth(RUNS.Max, RUNS.Min, distance) * smooth(-400, -250, distance)
+				)
+				else 0,
 			Gust = gust,
 			Day = day * (1 - 0.45 * kind.Gloom),
 			T = t,

@@ -367,6 +367,65 @@ test("the wall has no holes, whatever its shape, and none of it gets into the ai
 	world:assertNoErrors()
 end)
 
+test("the front comes at the same speed all the way, through us and on behind us", function()
+	for _, tier in { "low", "high" } do
+		local world, people = start()
+		local client = world:bootClient(people.bob)
+		world:run(1)
+		local Timeline = timelineOf(world)
+		local heading = Vector3.new(0.6, 0, 0.8)
+		local at, place = now(world), people.bob.Character.HumanoidRootPart.Position
+		client:run(function()
+			client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Sandstorm)({
+				At = at,
+				Heading = heading,
+				Place = place,
+				Seconds = 15,
+				Strength = 2,
+				Seed = 5,
+				Tier = tier,
+			})
+		end)
+		world:run(Timeline.ARRIVES - 4)
+		local last, wasSeen, closest = nil, 0, math.huge
+		for _ = 1, 24 do
+			world:run(0.25)
+			client:run(function()
+				local eye = world.game.Workspace.CurrentCamera.CFrame.Position
+				local base = world.game.Workspace.KeystoneSandstorm:FindFirstChild("Front")
+				assert(base, "the front is gone before it is behind us")
+				local ahead = (base.Position - eye):Dot(-heading)
+				if last then
+					local speed = (last - ahead) / 0.25
+					assert(math.abs(speed - Timeline.SPEED) < 8, `it goes {speed} studs per second`)
+				end
+				last = ahead
+				local seen = 0
+				for _, beam in base:GetChildren() do
+					if beam:IsA("Beam") and beam.Enabled then
+						seen += 1
+						-- What goes through the camera must be gone just then.
+						local away = math.abs((beam.Attachment0.WorldPosition - eye):Dot(heading))
+						local hides = 1 - beam.Transparency.Keypoints[2].Value
+						assert(away > 60 or hides < 0.35, `one that is {away} studs away hides {hides}`)
+						closest = math.min(closest, away)
+					end
+				end
+				wasSeen = math.max(wasSeen, seen)
+			end)
+		end
+		assert(last < -120, `it is still {last} studs away`)
+		assert(wasSeen >= 4 and closest < 60, `{wasSeen} curtains were seen, {closest} studs away at least`)
+		world:run(5)
+		expect(
+			world.game.Workspace.KeystoneSandstorm:FindFirstChild("Front"),
+			nil,
+			"what is left of the front"
+		)
+		world:assertNoErrors()
+	end
+end)
+
 test("somebody who stops it on its way sees the wall sink, and nothing of it is left", function()
 	local world, people = start()
 	local client = world:bootClient(people.bob)

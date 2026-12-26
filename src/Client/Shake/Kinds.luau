@@ -193,6 +193,11 @@ Kinds.Hits = {
 	Landing = { Feel = "Slam", Strength = 0.9, Full = 14, Reach = 34, Speed = SOUND },
 	--- Something big that was thrown hits something.
 	Crash = { Feel = "Slam", Strength = 0.7, Full = 10, Reach = 60, Speed = SOUND },
+	--- The giant of a boss fight: a step, a blow, a landing, and its voice.
+	BossStep = { Feel = "Thud", Strength = 0.5, Full = 25, Reach = 170, Speed = GROUND },
+	BossSlam = { Feel = "Slam", Strength = 0.85, Full = 22, Reach = 190, Speed = GROUND },
+	BossLands = { Feel = "Blast", Strength = 0.7, Full = 40, Reach = 420, Speed = GROUND },
+	BossRoar = { Feel = "Thud", Strength = 0.7, Full = 60, Reach = 420, Speed = SOUND },
 } :: { [string]: Hit }
 
 return Kinds

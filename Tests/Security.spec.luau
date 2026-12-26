@@ -408,6 +408,8 @@ test("no command acts on someone who outranks the caller", function()
 		"backpack.player",
 		"baninfo.user",
 		"become.user",
+		-- Those are asked as well.
+		"boss.players",
 		"coords.player",
 		"copytools.player",
 		"esp.players",

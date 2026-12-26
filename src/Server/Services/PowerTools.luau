@@ -48,8 +48,9 @@ export type Kind = {
 	--- The module in Client/Effects that whoever has one runs, and what it gets.
 	Effect: string,
 	Params: { [string]: any },
-	--- What somebody must be able to use for those that they gave to work.
-	Command: string,
+	--- What somebody must be able to use for those that they gave to work. Nil for what belongs to a game and not to whoever
+	--- began that: nobody else can take or renew such a tool, and it is no part of what Undo puts back.
+	Command: string?,
 	--- The kind of request that uses it.
 	Request: string,
 	--- What it is called in answers, such as "staff".
@@ -111,6 +112,9 @@ end
 
 --- Whether somebody may give such a tool now.
 local function mayGive(kind: Kind, player: Player): boolean
+	if not kind.Command then
+		return true
+	end
 	local command = Registry.Find(kind.Command)
 	return command ~= nil and Permissions.Has(player, command.Permission)
 end
@@ -336,12 +340,12 @@ local function give(kind: Kind, player: Player, giver: Player, power: number): b
 	return true
 end
 
---- What a player was given and still has, by its kind. The same grant is the same table.
+--- What a player was given and still has, by its kind, without what belongs to a game. The same grant is the same table.
 function PowerTools.ReadAll(player: Player): { [Kind]: Grant }
 	local found: { [Kind]: Grant } = {}
 	for kind, grants in all do
 		local grant = grants[player]
-		if grant and grant.Tool.Parent then
+		if grant and grant.Tool.Parent and kind.Command then
 			found[kind] = grant
 		end
 	end

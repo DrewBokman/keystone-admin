@@ -494,9 +494,11 @@ local function descriptionFromUser(_, world, userId)
 	world:async("Players.GetHumanoidDescriptionFromUserIdAsync")
 	return descriptionOf(world, userId).proxy
 end
-local function modelFromDescription(_, world, description)
+local function modelFromDescription(_, world, description, rigType)
 	world:async("Players.CreateHumanoidModelFromDescriptionAsync")
-	return world:buildCharacter("Model", CFrame.identity, Instances.record(description)).proxy
+	-- Whoever asks for fifteen parts gets them, also where a test gives everybody six.
+	local build = if rigType == Enum.HumanoidRigType.R15 then World.buildCharacter else world.buildCharacter
+	return build(world, "Model", CFrame.identity, Instances.record(description)).proxy
 end
 local function modelFromUser(_, world, userId)
 	world:async("Players.CreateHumanoidModelFromUserIdAsync")

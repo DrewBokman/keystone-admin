@@ -220,6 +220,8 @@ local LINES = {
 	"stopearthquake",
 	"blackhole bob",
 	"stopblackhole",
+	"boss bob 2",
+	"stopboss",
 	"flood 12 10",
 	"stopflood",
 	"tsunami 1 east",

@@ -245,6 +245,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;balloon [players] [color]` | Gives players a balloon on a string. |  | `fun.balloon` | Admin |
 | `;bighead [players]` | Gives players a big head. |  | `fun.bighead` | Admin |
 | `;blackhole [target] [seconds]` | Opens a black hole that pulls in loose things and people below your role. They come back at a spawn. Asks first. | `hole` | `fun.blackhole` | Admin |
+| `;boss <user> [difficulty] [players]` | Starts a fight against a giant that looks like somebody. Everybody gets a blaster and nobody loses real health. | `bossfight` | `fun.boss` | Admin |
 | `;bot [players] [count] [behavior] [duration]` | Makes bots that look like players and walk around by themselves, with a tag that says so. |  | `fun.bot` | Admin |
 | `;bots` | Lists the bots in this server and what they are doing. |  | `fun.bots` | Admin |
 | `;bounce [players]` | Makes players bounce whenever they touch the ground. |  | `fun.bounce` | Admin |
@@ -303,6 +304,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;stopaurora` | Lets an aurora fade, and gives everyone the time of day back. | `unaurora` | `fun.stopaurora` | Admin |
 | `;stopavalanche` | Lets the snow of an avalanche vanish right away, and frees whoever is in it. | `unavalanche` | `fun.stopavalanche` | Admin |
 | `;stopblackhole` | Lets a black hole fade right now. Everybody and everything that it took comes back. | `unblackhole`, `stophole` | `fun.stopblackhole` | Admin |
+| `;stopboss` | Ends a boss fight. The giant leaves, and blasters are taken back. | `unboss`, `endboss` | `fun.stopboss` | Admin |
 | `;stopearthquake` | Lets an earthquake calm down right now, and the ground close. | `unearthquake`, `stopquake` | `fun.stopearthquake` | Admin |
 | `;stopeclipse` | Ends an eclipse and gives everyone the light back. | `uneclipse` | `fun.stopeclipse` | Admin |
 | `;stopfireworks` | Ends the fireworks, which fade within a moment. | `unfireworks` | `fun.stopfireworks` | Admin |

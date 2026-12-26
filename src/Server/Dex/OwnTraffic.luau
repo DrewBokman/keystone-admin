@@ -113,14 +113,14 @@ local function describeRequest(viewer: Player, player: Player, arguments: Table)
 		return table.pack(kind, pick(payload, {}))
 	elseif kind == "settings" then
 		return table.pack(kind, pick(payload, { "Action" }))
-	elseif kind == "strike" or kind == "freeze" or kind == "rocket" or kind == "find" then
+	elseif kind == "strike" or kind == "freeze" or kind == "rocket" or kind == "find" or kind == "shoot" then
 		return table.pack(kind, pick(payload, { "Origin", "Direction" }))
 	elseif kind == "grab" then
 		return table.pack(kind, pick(payload, { "Do", "Origin", "Direction", "Distance" }))
 	elseif kind == "film" then
 		-- The name of a film isn't filtered yet, and whom a camera follows is nobody's business.
 		return table.pack(kind, pick(payload, { "Do", "Places" }))
-	elseif kind == "photo" then
+	elseif kind == "photo" or kind == "boss" then
 		return table.pack(kind, pick(payload, { "Do" }))
 	elseif kind == "bots" then
 		-- Where somebody's camera is can tell whom they watch.

@@ -597,15 +597,16 @@ local function describeNobody(): HumanoidDescription
 	return description
 end
 
---- Makes a body that looks like somebody and that nothing of the experience can touch or mistake for them, or like nobody. It
---- isn't in the world yet, and its root is anchored. Read gets every script of it before that is destroyed, for what is in there.
---- Yields.
-function Copies.Build(parts: Characters.Parts?, read: ((container: Instance) -> ())?): Characters.Parts?
-	local scale = if parts then parts.Character:GetScale() else 1
+--- Makes a body that looks as a description says, and that nothing of the experience can touch or mistake for somebody. It isn't
+--- in the world yet, and its root is anchored. Read gets every script of it before that is destroyed, for what is in there. Yields.
+function Copies.BuildFrom(
+	describe: () -> HumanoidDescription,
+	rigType: Enum.HumanoidRigType,
+	scale: number,
+	read: ((container: Instance) -> ())?
+): Characters.Parts?
 	local ok, result = pcall(function()
-		local description = if parts then parts.Humanoid:GetAppliedDescription() else describeNobody()
-		local rigType = if parts then parts.Humanoid.RigType else Enum.HumanoidRigType.R15
-		return Players:CreateHumanoidModelFromDescriptionAsync(description, rigType)
+		return Players:CreateHumanoidModelFromDescriptionAsync(describe(), rigType)
 	end)
 	if not ok then
 		warn(`[Keystone] Could not copy an avatar: {result}`)
@@ -642,6 +643,18 @@ function Copies.Build(parts: Characters.Parts?, read: ((container: Instance) -> 
 		model:ScaleTo(scale)
 	end
 	return { Character = model, Humanoid = humanoid, Root = root }
+end
+
+--- The same for a body that looks like somebody, or like nobody. Yields.
+function Copies.Build(parts: Characters.Parts?, read: ((container: Instance) -> ())?): Characters.Parts?
+	return Copies.BuildFrom(
+		function()
+			return if parts then parts.Humanoid:GetAppliedDescription() else describeNobody()
+		end,
+		if parts then parts.Humanoid.RigType else Enum.HumanoidRigType.R15,
+		if parts then parts.Character:GetScale() else 1,
+		read
+	)
 end
 
 local function enlist(copy: Copy)

@@ -57,7 +57,7 @@ Two remotes connect the sides, both made in `Server/Network.luau`:
 
 | Remote | Direction | Carries |
 | --- | --- | --- |
-| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings`, `strike`, `freeze`, `rocket`, `grab`, `report`, `find` |
+| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings`, `strike`, `freeze`, `rocket`, `grab`, `shoot`, `boss`, `report`, `find` |
 | `Push` | server to client | messages, new catalogs, effects to start and stop |
 
 They have other names in the game, see above. There are two more RemoteEvents, `Channel` and `Relay`. Nothing uses them, so whoever calls one is trying everything.
@@ -321,7 +321,7 @@ is decided when they start, so many can be planned ahead. Everything has to work
 be turned off, replaced, or taken out of the Creator Store. `Tests/Sounds.spec.luau` checks when and where they play; how
 they sound has to be heard in Studio.
 
-**A show for everyone**, such as `;nuke`, `;tornado`, `;meteors`, `;volcano`, `;earthquake`, `;flood`, `;tsunami`, `;avalanche` or `;blackhole`. The server decides everything that matters and sends one
+**A show for everyone**, such as `;nuke`, `;tornado`, `;meteors`, `;volcano`, `;earthquake`, `;flood`, `;tsunami`, `;avalanche`, `;blackhole` or `;boss`. The server decides everything that matters and sends one
 message with a place, a server time and a seed. `Client/Effects/<Name>` works out every frame from the shared clock, so
 all devices show the same and whoever joins late sees the right moment. What both sides have to know, such as when a
 tornado is where, is in `Shared/<Name>Timeline.luau`. Tell late players from `Players.PlayerAdded`. `Services/Ground`
@@ -329,6 +329,23 @@ finds ground and says whether someone can be thrown somewhere, and `Services/Har
 pushes people away from an explosion, and `Services/Whirl` is what a tornado does to them. `Client/Effects/Disaster` has
 textures, fire by its heat, parts that nothing can feel, and `Vanish`, which lets a whole show fade when it is stopped. Leave the
 light, haze and clouds of the game alone, as the tornado does, or go through `Disaster/Daylight` as the next ones do.
+
+**The giant of `;boss`** does one thing after another, and only which one is sent: an act with a kind, a place, a direction and a time.
+`Shared/BossTimeline` says where it stands during that, where the marks are and whom they hit, `Shared/BossPoses` how it holds
+its limbs, and `Shared/BossBody` what of its body a ray hits. The server and every device work out the same from these. The server only
+has boxes that nobody sees, for tools of the experience, and draws nothing.
+
+- `Services/Boss` runs a fight. `Mind` decides what it does next, `Field` finds places where it fits and whether a way is free, `Blows`
+  hits people, `Fighters` has their health, tries and who kneels, `Minions` its small bots, and `Blaster` the tool of everybody in it.
+- An attack is a kind in the timeline with its marks, its poses, an idea in `Mind` with what has to be so for it, and what it looks like in
+  `Effects/Boss/Blows`. `FairPace` keeps every warning long enough to walk out of it at the speed that people have in the
+  experience, whatever the difficulty is.
+- When something interrupts an attack, `Timeline.GoesOn` says for the server and for devices whether its marks still count: rocks in the
+  air and a ring on its way do, a blow that hasn't landed doesn't.
+- A shot counts where the giant was for the one who fired it, up to 0.3 seconds back, and reaches less far than the giant sees people.
+- Whoever leaves and comes back during a fight has the same health, tries and state as before.
+- Nobody loses health of the experience. `Fighters.Hit` takes health of the fight, and nobody whom `Harm.IsProtected` protects.
+- Whoever ranks as high as the one who started it is asked first, and nobody who is invisible is in any list.
 
 **Something that shakes the screen.** Everything goes through `Client/Shake`, so that all of it together has one ceiling, one
 setting and one way to put the camera back. Never move the camera yourself.

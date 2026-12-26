@@ -142,7 +142,11 @@ local SEES: { [string]: boolean } = {
 --- Those who have been put somewhere by staff stay there.
 local HELD_BY_STAFF = { "Jail", "Freeze" }
 
-local Games = {}
+local Games = {
+	--- Says what else is on that people can't be taken out of, such as "A boss fight is on", or nil. Whoever has something like that
+	--- sets it.
+	Elsewhere = nil :: (() -> string?)?,
+}
 
 local invitation: Invitation? = nil
 local round: Round? = nil
@@ -758,8 +762,11 @@ end
 --- Asks people to play, or takes them along. Returns how many were asked and how many are in already, or why it can't be.
 function Games.Invite(options: Options): (number, number, string?)
 	local rules = RULES[options.Kind]
+	local elsewhere = if Games.Elsewhere then Games.Elsewhere() else nil
 	local other = describe()
-	if other then
+	if elsewhere then
+		return 0, 0, elsewhere
+	elseif other then
 		return 0, 0, `{other}. Only one game can be on at a time. "stopgame" ends it.`
 	elseif options.Kind == "race" and #Course.Get() < Course.LEAST then
 		return 0,

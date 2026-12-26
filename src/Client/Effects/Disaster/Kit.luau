@@ -163,6 +163,7 @@ local LARGE = {
 	Disguise.Get("KeystoneFlood"),
 	Disguise.Get("KeystoneTsunami"),
 	Disguise.Get("KeystoneAvalanche"),
+	Disguise.Get("KeystoneBoss"),
 	Disguise.Get("KeystoneSandstorm"),
 }
 

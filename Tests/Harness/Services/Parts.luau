@@ -415,6 +415,19 @@ Instances.define("methods", "Model", {
 			store(part, "Size", read(part, "Size") * factor)
 			store(part, "CFrame", pivot * (offset.Rotation + offset.Position * factor))
 		end
+		-- What holds it together grows with it.
+		Instances.descend(record, function(child)
+			local class = child.class.name
+			if class == "Motor6D" or class == "Weld" then
+				for _, name in { "C0", "C1" } do
+					local frame = read(child, name)
+					store(child, name, frame.Rotation + frame.Position * factor)
+				end
+			elseif class == "Attachment" and child.parent and child.parent.class.name ~= "Terrain" then
+				local frame = read(child, "CFrame")
+				store(child, "CFrame", frame.Rotation + frame.Position * factor)
+			end
+		end)
 		-- Scaling a character keeps it standing at the right height.
 		local humanoid = Instances.childOfClass(record, "Humanoid")
 		if humanoid then

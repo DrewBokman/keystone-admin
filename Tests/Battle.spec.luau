@@ -624,10 +624,12 @@ test("zombies have the same bars, in one color", function()
 	local client = world:bootClient(people.owner)
 	run(world, people.owner, "zombies me 20 2 now")
 	world:run(0.5)
+	-- A device is told of those around its camera.
+	local root = G.rootOf(people.owner)
+	HordeSender.look(world, client, root.Position + Vector3.new(0, 10, 20), root.Position)
 	local view = G.viewOf(world, people.owner)
 	world:run(view.Ends - world.game.Workspace:GetServerTimeNow() + 3)
-	local Copies, root = server(world, "Services.Copies"), G.rootOf(people.owner)
-	HordeSender.look(world, client, root.Position + Vector3.new(0, 10, 20), root.Position)
+	local Copies = server(world, "Services.Copies")
 	local hit, nearby = 0, 0
 	for _, copy in Copies.GetAll() do
 		Copies.Hurt(copy, 40)

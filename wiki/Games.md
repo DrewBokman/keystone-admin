@@ -1,6 +1,6 @@
 ![Games](images/header-games.svg)
 
-Start hide and seek, tag, a race or a horde of zombies for everybody in the server, without building anything.
+Start hide and seek, tag, a race, a horde of zombies or a fight against a giant for everybody in the server, without building anything.
 
 You need to be Admin to start one. Everybody can play, also people without a role.
 
@@ -105,6 +105,29 @@ A race needs a course, which you set once by walking along it:
 `undo` takes away the last point, `show` lets you see the course for a minute, and `clear` starts over. The number after `all` is the laps: with more than one, the race goes around and ends at the start line. For that you need at least three points.
 
 Points have to be at least 25 studs apart. The course is saved for each place of your game. A race lasts at most 10 minutes. After the first player is at the finish, the others have a minute.
+
+## Boss fight
+
+<p align="center"><img src="images/boss.gif" width="560" alt="A giant in the preview falls from the sky, stands up and roars"></p>
+
+```text
+;boss bob
+;boss bob 5
+;boss bob 3 all
+;stopboss
+```
+
+A giant that looks like whoever you name falls from the sky or climbs out of the ground in front of you. Whoever it looks like doesn't have to be in the server. The number is how hard it is, from `1` to `5`. Without one it is `3`. After that you can say who fights.
+
+- Everybody with a lower role than you is in the fight at once, and gets a blaster for as long as it lasts. Others get a button to join. Pressing the bar at the top lets anybody sit it out.
+- **Nobody loses real health.** Everybody has 100 health of the fight, and it comes back when nothing hits them for a while. Whoever has none left kneels until somebody stands next to them for two seconds, or gets up alone, three times at most. Leaving and coming back doesn't give anybody new tries.
+- Every attack shows on the ground first: get out of the red, and jump over the ring that comes out of a stomp.
+- The glowing spot takes more than double. Once it breaks, the giant goes down on its knees for a moment, and the next spot is somewhere else.
+- It has three phases, and is angry and faster in the last one. The more people really fight, the more it takes.
+- Tools of your game hurt it as well, if they damage any character with a Humanoid. It never gets more than a little from one hit.
+- It ends when the giant is defeated, when everybody is out, or after 9 minutes. A list shows who helped the most.
+
+It steps and leaps around houses and changes nothing of your map. People with god mode and in force fields aren't touched. There is one boss at a time, and none during a game. Its small helpers are [bots](Tools-Clones-and-Bots.md#bots) and count toward `Config.Limits.Bots`.
 
 ## Good to know
 

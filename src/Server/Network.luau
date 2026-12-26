@@ -6,9 +6,9 @@
 	                            that run code, when that is turned on, "settings" from the creator, "strike",
 	                            "grab", "freeze" and "rocket" from whoever has the tool for it, "report"
 	                            from players who report somebody, "find" from seekers in a game of hide
-	                            and seek, "film" from whoever makes one or is shown one, and "photo" from
-	                            whoever is in photo mode, and "bots" from whoever sees bots with a camera that is
-	                            far from their character
+	                            and seek, "film" from whoever makes one or is shown one, "photo" from
+	                            whoever is in photo mode, "bots" from whoever sees bots with a camera that is
+	                            far from their character, and "shoot" and "boss" from whoever is in a boss fight
 	  Push    (RemoteEvent)     server -> client: messages, effects and updates
 	  Stream  (UnreliableRemoteEvent)  server -> client: where bots are, several times a second, see Shared/HordeWire
 
@@ -53,6 +53,8 @@ local COSTS: { [string]: number } = {
 	film = 1,
 	photo = 1,
 	report = 1,
+	shoot = 1,
+	boss = 1,
 	bots = 1,
 }
 
@@ -75,6 +77,9 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 	-- Presses of somebody who makes a film or skips one, and who leaves photo mode.
 	film = { Burst = 10, Rate = 1, MaxActive = 3 },
 	photo = { Burst = 4, Rate = 1, MaxActive = 2 },
+	-- A blaster fires up to 4.5 times a second, see Services/Boss/Blaster.
+	shoot = { Burst = 12, Rate = 6, MaxActive = 6 },
+	boss = { Burst = 4, Rate = 1, MaxActive = 2 },
 	-- Where a camera is that flies around, twice a second at most, see Client/Effects/Horde/Focus.
 	bots = { Burst = 8, Rate = 3, MaxActive = 2 },
 	-- Whoever carries something says up to 12 times a second where they aim, see Client/Effects/GravityGun.

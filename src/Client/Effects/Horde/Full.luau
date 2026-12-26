@@ -10,6 +10,7 @@ local Book = require(script.Parent.Book)
 local Ground = require(script.Parent.Ground)
 local Kit = require(script.Parent.Kit)
 local Look = require(script.Parent.Look)
+local Rig = require(script.Parent.Rig)
 local Turn = require(script.Parent.Turn)
 local Wire = require(Client.Parent.Shared.HordeWire)
 
@@ -161,15 +162,20 @@ function Full.new(template: Model, look: Wire.Look, parent: Instance, now: numbe
 		Tag = model:FindFirstChildWhichIsA("BillboardGui", true),
 	}
 	return {
-		Level = 4,
+		Level = Rig.FULL,
+		Class = Rig.FULL,
 		Look = look,
 		Instance = model,
+		Count = #model:GetChildren(),
 		Root = root,
+		IsStandIn = false,
+		IsPlain = false,
 		Away = away,
 		MadeAt = now,
 		ShownAt = 0,
 		Flush = 0,
 		Place = 0,
+		At = away,
 		IsAtRest = false,
 		IsLeaving = false,
 		IsAnimated = true,

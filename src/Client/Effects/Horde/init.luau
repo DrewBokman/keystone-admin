@@ -9,11 +9,12 @@
 		Book     what is known of each, and where it is between two news
 		Levels   who is drawn how, by distance and by what the device can take
 		Rig      what an avatar is made of, and the simpler bodies made of the same
+		Figure   the simplest of them, for whoever is small on the screen or too many
 		Clips    what joints do in an animation, for bodies without an Animator. Walk stands in until that is known
 		Gaits    how those move that don't move like people
 		Act      which animation it is, and where in it. Ground is how high the feet are. Both are the same for all levels
 		Full     a body with an Animator
-		Puppet   one without, near, far or a doll
+		Puppet   one without, near, far, a doll or a figure
 		Stock    bodies to use again
 		Bits     those that fall apart
 		Dust     dirt that some of them throw up
@@ -21,11 +22,14 @@
 	One loop does it all, right before the physics, where animations have been worked out and joints can still be turned. All bodies
 	move with one call. A bot that needs another body keeps the one it has until that is there and Roblox has had some time to put
 	clothes on it. One that takes over comes from far away, and Roblox may not draw it at once, so the old one stays with the bot for
-	another moment. So none is ever missing, and only a few bodies are made in a frame. Nothing about how a body looks is changed
-	later, nor is it moved to another parent. Roblox would put it together again each time, which is the slowest thing about it.
+	another moment. So none is ever missing, and only a few bodies are made in a frame. A new one gets a figure first, which takes
+	the least time, unless it is close. Nothing about how a body looks is changed later, nor is it moved to another parent. Roblox
+	would put it together again each time, which is the slowest thing about it.
 
 	Something of the server can hold a bot. Then there is a real body with a tag and the id of the bot, and this one waits out of
-	sight while the real one is in the world.
+	sight while the real one is in the world with its parts.
+
+	The server only sends what is around somebody's character. While their camera is far from there, Focus tells it where to look.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -41,7 +45,9 @@ local Detail = require(Client.Capes.Detail)
 local Device = require(Client.Core.Device)
 local Disguise = require(Client.Parent.Shared.Disguise)
 local Dust = require(script.Dust)
+local Figure = require(script.Figure)
 local Clips = require(script.Clips)
+local Focus = require(script.Focus)
 local Full = require(script.Full)
 local Ground = require(script.Ground)
 local Kit = require(script.Kit)
@@ -76,24 +82,25 @@ local SMOOTH, LEAST_SMOOTH, EARLY = 2000, 10, 0.95
 local USUAL_TALL = 771
 --- How often what nobody sees moves in a second, and how often all others at least, however little time there is.
 local UNSEEN_RATE, LEAST_RATE = 5, 5
---- How many bodies of a level can be made in a frame, from dolls to full ones, and of all of them together. Those with layered
+--- How many bodies of a level can be made in a frame, from figures to full ones, and of all but figures together. Those with layered
 --- clothes count as several. How many that waited can be used again for one that is made. No more are begun after so many
---- seconds in one frame.
-local MADE, REUSED, MAKING = { 6, 3, 2, 1, 6 }, 4, 0.003
-local ALL = 5
---- For how many usual frames a long one counts in that at most, or a slow device would need ages until everybody is there.
-local LONG_FRAME = 4
+--- seconds in one frame. All that is for 60 frames in a second, and for up to so many times as long ones there is that much more.
+local MADE, REUSED, MAKING, LONGER = { 20, 6, 3, 2, 1, 6 }, 4, 0.003, 4
+local ALL = 6
 --- Seconds that a new body waits before anybody sees it, since its clothes come a moment later.
 local SETTLES = 0.25
 --- Seconds and frames for which the old body of a bot stays where the new one is by now. With hundreds of bots some change their
---- body all the time, and each would blink if the new one weren't drawn at once.
+--- body all the time, and each would blink if the new one weren't drawn at once. Where a body of the server takes over only the
+--- frames count, since that one can stand in another way.
 local STAYS, STAYS_FRAMES = 0.25, 5
 --- Seconds of making bodies in which slow frames say nothing about how many bots a device can draw.
 local MAKES = 5
 --- Seconds for which one isn't drawn whose look hasn't arrived yet. After that it is gray.
 local LOOKLESS = 0.4
---- Seconds for which a new one waits for the body that it should have, before it takes a simpler one.
+--- Seconds for which a new one that is large on the screen waits for the body that it should have, before it takes a simpler one.
 local PATIENCE = 0.6
+--- Seconds between two frames from which on this device was asleep, such as a phone with another app in front.
+local ASLEEP = 2
 --- Bodies between two looks at the clock.
 local CLOCKED = 16
 --- Seconds between two times at which what is old is taken away.
@@ -102,8 +109,9 @@ local TIDIES = 1
 --- how much of what was possible is forgotten in a second, since something else may be the reason.
 local SMOOTH_RATE, HEAVY, FORGETS = 60, 0.65, 0.005
 
---- A body of the server, the id of the bot that it stands for, and where its root was in the last frame.
-type Real = { Id: number, Root: BasePart?, Place: Vector3? }
+--- A body of the server, the id of the bot that it stands for, where its root was in the last frame, and whether its parts are there.
+--- Roblox can take those away and bring them back while the body stays.
+type Real = { Id: number, Root: BasePart?, Place: Vector3?, IsThere: boolean }
 
 --- A body that is about to take over, since when that has been, and whether it is in step.
 type Warming = { Entry: Entry, Body: Body, Since: number, IsInStep: boolean }
@@ -111,9 +119,12 @@ type Warming = { Entry: Entry, Body: Body, Since: number, IsInStep: boolean }
 --- A body that another one took over from, since when, and how many frames ago.
 type Leaving = { Entry: Entry, Body: Body, Since: number, Frames: number }
 
-local FULL = 4
+--- One that a body of the server took over from, and how many frames ago.
+type Covered = { Entry: Entry, Body: Body, Frames: number }
+
+local FIGURE, DOLL, FAR, FULL = Rig.FIGURE, Rig.DOLL, Rig.FAR, Rig.FULL
 --- By level, what the MicroProfiler shows.
-local LABELS = { "KeystoneBots dolls", "KeystoneBots far", "KeystoneBots near" }
+local LABELS = { "KeystoneBots figures", "KeystoneBots dolls", "KeystoneBots far", "KeystoneBots near" }
 local BROKEN = Wire.Pose.Broken
 
 local function isTouch(): boolean
@@ -130,13 +141,14 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	end)
 	local book = Book.new(params.Epoch)
 	--- Those that have a body, by its level.
-	local shown: { { Entry } } = { {}, {}, {}, {} }
+	local shown: { { Entry } } = { {}, {}, {}, {}, {} }
 	local raise, dusty = Dust(scope, folder), { shown[FULL], shown[Rig.NEAR] }
 	--- Those that need another body, the nearest first, how many, and those that are about to take over.
 	local queue: { Entry }, queued = {}, 0
 	local warming: { Warming } = {}
-	--- Those that somebody else took over from.
+	--- Those that somebody else took over from, and those that a body of the server just did.
 	local leaving: { Leaving } = {}
+	local covered: { Covered } = {}
 	--- What is moved at the end of a frame, where to, how many of those there are, and how many times that happened.
 	local parts: { BasePart }, frames: { CFrame }, moved, flushes = {}, {}, 0, 1
 	local state, load = Levels.NewState(), Levels.NewLoad()
@@ -144,13 +156,19 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	--- What the smoothness of the game allows, and the quality that the player asked for when that began.
 	local pace, asked = Pace.New(usual.Start), 0
 	--- By level, where the next turn begins and how many are due.
-	local cursors, due = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+	local cursors, due = { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }
 	--- The current second and its frames, and the most frames that there were in one lately.
 	local second, inSecond, possible = 0, 0, 0
 	--- When there began to be bodies to make, or nil.
 	local makesSince: number? = nil
+	--- The place in the list of the bot whose body was looked at last, see replaceBroken.
+	local checked = 0
 	--- When everybody got a level last, and from where the camera saw them.
 	local assignedAt, tidiedAt = -math.huge, 0
+	--- When the last frame was.
+	local steppedAt = os.clock()
+	--- Tells the server when this camera is far from where it thinks that somebody looks from, and says what is within reach.
+	local tellFocus, getFocus = Focus(scope)
 	local seenFrom = CFrame.identity
 	--- The bodies of the server.
 	local real: { [Instance]: Real } = {}
@@ -201,6 +219,23 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 
 	--- Notes where a body goes. Of several places in one frame the last one counts.
 	local function put(body: Body, frame: CFrame)
+		body.At = frame
+		local shape: Figure.Shape? = body.Shape
+		if shape then
+			local own, places = shape.Parts, shape.Places
+			if body.Flush ~= flushes then
+				body.Flush, body.Place = flushes, moved + 1
+				for index, part in own do
+					parts[moved + index] = part
+				end
+				moved += #own
+			end
+			local before = body.Place - 1
+			for index, place in places do
+				frames[before + index] = frame * place
+			end
+			return
+		end
 		if body.Flush ~= flushes then
 			moved += 1
 			body.Flush, body.Place = flushes, moved
@@ -264,6 +299,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		list[entry.Slot], last.Slot = last, entry.Slot
 		list[#list] = nil
 		entry.Body, entry.Level, entry.Slot = nil, 0, 0
+		body.IsLeaving = false
 		return body
 	end
 
@@ -298,17 +334,41 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 					Puppet.Show(body, entry, entry.EasedAt, true, 0)
 				end
 				local new: Body = entry.Body
-				if new.Look == body.Look then
-					put(body, if new.Flush == flushes then frames[new.Place] else new.Root.CFrame)
-				else
-					put(body, frameOf(entry, body))
-				end
+				put(body, if new.Look == body.Look then new.At else frameOf(entry, body))
 			end
 			left += 1
 			leaving[left] = one
 		end
 		for index = #leaving, left + 1, -1 do
 			leaving[index] = nil
+		end
+	end
+
+	--- Hides those for which there has been a body of the server for long enough, and lets the others go where that goes.
+	local function finishCovered()
+		local left = 0
+		for _, one in covered do
+			local entry, body = one.Entry, one.Body
+			if entry.Body ~= body or not entry.IsReal then
+				-- It has another one by now, or is seen again.
+				continue
+			end
+			for _, held in real do
+				if held.Id == entry.Id and held.IsThere and held.Root then
+					put(body, held.Root.CFrame)
+				end
+			end
+			one.Frames += 1
+			if one.Frames >= STAYS_FRAMES then
+				body.IsLeaving = false
+				hide(body)
+				continue
+			end
+			left += 1
+			covered[left] = one
+		end
+		for index = #covered, left + 1, -1 do
+			covered[index] = nil
 		end
 	end
 
@@ -345,7 +405,8 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	--- Finds a body of a level for a bot, one that waits or a new one. Points are what may still be made in this frame, or nil when
 	--- it has to be.
 	local function find(entry: Entry, level: number, now: number, points: { number }?): Body?
-		if points and (points[level] <= 0 or points[ALL] <= 0) then
+		local counted = if level == FIGURE then FIGURE else ALL
+		if points and (points[level] <= 0 or points[counted] <= 0) then
 			return nil
 		end
 		local body, cost = Stock.Take(stock, entry.Look, level), 1 / REUSED
@@ -354,7 +415,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		end
 		if body and points then
 			points[level] -= cost
-			points[ALL] -= cost
+			points[counted] -= if counted == level then 0 else cost
 		end
 		return body
 	end
@@ -372,22 +433,49 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 
 	--- Whether a body that nobody has seen can be seen by now.
 	local function hasSettled(body: Body, now: number): boolean
-		return now - body.MadeAt >= SETTLES or body.Look == nil
+		return body.IsPlain or now - body.MadeAt >= SETTLES
+	end
+
+	--- Gives a bot without a body something for now when it can't have the right one soon: a figure in gray, or all of it gray as
+	--- long as nobody knows its look.
+	local function standIn(entry: Entry, now: number, points: { number }?)
+		local body = Stock.StandIn(stock, entry.Look, now)
+		if not body and not Stock.IsReady(stock, entry.Look) then
+			body = Stock.TakeGray(stock, now)
+		end
+		if body then
+			if points then
+				points[FIGURE] -= 1
+			end
+			wear(entry, body, now)
+		end
 	end
 
 	--- Gives a bot the best that there is right now up to a level. Returns whether it is what it should be, or will be.
 	local function improve(entry: Entry, level: number, now: number, points: { number }?): boolean
-		if points and entry.Coming then
+		if Stock.IsWhole(stock, entry.Look) then
+			-- No figure looks like it.
+			entry.IsWhole = true
+			if level < DOLL then
+				entry.Want, level = DOLL, DOLL
+			end
+		end
+		-- One that is close can wait for a moment, but not for long, however busy this device is.
+		local isPatient = points ~= nil and level >= FAR and now - entry.FirstAt < PATIENCE
+		if points and entry.Coming and (entry.Body or isPatient or entry.Coming.Level < FAR) then
 			return true
 		end
-		for lower = level, 1, -1 do
+		for lower = level, FIGURE, -1 do
 			if lower == entry.Level and not entry.IsStale then
 				return false
-			elseif points and lower < level and not entry.Body and now - entry.FirstAt < PATIENCE then
+			elseif isPatient and lower < level and not entry.Body then
 				return false
 			end
+			if lower == FIGURE and entry.IsWhole then
+				break
+			end
 			local body = find(entry, lower, now, points)
-			if body and points and (body.IsAnimated or not hasSettled(body, now)) then
+			if body and points and not entry.Coming and (body.IsAnimated or not hasSettled(body, now)) then
 				warm(entry, body, now)
 				return lower == level
 			elseif body then
@@ -398,19 +486,9 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 				return false
 			end
 		end
-		-- Without a look it waits a moment, since that is usually on its way. With one it only has to wait for its turn.
-		local isForNow = points ~= nil
-			and (now - entry.FirstAt < LOOKLESS or points[1] <= 0 or points[ALL] <= 0)
-		if isForNow or Stock.IsReady(stock, entry.Look) then
-			return false
-		end
-		local gray = Stock.TakeGray(stock, details, now)
-		if gray then
-			wear(entry, gray, now)
-		end
-		if points then
-			points[1] -= 1
-			points[ALL] -= 1
+		-- Without a look it waits a moment, since that is usually on its way.
+		if not entry.Body and (not points or now - entry.FirstAt >= LOOKLESS) then
+			standIn(entry, now, points)
 		end
 		return false
 	end
@@ -425,6 +503,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 				and entry.Pose ~= BROKEN
 				and book.ById[entry.Id] == entry
 				and Stock.Fits(stock, entry.Look, body)
+				and Kit.IsWhole(body)
 			-- Something else may be needed by now, or be there already. Whoever has nothing takes it anyway.
 			if
 				isWanted
@@ -504,35 +583,41 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		end
 	end
 
-	--- Changes some of the bodies that aren't what they should be, more of them in a frame that took long.
+	--- Changes some of the bodies that aren't what they should be, first of those that have none. Delta is how long a frame takes.
 	local function change(now: number, delta: number)
-		local times = math.clamp(delta * SMOOTH_RATE, 1, LONG_FRAME)
-		local points = table.clone(MADE)
-		for index, most in points do
-			points[index] = most * times
+		if queued == 0 then
+			return
 		end
-		local ends = os.clock() + MAKING * times
+		local more = math.clamp(delta * SMOOTH_RATE, 1, LONGER)
+		local points = table.clone(MADE)
+		for index, one in points do
+			points[index] = one * more
+		end
+		local ends = os.clock() + MAKING * more
+		for index = 1, queued do
+			local entry = queue[index]
+			if not entry.Body and entry.Want > 0 and book.ById[entry.Id] == entry then
+				improve(entry, entry.Want, now, points)
+				if points[FIGURE] <= 0 or os.clock() > ends then
+					break
+				end
+			end
+		end
 		local left = 0
 		for index = 1, queued do
 			local entry = queue[index]
-			if
-				points[ALL] <= 0
-				or points[1] <= 0 and points[2] <= 0 and points[3] <= 0 and points[FULL] <= 0
-				or os.clock() > ends
-			then
-				left += 1
-				queue[left] = entry
+			if book.ById[entry.Id] ~= entry or entry.Want == entry.Level and not entry.IsStale then
 				continue
-			elseif book.ById[entry.Id] ~= entry or (entry.Want == entry.Level and not entry.IsStale) then
-				continue
-			end
-			if entry.Want == 0 then
+			elseif entry.Want == 0 then
 				local body = release(entry)
 				entry.IsStale = false
 				if body then
 					putAway(body)
 				end
-			elseif not improve(entry, entry.Want, now, points) then
+				continue
+			end
+			local isOver = points[ALL] <= 0 and points[FIGURE] <= 0 or os.clock() > ends
+			if isOver or not entry.Body or not improve(entry, entry.Want, now, points) then
 				left += 1
 				queue[left] = entry
 			end
@@ -544,7 +629,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	end
 
 	--- Lets those fall apart that just did.
-	local bits = Bits(putAway)
+	local bits = Bits(putAway, put)
 	local function shatter(now: number)
 		for _, entry in book.Broken do
 			local body: Body? = entry.Body
@@ -605,17 +690,110 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		cursors[level], due[level] = cursor, left
 	end
 
+	--- Whether a body of the server that has its parts stands for a bot.
+	local function isHeld(id: number): boolean
+		for _, one in real do
+			if one.Id == id and one.IsThere then
+				return true
+			end
+		end
+		return false
+	end
+
+	--- Hides or shows a bot, for which the server has a body or not any more. To show it can't wait for the next frame, or there would
+	--- be none, and it stays for a moment where that body is before it is hidden. Place is where the root of the real one was last,
+	--- since news of that can be late.
+	local function setReal(id: number, isReal: boolean, place: Vector3?)
+		local entry = book.ById[id]
+		if not entry or entry.IsReal == isReal then
+			return
+		end
+		entry.IsReal = isReal
+		local now = os.clock()
+		if place then
+			local known = stock.Looks[entry.Look]
+			local foot, scale = if known then known.Look.Foot else 3, if known then known.Look.Scale else 1
+			Book.PutAt(entry, now, place.X, place.Y - Wire.RootOver(foot, scale, entry.ToLean), place.Z)
+		else
+			Book.Snap(entry, now)
+		end
+		if isReal then
+			finishLeaving(now, entry)
+			local body: Body? = entry.Body
+			if body then
+				-- That one was made in this moment too.
+				body.IsLeaving = true
+				table.insert(covered, { Entry = entry, Body = body, Frames = 0 })
+			end
+		elseif entry.Body then
+			entry.Body.IsLeaving = false
+			draw(entry, entry.Body, now, true)
+		elseif entry.Pose ~= BROKEN and entry.Want > 0 then
+			improve(entry, entry.Want, now)
+		end
+		flush()
+	end
+
+	--- Looks for real bodies whose parts have come or gone.
+	local function watchReal()
+		for body, one in real do
+			local root = one.Root
+			if not root or root.Parent ~= body then
+				root = body:FindFirstChild("HumanoidRootPart") :: BasePart?
+				one.Root = root
+			end
+			local isThere = root ~= nil and body:FindFirstChild("Head") ~= nil
+			if root then
+				one.Place = root.Position
+			end
+			if isThere ~= one.IsThere then
+				one.IsThere = isThere
+				setReal(one.Id, isThere or isHeld(one.Id), if isThere then nil else one.Place)
+			end
+		end
+	end
+
+	--- Drops the body of a bot that something destroyed, and gives the bot another one.
+	local function replace(entry: Entry, body: Body, now: number)
+		release(entry)
+		Stock.Lose(stock, body)
+		improve(entry, math.max(entry.Want, FIGURE), now)
+	end
+	--- Looks for bodies that are gone. That some of its parts are takes longer to find out, so in each frame that is only asked of so
+	--- many that all of them are once in a second or so.
+	local function replaceLost(now: number)
+		for _, entry in book.List do
+			local body: Body? = entry.Body
+			if body and (body.Root.Parent == nil or body.Instance.Parent == nil) then
+				replace(entry, body, now)
+			end
+		end
+	end
+	local function replaceBroken(now: number, delta: number)
+		local list = book.List
+		for _ = 1, math.min(math.ceil(#list * delta / TIDIES), #list) do
+			checked = checked % #list + 1
+			local entry = list[checked]
+			local body: Body? = entry.Body
+			if body and not Kit.IsWhole(body) then
+				replace(entry, body, now)
+			end
+		end
+	end
+
 	local function step(delta: number)
-		if #book.List == 0 and bits.Count() == 0 and #warming == 0 and #leaving == 0 and moved == 0 then
+		if
+			#book.List == 0
+			and bits.Count() == 0
+			and #warming == 0
+			and #leaving == 0
+			and #covered == 0
+			and moved == 0
+		then
 			return
 		end
 		local now = os.clock()
-		for body, one in real do
-			local root = one.Root or body:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root then
-				one.Root, one.Place = root, root.Position
-			end
-		end
+		watchReal()
 		watchPace(delta, now)
 
 		-- Making bodies isn't counted as time, since there are few in a frame, and fewer bots wouldn't change that.
@@ -623,6 +801,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		shatter(now)
 		finishWarming(now)
 		change(now, delta)
+		replaceBroken(now, delta)
 		Clips.Step(stock.Clips, now)
 		debug.profileend()
 
@@ -638,6 +817,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 					camera.CFrame.Position - seenFrom.Position
 				).Magnitude > MOVED))
 		then
+			replaceLost(now)
 			assign(now, ends)
 		end
 		debug.profileend()
@@ -657,6 +837,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 			debug.profileend()
 		end
 		finishLeaving(now)
+		finishCovered()
 		bits.Step(now)
 		if pace.Step > 1 then
 			raise(dusty, stock.Looks, now)
@@ -692,7 +873,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	end
 
 	local function tidy()
-		forget(Book.Tidy(book, os.clock()))
+		forget(Book.Tidy(book, os.clock(), getFocus()))
 		local uses: { [number]: number } = {}
 		for _, entry in book.List do
 			uses[entry.Look] = (uses[entry.Look] or 0) + 1
@@ -727,7 +908,7 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		if book.HasNew then
 			for _, one in real do
 				local entry = book.ById[one.Id]
-				if entry then
+				if entry and one.IsThere then
 					entry.IsReal = true
 				end
 			end
@@ -741,7 +922,9 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		end
 		if news.Look and Stock.SetLook(stock, news.Look) then
 			for _, entry in book.List do
-				entry.IsStale = entry.IsStale or entry.Look == news.Look.Index
+				if entry.Look == news.Look.Index then
+					entry.IsStale, entry.IsWhole = true, false
+				end
 			end
 		end
 		if news.Gone then
@@ -750,53 +933,23 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 		end
 	end
 
-	--- Hides or shows a bot, for which the server has a body or not any more. That can't wait for the next frame, or there would be
-	--- two of it or none. Place is where the root of the real one was last, since news of that can be late.
-	local function setReal(id: number, isReal: boolean, place: Vector3?)
-		local entry = book.ById[id]
-		if not entry or entry.IsReal == isReal then
-			return
-		end
-		entry.IsReal = isReal
-		local now = os.clock()
-		if place then
-			local known = stock.Looks[entry.Look]
-			local foot, scale = if known then known.Look.Foot else 3, if known then known.Look.Scale else 1
-			Book.PutAt(entry, now, place.X, place.Y - Wire.RootOver(foot, scale, entry.ToLean), place.Z)
-		else
-			Book.Snap(entry, now)
-		end
-		if isReal then
-			if entry.Body then
-				hide(entry.Body)
-			end
-			finishLeaving(now, entry)
-		elseif entry.Body then
-			draw(entry, entry.Body, now, true)
-		elseif entry.Pose ~= BROKEN and entry.Want > 0 then
-			improve(entry, entry.Want, now)
-		end
-		flush()
-	end
 	local function onReal(body: Instance)
 		local id = body:GetAttribute(Disguise.Get("Bot"))
 		if type(id) == "number" then
-			real[body] = { Id = id }
-			setReal(id, true)
+			local root = body:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local isThere = root ~= nil and body:FindFirstChild("Head") ~= nil
+			real[body] = { Id = id, Root = root, IsThere = isThere }
+			if isThere then
+				setReal(id, true)
+			end
 		end
 	end
 	local function onRealGone(body: Instance)
 		local gone = real[body]
 		real[body] = nil
-		if not gone then
-			return
+		if gone and gone.IsThere and not isHeld(gone.Id) then
+			setReal(gone.Id, false, gone.Place)
 		end
-		for _, other in real do
-			if other.Id == gone.Id then
-				return
-			end
-		end
-		setReal(gone.Id, false, gone.Place)
 	end
 
 	noteCharacters()
@@ -811,10 +964,17 @@ return function(params: Wire.Params): (() -> (), (news: News) -> ())
 	end
 	scope:Add(Net.OnStream(read))
 	scope:Connect(RunService.PreSimulation, function(delta: number)
-		if os.clock() - tidiedAt >= TIDIES then
-			tidiedAt = os.clock()
+		local now = os.clock()
+		if now - steppedAt > ASLEEP then
+			-- What the server said meanwhile may still be on its way.
+			Book.Forgive(book, now - steppedAt)
+		end
+		steppedAt = now
+		if now - tidiedAt >= TIDIES then
+			tidiedAt = now
 			tidy()
 		end
+		tellFocus(now)
 		step(delta)
 	end)
 

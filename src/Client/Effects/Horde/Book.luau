@@ -75,6 +75,8 @@ export type Entry = {
 	IsReal: boolean,
 	--- Whether what draws it was made for another look, or without knowing its look.
 	IsStale: boolean,
+	--- Whether no figure looks like its avatar, so that a doll has to do for that.
+	IsWhole: boolean,
 	--- Whether the camera sees it, whether it didn't the time before, and how far away it counts as. See Levels.
 	IsSeen: boolean,
 	ComesIntoView: boolean,
@@ -115,9 +117,11 @@ export type Book = {
 }
 
 local Book = {
-	--- Seconds after which one is forgotten that nobody hears of. Those that stand are sent every 2 to 5 seconds, so four such
-	--- packets in a row would have to get lost. Whatever is out of reach stops being sent, but nobody can see that far.
+	--- Seconds after which one is forgotten that nobody hears of. Those that stand are sent every 2 to 9 seconds, and whatever is out
+	--- of reach isn't any more. Within reach that only happens when packets get lost, or when the server hangs, and what is gone for
+	--- good is said for sure. So there it takes longer, or somebody who stands in plain sight would vanish for a moment.
 	SILENT = 21,
+	SILENT_NEAR = 63,
 }
 
 local TICK = 1 / Wire.RATE
@@ -162,7 +166,9 @@ local GONE = 3
 --- Curves aren't steeper at their ends than this many times the straight way.
 local STEEPEST = 1.5
 --- The level from which on it goes in curves, which are only seen near by.
-local CURVED = 3
+local CURVED = 4
+--- Within how many studs of whoever looks one is well within reach. The last tiles may be sent or not.
+local WELL_WITHIN = Wire.REACH - 1.5 * Wire.TILE
 --- Less than this many seconds don't say how fast something goes.
 local BLINK = 1e-3
 
@@ -331,6 +337,7 @@ local function add(book: Book, bot: Wire.Shown, tick: number, now: number)
 		IsSliding = false,
 		IsReal = false,
 		IsStale = false,
+		IsWhole = false,
 		IsSeen = true,
 		ComesIntoView = false,
 		Ring = 0,
@@ -424,7 +431,7 @@ local function hear(book: Book, bot: Wire.Shown, every: number, tick: number, no
 		end
 	end
 	if bot.Look ~= entry.Look then
-		entry.Look, entry.IsStale = bot.Look, true
+		entry.Look, entry.IsStale, entry.IsWhole = bot.Look, true, false
 	end
 
 	-- The way there, from where it is seen.
@@ -501,12 +508,26 @@ function Book.Forget(book: Book, ids: { number }, now: number): { Entry }
 	return gone
 end
 
---- Forgets those that nobody heard of for long, and returns what was known of them.
-function Book.Tidy(book: Book, now: number): { Entry }
+--- Takes back some seconds in which this device couldn't hear anything.
+function Book.Forgive(book: Book, seconds: number)
+	for _, entry in book.List do
+		entry.HeardAt += seconds
+	end
+end
+
+--- Forgets those that nobody heard of for long, and returns what was known of them. Center is the place around which the server sends
+--- them, as far as that is known.
+function Book.Tidy(book: Book, now: number, center: Vector3?): { Entry }
 	local gone: { Entry } = {}
 	for index = #book.List, 1, -1 do
 		local entry = book.List[index]
-		if now - entry.HeardAt > Book.SILENT then
+		local silent = now - entry.HeardAt
+		if silent <= Book.SILENT then
+			continue
+		end
+		local x = if center then entry.HeardX - center.X else 0
+		local z = if center then entry.HeardZ - center.Z else 0
+		if x * x + z * z > WELL_WITHIN * WELL_WITHIN or silent > Book.SILENT_NEAR then
 			remove(book, entry)
 			table.insert(gone, entry)
 		end

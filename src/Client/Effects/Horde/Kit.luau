@@ -7,13 +7,22 @@ local Wire = require(Client.Parent.Shared.HordeWire)
 
 --- Something that can be drawn for a bot. It is used again for others with the same look.
 export type Body = {
-	--- Which of the levels it is for, see Levels.
+	--- Which of the levels it is for, see Levels, and with which others it is counted, see Stock.
 	Level: number,
+	Class: number,
 	--- What it looks like, or nil for the gray one of somebody whose look isn't there yet.
 	Look: Wire.Look?,
 	Instance: Instance,
-	--- What is moved. All else hangs on it by joints.
+	--- How many children that had when it was made. A game can destroy parts of it.
+	Count: number,
+	--- What is moved. All else hangs on it by joints, but not in a figure.
 	Root: BasePart,
+	--- The parts of a figure, each of which is moved, see Figure. Nil for all others.
+	Shape: any,
+	--- Whether it only stands there until there is something that looks like the avatar.
+	IsStandIn: boolean,
+	--- Whether it wears nothing that Roblox puts on in the moments after it was made.
+	IsPlain: boolean,
 	--- Where it waits while nobody needs it. Moving it there is cheaper than taking it out of the world.
 	Away: CFrame,
 	--- When it was made. Roblox puts clothes on a body in the moments after that.
@@ -23,6 +32,8 @@ export type Body = {
 	--- When it was last noted to be moved, and where in the list of what is.
 	Flush: number,
 	Place: number,
+	--- Where its root was put last.
+	At: CFrame,
 	--- Whether it does nothing that a script has to change, as long as its bot stands still.
 	IsAtRest: boolean,
 	--- Whether another one took over from it, and it only stays until that one is sure to be seen.
@@ -75,6 +86,14 @@ function Kit.Calm(humanoid: Humanoid)
 	humanoid.BreakJointsOnDeath = false
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+end
+
+--- Whether nothing was taken away from a body. Roblox destroys what gets too far down, and so do some games with what they
+--- don't know.
+function Kit.IsWhole(body: Body): boolean
+	return body.Root.Parent ~= nil
+		and body.Instance.Parent ~= nil
+		and #body.Instance:GetChildren() >= body.Count
 end
 
 --- What everything of a bot is called.

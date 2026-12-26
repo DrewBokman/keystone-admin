@@ -4,9 +4,11 @@
 	hair and hats, at the same places, without anything that costs something and can't be seen, such as scripts, sounds, particles and
 	the hundreds of values and attachments of a model.
 
-		3  near  all of it, and every joint moves
-		2  far   without tiny things that it wears, and without moving hands and feet
-		1  doll  without small ones, elbows and knees. If the avatar is made of blocks, each arm, each leg and the trunk is one
+		near  all of it, and every joint moves
+		far   without tiny things that it wears, and without moving hands and feet
+		doll  without small ones, elbows and knees. If the avatar is made of blocks, each arm, each leg and the trunk is one
+
+	Figures are even simpler and have a module of their own, which finds out here what an avatar is made of.
 
 	One block for a limb is only right for somebody who has Roblox's own body and wears shirts and pants, which can be drawn on it.
 	Whoever has another shape, layered clothes or a picture on the body itself keeps all parts. So nobody gets wider in the distance,
@@ -63,9 +65,12 @@ local Rig = {
 		"RightKnee",
 		"RightAnkle",
 	},
-	NEAR = 3,
-	FAR = 2,
-	DOLL = 1,
+	--- The levels, see Levels.
+	FULL = 5,
+	NEAR = 4,
+	FAR = 3,
+	DOLL = 2,
+	FIGURE = 1,
 }
 
 --- By name, the place in KEYS.
@@ -100,18 +105,18 @@ local MOVED_BY: { [string]: number } = {
 }
 --- By joint, the best level in which it doesn't move any more.
 local STIFF: { [number]: number } = {
-	[KEY.LeftWrist] = 2,
-	[KEY.RightWrist] = 2,
-	[KEY.LeftAnkle] = 2,
-	[KEY.RightAnkle] = 2,
-	[KEY.LeftElbow] = 1,
-	[KEY.RightElbow] = 1,
-	[KEY.LeftKnee] = 1,
-	[KEY.RightKnee] = 1,
+	[KEY.LeftWrist] = Rig.FAR,
+	[KEY.RightWrist] = Rig.FAR,
+	[KEY.LeftAnkle] = Rig.FAR,
+	[KEY.RightAnkle] = Rig.FAR,
+	[KEY.LeftElbow] = Rig.DOLL,
+	[KEY.RightElbow] = Rig.DOLL,
+	[KEY.LeftKnee] = Rig.DOLL,
+	[KEY.RightKnee] = Rig.DOLL,
 }
 
 --- A limb: what an older body calls it, and what a newer one has for it. The first one is on the joint.
-type Limb = { Block: string, Parts: { string } }
+export type Limb = { Block: string, Parts: { string } }
 local LIMBS: { Limb } = {
 	{ Block = "Torso", Parts = { "LowerTorso", "UpperTorso" } },
 	{ Block = "Head", Parts = { "Head" } },
@@ -135,18 +140,18 @@ local NEVER: { [Enum.AccessoryType]: boolean } = {
 	[Enum.AccessoryType.Eyebrow] = true,
 	[Enum.AccessoryType.Eyelash] = true,
 }
---- By level, studs of the longest side from which on anything else can be seen, on a body of the usual size. A doll still has wings,
---- capes and swords, a far one also what sits on a shoulder.
-local LEAST_SIZES = { 1.6, 0.5 }
+--- By level, studs of the longest side from which on anything else can be seen, on a body of the usual size. A figure and a doll still
+--- have wings, capes and swords, a far one also what sits on a shoulder.
+local LEAST_SIZES: { [number]: number } = { [Rig.FIGURE] = 2, [Rig.DOLL] = 1.6, [Rig.FAR] = 0.5 }
 
 --- A part before it is joined: what it hangs on, where it turns, and the place of that joint in KEYS.
 type Joined = { Part: BasePart, To: string, Pivot: CFrame, Key: number }
 
 --- One that hangs on something: that part, and where it is from there.
-type Held = { To: string, At: CFrame }
+export type Held = { To: string, At: CFrame }
 
 --- What is known of a model.
-type Read = {
+export type Read = {
 	Bones: { [string]: { To: string, C0: CFrame } },
 	Rests: { [string]: CFrame },
 	--- By part, what joins it to another one that isn't a joint of the body.
@@ -440,9 +445,8 @@ local function skinOf(part: BasePart): string
 	return `{part.Color:ToHex()} {part.Material} {part.Transparency} {part.Reflectance}`
 end
 
---- Whether blocks look like this avatar: a newer body that is made of blocks itself, with nothing on it that only its own parts
---- can show. All other shapes have to keep their parts, or somebody slim would get wide in the distance.
-local function canBeBlocks(model: Model, body: Read): boolean
+--- Whether a newer body has the shape of blocks itself.
+local function isBlocky(model: Model, body: Read): boolean
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	local described = humanoid and humanoid:FindFirstChildOfClass("HumanoidDescription")
 	if not body.Rests.UpperTorso or not described then
@@ -452,6 +456,15 @@ local function canBeBlocks(model: Model, body: Read): boolean
 		if (described :: any)[name] ~= 0 then
 			return false
 		end
+	end
+	return true
+end
+
+--- Whether blocks look like this avatar: a newer body that is made of blocks itself, with nothing on it that only its own parts
+--- can show. All other shapes have to keep their parts, or somebody slim would get wide in the distance.
+local function canBeBlocks(model: Model, body: Read): boolean
+	if not isBlocky(model, body) then
+		return false
 	end
 	for _, limb in LIMBS do
 		local skin: string? = nil
@@ -475,7 +488,18 @@ local function canBeBlocks(model: Model, body: Read): boolean
 	return model:FindFirstChildWhichIsA("WrapLayer", true) == nil
 end
 
---- Makes what all bodies of a level are copied from.
+Rig.LIMBS = LIMBS
+Rig.MOVED_BY = MOVED_BY
+Rig.NEVER = NEVER
+Rig.Read = read
+Rig.HeldBy = heldBy
+Rig.IsVisible = isVisible
+Rig.IsWornAt = isWornAt
+Rig.CopyPart = copyPart
+Rig.BoxAround = boxAround
+Rig.IsBlocky = isBlocky
+
+--- Makes what all bodies of a level are copied from, from dolls to near ones.
 function Rig.Prepare(model: Model, look: Wire.Look, level: number): Template
 	local body = read(model)
 	local isBlocks = level == Rig.DOLL and canBeBlocks(model, body)

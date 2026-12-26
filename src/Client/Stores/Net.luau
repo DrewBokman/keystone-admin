@@ -92,6 +92,12 @@ function Net.UseTool(kind: string, payload: { [string]: any }): (boolean, string
 	return answer.Ok == true, answer.Message, answer
 end
 
+--- Says where the camera is, for the bots around it, or with nil that it is back with the character. Returns whether the server
+--- takes that. Yields.
+function Net.TellView(place: Vector3?): boolean
+	return send("bots", if place then { X = place.X, Z = place.Z } else {}).Ok == true
+end
+
 --- Handles one kind of message from the server.
 function Net.On(kind: string, handler: (payload: any) -> ())
 	assert(not handlers[kind], `"{kind}" already has a handler`)

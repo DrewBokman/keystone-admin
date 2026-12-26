@@ -666,6 +666,15 @@ test("a device leaves nothing behind, whether it ends by itself or is stopped", 
 	local client = world:bootClient(people.owner)
 	world:run(1)
 	local before = ShowWorld.snapshot(world, client)
+	--- Whether one of its bombs hits somebody is chance, and what that does to them stays.
+	local function heal()
+		for _, player in people do
+			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.Health = humanoid.MaxHealth
+			end
+		end
+	end
 	erupt(world, people, "volcano 1 me")
 	world:run(27)
 	local counts, base = ShowWorld.made(world, client, BASE)
@@ -675,11 +684,13 @@ test("a device leaves nothing behind, whether it ends by itself or is stopped", 
 	local _, sinking = ShowWorld.made(world, client, BASE)
 	assert(sinking, "a stopped one is gone at once")
 	world:run(4.5)
+	heal()
 	ShowWorld.same(before, ShowWorld.snapshot(world, client))
 	local params = erupt(world, people, "volcano 1 me")
 	local _, kind, Timeline = shapeOf(world, params)
 	local _, _, over = Timeline.times(kind)
 	world:run(over + 3)
+	heal()
 	ShowWorld.same(before, ShowWorld.snapshot(world, client))
 	world:assertNoErrors()
 	world:shutdown()

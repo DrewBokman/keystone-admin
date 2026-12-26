@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Device = require(Client.Core.Device)
+local Figure = require(script.Parent.Figure)
 local Ground = require(script.Parent.Ground)
 local Kit = require(script.Parent.Kit)
 local Puppet = require(script.Parent.Puppet)
@@ -21,7 +22,7 @@ type Body = Kit.Body
 
 --- The way of one part, seen from the root of the body.
 type Piece = {
-	Joint: Motor6D,
+	Joint: Motor6D | Figure.Joint,
 	--- Where it was, how fast it leaves, and where the ground is for its middle.
 	From: CFrame,
 	Speed: Vector3,
@@ -78,8 +79,8 @@ for _, name in { "Root", "Neck", "LeftShoulder", "RightShoulder", "LeftHip", "Ri
 	BREAKS[Rig.Key[name]] = true
 end
 
---- release gets every body back once nothing of it can be seen.
-return function(release: (body: Body) -> ()): Bits
+--- release gets every body back once nothing of it can be seen, and move puts one somewhere at the end of the frame.
+return function(release: (body: Body) -> (), move: (body: Body, frame: CFrame) -> ()): Bits
 	local all: { Breaking } = {}
 	local flying = 0
 	local random = Random.new()
@@ -87,6 +88,7 @@ return function(release: (body: Body) -> ()): Bits
 	--- Plans the way of each limb.
 	local function scatter(body: Body, frame: CFrame, speed: Vector3): { Piece }
 		local own: Puppet.Own = body.Own
+		Puppet.Unfold(own)
 		local scale = own.Set.Look.Scale
 		local gravity = math.max(Workspace.Gravity, LEAST_GRAVITY)
 		local hit = Workspace:Raycast(frame.Position, Vector3.new(0, -DEEP, 0), Ground.Rays)
@@ -173,6 +175,11 @@ return function(release: (body: Body) -> ()): Bits
 				places[bone.Part] = to * joint.C0 * joint.C1:Inverse()
 			end
 		end
+		local shape: Figure.Shape? = breaking.Body.Shape
+		if shape then
+			Figure.Bend(shape)
+			move(breaking.Body, breaking.Root)
+		end
 	end
 
 	return {
@@ -192,7 +199,7 @@ return function(release: (body: Body) -> ()): Bits
 				tag.Enabled = false
 			end
 			-- It may not have been drawn for a moment.
-			body.Root.CFrame = frame
+			move(body, frame)
 			local pieces: { Piece } = if canFly then scatter(body, frame, speed) else {}
 			table.insert(all, {
 				Body = body,
@@ -227,8 +234,7 @@ return function(release: (body: Body) -> ()): Bits
 					fly(breaking, passed, gravity)
 				else
 					local share = passed / GOES
-					breaking.Body.Root.CFrame = breaking.Root
-						- Vector3.new(0, share * share * breaking.Sinks, 0)
+					move(breaking.Body, breaking.Root - Vector3.new(0, share * share * breaking.Sinks, 0))
 				end
 			end
 		end,

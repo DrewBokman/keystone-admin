@@ -122,6 +122,9 @@ local function describeRequest(viewer: Player, player: Player, arguments: Table)
 		return table.pack(kind, pick(payload, { "Do", "Places" }))
 	elseif kind == "photo" then
 		return table.pack(kind, pick(payload, { "Do" }))
+	elseif kind == "bots" then
+		-- Where somebody's camera is can tell whom they watch.
+		return table.pack(kind, HIDDEN)
 	elseif kind == "query" and type(payload) == "table" then
 		local params: Table = {}
 		for name, value in if type(payload.Params) == "table" then payload.Params else {} do

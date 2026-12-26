@@ -32,7 +32,8 @@ end
 
 --- By model, the bodies that devices made, see HordeSender.watch.
 local made = {}
-local KINDS = { "doll", "far", "near", "full" }
+local KINDS = { "figure", "doll", "far", "near", "full" }
+local FIGURE, DOLL, FAR, NEAR, FULL = 1, 2, 3, 4, 5
 
 --- What is drawn where: a list of { Kind, Model, Place, At, Body } of everything that isn't put away. Place is where its root is.
 --- Without those that only stay for a moment where another one took over.
@@ -40,19 +41,20 @@ local function drawn(world)
 	local list = {}
 	local folder = folderOf(world)
 	for _, model in if folder then folder:GetChildren() else {} do
-		local root = model:FindFirstChild("HumanoidRootPart")
-		if root.Position.Y < 5e4 then
-			local body = made[model]
-			if body and body.IsLeaving then
-				continue
-			end
+		local body = made[model]
+		if not body or body.IsLeaving then
+			-- Those that only play animations are never seen.
+			continue
+		end
+		local at = HordeSender.rootOf(body)
+		if at.Position.Y < 5e4 then
 			local kind = if not body then nil elseif body.Look then KINDS[body.Level] else "gray"
 			table.insert(list, {
 				Kind = kind,
 				Model = model,
-				Place = root.Position,
-				At = root.CFrame,
-				Root = root,
+				Place = at.Position,
+				At = at,
+				Root = body.Root,
 				Body = body,
 			})
 		end
@@ -61,7 +63,7 @@ local function drawn(world)
 end
 
 local function countKinds(world)
-	local counts = { full = 0, near = 0, far = 0, doll = 0, gray = 0, all = 0 }
+	local counts = { full = 0, near = 0, far = 0, doll = 0, figure = 0, gray = 0, all = 0 }
 	for _, one in drawn(world) do
 		counts[one.Kind] += 1
 		counts.all += 1
@@ -276,7 +278,7 @@ local function walk(all, options)
 		end
 		local entry = book.ById[1]
 		if entry then
-			entry.Level = options.Level or 3
+			entry.Level = options.Level or NEAR
 			Book.Ease(entry, now)
 			table.insert(shown, { Now = now, X = entry.X, Speed = entry.Speed, Real = place(now) })
 		end
@@ -290,8 +292,8 @@ for name, options in
 		["a fifth is lost"] = { Loss = 0.2 },
 		["they come late, swapped and doubled"] = { Late = 0.15, Doubles = true },
 		["all of that at once"] = { Loss = 0.2, Late = 0.15, Doubles = true },
-		["one farther away and a third as many"] = { Every = 3, Loss = 0.2, Late = 0.1, Level = 2 },
-		["one far away and a tenth as many"] = { Every = 10, Loss = 0.1, Late = 0.1, Level = 1 },
+		["one farther away and a third as many"] = { Every = 3, Loss = 0.2, Late = 0.1, Level = FAR },
+		["one far away and a tenth as many"] = { Every = 10, Loss = 0.1, Late = 0.1, Level = FIGURE },
 	}
 do
 	test(`it walks smoothly and never back when {name}`, function()
@@ -402,7 +404,7 @@ test("news that begin to come more or less often don't make it stand, crawl or r
 	local all = modules()
 	local Book, Wire = all.Book, all.Wire
 	local speed = 14
-	for _, level in { 2, 3 } do
+	for _, level in { FAR, NEAR } do
 		for _, rates in { { 1, 3, 1 }, { 3, 1, 3 }, { 1, 10, 1 }, { 3, 10, 3 } } do
 			local book = Book.new(1)
 			local last, lowest, highest = nil, math.huge, 0
@@ -458,6 +460,7 @@ test("whoever joins late sees the same", function()
 	local late = world:addPlayer({ Name = "Late", UserId = 9 })
 	local other = world:bootClient(late)
 	world:run(0.5)
+	setmetatable(made, { __index = HordeSender.watch(world, other) })
 	HordeSender.look(world, other, Vector3.new(0, 10, 20), Vector3.new(0, 3, -30))
 	sender.Start(late)
 	sender.Run(3)
@@ -710,7 +713,7 @@ test("the nearest get the most, and never more than the step allows", function()
 			for _, count in { 1, 10, 200, 3000 } do
 				local list, queue = crowd(count, 4), {}
 				local total = Levels.Assign(Levels.NewState(), list, NORTH, details, 1, 0, queue)
-				local counts, nearest, farthest = { 0, 0, 0, 0 }, {}, {}
+				local counts, nearest, farthest = { 0, 0, 0, 0, 0 }, {}, {}
 				for _, entry in list do
 					local want = entry.Want
 					if want > 0 then
@@ -719,7 +722,7 @@ test("the nearest get the most, and never more than the step allows", function()
 					end
 					nearest[want] = math.min(nearest[want] or math.huge, entry.Ring)
 				end
-				for level = 1, 4 do
+				for level = 1, FULL do
 					local most = details.Kinds[level].Most
 					assert(counts[level] <= most, `{counts[level]} have level {level}, not {most}`)
 					for lower = 0, level - 1 do
@@ -729,12 +732,16 @@ test("the nearest get the most, and never more than the step allows", function()
 						)
 					end
 				end
-				expect(total, counts[1] + counts[2] + counts[3] + counts[4], "how many need a body")
+				expect(
+					total,
+					counts[1] + counts[2] + counts[3] + counts[4] + counts[5],
+					"how many need a body"
+				)
 				for index = 2, total do
 					assert(queue[index].Ring >= queue[index - 1].Ring - 8, "the nearest don't come first")
 				end
 				if count <= 1 then
-					expect(counts[4], 1, "full ones of a single bot")
+					expect(counts[FULL], 1, "full ones of a single bot")
 				end
 			end
 		end
@@ -840,7 +847,7 @@ test("the old body stays with a bot until the new one is sure to be seen", funct
 			places[math.round(one.Place.X / 3)] = one
 		end
 		for model, body in made do
-			local place = body.Root.Position
+			local place = HordeSender.rootOf(body).Position
 			if not body.IsLeaving then
 				if stays[body] then
 					local frames = stays[body]
@@ -876,6 +883,11 @@ test("a camera that flies through a crowd never finds one missing, doubled or ju
 	local looks =
 		{ 1, sender.Look(owner, { Tag = "Two", IsR6 = true }), sender.Look(owner, { Tag = "Three" }) }
 	local COUNT = 240
+	local Levels = client:require(Harness.tree(world).Client.Effects.Horde.Levels)
+	for _, details in Levels.Computer do
+		-- So few that not everybody can be one, or nobody would be a figure.
+		details.Kinds[FAR].Most, details.Kinds[DOLL].Most = 60, 60
+	end
 	for id = 1, COUNT do
 		sender.Put(id, { X = (id % 16 - 8) * 7, Z = -(id // 16) * 7 - 5, Look = looks[id % 3 + 1] })
 	end
@@ -907,7 +919,10 @@ test("a camera that flies through a crowd never finds one missing, doubled or ju
 			madeAt[model] = madeAt[model] or now
 		end
 		for _, one in drawn(world) do
-			youngest = math.min(youngest, now - madeAt[one.Model])
+			if not one.Body.IsPlain then
+				-- A figure without clothes has nothing to wait for, and the body before it stays for that moment.
+				youngest = math.min(youngest, now - madeAt[one.Model])
+			end
 			local where = key(one.Place - Vector3.new(math.sin(math.max(walks - 0.1, 0)) * 2, 0, 0))
 			assert(not seen[where], `two are at {where} after {now} s`)
 			seen[where] = one
@@ -929,7 +944,11 @@ test("a camera that flies through a crowd never finds one missing, doubled or ju
 	end)
 	assert(changes > 100, `only {changes} changed their level`)
 	assert(youngest >= 0.23, `one was shown {youngest} s after it was made, without clothes`)
-	assert(kinds.full and kinds.near and kinds.far and kinds.doll, "not every level was there")
+	assert(
+		kinds.full and kinds.near and kinds.far and kinds.doll and kinds.figure,
+		"not every level was there"
+	)
+	assert(kinds.figure > 20, `only {kinds.figure} became figures`)
 	world:assertNoErrors()
 end)
 
@@ -1065,7 +1084,7 @@ for name, avatar in AVATARS do
 		local index, _, model = sender.Look(owner, more)
 		sender.Put(1, { X = 0, Z = -20, Look = index })
 		sender.Start(owner)
-		for level = 4, 1, -1 do
+		for level = FULL, DOLL, -1 do
 			onlyLevel(world, client, level)
 			sender.Run(1.5)
 			local list = drawn(world)
@@ -1077,7 +1096,7 @@ for name, avatar in AVATARS do
 			for _, one in seen do
 				left[one] = true
 			end
-			local isBlocky = level == 1 and avatar.IsBlocks
+			local isBlocky = level == DOLL and avatar.IsBlocks
 			for _, wanted in seenOf(model) do
 				local part, isWorn = wanted.Part, wanted.Name == "Handle"
 				local size = math.max(part.Size.X, part.Size.Y, part.Size.Z)
@@ -1100,10 +1119,10 @@ for name, avatar in AVATARS do
 					continue
 				else
 					local what = if isWorn then part.Parent.Name else wanted.Name
-					local isSmall = size < 0.5 or level == 1 and size < 1.6
+					local isSmall = size < 0.5 or level == DOLL and size < 1.6
 					assert(
 						isWorn
-							and level <= 2
+							and level <= FAR
 							and (isSmall and not KEPT[what] or what == "Eyebrow")
 							and not part:FindFirstChildOfClass("SpecialMesh"),
 						`{what} is missing when it is {KINDS[level]}`
@@ -1143,7 +1162,7 @@ for name, avatar in AVATARS do
 				layered ~= nil,
 				"whether it wears something layered"
 			)
-			if level < 4 then
+			if level < FULL then
 				for _, instance in drawnModel:GetDescendants() do
 					for _, class in
 						{ "Animator", "LuaSourceContainer", "ParticleEmitter", "Sound", "Light", "ValueBase" }
@@ -1186,7 +1205,7 @@ local function maker(world)
 end
 
 test("makeup stays where it belongs, and a head that moves its face keeps its Humanoid", function()
-	for level = 3, 1, -1 do
+	for level = NEAR, DOLL, -1 do
 		local copy = templateOf(function(world)
 			local new = maker(world)
 			return function(model)
@@ -1219,7 +1238,7 @@ test("makeup stays where it belongs, and a head that moves its face keeps its Hu
 end)
 
 test("older wings stay, whose part doesn't say how large they are", function()
-	for level = 3, 1, -1 do
+	for level = NEAR, DOLL, -1 do
 		local copy = templateOf(function(world)
 			local new = maker(world)
 			return function(model)
@@ -1246,7 +1265,7 @@ test("limbs that don't look like one block aren't made one", function()
 	local function doll(change)
 		return templateOf(function()
 			return change
-		end, 1)
+		end, DOLL)
 	end
 	assert(doll(function() end):FindFirstChild("Left Arm"), "an avatar of blocks keeps all of its parts")
 	local copy = doll(function(model)
@@ -1293,7 +1312,7 @@ test("at every level its feet are on the ground as it is here", function()
 	sender.Start(owner)
 	-- The server is silent about those that stand, but for one word now and then.
 	sender.Run(0.5)
-	for _, level in { 4, 3, 2, 1, 4, 1, 3, 2 } do
+	for _, level in { FULL, NEAR, FAR, DOLL, FIGURE, FULL, FIGURE, NEAR, DOLL, FULL, FAR } do
 		onlyLevel(world, client, level)
 		sender.Run(1.8, nil, nil, 20)
 		local one = drawn(world)[1]
@@ -1314,9 +1333,15 @@ test("one that stands doesn't move when its level changes", function()
 	end)
 	sender.Put(1, { X = 0, Z = -20, Look = look })
 	sender.Start(owner)
-	onlyLevel(world, client, 3)
+	onlyLevel(world, client, NEAR)
 	sender.Run(6)
 	local function armOf(one)
+		local shape = one.Body.Shape
+		for index, part in if shape then shape.Parts else {} do
+			if part.Name == "Left Arm" then
+				return math.asin(math.clamp(shape.Places[index].UpVector.Z, -1, 1))
+			end
+		end
 		for part, place in HordeSender.places(one.Model) do
 			if part.Name == "LeftUpperArm" then
 				return math.asin(math.clamp(place.UpVector.Z, -1, 1))
@@ -1325,7 +1350,7 @@ test("one that stands doesn't move when its level changes", function()
 		return nil
 	end
 	local last, lastKind, changes = nil, nil, 0
-	for _, level in { 2, 3, 2, 4, 2, 3 } do
+	for _, level in { FAR, NEAR, FAR, FULL, FAR, FIGURE, NEAR } do
 		onlyLevel(world, client, level)
 		sender.Run(1.3, nil, function()
 			local one = drawn(world)[1]
@@ -1337,7 +1362,7 @@ test("one that stands doesn't move when its level changes", function()
 			last, lastKind = arm, one.Kind
 		end)
 	end
-	expect(changes, 6, "how many times it was drawn in another way")
+	expect(changes, 7, "how many times it was drawn in another way")
 	world:assertNoErrors()
 end)
 
@@ -1400,7 +1425,7 @@ test("from afar it does what its animations do, and a change of level doesn't br
 		sender.Put(1, { Z = z })
 	end
 	-- Until its animation is known.
-	onlyLevel(world, client, 3)
+	onlyLevel(world, client, NEAR)
 	sender.Run(4, goes)
 	local function legOf(one)
 		for part, place in HordeSender.places(one.Model) do
@@ -1411,7 +1436,7 @@ test("from afar it does what its animations do, and a change of level doesn't br
 		return nil
 	end
 	local last, lastKind, changes, widest = nil, nil, 0, 0
-	for _, level in { 4, 3, 2, 4, 2, 3, 4 } do
+	for _, level in { FULL, NEAR, FAR, FULL, FAR, NEAR, FULL } do
 		onlyLevel(world, client, level)
 		sender.Run(1.4, goes, function()
 			local list = drawn(world)
@@ -1449,7 +1474,7 @@ test("how large it looks decides, on every screen and for bots of every size", f
 		more.Kinds = table.clone(near.Kinds)
 		for level, kind in more.Kinds do
 			more.Kinds[level] = table.clone(kind)
-			more.Kinds[level].Most = if level == 4 then 150 else 1000
+			more.Kinds[level].Most = if level == FULL then 150 else 1000
 		end
 		local view = table.clone(NORTH)
 		view.Tall = tall
@@ -1508,7 +1533,7 @@ test("in a crowd everybody goes in steps that are small on the screen", function
 		end
 	end)
 	print(string.format("        up to %.1f pixels at once, %s", worst, tostring(kind)))
-	assert(worst < 12, `one that is {kind} jumps by {worst} pixels`)
+	assert(worst < 11.5, `one that is {kind} jumps by {worst} pixels`)
 	world:assertNoErrors()
 end)
 
@@ -1730,7 +1755,7 @@ test("a slow device doesn't need longer until everybody is there", function()
 	world:assertNoErrors()
 end)
 
-test("1000 bots on a phone are all there and keep to its numbers, and nothing is left in the end", function()
+test("1000 bots on a phone are all drawn within its numbers, and nothing is left in the end", function()
 	local world, owner, client, sender, look = start({
 		device = { platform = "touch", viewport = Harness.types.Vector2.new(844, 390) },
 	})
@@ -1739,12 +1764,11 @@ test("1000 bots on a phone are all there and keep to its numbers, and nothing is
 		sender.Put(id, { X = (id % 50 - 25) * 4, Z = -(id // 50) * 4, Look = look })
 	end
 	sender.Start(owner)
-	-- Only so many bodies are made in a second.
-	sender.Run(4, nil, nil, 5)
+	sender.Run(1)
 	local Levels = client:require(Harness.tree(world).Client.Effects.Horde.Levels)
 	local most = Levels.Touch[3].Kinds
 	local highest = 0
-	for turn = 1, 6 do
+	for turn = 1, 4 do
 		-- Back and forth, so that bodies are needed elsewhere again and again.
 		HordeSender.look(
 			world,
@@ -1752,7 +1776,7 @@ test("1000 bots on a phone are all there and keep to its numbers, and nothing is
 			Vector3.new(if turn % 2 == 0 then -90 else 90, 10, if turn % 3 == 0 then 10 else -150),
 			Vector3.new(0, 0, -80)
 		)
-		sender.Run(1.5, nil, nil, 5)
+		sender.Run(1.2, nil, nil, 5)
 		local counts = countKinds(world)
 		for level, kind in KINDS do
 			assert(counts[kind] <= most[level].Most, `{counts[kind]} are {kind}`)
@@ -1761,7 +1785,7 @@ test("1000 bots on a phone are all there and keep to its numbers, and nothing is
 		highest = math.max(highest, #folderOf(world):GetChildren())
 	end
 	assert(
-		highest <= 1.25 * (most[1].Most + most[2].Most + most[3].Most + most[4].Most) + 5,
+		highest <= 1000 + 1.25 * (most[DOLL].Most + most[FAR].Most + most[NEAR].Most + most[FULL].Most) + 5,
 		`there are {highest} bodies, with those that wait`
 	)
 	sender.Stop()

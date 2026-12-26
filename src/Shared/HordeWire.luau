@@ -61,6 +61,8 @@ local Wire = {
 	--- Studs of a side of a tile, and ticks in a second.
 	TILE = 32,
 	RATE = 10,
+	--- Studs around somebody within which they get all bots.
+	REACH = 500,
 	--- The most bytes of a packet. Roblox drops more than 1000, and some of those are its own.
 	MOST = 900,
 	HEAD = 4,

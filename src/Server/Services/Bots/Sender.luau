@@ -6,13 +6,21 @@
 		Sender.Put(entry)        -- it is somewhere, or does something else than before
 		Sender.Take(entry)       -- it is gone
 		Sender.Step(tick, untilWhen)  -- sends the news of a tick, and returns whether all of it is out
+		Sender.Look(player, x, z)     -- their camera is somewhere else than their character
 
 	Bots are kept by the tile of the map that they are in. Each player gets the tiles around them, those near all the time and
 	those farther away less often, see BANDS. Usually only bots that did something are in it, and now and then all of them, so that
 	whoever missed a packet is right again soon. What is written of a tile is the same for everybody, so that is done once.
 
+	Everybody within reach is sent, however many that are, or they would come and go on the screen with every step. When it is too much
+	for one tick, those that are nearest come first, and those of the last band get what is left and some more in every tick. So
+	many bots make the far ones less smooth, and never let one be missing.
+
 	Devices have everybody where the last news said a moment later, and then stop them. So no walker may go into a tile without a word:
 	a new one is sent to those near it at once, and whoever comes into one that isn't sent in every tick is told of by themselves.
+
+	Who watches somebody else or flies around has the camera far from their character. Their device says where it is, and then they get
+	those around it. That is believed for a few seconds, and tells them nothing that they couldn't find out by going there.
 
 	Everybody who has the effect Horde gets it. Where somebody is who can't be seen says nothing here: packets only go to them.
 ]]
@@ -55,10 +63,16 @@ type Viewer = {
 	Player: Player,
 	X: number,
 	Z: number,
+	--- Where they were when it was worked out last which tiles they get.
+	LookedX: number,
+	LookedZ: number,
 	Watched: { Watched },
 	ByTile: { [Tile]: Watched },
-	--- Those that didn't fit into a tick, the first to be sent in the next one.
+	--- Those that didn't fit into a tick, the first to be sent in the next one. LateFar are those of the last band.
 	Late: { Watched },
+	LateFar: { Watched },
+	--- Bytes that the last band can still have. Below zero when it had more than its share.
+	Credit: number,
 	Round: number,
 	--- How far each band goes for them, squared.
 	Ends: { number },
@@ -82,21 +96,32 @@ local Sender = {
 local BANDS: { Band } = {
 	{ Studs = 80, Bots = 100, Every = 1, Full = 20 },
 	{ Studs = 200, Bots = 350, Every = 3, Full = 51 },
-	{ Studs = 500, Bots = 1000, Every = 10, Full = 50 },
+	{ Studs = HordeWire.REACH, Bots = 1000, Every = 10, Full = 50 },
+	{ Studs = HordeWire.REACH, Bots = math.huge, Every = 30, Full = 90 },
 }
---- Ticks between two looks at who is near what.
-local LOOKS = 5
+local LAST = #BANDS
+--- Ticks between two looks at who is near what, and the studs that somebody moves after which there is one at once.
+local LOOKS, JUMP = 5, 64
 --- The most bytes for one player in a tick, which are 30 KB a second, and how many times something that stopped is said.
 local MOST, REPEATS = 3000, 3
+--- How many the last band gets on top of that, on average, besides what is left of it, and how many it can save up. So those that are
+--- near lose nothing when there are more than a thousand.
+local FOR_LAST, MOST_CREDIT = 600, 1800
+--- Seconds for which it is believed where a camera is. Its device says so again before that.
+local BELIEVED = 10
 --- The band in which whoever comes into a tile is told of at once. In the one before it everything is, and beyond it nobody sees them stop.
 local TOLD = 2
 local TILE = HordeWire.TILE
+--- The largest coordinate that the number of a tile can say.
+local FARTHEST = 32000 * TILE
 
 local tiles: { [number]: Tile } = {}
 local tileCount = 0
 --- Tiles that are new since the present tick began to be sent, and those that were in the one before it.
 local coming: { Tile }, fresh: { Tile } = {}, {}
 local viewers: { [Player]: Viewer } = {}
+--- Where cameras are that aren't with their character, and until when that counts.
+local views: { [Player]: { X: number, Z: number, Until: number } } = {}
 --- What is left to do in the present tick.
 local queue: { Viewer } = {}
 local working = -1
@@ -235,7 +260,7 @@ end
 --- Works out which tiles somebody gets, the nearest first.
 local function look(viewer: Viewer)
 	local near: { { Tile: Tile, Away: number } } = {}
-	local farthest = BANDS[#BANDS].Studs
+	local farthest = BANDS[LAST].Studs
 	for _, tile in tiles do
 		local away = awayOf(viewer, tile)
 		if away < farthest * farthest then
@@ -246,6 +271,7 @@ local function look(viewer: Viewer)
 		return a.Away < b.Away
 	end)
 	viewer.Round += 1
+	viewer.LookedX, viewer.LookedZ = viewer.X, viewer.Z
 	local watched: { Watched } = {}
 	local count, band = 0, 1
 	for index, one in BANDS do
@@ -299,17 +325,23 @@ end
 local function serve(viewer: Viewer, tick: number)
 	local character = viewer.Player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
+	local view = views[viewer.Player]
+	if view and os.clock() < view.Until then
+		viewer.X, viewer.Z = view.X, view.Z
+	elseif root and root:IsA("BasePart") then
 		viewer.X, viewer.Z = root.Position.X, root.Position.Z
 	end
-	if #viewer.Watched == 0 or isDue(tick, LOOKS) or viewer.Round == 0 then
+	local movedX, movedZ = viewer.X - viewer.LookedX, viewer.Z - viewer.LookedZ
+	-- Whoever is somewhere else at once doesn't wait for those who are there.
+	local hasJumped = movedX * movedX + movedZ * movedZ > JUMP * JUMP
+	if #viewer.Watched == 0 or isDue(tick, LOOKS) or viewer.Round == 0 or hasJumped then
 		look(viewer)
 	else
 		addFresh(viewer)
 	end
 	local chunks: { buffer } = {}
 	local bytes = HordeWire.HEAD
-	local late: { Watched } = {}
+	local late: { Watched }, lateFar: { Watched } = {}, {}
 	local function add(watched: Watched)
 		local band = BANDS[watched.Band]
 		local isFull = watched.IsNew or watched.IsLate or isDue(tick + watched.Tile.Phase, band.Full)
@@ -318,13 +350,17 @@ local function serve(viewer: Viewer, tick: number)
 		for _, chunk in written do
 			length += buffer.len(chunk)
 		end
-		if bytes + length > MOST and bytes > HordeWire.HEAD then
+		local isFar = watched.Band == LAST
+		if if isFar then viewer.Credit <= 0 else bytes + length > MOST and bytes > HordeWire.HEAD then
 			watched.IsLate = true
-			table.insert(late, watched)
+			table.insert(if isFar then lateFar else late, watched)
 			return
 		end
 		watched.IsNew, watched.IsLate = false, false
 		bytes += length
+		if isFar then
+			viewer.Credit -= length
+		end
 		for _, chunk in written do
 			table.insert(chunks, chunk)
 		end
@@ -334,13 +370,18 @@ local function serve(viewer: Viewer, tick: number)
 			add(watched)
 		end
 	end
-	local waiting = #late
+	--- Those of the last band whose turn it is.
+	local far: { Watched } = {}
 	for _, watched in viewer.Watched do
 		if
 			not watched.IsLate
 			and (watched.IsNew or isDue(tick + watched.Tile.Phase, BANDS[watched.Band].Every))
 		then
-			add(watched)
+			if watched.Band == LAST then
+				table.insert(far, watched)
+			else
+				add(watched)
+			end
 		elseif not watched.IsLate and watched.Band == TOLD and watched.Tile.CameAt > tick - passed then
 			-- If there is no room for that it isn't worth making others wait.
 			local written = writeComers(watched.Tile, watched.Band, tick)
@@ -352,7 +393,15 @@ local function serve(viewer: Viewer, tick: number)
 			end
 		end
 	end
-	viewer.Late = if waiting + #late > 0 then late else {}
+	viewer.Credit = math.min(viewer.Credit + math.max(MOST - bytes, 0) + FOR_LAST, MOST_CREDIT)
+	for _, list in { viewer.LateFar, far } do
+		for _, watched in list do
+			if watched.IsLate or list == far then
+				add(watched)
+			end
+		end
+	end
+	viewer.Late, viewer.LateFar = late, lateFar
 	for _, packet in HordeWire.Pack(epoch, tick, chunks) do
 		Sender.Bytes += buffer.len(packet)
 		Sender.Packets += 1
@@ -377,9 +426,13 @@ function Sender.Step(tick: number, untilWhen: number): boolean
 						Player = player,
 						X = 0,
 						Z = 0,
+						LookedX = 0,
+						LookedZ = 0,
 						Watched = {},
 						ByTile = {},
 						Late = {},
+						LateFar = {},
+						Credit = 0,
 						Round = 0,
 						Ends = {},
 					}
@@ -391,6 +444,11 @@ function Sender.Step(tick: number, untilWhen: number): boolean
 		for player in viewers do
 			if player.Parent ~= Players then
 				viewers[player] = nil
+			end
+		end
+		for player in views do
+			if player.Parent ~= Players then
+				views[player] = nil
 			end
 		end
 	end
@@ -406,9 +464,20 @@ function Sender.Step(tick: number, untilWhen: number): boolean
 	return true
 end
 
---- Forgets everything, for when the last bot is gone.
+--- Notes where the camera of somebody is, or with nil that it is with their character.
+function Sender.Look(player: Player, x: number?, z: number?)
+	views[player] = if x and z then { X = x, Z = z, Until = os.clock() + BELIEVED } else nil
+end
+
+--- Forgets everything, for when the last bot is gone. Not where cameras are: those who watch somebody would see none of the next
+--- ones until their device says it again.
 function Sender.Clear()
 	table.clear(tiles)
+	for player, view in views do
+		if player.Parent ~= Players or os.clock() >= view.Until then
+			views[player] = nil
+		end
+	end
 	table.clear(viewers)
 	table.clear(queue)
 	table.clear(coming)
@@ -420,5 +489,26 @@ end
 function Sender.CountTiles(): number
 	return tileCount
 end
+
+--- Whether a coordinate that a device sent can be one of the map.
+local function isPlace(value: unknown): boolean
+	return type(value) == "number" and math.abs(value) <= FARTHEST
+end
+
+Network.Handle("bots", function(player: Player, payload: unknown)
+	local place: any = if type(payload) == "table" then payload else nil
+	if not place then
+		return Network.REFUSAL
+	elseif place.X == nil and place.Z == nil then
+		Sender.Look(player)
+	elseif isPlace(place.X) and isPlace(place.Z) then
+		Sender.Look(player, place.X, place.Z)
+	else
+		return Network.REFUSAL
+	end
+	return { Ok = true }
+end, function(player: Player)
+	return Effects.Has(player, "Horde")
+end)
 
 return Sender

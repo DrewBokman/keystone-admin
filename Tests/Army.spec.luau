@@ -493,3 +493,5 @@ test(
 		world:assertNoErrors()
 	end
 )
+
+Harness.finish()

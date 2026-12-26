@@ -560,7 +560,8 @@ test("time, weather and lighting commands work while it runs, and keep what they
 	succeed(world, people.owner, "time 14")
 	succeed(world, people.owner, "rain")
 	succeed(world, people.owner, "ambient red")
-	world:run(4)
+	-- What burned already when it became day keeps its looks until it is out.
+	world:run(8)
 	client:run(function()
 		-- By day there is nothing to light up, and no light is added to the sky.
 		for _, instance in world.game.Workspace.KeystoneFireworks:GetDescendants() do

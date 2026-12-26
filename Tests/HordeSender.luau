@@ -628,6 +628,12 @@ function HordeSender.watch(world, client)
 	return bodies
 end
 
+--- Where the root of a body is, one that watch noted. A figure has no part for that, so its first one says it.
+function HordeSender.rootOf(body)
+	local shape = body.Shape
+	return if shape then shape.Parts[1].CFrame * shape.Places[1]:Inverse() else body.Root.CFrame
+end
+
 --- Puts the camera of a device somewhere, looking at a place.
 function HordeSender.look(world, client, from, at)
 	client:run(function()

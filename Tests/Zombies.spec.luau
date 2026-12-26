@@ -421,11 +421,17 @@ end)
 
 test("the time is over: whoever is left wins, also somebody alone", function()
 	local world, people = start({ count = 1 })
-	-- On a floor that nothing gets off or on for this long would be noticed, so the horde is taken out of the game here.
-	local view = begin(world, people, "zombies me 5 1 now")
+	-- On a floor that nothing gets off or on for this long would be noticed, so the horde is taken out of the game here, before one of them
+	-- is on its way.
 	local Hunt = server(world, "Services.Games.Zombies.Hunt")
-	Hunt.Think = function() end
+	Hunt.Think = function(horde)
+		-- If nobody came for that long, some would rise right next to them.
+		for _, prey in horde.Preys do
+			prey.WayAt, prey.MarkAt = os.clock(), os.clock()
+		end
+	end
 	Hunt.Step = function() end
+	local view = begin(world, people, "zombies me 5 1 now")
 	for _ = 1, 59 do
 		world:run(1)
 		-- They walk around, so nobody has to look for a way to them.
@@ -1015,3 +1021,5 @@ test("the first hundreds of a horde of a thousand stay within the rays of a fram
 	assert(worst <= Rays.MOST + 20, `{worst} rays in one frame`)
 	world:assertNoErrors()
 end)
+
+Harness.finish()

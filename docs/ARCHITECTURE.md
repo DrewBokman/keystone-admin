@@ -584,8 +584,9 @@ a server says something else and can be 3000. They touch and block nobody, use n
 Staff can't take away what a higher role made.
 
 A bot is no model on the server, only numbers. Ten times a second `Sender` packs where they are into buffers for
-`Client/Effects/Horde`, which draws them: each player gets those nearby often and those far away seldom, and none beyond
-500 studs or about the nearest 1000. A device stops
+`Client/Effects/Horde`, which draws them: each player gets those nearby often and those far away seldom, and all within
+500 studs. From about the 1000th on they are told of every few seconds, with a share of the bytes of their own. That is around the
+character, or around the camera while that is somewhere else: `Horde/Focus` says where. A device stops
 a walker soon after the last word about it, so whoever comes into another tile is told of at once, also far away.
 `Shared/HordeWire` says what is in there. To every tool and disaster a bot is a copy like those of `;clone`, but a light
 one: `Services/Copies` moves, throws and breaks it without parts. Only what holds one, such as the gravity gun or ice,
@@ -593,7 +594,7 @@ asks `Copies.Hold` for a real body, and that is gone when nobody needs it any mo
 and take where they are from `Copies.PlaceOf`.
 
 On a device every bot is its own avatar at every distance, with its shape, clothes, hair and hats. Only how much of it moves
-and how it is made differs. `Rig` makes the simpler bodies from the avatar's model, and `Levels` says who gets which:
+and how it is made differs. `Rig` and `Figure` make the simpler bodies from the avatar's model, and `Levels` says who gets which:
 
 | | What it is |
 | --- | --- |
@@ -601,14 +602,29 @@ and how it is made differs. `Rig` makes the simpler bodies from the avatar's mod
 | near | all parts of the avatar, whose joints a script moves |
 | far | without tiny things that it wears, and hands and feet stay stiff. Hair, hats, glasses and clothes always stay |
 | doll | also without small things, and elbows and knees stay stiff. An avatar made of blocks gets one block for each limb, with its shirt and pants |
+| figure | one part for the trunk, the head, each arm and each leg, with the hair, hats and wings. No joints, and a Humanoid only for clothes. For everybody who gets nothing better |
+
+- Every bot that a device knows is drawn, always. There is a limit for all of these but figures. So a slow device takes away how
+  many are drawn well, and how smoothly the far ones move, but never whether somebody is there.
+- A figure has no colors that are made up. Scripts can't read the colors of a shirt, so a figure with clothes wears them and costs
+  a draw call or so, as a doll does. What it saves then are parts, joints and time. One without clothes shares its draw calls with
+  all others. No figure can look like an avatar in layered clothes, or one with a picture and clothes on its body. Those are dolls
+  at least, however many there are, so a thousand people in layered clothes cost more than a thousand soldiers. Until such a doll
+  is made, a figure in gray clothes stands there.
+- What a bot is drawn with can be destroyed by the game, and a real body can be streamed out, or lose its parts to that. The device
+  looks for both and draws the bot again.
 
 - The tables in `Levels` say from how many pixels of height on a body gets each of these, and how many there can be, by step
   of detail and separately for phones. They are guesses until somebody measures on real devices, and the only numbers to
-  change for that. When a game gets slow, or scripts take too long, there are fewer of the better ones. Few but even frames
+  change for that. When a game gets slow, or scripts take too long, there are fewer of the better ones and more figures. Few but even frames
   count as slow too, when there were many more before.
 - One moves more often the larger it looks, so that all go in steps of about the same size on the screen.
 - No body changes its colour, transparency, parts or parent once it is there, also not when it falls apart, and a new one waits
-  for a moment before it is shown. Roblox puts a body with clothes together again after each such change, which costs the most and can make it flicker.
+  for a moment before it is shown, unless it is a figure without clothes. Roblox puts a body with clothes together again after each such change, which costs the most and can make it flicker.
+- A body that takes over comes from far away, and Roblox may not draw it in the frame in which it arrives. So the old one stays in
+  the same place for another quarter of a second and at least five frames, also when a real body of the server takes over. Never
+  hide one in the moment in which another one is shown. `Levels` keeps everybody in the level that they have for as long as it can,
+  so that few change at once.
 - `Clips` finds out what the avatar's animations do with each joint: one hidden body plays each of them once. All
   bodies without an `Animator` take their poses from there. So they walk about like those near by, and `Act` keeps the place in
   their steps when they change into another body. The sketches in `Walk` stand in until that is done.

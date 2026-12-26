@@ -99,7 +99,9 @@ First whose look they get, then how many, what they do, and for how long. Withou
 
 They run away from disasters and explosions. One that is defeated comes back after some seconds. `;bots` lists them and what they are doing, and `;clearbots bob` only takes those that look like bob. `;unbot` does the same.
 
-There can be 1000 in a server. You can change that with `Config.Limits.Bots`, or on the Settings page, up to 3000. Bots look like their avatar from near and far, with clothes, hair and hats. Those farther away leave out small things and move more simply, which makes a crowd easier to draw. Nobody sees bots more than 500 studs away, or more than about the nearest 1000, and weaker devices draw fewer.
+There can be 1000 in a server. You can change that with `Config.Limits.Bots`, or on the Settings page, up to 3000. Bots look like their avatar from near and far, with clothes, hair and hats. Those farther away leave out small things and move more simply, which makes a crowd easier to draw. Everybody sees all bots within 500 studs of them, on every device. Weaker devices draw more of them simply, and the farthest ones move less smoothly. Whoever watches another player or flies around with the camera sees the bots there.
+
+A crowd is easiest to draw when its avatars wear plain colors, as armies do. Layered clothing costs the most. How many bots a device can take before the game gets slow depends on your map too, so try it with `;bot me 300` first, on a phone as well.
 
 > [!WARNING]
 > Bots are not players. They have a tag that says so, and they don't count in the list of players. Don't use them to make your game look fuller than it is.

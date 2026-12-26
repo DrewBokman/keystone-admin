@@ -7,7 +7,8 @@
 	                            "grab", "freeze" and "rocket" from whoever has the tool for it, "report"
 	                            from players who report somebody, "find" from seekers in a game of hide
 	                            and seek, "film" from whoever makes one or is shown one, and "photo" from
-	                            whoever is in photo mode
+	                            whoever is in photo mode, and "bots" from whoever sees bots with a camera that is
+	                            far from their character
 	  Push    (RemoteEvent)     server -> client: messages, effects and updates
 	  Stream  (UnreliableRemoteEvent)  server -> client: where bots are, several times a second, see Shared/HordeWire
 
@@ -52,6 +53,7 @@ local COSTS: { [string]: number } = {
 	film = 1,
 	photo = 1,
 	report = 1,
+	bots = 1,
 }
 
 --- Kinds that don't share the allowance for commands, so neither can hold up the other.
@@ -73,6 +75,8 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 	-- Presses of somebody who makes a film or skips one, and who leaves photo mode.
 	film = { Burst = 10, Rate = 1, MaxActive = 3 },
 	photo = { Burst = 4, Rate = 1, MaxActive = 2 },
+	-- Where a camera is that flies around, twice a second at most, see Client/Effects/Horde/Focus.
+	bots = { Burst = 8, Rate = 3, MaxActive = 2 },
 	-- Whoever carries something says up to 12 times a second where they aim, see Client/Effects/GravityGun.
 	grab = { Burst = 40, Rate = 20, MaxActive = 8 },
 }

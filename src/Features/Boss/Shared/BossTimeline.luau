@@ -80,6 +80,9 @@ export type Mark = {
 	Blow: string,
 }
 
+--- Where on a part something is, as shares of its size.
+export type Weak = { Part: string, At: Vector3 }
+
 local Timeline = {
 	--- Studs that a giant is tall for which all other numbers are.
 	USUAL = 30,
@@ -114,7 +117,16 @@ local Timeline = {
 		{ Part = "UpperTorso", At = Vector3.new(0, 0.1, 0.52) },
 		{ Part = "LeftUpperArm", At = Vector3.new(-0.35, 0.36, 0) },
 		{ Part = "RightLowerLeg", At = Vector3.new(0, 0.42, -0.52) },
-	},
+	} :: { Weak },
+	--- The same ones on a body with six parts. Its arms are wider, so theirs are on an edge that can be hit from the front and the side.
+	OLD_WEAK = {
+		{ Part = "Torso", At = Vector3.new(0, 0.15, -0.52) },
+		{ Part = "Right Arm", At = Vector3.new(0.48, 0.2, -0.48) },
+		{ Part = "Left Leg", At = Vector3.new(0, -0.05, -0.52) },
+		{ Part = "Torso", At = Vector3.new(0, 0.15, 0.52) },
+		{ Part = "Left Arm", At = Vector3.new(-0.48, 0.2, -0.48) },
+		{ Part = "Right Leg", At = Vector3.new(0, -0.05, -0.52) },
+	} :: { Weak },
 	--- Studs around the middle of one that count as it.
 	WEAK_REACH = 2.7,
 }
@@ -499,7 +511,12 @@ end
 
 --- Where a weak spot is, from the ground between its feet.
 function Timeline.Weak(index: number, skeleton: BossBody.Skeleton, places: { [string]: CFrame }): Vector3
-	local weak = Timeline.WEAK[index] or Timeline.WEAK[1]
+	local list = if skeleton.Old then Timeline.OLD_WEAK else Timeline.WEAK
+	local weak = list[index]
+	if not weak or not skeleton.Sizes[weak.Part] then
+		-- An avatar can lack an arm or a leg.
+		weak = list[1]
+	end
 	local size = skeleton.Sizes[weak.Part]
 	return (places[weak.Part] * CFrame.new(weak.At * size)).Position
 end

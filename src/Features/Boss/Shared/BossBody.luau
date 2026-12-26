@@ -9,7 +9,12 @@
 
 	A pose is a list of numbers, see FIELDS, that means the same for every avatar. Feet are given as places and not as angles: they
 	stay on the ground while the body above them moves, and the knees follow.
+
+	Avatars have fifteen parts, or six in the older kind of experiences. The places have the names of all fifteen either way. For six
+	parts see BossOldBody, which makes the six out of them.
 ]]
+
+local OldBody = require("./BossOldBody")
 
 --- A joint, by the part that it moves.
 export type Bone = {
@@ -31,6 +36,8 @@ export type Skeleton = {
 	Height: number,
 	--- By part, where it is while it only stands.
 	Rests: { [string]: CFrame },
+	--- For an avatar with six parts: what they are made after. Bones and Legs are those of its frame then, and the rest is its own.
+	Old: OldBody.Shape?,
 }
 
 --- Degrees, unless something else is said. Forward and outward are positive on both sides.
@@ -70,7 +77,10 @@ export type Pose = {
 	RightToes: number,
 }
 
-local BossBody = {}
+local BossBody = {
+	--- For the legs of an avatar with six parts, see BossOldBody.
+	SLIM = OldBody.SLIM,
+}
 
 BossBody.FIELDS = {
 	"Low",
@@ -139,7 +149,40 @@ local function endsOf(joint: any): (Instance?, Instance?, CFrame, CFrame)
 	return first.Parent, second.Parent, first.CFrame, second.CFrame
 end
 
---- Finds the joints of an avatar with fifteen parts. Nil when it has others.
+--- The same for one with six parts. Add takes on a part and what it hangs on.
+local function readOld(
+	model: Model,
+	joints: { [string]: Bone },
+	sizes: { [string]: Vector3 },
+	rests: { [string]: CFrame },
+	add: (name: string, to: string) -> Bone?
+): Skeleton?
+	for _, name in OldBody.LIMBS do
+		add(name, if name == "Torso" then "HumanoidRootPart" else "Torso")
+	end
+	local head = model:FindFirstChild("Head")
+	if not rests.Torso or not head or not head:IsA("BasePart") then
+		return nil
+	end
+	sizes.Head = OldBody.HeadOf(head)
+	local shape = OldBody.Shape(joints, rests, sizes)
+	if not shape then
+		return nil
+	end
+	local frame = shape.Frame
+	return {
+		Bones = frame.Bones,
+		Legs = frame.Legs,
+		Sizes = sizes,
+		Hip = frame.Hip,
+		Leg = frame.Leg,
+		Height = frame.Height,
+		Rests = rests,
+		Old = shape,
+	}
+end
+
+--- Finds the joints of an avatar with fifteen parts or six. Nil when it has others.
 function BossBody.Read(model: Model): Skeleton?
 	local joints: { [string]: Bone } = {}
 	for _, instance in model:GetDescendants() do
@@ -165,6 +208,9 @@ function BossBody.Read(model: Model): Skeleton?
 		end
 		rests[name] = rests[to] * bone.C0 * bone.C1:Inverse()
 		return bone
+	end
+	if not sizes.UpperTorso then
+		return readOld(model, joints, sizes, rests, add)
 	end
 	for _, entry in TREE do
 		local bone = add(entry[1], entry[2])
@@ -278,6 +324,9 @@ end
 --- By part, where it is from the ground between its feet, with its front to -Z. Into is used again when it is given.
 function BossBody.Place(skeleton: Skeleton, pose: Pose, into: { [string]: CFrame }?): { [string]: CFrame }
 	local places = into or {}
+	local old = skeleton.Old
+	-- What the joints are worked out for: the body itself, or the frame of one with six parts.
+	local body: Skeleton = if old then old.Frame :: any else skeleton
 	local leg = skeleton.Leg
 	places.HumanoidRootPart = CFrame.new(0, skeleton.Hip, 0)
 	local moves: { [string]: CFrame } = {
@@ -292,24 +341,24 @@ function BossBody.Place(skeleton: Skeleton, pose: Pose, into: { [string]: CFrame
 		RightUpperArm = arm(pose.RightUp, pose.RightOut, pose.RightIn, 1),
 		RightLowerArm = CFrame.Angles(rad(pose.RightElbow), 0, 0),
 	}
-	for _, bone in skeleton.Bones do
+	for _, bone in body.Bones do
 		local move = moves[bone.Part] or CFrame.identity
 		places[bone.Part] = places[bone.To] * bone.C0 * move * bone.C1:Inverse()
 	end
-	bend(
-		skeleton,
-		places,
-		-1,
-		Vector3.new(-pose.LeftSpread, pose.LeftLift, -pose.LeftFront) * leg,
-		pose.LeftToes
-	)
-	bend(
-		skeleton,
-		places,
-		1,
-		Vector3.new(pose.RightSpread, pose.RightLift, -pose.RightFront) * leg,
-		pose.RightToes
-	)
+	local left = Vector3.new(-pose.LeftSpread, pose.LeftLift, -pose.LeftFront) * leg
+	local right = Vector3.new(pose.RightSpread, pose.RightLift, -pose.RightFront) * leg
+	if old then
+		OldBody.Fit(old, places, {
+			Arms = {
+				[-1] = arm(pose.LeftUp, pose.LeftOut, 0, -1),
+				[1] = arm(pose.RightUp, pose.RightOut, 0, 1),
+			},
+			Feet = { [-1] = left, [1] = right },
+		})
+	else
+		bend(skeleton, places, -1, left, pose.LeftToes)
+		bend(skeleton, places, 1, right, pose.RightToes)
+	end
 	return places
 end
 

@@ -199,6 +199,7 @@ end)
 
 - `player` is `nil` for a body that looks like nobody.
 - **An R6 body** is copied as it stands, with everything your game has dressed it in, but without its tags and attributes. **An R15 body** is made from the player's `HumanoidDescription`, so put on it again what your game adds.
+- **The giant of `;boss`** comes through here only in an R6 game, before it grows, and only if it looks like somebody who is in the server.
 - Don't wait in there, and leave the Humanoid and the HumanoidRootPart in the body. Without them it is thrown away.
 - Scripts in it are removed, and nothing of it collides, whatever you add.
 

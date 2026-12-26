@@ -1490,6 +1490,46 @@ test("marks and rings lie on the ground, and not on the heads of people", functi
 	world:assertNoErrors()
 end)
 
+test("an avatar with fifteen parts takes the poses that were made for it", function()
+	local world = Harness.new({})
+	local Body, Timeline = BossWorld.shared(world, "BossBody"), BossWorld.shared(world, "BossTimeline")
+	local skeleton = Body.Read(world:buildCharacter("New", CFrame.identity, nil).proxy)
+	expect(skeleton.Old, nil, "what is only there with six parts")
+	-- These are what everybody knows, so nothing that is for other bodies may change them.
+	for kind, places in
+		{
+			slam = {
+				Head = Vector3.new(0, 1.603, -2.666),
+				LeftHand = Vector3.new(-1.582, -0.574, -1.807),
+				RightFoot = Vector3.new(0.994, 0.252, 0.421),
+				UpperTorso = Vector3.new(0, 1.348, -1.303),
+			},
+			sweep = {
+				Head = Vector3.new(0.033, 2.166, -2.326),
+				LeftHand = Vector3.new(-2.667, 0.984, -0.665),
+				RightFoot = Vector3.new(1.146, 0.15, 0.192),
+				UpperTorso = Vector3.new(0.013, 1.631, -1.048),
+			},
+			stagger = {
+				Head = Vector3.new(0, 1.813, -2.258),
+				LeftHand = Vector3.new(-1.695, -0.063, -1.824),
+				RightFoot = Vector3.new(0.728, 0.46, 0.909),
+				UpperTorso = Vector3.new(0, 1.54, -0.943),
+			},
+		}
+	do
+		local act =
+			{ Id = 1, Kind = kind, At = 0, Place = Vector3.zero, From = 0, Yaw = 0, Pace = 1, Side = 1 }
+		local pose = Body.Pose()
+		Timeline.Pose(act, 1.4, 1.4, skeleton.Leg, 1, nil, pose)
+		local all = Body.Place(skeleton, pose)
+		for name, place in places do
+			local away = (all[name].Position - place).Magnitude
+			assert(away < 0.002, `{name} is {away} studs from where it was during {kind}`)
+		end
+	end
+end)
+
 test("an avatar with the joints that new experiences have moves as well", function()
 	local world, _, fight, order, client = watch({ newJoints = true })
 	local function read()

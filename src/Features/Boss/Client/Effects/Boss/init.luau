@@ -189,6 +189,8 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 	Downed(scope, scope:Add(New(scope, "Folder", { Name = "KeystoneRoles", Parent = Workspace })), rows)
 	Kneel(scope, function()
 		return rows:get()
+	end, function()
+		return isOver:get()
 	end)
 
 	local function takeRows(news: { Row })

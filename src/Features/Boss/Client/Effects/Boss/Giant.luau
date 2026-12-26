@@ -29,6 +29,8 @@ local TURNS_TO = 0.18
 local PULSE = 1.1
 --- Seconds between two flashes of its weak spot.
 local APART = 0.4
+--- Studs between the head and the middle of what it lifts.
+local CLEAR = 2.8
 --- Corners of its mouth, as shares of its head from the middle.
 local MOUTH: { Vector2 } = {
 	Vector2.new(-0.27, -0.27),
@@ -53,6 +55,14 @@ local CRACKED: { [string]: number } = {
 	RightUpperLeg = 1,
 	RightLowerLeg = 1,
 }
+local OLD_CRACKED: { [string]: number } = {
+	Torso = 3,
+	Head = 1,
+	["Left Arm"] = 2,
+	["Right Arm"] = 2,
+	["Left Leg"] = 2,
+	["Right Leg"] = 2,
+}
 
 local smooth = Timeline.Smooth
 
@@ -62,6 +72,18 @@ export type Giant = {
 	Skeleton: BossBody.Skeleton,
 }
 
+--- By how much something between both hands has to be higher so that it isn't in the head. Arms without an elbow don't reach over it.
+local function overHead(places: { [string]: CFrame }, head: Vector3, size: number): Vector3
+	local middle =
+		places.Head:PointToObjectSpace(places.LeftHand.Position:Lerp(places.RightHand.Position, 0.5))
+	local room = head.Y / 2 + CLEAR * size
+	local flat = Vector3.new(middle.X, 0, middle.Z).Magnitude
+	if middle.Y < 0 or flat >= room then
+		return Vector3.zero
+	end
+	return places.Head.UpVector * math.max(math.sqrt(room * room - flat * flat) - middle.Y, 0)
+end
+
 --- Builds it from the look. Returns what has to run in every frame.
 return function(scope: Scope.Scope, stage: Stage.Stage, look: Model): (Giant?, () -> ())
 	local skeleton = BossBody.Read(look)
@@ -69,8 +91,17 @@ return function(scope: Scope.Scope, stage: Stage.Stage, look: Model): (Giant?, (
 		return nil, function() end
 	end
 	local size = stage.Size
+	-- What its chest and its hips are parts of. The second one decides where all of it is.
+	local chest = if skeleton.Old then "Torso" else "UpperTorso"
+	local trunk = if skeleton.Old then "Torso" else "LowerTorso"
 	local template = Rig.Prepare(look, { Scale = size } :: any, Rig.NEAR)
 	local model = scope:Add(template.Model)
+	for _, name in if skeleton.Old then { "Left Leg", "Right Leg" } else {} do
+		local leg = model:FindFirstChild(name)
+		if leg and leg:IsA("BasePart") then
+			leg.Size *= BossBody.SLIM
+		end
+	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CastShadow = stage.Tier.Shadow and part.Transparency < 1
@@ -175,8 +206,12 @@ return function(scope: Scope.Scope, stage: Stage.Stage, look: Model): (Giant?, (
 		else nil
 
 	local cracks: { Crack } = {}
-	for name, times in CRACKED do
+	for name, times in if skeleton.Old then OLD_CRACKED else CRACKED do
 		local box = skeleton.Sizes[name]
+		if not box then
+			-- An avatar can lack an arm or a leg.
+			continue
+		end
 		local isFace = name == "Head"
 		for index = 1, times * stage.Tier.Cracks do
 			-- A few short pieces that go on from one another, on the front or the back.
@@ -251,7 +286,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage, look: Model): (Giant?, (
 
 	------------------------------------------------------------------------------- smoke around it
 	local auras: { ParticleEmitter } = {}
-	for _, name in { "UpperTorso", "LowerTorso" } do
+	for _, name in { chest, trunk } do
 		table.insert(
 			auras,
 			Kit.emitter(scope, {
@@ -285,7 +320,7 @@ return function(scope: Scope.Scope, stage: Stage.Stage, look: Model): (Giant?, (
 		Size = Kit.numbers({ 0, 0.8, 1, 0.2 }, size, 0.5),
 		Color = Look.EMBERS,
 		Transparency = Kit.fade({ 0, 1, 0.7, 0.8, 1, 0 }),
-		Parent = model:FindFirstChild("UpperTorso"),
+		Parent = model:FindFirstChild(chest),
 	})
 
 	local pose, held = BossBody.Pose(), BossBody.Pose()
@@ -318,9 +353,10 @@ return function(scope: Scope.Scope, stage: Stage.Stage, look: Model): (Giant?, (
 		stage.Stand, stage.Places = stand, places
 		stage.Eyes = stand * Timeline.Eyes(skeleton, places)
 		stage.WeakPlace = stand * Timeline.Weak(stage.Weak.Index, skeleton, places)
+		local over = if skeleton.Old then overHead(places, headSize, size) else Vector3.zero
 		stage.Hands = {
-			(stand * places.LeftHand).Position,
-			(stand * places.RightHand).Position,
+			stand * (places.LeftHand.Position + over),
+			stand * (places.RightHand.Position + over),
 		}
 		-- Before it lands it is only a dot in the sky, and after it has burst there is nothing left.
 		local isBurst = act.Kind == "fall" and t >= Timeline.BURSTS
@@ -337,8 +373,8 @@ return function(scope: Scope.Scope, stage: Stage.Stage, look: Model): (Giant?, (
 			return
 		end
 
-		-- The trunk decides where all of it is, everything else hangs on it.
-		local base = places.LowerTorso * template.Rests.LowerTorso:Inverse()
+		-- Everything hangs on the trunk.
+		local base = places[trunk] * template.Rests[trunk]:Inverse()
 		table.clear(parts)
 		table.clear(frames)
 		parts[1], frames[1] = root, stand * base

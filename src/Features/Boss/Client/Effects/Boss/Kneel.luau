@@ -26,14 +26,19 @@ local JOINTS: { [string]: { string } } = {
 	RightArm = { "RightShoulder", "Right Shoulder" },
 	Elbow = { "RightElbow" },
 }
+local turn = CFrame.fromOrientation
+
 --- Studs from the camera within which it is drawn, seconds between two looks for joints, and how fast they go down and up.
 local WITHIN, LOOKS, SPEED = 220, 1, 7
 --- Studs that the body is lower, as a share of the length of a leg of the usual two studs.
 local LOW = 1.05
+--- Without knees, one leg lies on the ground behind them, and the other one stands in front of them, partly in their body.
+local OLD_LOW, LEANS = 0.95, 0.2
+local REST = CFrame.new()
+local LIES, STANDS =
+	turn(-1.28 + LEANS, 0, 0), turn(LEANS + 0.06, 0, 0) + turn(LEANS, 0, 0) * Vector3.new(0, 0.95, -0.5)
 
-local turn = CFrame.fromOrientation
-
-return function(scope: Scope.Scope, getRows: () -> { [number]: Stage.Row })
+return function(scope: Scope.Scope, getRows: () -> { [number]: Stage.Row }, isOver: () -> boolean)
 	local bodies: { [number]: Body } = {}
 
 	local function letGo(id: number)
@@ -48,10 +53,9 @@ return function(scope: Scope.Scope, getRows: () -> { [number]: Stage.Row })
 		local joints = body.Joints
 		local breath = math.sin(now * 2.6) * 0.03
 		local scale = body.Character:GetScale()
-		-- Older bodies have no knees, so theirs lean instead.
 		local bends = joints.LeftKnee ~= nil
-		local low = if bends then LOW else 0.5
-		Joints.Write(joints.Root, CFrame.new(0, -low * scale * much, 0) * turn(-0.2 * much, 0, 0), true)
+		local low = if bends then LOW else OLD_LOW
+		Joints.Write(joints.Root, CFrame.new(0, -low * scale * much, 0) * turn(-LEANS * much, 0, 0), true)
 		Joints.Write(joints.Waist, turn((-0.5 + breath) * much, 0.12 * much, 0), true)
 		Joints.Write(joints.Neck, turn(-0.35 * much, 0, 0), true)
 		if bends then
@@ -60,8 +64,9 @@ return function(scope: Scope.Scope, getRows: () -> { [number]: Stage.Row })
 			Joints.Write(joints.RightHip, turn(0.15 * much, 0, 0), much > 0.5)
 			Joints.Write(joints.RightKnee, turn(-1.65 * much, 0, 0), much > 0.5)
 		else
-			Joints.Write(joints.LeftHip, turn(0.9 * much, 0, 0), true)
-			Joints.Write(joints.RightHip, turn(-0.7 * much, 0, 0), true)
+			local stands = REST:Lerp(STANDS, much)
+			Joints.Write(joints.LeftHip, stands.Rotation + stands.Position * scale, much < 0.5)
+			Joints.Write(joints.RightHip, REST:Lerp(LIES, much), much < 0.5)
 		end
 		Joints.Write(joints.RightArm, turn(0.75 * much, 0, 0.1 * much), much < 0.5)
 		Joints.Write(joints.Elbow, turn(0.1 * much, 0, 0), much < 0.5)
@@ -74,7 +79,8 @@ return function(scope: Scope.Scope, getRows: () -> { [number]: Stage.Row })
 		local camera = Workspace.CurrentCamera
 		local now = os.clock()
 		for id, row in rows do
-			local isDown = row.State == "down"
+			-- Nothing holds them anymore when the fight has ended, also when they never got up.
+			local isDown = row.State == "down" and not isOver()
 			local body = bodies[id]
 			if not isDown and not body then
 				continue

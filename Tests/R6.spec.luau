@@ -4,6 +4,7 @@
 	commands leave nothing behind on them is in Clean.spec, and how they are drawn from afar in Figures.spec.
 ]]
 
+local BossWorld = require("./BossWorld")
 local Harness = require("./Harness")
 local Instances = require("./Harness/Instances")
 local OldBody = require("./OldBody")
@@ -91,16 +92,12 @@ local function start(options)
 	return world, people
 end
 
---- What isn't of the older kind in a tree, or nil. The giant of ;boss has fifteen parts on purpose, the small ones that it calls don't.
+--- What isn't of the older kind in a tree, or nil.
 local function findNewer(root)
 	for _, instance in root:GetDescendants() do
 		local isNewer = instance:IsA("BasePart") and NEWER[instance.Name]
 			or instance:IsA("Humanoid") and instance.RigType == R15
-		if
-			isNewer
-			and not instance:FindFirstAncestor("KeystoneGiant")
-			and not instance:FindFirstAncestor("KeystoneBoss")
-		then
+		if isNewer then
 			return instance:GetFullName()
 		end
 	end
@@ -895,29 +892,527 @@ test("the eyes of the undead are in the face, whatever kind of mesh the head has
 	expect(count, 1, "the number of sizes of eyes")
 end)
 
+----------------------------------------------------------------------------------------------- the giant of ;boss
+
+--- Everything that it does, with the seconds that it takes.
+local CLIPS = {
+	drop = 8.2,
+	climb = 8.2,
+	idle = 3,
+	leap = 3.2,
+	stomp = 2.4,
+	sweep = 2.7,
+	slam = 2.8,
+	throw = 3,
+	charge = 1.4,
+	walk = 1.8,
+	run = 0.7,
+	beam = 4,
+	call = 3.1,
+	roar = 3.2,
+	stagger = 5.5,
+	fall = 5,
+	leave = 2.7,
+}
+local SIDES = { "Left", "Right" }
+local CORNERS = {}
+for _, x in { -0.5, 0.5 } do
+	for _, y in { -0.5, 0.5 } do
+		for _, z in { -0.5, 0.5 } do
+			table.insert(CORNERS, Vector3.new(x, y, z))
+		end
+	end
+end
+
+--- The height of the lowest corner of a block.
+local function lowest(place, size)
+	local low = math.huge
+	for _, corner in CORNERS do
+		low = math.min(low, (place * (corner * size)).Y)
+	end
+	return low
+end
+
+--- Bodies as large as giants, by name, and what works out their poses. Change gets the older one before it is read.
+local function grow(options, change)
+	local world = Harness.new({})
+	local Body, Timeline = BossWorld.shared(world, "BossBody"), BossWorld.shared(world, "BossTimeline")
+	local function read(model)
+		if change and model.Name == "Old" then
+			change(model, world)
+		end
+		local by = Timeline.USUAL / Body.Read(model).Height
+		for _, instance in model:GetDescendants() do
+			if instance:IsA("JointInstance") then
+				instance.C0 = instance.C0.Rotation + instance.C0.Position * by
+				instance.C1 = instance.C1.Rotation + instance.C1.Position * by
+			elseif instance:IsA("Attachment") then
+				instance.CFrame = instance.CFrame.Rotation + instance.CFrame.Position * by
+			elseif instance:IsA("BasePart") then
+				instance.Size *= by
+			end
+		end
+		return Body.Read(model)
+	end
+	local old = read(OldBody.build(world, "Old", CFrame.identity, nil, options).proxy)
+	local new = read(world:buildCharacter("New", CFrame.identity, nil).proxy)
+	--- Where all of a body is so many seconds after it began something, from the ground below it, and the pose of that.
+	local function at(skeleton, kind, seconds)
+		local act =
+			{ Id = 1, Kind = kind, At = 0, Place = Vector3.zero, From = 0, Yaw = 0, Pace = 1, Side = 1 }
+		if kind == "leap" then
+			act.Spots = { Vector3.zero }
+		elseif kind == "charge" then
+			act.Step, act.Speed, act.Spots = 1, 48, { Vector3.zero, Vector3.new(0.01, 0, 0) }
+		elseif kind == "walk" then
+			act.Step, act.Speed, act.Spots = 0.85 * skeleton.Leg, 12, { Vector3.zero, Vector3.new(200, 0, 0) }
+		elseif kind == "run" then
+			-- What a charge is once it has started.
+			act.Kind, seconds = "charge", Timeline.HitAt({ Kind = "charge", Pace = 1 }) + 0.01 + seconds
+			act.Step, act.Speed, act.Spots = 1.5 * skeleton.Leg, 50, { Vector3.zero, Vector3.new(200, 0, 0) }
+		end
+		local pose = Body.Pose()
+		Timeline.Pose(act, seconds, seconds, skeleton.Leg, 1, nil, pose)
+		return Body.Place(skeleton, pose), pose
+	end
+	return old, new, at, Body, Timeline
+end
+
+--- Fails unless a body with six parts is whole and stands on the ground, whatever it does.
+local function assertPoses(old, at, name)
+	local trunk = old.Sizes.Torso
+	for kind, seconds in CLIPS do
+		local before = nil
+		for step = 0, seconds * 15 do
+			local places, pose = at(old, kind, step / 15)
+			local when = `{name}: {kind} after {round(step / 15)} seconds`
+			for limb in old.Sizes do
+				local place = places[limb].Position
+				assert(place == place, `{when}: {limb} is nowhere`)
+			end
+			for _, side in SIDES do
+				local leg = `{side} Leg`
+				if not old.Sizes[leg] then
+					continue
+				end
+				local size = old.Sizes[leg]
+				local lift = pose[`{side}Lift`] * old.Leg
+				-- It can be less high than with a knee, but never deeper than the ground.
+				local low = lowest(places[leg], size)
+				assert(low - lift < 0.3, `{when}: a foot is {low - lift} studs above where it belongs`)
+				assert(low > -0.3, `{when}: a foot is {low} studs above the ground`)
+				local hip = places.Torso
+					* Vector3.new((if side == "Left" then -1 else 1) * trunk.X / 4, -trunk.Y / 2, 0)
+				local inside = places[leg]:PointToObjectSpace(hip)
+				local gap = math.max(
+					math.abs(inside.X) - size.X / 2,
+					math.abs(inside.Y) - size.Y / 2,
+					math.abs(inside.Z) - size.Z / 2
+				)
+				assert(gap < 0.1, `{when}: a gap of {gap} studs between a leg and the hip`)
+				for _, corner in CORNERS do
+					if corner.Y > 0 then
+						local out = places.Torso:PointToObjectSpace(places[leg] * (corner * size))
+						local far = math.max(math.abs(out.X) - trunk.X / 2, math.abs(out.Z) - trunk.Z / 2)
+						assert(far < 1, `{when}: a leg is {far} studs out of the torso`)
+					end
+				end
+				if before and lift < 0.01 then
+					local way = (places[leg].Position - before[leg].Position).Magnitude
+					assert(way < 6, `{when}: a leg jumps by {way} studs`)
+				end
+			end
+			if old.Sizes["Left Leg"] and old.Sizes["Right Leg"] then
+				local left = places["Left Leg"] * Vector3.new(0, -old.Sizes["Left Leg"].Y / 2, 0)
+				local right = places["Right Leg"] * Vector3.new(0, -old.Sizes["Right Leg"].Y / 2, 0)
+				assert(
+					(right - left).Magnitude > trunk.X * 0.35,
+					`{when}: the feet are {(right - left).Magnitude} studs from each other`
+				)
+			end
+			local chin = places.Torso:PointToObjectSpace(
+				places.Head * Vector3.new(0, -old.Sizes.Head.Y / 2, 0)
+			) - Vector3.new(0, trunk.Y / 2, 0)
+			assert(chin.Y < 0.3 and chin.Magnitude < 2.2, `{when}: the head is {chin} studs off the neck`)
+			local look = places.Head.Rotation:ToObjectSpace(places.Torso.Rotation)
+			local _, turned = look:ToAxisAngle()
+			assert(
+				math.abs(turned) < math.rad(65),
+				`{when}: the neck is turned by {math.deg(turned)} degrees`
+			)
+			before = places
+		end
+	end
+end
+
 test(
-	"the giant of a fight has the avatar that Roblox knows, since what it says about older bodies is blank",
+	"a giant of six parts stands and walks on straight legs, and holds what it lifts over its head",
+	function()
+		local old, _, at = grow({})
+		--- How far a leg points to its own side and to the front, from -1 to 1.
+		local function way(places, side)
+			local down = -places[`{side} Leg`].UpVector
+			return down.X * (if side == "Left" then -1 else 1), -down.Z
+		end
+		for _, moment in { { "idle", 3 }, { "walk", 1.8 }, { "run", 0.7 } } do
+			local kind, seconds = table.unpack(moment)
+			local before, most, least = nil, -1, 1
+			for step = 0, seconds * 60 do
+				local places = at(old, kind, step / 60)
+				local when = `{kind} after {round(step / 60)} seconds`
+				for _, side in SIDES do
+					local aside, ahead = way(places, side)
+					assert(math.abs(aside) < 0.27, `{when}: a leg points {aside} to its side`)
+					most, least = math.max(most, ahead), math.min(least, ahead)
+					if before then
+						local leg = places[`{side} Leg`].UpVector
+						local turned = math.deg(leg:Angle(before[`{side} Leg`].UpVector))
+						assert(
+							turned < (if kind == "run" then 9 else 4),
+							`{when}: a leg jumps by {turned} degrees`
+						)
+					end
+				end
+				before = places
+			end
+			if kind ~= "idle" then
+				assert(most > 0.3 and least < -0.3, `{kind}: its legs go from {least} to {most}`)
+			end
+		end
+		for _, moment in { { "slam", 1 }, { "throw", 1.6 }, { "leap", 1.5 } } do
+			local places = at(old, moment[1], moment[2])
+			for _, side in SIDES do
+				local fist = places[`{side} Arm`] * Vector3.new(0, -old.Sizes["Left Arm"].Y / 2, 0)
+				local up = fist.Y - places.Head.Position.Y
+				assert(up > 0, `{moment[1]}: a raised fist is {up} studs over the middle of the head`)
+				local behind = places.Torso:PointToObjectSpace(fist).Z
+				assert(behind < 0.8, `{moment[1]}: a raised fist is {behind} studs behind it`)
+			end
+		end
+		local places = at(old, "stomp", 1.05)
+		local aside, ahead = way(places, "Right")
+		assert(ahead > 0.8 and aside < 0.4, `it lifts a leg {ahead} ahead and {aside} to its side`)
+	end
+)
+
+for name, kind in KINDS do
+	test(`a giant of six parts stays whole and on the ground whatever it does, with {name}`, function()
+		local old, _, at = grow(kind)
+		assert(old.Old, "it isn't one of six parts")
+		assertPoses(old, at, name)
+	end)
+end
+
+test("a giant without an arm or a leg fights on, and without a torso there is none", function()
+	for _, limb in { "Left Arm", "Right Leg" } do
+		local old, _, at, _, Timeline = grow({}, function(model)
+			model[limb]:Destroy()
+		end)
+		expect(old.Sizes[limb], nil, `the size of a missing {limb}`)
+		assertPoses(old, at, `without a {limb}`)
+		local places = at(old, "idle", 1)
+		for index = 1, #Timeline.OLD_WEAK do
+			local weak = Timeline.Weak(index, old, places)
+			assert(weak == weak and weak.Y > 1, `weak spot {index} is at {weak}`)
+		end
+	end
+	local world = Harness.new({})
+	local Body = BossWorld.shared(world, "BossBody")
+	local model = OldBody.build(world, "Old", CFrame.identity, nil, {}).proxy
+	model.Torso:Destroy()
+	expect(Body.Read(model), nil, "what is read without a torso")
+end)
+
+test("both kinds of giants are as tall, and hit the same places at the same time", function()
+	local old, new, at = grow({})
+	near(old.Height, new.Height, "the height")
+	--- The end of an arm or a leg.
+	local function tip(skeleton, places, side, limb)
+		local name = if skeleton.Old
+			then `{side} {limb}`
+			else `{side}{if limb == "Arm" then "Hand" else "Foot"}`
+		return places[name] * Vector3.new(0, -skeleton.Sizes[name].Y / 2, 0)
+	end
+	-- When a blow lands, and how far ahead and up the end of the limb may be from that of the other kind.
+	for _, blow in
+		{
+			{ "slam", 1.35, "Left", "Arm", 6 },
+			{ "slam", 1.35, "Right", "Arm", 6 },
+			{ "leap", 2.1, "Left", "Arm", 6 },
+			{ "leap", 2.1, "Right", "Arm", 6 },
+			{ "stomp", 1.3, "Right", "Leg", 6 },
+		}
+	do
+		local kind, seconds, side, limb, most = table.unpack(blow)
+		local first = tip(old, at(old, kind, seconds), side, limb)
+		local second = tip(new, at(new, kind, seconds), side, limb)
+		local away = (first - second).Magnitude
+		assert(
+			away < most,
+			`{kind}: the {side} {limb} ends {away} studs from where it does with fifteen parts`
+		)
+		if limb == "Arm" then
+			assert(first.Y < 3.5, `{kind}: a fist is {first.Y} studs above the ground`)
+			assert(first.Z < -6, `{kind}: a fist is only {-first.Z} studs ahead`)
+		end
+	end
+	-- It can be hit as well: as wide and as high, so shots from all around find it as often.
+	local function count(skeleton, Body, kind, seconds)
+		local places = at(skeleton, kind, seconds)
+		local hits = 0
+		for turn = 0, 315, 45 do
+			local from = CFrame.Angles(0, math.rad(turn), 0) * Vector3.new(0, 5, 60)
+			for x = -15, 15, 3 do
+				for y = 2, 32, 3 do
+					local to = CFrame.Angles(0, math.rad(turn), 0) * Vector3.new(x, y, 0)
+					local part = Body.Cast(skeleton, places, CFrame.identity, from, (to - from).Unit, 0)
+					hits += if part then 1 else 0
+				end
+			end
+		end
+		return hits
+	end
+	local _, _, _, Body = grow({})
+	for _, moment in { { "idle", 0 }, { "roar", 1.5 }, { "sweep", 1.42 }, { "stagger", 2 }, { "beam", 3 } } do
+		local kind, seconds = table.unpack(moment)
+		local first, second = count(old, Body, kind, seconds), count(new, Body, kind, seconds)
+		local share = first / second
+		assert(share > 0.85 and share < 1.4, `{kind}: {first} shots hit it, and {second} the other kind`)
+	end
+end)
+
+test("the weak spots of a giant of six parts lie on it, and people around it can hit them", function()
+	local old, _, at, Body, Timeline = grow({})
+	expect(#Timeline.OLD_WEAK, #Timeline.WEAK, "the number of weak spots")
+	for index, weak in Timeline.OLD_WEAK do
+		local seen, all = 0, 0
+		for _, moment in { { "idle", 0 }, { "roar", 1.5 }, { "beam", 3 }, { "slam", 0.6 }, { "sweep", 0.6 } } do
+			local places = at(old, moment[1], moment[2])
+			local spot = Timeline.Weak(index, old, places)
+			all += 1
+			for turn = 0, 330, 30 do
+				local from = CFrame.Angles(0, math.rad(turn), 0) * Vector3.new(0, 4.5, 45)
+				local way = (spot - from).Unit
+				local part, away = Body.Cast(old, places, CFrame.identity, from, way, 0.2)
+				if part == weak.Part and (from + way * away - spot).Magnitude < Timeline.WEAK_REACH then
+					seen += 1
+					break
+				end
+			end
+		end
+		expect(seen, all, `how often somebody can hit weak spot {index}`)
+	end
+end)
+
+--- Where the parts of a character are on a device by its joints, which don't move anything in the harness.
+local function framesOf(model, root)
+	local frames = { [root.Name] = root.CFrame }
+	for _ = 1, 3 do
+		for _, joint in model:GetDescendants() do
+			if joint:IsA("Motor6D") or joint:IsA("AnimationConstraint") then
+				local first, second, start, stop = joint.Part0, joint.Part1, nil, nil
+				if joint:IsA("Motor6D") then
+					start, stop = joint.C0, joint.C1
+				else
+					first, second = joint.Attachment0.Parent, joint.Attachment1.Parent
+					start, stop = joint.Attachment0.CFrame, joint.Attachment1.CFrame
+				end
+				if frames[first.Name] then
+					frames[second.Name] = frames[first.Name] * start * joint.Transform * stop:Inverse()
+				end
+			end
+		end
+	end
+	return frames
+end
+
+for name, kind in
+	{ ["the usual joints"] = {}, ["all that is newer"] = { HasConstraints = true, HasFileHead = true } }
+do
+	test(`a whole fight has nothing with more than six parts in it, with {name}`, function()
+		local options = table.clone(kind)
+		options.Dress = dressByScript
+		local world, people = start(options)
+		local clients = { world:bootClient(people.owner) }
+		world:run(1)
+		local fight, order = BossWorld.arrive(world, people)
+		assertOld(world, clients, "it has arrived")
+		for index, player in { people.owner, people.admin, people.other, people.mod, people.bob } do
+			ShowWorld.put(player, index * 12 - 30, 120)
+		end
+		assert(fight.Body.Skeleton.Old, "the giant has more than six parts")
+		local rocks = 0
+		for _, act in
+			{
+				{ "stomp" },
+				{ "sweep" },
+				{ "slam" },
+				{ "leap", { Spots = { Vector3.new(0, 0, -30) } } },
+				{ "throw", { Spots = { Vector3.new(0, 0, 20) } } },
+				{ "beam" },
+				{ "call" },
+				{ "stagger" },
+				{ "roar" },
+			}
+		do
+			order(act[1], act[2])
+			assert(
+				BossWorld.waitFor(world, 9, function()
+					return fight.Act.Kind == act[1]
+				end),
+				`it never does {act[1]}`
+			)
+			for _ = 1, 4 do
+				world:run(0.35)
+				assertOld(world, clients, act[1])
+				clients[1]:run(function()
+					local model = world.game.Workspace.KeystoneBoss:FindFirstChildOfClass("Model")
+					local frames = framesOf(model, model.PrimaryPart)
+					local half = fight.Body.Skeleton.Sizes.Head / 2
+					for _, rock in world.game.Workspace.KeystoneBoss:GetChildren() do
+						if rock.Name == "Rock" and rock.Transparency < 1 then
+							local place = frames.Head:PointToObjectSpace(rock.Position)
+							local out = math.max(
+								math.abs(place.X) - half.X,
+								math.abs(place.Y) - half.Y,
+								math.abs(place.Z) - half.Z
+							)
+							assert(out > 1, `a rock that it holds is {out} studs out of its head`)
+							rocks += 1
+						end
+					end
+					for _, limb in { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
+						local place = (fight.Body.Stand * fight.Body.Places[limb]).Position
+						local away = (frames[limb].Position - place).Magnitude
+						assert(
+							away < 2.5,
+							`{limb} is {away} studs from where the server has it during {act[1]}`
+						)
+					end
+				end)
+			end
+		end
+		assert(rocks > 0, "it never held a rock")
+		BossWorld.server(world, "Boss").Finish(true)
+		for _ = 1, 16 do
+			world:run(0.5)
+			assertOld(world, clients, "it falls")
+		end
+		expect(BossWorld.fight(world), nil, "the fight")
+		local gone = BossWorld.waitFor(world, 12, function()
+			return not world.game.Workspace:FindFirstChild("KeystoneBoss")
+		end)
+		assert(gone, "a device still draws it")
+		world:assertNoErrors()
+	end)
+end
+
+test(
+	"the giant is who they are now, also in what only a script has put on them, and the experience can change it",
 	function()
 		local world, people = start({ Dress = dressByScript })
-		local asked = {}
-		local description = nil
 		local Copies = service(world, "Services.Copies")
+		local told = {}
+		Copies.OnBuilt(function(player, body)
+			table.insert(told, player)
+			ShowWorld.create(world, "Folder", { Name = "Mark", Parent = body })
+		end)
+		local asked = 0
 		local build = Copies.BuildFrom
-		Copies.BuildFrom = function(describeIt, rigType, ...)
-			return build(function()
-				description = describeIt()
-				table.insert(asked, rigType)
-				return description
-			end, rigType, ...)
+		Copies.BuildFrom = function(...)
+			asked += 1
+			return build(...)
 		end
-		succeed(world, people.owner, "boss bob")
-		world:run(3)
-		expect(asked[1], R15, "the kind of the giant")
-		expect(description.Shirt, 301, "the shirt of the giant")
+		local fight = BossWorld.begin(world, people)
+		expect(asked, 0, "how often Roblox was asked for an avatar")
+		expect(told[1], people.bob, "whose copy the experience was told of")
+		local look = world.game.ReplicatedStorage:FindFirstChild(fight.Body.Look, true)
+		assert(look, "there is no look")
+		assert(look:FindFirstChild("Quiver"), "it lacks what the experience has put on Bob")
+		assert(look:FindFirstChildOfClass("CharacterMesh"), "it lacks the package of Bob")
+		assert(look:FindFirstChild("Mark"), "it lacks what the experience has added")
+		near(BossWorld.shared(world, "BossBody").Read(look).Height, fight.Params.Size * 30, "its height")
+		expect(#look:GetDescendants(), fight.Body.Count, "how many instances devices wait for")
 		succeed(world, people.owner, "stopboss")
 		world:run(3)
 		world:assertNoErrors()
 	end
 )
+
+test("a size that somebody has already makes no difference to their giant", function()
+	local world, people = start()
+	succeed(world, people.owner, "size bob 2.5")
+	world:run(1)
+	local fight = BossWorld.begin(world, people)
+	near(fight.Body.Skeleton.Height, fight.Body.Size * 30, "its height")
+	world:assertNoErrors()
+end)
+
+test("somebody whom a script has made invisible is a giant that everybody sees", function()
+	local world, people = start()
+	for _, part in people.bob.Character:GetDescendants() do
+		if part:IsA("BasePart") or part:IsA("Decal") then
+			part.Transparency = 1
+		end
+	end
+	local fight = BossWorld.begin(world, people)
+	assert(fight.Body.Skeleton.Old, "it has more than six parts")
+	local look = world.game.ReplicatedStorage:FindFirstChild(fight.Body.Look, true)
+	for _, limb in { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
+		expect(look[limb].Transparency, 0, `how transparent its {limb} is`)
+	end
+	world:assertNoErrors()
+end)
+
+test("a giant of somebody who isn't here has six parts as well", function()
+	local world, people = start()
+	local fight = BossWorld.begin(world, people, "boss Star")
+	assert(fight.Body.Skeleton.Old, "it has more than six parts")
+	local look = world.game.ReplicatedStorage:FindFirstChild(fight.Body.Look, true)
+	expect(look:FindFirstChildOfClass("Humanoid").RigType, R6, "its kind")
+	world:assertNoErrors()
+end)
+
+for name, kind in { ["the usual joints"] = {}, ["newer joints"] = { HasConstraints = true } } do
+	test(`whoever is down kneels on the ground and stands as before afterwards, with {name}`, function()
+		local world, people = start(kind)
+		local client = world:bootClient(people.owner)
+		world:run(1)
+		local fight = BossWorld.arrive(world, people)
+		for index, player in { people.owner, people.admin, people.other, people.mod } do
+			ShowWorld.put(player, index * 25 - 60, 100)
+		end
+		ShowWorld.put(people.bob, 0, 60)
+		world:run(0.5)
+		local bob = BossWorld.fighter(fight, people.bob)
+		bob.SafeUntil = 0
+		BossWorld.server(world, "Boss.Fighters").Hit(bob, 500, nil, BossWorld.now(world))
+		world:run(1.2)
+		expect(bob.State, "down", "his state")
+		local character = people.bob.Character
+		client:run(function()
+			local frames = framesOf(character, character.HumanoidRootPart)
+			assert(frames.Torso.Position.Y < 2.3, `his torso is {frames.Torso.Position.Y} studs up`)
+			for _, side in SIDES do
+				local low = lowest(frames[`{side} Leg`], character[`{side} Leg`].Size)
+				assert(math.abs(low) < 0.12, `his {side} Leg is {low} studs above the ground`)
+			end
+		end)
+		succeed(world, people.owner, "stopboss")
+		world:run(2)
+		client:run(function()
+			local frames = framesOf(character, character.HumanoidRootPart)
+			for _, side in SIDES do
+				local up = frames[`{side} Leg`].Position - frames.HumanoidRootPart.Position
+				near(
+					up,
+					Vector3.new(if side == "Left" then -0.5 else 0.5, -2, 0),
+					`where his {side} Leg is afterwards`
+				)
+			end
+		end)
+		world:assertNoErrors()
+	end)
+end
 
 Harness.finish()

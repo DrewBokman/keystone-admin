@@ -117,7 +117,7 @@ Points have to be at least 25 studs apart. The course is saved for each place of
 ;stopboss
 ```
 
-A giant that looks like whoever you name falls from the sky or climbs out of the ground in front of you. Whoever it looks like doesn't have to be in the server. It has fifteen parts in every game, also where [people have six](Getting-Started.md#if-your-game-uses-r6). The number is how hard it is, from `1` to `5`. Without one it is `3`. After that you can say who fights.
+A giant that looks like whoever you name falls from the sky or climbs out of the ground in front of you. Whoever it looks like doesn't have to be in the server. Its body is [R6 or R15](Getting-Started.md#if-your-game-uses-r6), like those of the players. The number is how hard it is, from `1` to `5`. Without one it is `3`. After that you can say who fights.
 
 - Everybody with a lower role than you is in the fight at once, and gets a blaster for as long as it lasts. Others get a button to join. Pressing the bar at the top lets anybody sit it out.
 - **Nobody loses real health.** Everybody has 100 health of the fight, and it comes back when nothing hits them for a while. Whoever has none left kneels until somebody stands next to them for two seconds, or gets up alone, three times at most. Leaving and coming back doesn't give anybody new tries.

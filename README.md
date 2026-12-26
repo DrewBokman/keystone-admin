@@ -20,7 +20,7 @@ Keystone is an admin system for Roblox games. You and your staff get a command b
 - **[Disasters and effects](wiki/Disasters-and-Effects.md).** Tornadoes, volcanoes, floods, a tsunami, avalanches, black holes, sandstorms, eclipses and fireworks that leave your map whole.
 - **[Tools, clones and bots](wiki/Tools-Clones-and-Bots.md).** A freeze ray, a gravity gun, a portal gun, a jetpack, dancing copies of players, bots that walk around, and armies of them that fight.
 - **[Games](wiki/Games.md).** Hide and seek, tag, races, hordes of zombies and fights against a giant for everybody in the server.
-- **[R6 and R15](wiki/Getting-Started.md#if-your-game-uses-r6).** Armies, zombies, clones and everything that changes characters fit the kind of body that your game has.
+- **[R6 and R15](wiki/Getting-Started.md#if-your-game-uses-r6).** Armies, zombies, clones, the giant of `;boss` and everything that changes characters fit the kind of body that your game has.
 - **[Films and photos](wiki/Films-and-Photos.md).** A camera that flies smoothly between points, for trailers, and a photo mode with looks, blur and poses.
 
 <p align="center"><img src="wiki/images/volcano.gif" width="49%" alt="A volcano erupting at night in the preview"> <img src="wiki/images/freeze-ray.gif" width="49%" alt="Somebody frozen in a block of ice, which bursts, in the preview"></p>

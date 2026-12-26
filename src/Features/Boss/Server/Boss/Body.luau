@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local BossBody = require("@Features/Boss/Shared/BossBody")
+local Bodies = require("@Server/Services/Bodies")
 local Characters = require("@Server/Characters")
 local Copies = require("@Server/Services/Copies")
 local Disguise = require("@Shared/Disguise")
@@ -21,7 +22,7 @@ local Network = require("@Server/Network")
 local Timeline = require("@Features/Boss/Shared/BossTimeline")
 
 --- An avatar that can become a giant.
-export type Avatar = { Parts: Characters.Parts, Skeleton: BossBody.Skeleton, Scale: number }
+export type Avatar = { Parts: Characters.Parts, Skeleton: BossBody.Skeleton }
 
 --- Where a body was at some moment.
 export type Past = { Stand: CFrame, Places: { [string]: CFrame } }
@@ -53,7 +54,8 @@ export type Body = {
 	Destroy: (self: Body) -> (),
 }
 
---- The limbs that have a box. The others are too small to matter.
+local OLD, NEW = Enum.HumanoidRigType.R6, Enum.HumanoidRigType.R15
+--- The limbs that have a box, the largest first. The others of a body with fifteen parts are too small to matter.
 local BOXES = {
 	"UpperTorso",
 	"LowerTorso",
@@ -69,8 +71,11 @@ local BOXES = {
 	"RightLowerLeg",
 	"RightFoot",
 }
+local OLD_BOXES = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
 --- Health of the boxes, more than anything takes in one blow.
 local HEALTH = 1e6
+--- How transparent a part is at least that nobody sees.
+local SEEN = 0.9
 --- What skin and clothes turn into, and how much of their own colors stays.
 local SHADE, KEEPS = Color3.fromRGB(58, 34, 54), 0.7
 
@@ -81,8 +86,16 @@ local function darken(model: Model)
 	local function shade(color: Color3): Color3
 		return SHADE:Lerp(color, KEEPS)
 	end
-	for _, instance in model:GetDescendants() do
-		if instance:IsA("BasePart") or instance:IsA("SurfaceAppearance") then
+	-- Roblox colors a body after its BodyColors as soon as those change. What its parts have been before counts.
+	local colors: { [BasePart]: Color3 } = {}
+	local list = model:GetDescendants()
+	for _, instance in list do
+		if instance:IsA("BasePart") then
+			colors[instance] = shade(instance.Color)
+		end
+	end
+	for _, instance in list do
+		if instance:IsA("SurfaceAppearance") then
 			instance.Color = shade(instance.Color)
 		elseif instance:IsA("Clothing") or instance:IsA("ShirtGraphic") or instance:IsA("Decal") then
 			(instance :: any).Color3 = shade((instance :: any).Color3)
@@ -97,14 +110,54 @@ local function darken(model: Model)
 			end
 		end
 	end
+	for part, color in colors do
+		part.Color = color
+	end
 end
 
---- The avatar of somebody who is here as they look now, or that of any user. Always one with fifteen parts, since only those have
---- elbows and knees. Yields. Nil when Roblox doesn't give it out.
+--- What can become a giant of a body. Nil, and the body is gone, when it isn't whole.
+local function take(parts: Characters.Parts?): Avatar?
+	local skeleton = if parts then BossBody.Read(parts.Character) else nil
+	if parts and skeleton then
+		return { Parts = parts, Skeleton = skeleton }
+	elseif parts then
+		parts.Character:Destroy()
+	end
+	return nil
+end
+
+--- Whether anything of a body can be seen apart from what it wears. A script of the experience may have made them invisible, and nobody
+--- could get out of the way of a giant like that.
+local function isSeen(model: Model): boolean
+	for _, part in model:GetDescendants() do
+		if
+			part:IsA("BasePart")
+			and part.Name ~= "HumanoidRootPart"
+			and part.Transparency < SEEN
+			and not part:FindFirstAncestorWhichIsA("Accoutrement")
+		then
+			return true
+		end
+	end
+	return false
+end
+
+--- The avatar of somebody who is here as they look now, or that of any user, with as many parts as people have in this experience.
+--- Yields. Nil when Roblox doesn't give it out.
 function BossAvatar.Load(player: Player?, userId: number): Avatar?
 	local own = if player then Characters.Get(player) else nil
-	local parts = Copies.BuildFrom(function()
-		if own and own.Humanoid.RigType == Enum.HumanoidRigType.R15 then
+	local kind = Bodies.Kind()
+	if own and kind == OLD and Bodies.IsOld(own.Humanoid) then
+		-- As the experience has dressed them, which nobody else knows.
+		local avatar = take(Copies.Build(own))
+		if avatar and isSeen(avatar.Parts.Character) then
+			return avatar
+		elseif avatar then
+			avatar.Parts.Character:Destroy()
+		end
+	end
+	return take(Copies.BuildFrom(function()
+		if own and own.Humanoid.RigType == NEW then
 			return own.Humanoid:GetAppliedDescription()
 		end
 		-- What Roblox says about a body with six parts is often blank, but it knows the avatar of the user.
@@ -115,16 +168,7 @@ function BossAvatar.Load(player: Player?, userId: number): Avatar?
 			return own.Humanoid:GetAppliedDescription()
 		end
 		error(description, 0)
-	end, Enum.HumanoidRigType.R15, 1)
-	if not parts then
-		return nil
-	end
-	local skeleton = BossBody.Read(parts.Character)
-	if not skeleton then
-		parts.Character:Destroy()
-		return nil
-	end
-	return { Parts = parts, Skeleton = skeleton, Scale = 1 }
+	end, kind, 1))
 end
 
 --- The boxes, in a model that scripts take for a character.
@@ -132,7 +176,11 @@ local function makeBoxes(skeleton: BossBody.Skeleton): (Model, Humanoid, { BaseP
 	local model = Instance.new("Model")
 	model.Name = Disguise.Get("KeystoneGiant")
 	local boxes: { BasePart }, names: { string } = {}, {}
-	for _, name in BOXES do
+	for _, name in if skeleton.Old then OLD_BOXES else BOXES do
+		if not skeleton.Sizes[name] then
+			-- An avatar can lack an arm or a leg.
+			continue
+		end
 		local box = Instance.new("Part")
 		box.Name = name
 		box.Size = skeleton.Sizes[name]
@@ -149,7 +197,7 @@ local function makeBoxes(skeleton: BossBody.Skeleton): (Model, Humanoid, { BaseP
 	root.Name = "HumanoidRootPart"
 	root.Parent = model
 	table.insert(boxes, root)
-	table.insert(names, "UpperTorso")
+	table.insert(names, names[1])
 	model.PrimaryPart = root
 	local humanoid = Instance.new("Humanoid")
 	humanoid.MaxHealth, humanoid.Health = HEALTH, HEALTH
@@ -170,7 +218,8 @@ end
 --- Grows an avatar to so many studs and puts it into the world, where nobody sees it until devices draw it.
 function BossAvatar.Raise(avatar: Avatar, tall: number): Body
 	local model = avatar.Parts.Character
-	model:ScaleTo(tall / avatar.Skeleton.Height)
+	-- A copy of somebody has the size already that they have.
+	model:ScaleTo(model:GetScale() * tall / avatar.Skeleton.Height)
 	darken(model)
 	local skeleton = BossBody.Read(model) :: BossBody.Skeleton
 	model.Name = Disguise.Draw("Body")

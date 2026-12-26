@@ -12,7 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent.Parent
 local Cloud = require(script.Parent.Cloud)
-local EffectRunner = require(Client.EffectRunner)
+local Keep = require(Client.Effects.Lens.Keep)
 local Look = require(script.Parent.Look)
 local New = require(Client.Core.New)
 local Scope = require(Client.Core.Scope)
@@ -68,61 +68,17 @@ local CLOUDS: { Bend } = {
 	},
 }
 
---- Bends properties of something that isn't ours. Returns what sets the amount, and what ends it.
-local function bend(instance: Instance, bends: { Bend }): ((amount: number) -> (), () -> ())
-	local target = instance :: any
-	--- The value that the game wants, and what we made of it.
-	local real: { [string]: any } = {}
-	local mine: { [string]: any } = {}
-	--- Someone else has written to it when it isn't what we left there.
-	local function read(property: string)
-		local now = target[property]
-		if real[property] == nil or now ~= mine[property] then
-			real[property] = now
-			mine[property] = now
-			return true
-		end
-		return false
-	end
-	local last = 0
-	return function(amount)
-		local moved = math.abs(amount - last) >= BEND_STEP or (amount == 0 and last ~= 0)
-		if moved then
-			last = amount
-		end
-		for _, one in bends do
-			if read(one.Property) or moved then
-				target[one.Property] = one.Change(real[one.Property], last)
-				-- What the engine made of it, which can be rounded.
-				mine[one.Property] = target[one.Property]
-			end
-		end
-	end, function()
-		for _, one in bends do
-			read(one.Property)
-			target[one.Property] = real[one.Property]
-		end
-	end
-end
-
---- Darkens the game's own haze and clouds. Adding an Atmosphere would hide its fog, so without one there is
---- none. Fullbright holds the same property, so this keeps out of its way.
+--- Darkens the game's own haze and clouds. Adding an Atmosphere would hide its fog, so without one there is none. It is held
+--- beneath what this player has set, such as fullbright.
 local function haze(scope: Scope.Scope, stage: Stage.Stage): Update
-	local bent: { [Instance]: { Set: (amount: number) -> (), Finish: () -> () } } = {}
-	local ended = EffectRunner.Has("Fullbright")
+	local keep = Keep.new(scope, true)
+	local bent: { [Instance]: { Bend } } = {}
+	local last = 0
 
 	local function watch(instance: Instance?, bends: { Bend })
-		if instance and not bent[instance] and not ended then
-			local set, finish = bend(instance, bends)
-			bent[instance] = { Set = set, Finish = finish }
+		if instance then
+			bent[instance] = bends
 		end
-	end
-	local function finish()
-		ended = true
-		for _, one in bent do
-			one.Finish()
-		end
-		table.clear(bent)
 	end
 	watch(Lighting:FindFirstChildOfClass("Atmosphere"), AIR)
 	local terrain = Workspace:FindFirstChildOfClass("Terrain")
@@ -133,18 +89,20 @@ local function haze(scope: Scope.Scope, stage: Stage.Stage): Update
 			watch(child, AIR)
 		end
 	end)
-	-- Before Fullbright starts, so that it finds the real values.
-	scope:Connect(EffectRunner.Changing, function(name: string)
-		if name == "Fullbright" then
-			finish()
-		end
-	end)
-	scope:Add(finish)
 
 	return function(t)
 		local amount = Timeline.gloom(t) * (1 - 0.7 * stage.Night)
-		for _, one in bent do
-			one.Set(amount)
+		if math.abs(amount - last) >= BEND_STEP or (amount == 0 and last ~= 0) then
+			last = amount
+		end
+		for instance, bends in bent do
+			for _, one in bends do
+				if last == 0 then
+					keep.Release(instance, one.Property)
+				else
+					keep.Hold(instance, one.Property, one.Change(Keep.GetReal(instance, one.Property), last))
+				end
+			end
 		end
 	end
 end

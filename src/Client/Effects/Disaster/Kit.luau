@@ -56,7 +56,12 @@ end
 
 --- A colour that gets brighter or darker.
 function Kit.scale(color: Color3, by: number): Color3
-	return Color3.new(math.min(color.R * by, 1), math.min(color.G * by, 1), math.min(color.B * by, 1))
+	return Kit.color3(color.R * by, color.G * by, color.B * by)
+end
+
+--- A colour from its parts, of which none can be more than 1.
+function Kit.color3(r: number, g: number, b: number): Color3
+	return Color3.new(math.min(r, 1), math.min(g, 1), math.min(b, 1))
 end
 
 --- Colours at parts of a life: { 0, color, 0.3, color, 1, color }.
@@ -158,6 +163,7 @@ local LARGE = {
 	Disguise.Get("KeystoneFlood"),
 	Disguise.Get("KeystoneTsunami"),
 	Disguise.Get("KeystoneAvalanche"),
+	Disguise.Get("KeystoneSandstorm"),
 }
 
 --- Whether another large show is there besides the one that holds itself in this part.

@@ -737,6 +737,8 @@ test("a flood is no excuse for hovering over it, or for being faster than the wa
 end)
 
 test("nobody is blamed for being carried, thrown, frozen or hit by a rocket", function()
+	-- A connection that stops for a moment right when the push comes would miss it.
+	math.randomseed(11)
 	local place = open()
 	local world = place.world
 	local owner = join(place, "Olga", OWNER)
@@ -1005,6 +1007,38 @@ for _, strength in { "e1", "e3", "e5" } do
 		end
 	end)
 end
+
+test("nobody is blamed for walking with the wind of a sandstorm", function()
+	math.randomseed(5)
+	local place = open()
+	local owner = join(place, "Olga", OWNER, NETS.good)
+	-- What the wind declares has to be enough alone.
+	place:module("AntiCheat.Movement.Movers").Read = function()
+		return { Speed = 0, FreeAir = false, Lift = 0 }
+	end
+	for index, net in { "good", "far", "bad" } do
+		join(place, `Person{index}`, 40 + index, NETS[net])
+	end
+	for index = 2, 4 do
+		place.devices[index].isBusy = true
+	end
+	live(place, 6)
+	place.incidents = {}
+	local blown = {}
+	place:module("Effects").Changed:Connect(function(player, name, isOn)
+		if name == "Gale" and isOn then
+			blown[player] = true
+		end
+	end)
+	local ok, message = run(place, owner, "sandstorm extreme me 20")
+	assert(ok, message)
+	live(place, 17 + 20)
+	needClean(place, "in the middle of it")
+	assert(next(blown), "nobody felt the wind")
+	run(place, owner, "stopsandstorm")
+	live(place, 12)
+	needClean(place, "after the end")
+end)
 
 test("nobody is blamed for floating without gravity", function()
 	local place = open()

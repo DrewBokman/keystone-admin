@@ -65,6 +65,7 @@ local MOVING: { [string]: boolean } = {
 	Dizzy = true,
 	Float = true,
 	Fly = true,
+	Gale = true,
 	InfiniteJump = true,
 	Launch = true,
 	MoonGravity = true,

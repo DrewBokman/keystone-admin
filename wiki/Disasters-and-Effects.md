@@ -1,6 +1,6 @@
 ![Disasters and effects](images/header-disasters-and-effects.svg)
 
-Nukes, tornadoes, meteors, volcanoes, floods, a tsunami, avalanches, black holes, earthquakes, weather and fireworks for your events, with what each one does to people and how to end it.
+Nukes, tornadoes, meteors, volcanoes, floods, a tsunami, avalanches, black holes, earthquakes, sandstorms, an eclipse, an aurora, weather and fireworks for your events, with what each one does to people and how to end it.
 
 All of them need the role Admin at first. **Your map is never changed.** Water, holes, rubble and craters are only drawn, and are gone when it is over. Loose things that fly around are put back. There is one of each kind at a time, and only one of the flood, the tsunami and the avalanche, and everybody sees the same one, also people who join in the middle.
 
@@ -17,6 +17,8 @@ All of them need the role Admin at first. **Your map is never changed.** Water, 
 | Avalanche | `;stopavalanche` | No |
 | Black hole | `;stopblackhole` | Never |
 | Earthquake | `;stopearthquake` | Never |
+| Sandstorm | `;stopsandstorm` | Never |
+| Eclipse, aurora | `;stopeclipse`, `;stopaurora` | Never |
 | Storm, rain, snow | `;clearweather` | Never |
 | Fireworks | `;stopfireworks` | Never |
 
@@ -175,6 +177,55 @@ It opens above the ground for `20` seconds, or for as many as you say, from `10`
 ```
 
 From `1`, which hardly anybody notices, to `9`. `6` is what you get without a number, and makes people stumble. From `7` on the ground seems to tear open and people fall over. Nobody is ever hurt. Loose things hop and are put back. The stronger ones have aftershocks.
+
+### Sandstorm
+
+<p align="center"><img src="images/sandstorm.gif" width="560" alt="A sandstorm in the preview: a brown wall rolls over a street"></p>
+
+```text
+;sandstorm
+;sandstorm extreme
+;sandstorm light bob 30
+```
+
+A wall of sand comes from the horizon and is there after 17 seconds. Then nobody sees far until it clears, `60` seconds later or after as many as you say, from `15` to `300`.
+
+| Strength | How far you see |
+| --- | --- |
+| `light` | 150 studs |
+| `strong` | 85 studs, with a little lightning. You get this without one |
+| `extreme` | 50 studs. It gets dark, with lightning in the dust |
+
+Walking against the wind is slow, and walking with it is fast. Nobody is lifted or hurt, and nobody is moved while they stand still. A wall is a shelter. With a name, it comes from where that player looks.
+
+## Shows in the sky
+
+Only to look at. They work at any time of day and with any sky, and afterwards the light is as it was. One of the two at a time.
+
+### Eclipse
+
+<p align="center"><img src="images/eclipse.gif" width="560" alt="An eclipse in the preview: the moon covers the sun, and the sky gets dark"></p>
+
+```text
+;eclipse
+;eclipse 60
+```
+
+The moon covers the sun after 27 seconds, for `30` seconds or as many as you say, from `5` to `120`. It gets dark, stars come out, and there is a sunset all around. At night the sun comes up for it, and goes down again afterwards. Bots stop and look up. `;night` ends it.
+
+### Aurora
+
+<p align="center"><img src="images/aurora.gif" width="560" alt="A green aurora in the preview, over a street at night"></p>
+
+```text
+;aurora
+;aurora violet
+;aurora storm 300
+```
+
+Curtains of light in the north for `120` seconds, or from `20` to `600`. By day it gets night first, only as people see it, and day again afterwards. `;day` ends it.
+
+Styles are `green`, `violet`, `red`, `blue`, `rainbow`, `storm`, which is bright, fast and also over your head, and `calm`.
 
 ## Weather and light
 

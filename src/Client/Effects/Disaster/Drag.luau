@@ -17,8 +17,8 @@ local PULL = "Pull"
 --- What is left of the walking speed.
 local WALKING = 0.9
 
---- The attachment is in the root part. Returns what ends it.
-return function(attachmentName: string): () -> ()
+--- The attachment is in the root part. With onlyWalking nobody is moved who stands still. Returns what ends it.
+return function(attachmentName: string, onlyWalking: boolean?): () -> ()
 	local scope = Scope.new()
 	scope:Connect(RunService.PreSimulation, function()
 		local character = Players.LocalPlayer.Character
@@ -28,6 +28,10 @@ return function(attachmentName: string): () -> ()
 		local pusher = attachment and attachment:FindFirstChildOfClass("LinearVelocity")
 		if attachment and pusher and humanoid then
 			local pull = attachment:GetAttribute(PULL)
+			if onlyWalking then
+				-- Off, not at rest: something that they stand on could be moving.
+				pusher.Enabled = typeof(pull) == "Vector3" and humanoid.MoveDirection.Magnitude > 0.1
+			end
 			pusher.VectorVelocity = (if typeof(pull) == "Vector3" then pull else Vector3.zero)
 				+ humanoid.MoveDirection * humanoid.WalkSpeed * WALKING
 		end

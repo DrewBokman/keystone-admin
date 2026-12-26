@@ -11,6 +11,8 @@ local Turn = {
 	WAIST = 0.55,
 	--- How far a neck bends up and down.
 	PITCH = 0.4,
+	--- How far all of them lean forward now, in radians. For a wind that is hard to stand in.
+	Lean = 0,
 }
 
 --- How fast it turns: the share of what is left in a second, and the most radians in one.

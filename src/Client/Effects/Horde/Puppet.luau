@@ -38,6 +38,7 @@ export type Own = {
 	Blend: number,
 	Yaw: number,
 	Pitch: number,
+	Lean: number,
 }
 
 --- Seconds between two looks at the ground.
@@ -84,6 +85,7 @@ function Puppet.new(
 		Blend = 0,
 		Yaw = 0,
 		Pitch = 0,
+		Lean = 0,
 	}
 	return {
 		Level = level,
@@ -160,7 +162,10 @@ function Puppet.Show(body: Body, entry: Book.Entry, now: number, isAtOnce: boole
 	own.Clip = clip
 	local neck, waist = Turn.Split(entry.Yaw, isNear)
 	local pitch = math.clamp(entry.Pitch, -Turn.PITCH, Turn.PITCH)
-	local hasTurned = math.abs(entry.Yaw - own.Yaw) > NOTHING or math.abs(pitch - own.Pitch) > NOTHING
+	local lean = if isNear then Turn.Lean else 0
+	local hasTurned = math.abs(entry.Yaw - own.Yaw) > NOTHING
+		or math.abs(pitch - own.Pitch) > NOTHING
+		or math.abs(lean - own.Lean) > NOTHING
 	local isStatic = (isHeld or speed == 0 or not clip.IsLooped and share >= 1) and not isGesture
 	body.IsAtRest = isStatic and own.Blend == 0 and not hasTurned and index == own.Index and not hasMoved
 	if not isAtOnce and own.Blend == 0 and index == own.Index and not hasTurned then
@@ -169,6 +174,7 @@ function Puppet.Show(body: Body, entry: Book.Entry, now: number, isAtOnce: boole
 
 	local since = now - own.WrittenAt
 	own.WrittenAt, own.Index, own.Yaw, own.Pitch = now, index, entry.Yaw, pitch
+	own.Lean = lean
 	local frames = if own.Template.IsStiff then Clips.Straight(clip) else clip.Frames
 	local frame, keys, written, motors = frames[index], own.Keys, own.Written, own.Motors
 	local blend = own.Blend
@@ -179,8 +185,8 @@ function Puppet.Show(body: Body, entry: Book.Entry, now: number, isAtOnce: boole
 		local goal = frame[key] or CFrame.identity
 		if key == NECK and (neck ~= 0 or pitch ~= 0) then
 			goal = twisted(set, key, goal, neck, pitch)
-		elseif key == WAIST and waist ~= 0 then
-			goal = twisted(set, key, goal, waist, 0)
+		elseif key == WAIST and (waist ~= 0 or lean ~= 0) then
+			goal = twisted(set, key, goal, waist, -lean)
 		end
 		if part < 1 then
 			goal = written[place]:Lerp(goal, part)

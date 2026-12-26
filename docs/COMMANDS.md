@@ -240,6 +240,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | Command | What it does | Other names | Permission | Who |
 | --- | --- | --- | --- | --- |
 | `;army <first> <second> [count] [target]` | Lets two armies of bots charge at each other while everybody watches. They hurt no player. | `battle`, `armies` | `fun.army` | Admin |
+| `;aurora [style] [seconds]` | Lights up the northern sky with an aurora. By day it gets night for it, and day again afterwards. | `northernlights` | `fun.aurora` | Admin |
 | `;avalanche [strength] [target] [deadly]` | Sends an avalanche down a slope nearby, or over flat ground without one. It sweeps people along and buries them to the chest. Asks first. | `snowslide` | `fun.avalanche` | Admin |
 | `;balloon [players] [color]` | Gives players a balloon on a string. |  | `fun.balloon` | Admin |
 | `;bighead [players]` | Gives players a big head. |  | `fun.bighead` | Admin |
@@ -261,6 +262,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;disco [seconds]` | Puts up moving lights in many colors where people are. |  | `fun.disco` | Admin |
 | `;dizzy <players> [seconds]` | Makes players see the world sway for a moment, unless they asked for less motion. |  | `fun.dizzy` | Admin |
 | `;earthquake [strength] [target]` | Shakes the whole server. From 5 on the ground cracks, and from 6 on people stumble. Nobody gets hurt. Asks first. | `quake` | `fun.earthquake` | Admin |
+| `;eclipse [seconds]` | Lets the moon cover the sun. It gets dark, stars come out, and then it is day again. At night the sun comes up for it. | `solareclipse` | `fun.eclipse` | Admin |
 | `;emote <players> <emote>` | Makes players do an emote. It ends when they walk. |  | `fun.emote` | Admin |
 | `;explode <players>` | Blows players up. Nothing and nobody else is harmed. |  | `fun.explode` | Admin |
 | `;face [players]` | Gives players their face back after noface. | `unnoface` | `fun.face` | Admin |
@@ -290,6 +292,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;rainbow [players]` | Lets players shine in slowly changing colors. |  | `fun.rainbow` | Admin |
 | `;rocket [players]` | Takes players for a short ride on a rocket. They come down gently. |  | `fun.rocket` | Admin |
 | `;rocketlauncher [players] [damage]` | Gives players a launcher whose rockets hurt and push people. The map stays whole. | `rpg`, `bazooka` | `fun.rocketlauncher` | Admin |
+| `;sandstorm [strength] [target] [seconds]` | Sends a wall of sand over the map. Nobody sees far in it, and walking against the wind is slow. Nobody gets hurt. | `duststorm`, `haboob` | `fun.sandstorm` | Admin |
 | `;slippery [players]` | Makes players slide as if they walked on ice. |  | `fun.slippery` | Admin |
 | `;smite <players> [damage]` | Strikes players down with lightning. Nobody next to them is harmed. |  | `fun.smite` | Admin |
 | `;smoke [players]` | Surrounds players with smoke. |  | `fun.smoke` | Admin |
@@ -297,14 +300,17 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;spin <players> [speed]` | Makes players spin. |  | `fun.spin` | Admin |
 | `;startgame` | Starts the game that people are being asked for, without waiting for the others. |  | `fun.startgame` | Admin |
 | `;stoparmy` | Takes both armies away, whoever is winning. | `stoparmies`, `stopbattle`, `unarmy` | `fun.stoparmy` | Admin |
+| `;stopaurora` | Lets an aurora fade, and gives everyone the time of day back. | `unaurora` | `fun.stopaurora` | Admin |
 | `;stopavalanche` | Lets the snow of an avalanche vanish right away, and frees whoever is in it. | `unavalanche` | `fun.stopavalanche` | Admin |
 | `;stopblackhole` | Lets a black hole fade right now. Everybody and everything that it took comes back. | `unblackhole`, `stophole` | `fun.stopblackhole` | Admin |
 | `;stopearthquake` | Lets an earthquake calm down right now, and the ground close. | `unearthquake`, `stopquake` | `fun.stopearthquake` | Admin |
+| `;stopeclipse` | Ends an eclipse and gives everyone the light back. | `uneclipse` | `fun.stopeclipse` | Admin |
 | `;stopfireworks` | Ends the fireworks, which fade within a moment. | `unfireworks` | `fun.stopfireworks` | Admin |
 | `;stopflood` | Lets the water of a flood run off right away. | `unflood` | `fun.stopflood` | Admin |
 | `;stopgame` | Ends the game that is on, or calls it off. Everybody goes back to where they were. | `endgame` | `fun.stopgame` | Admin |
 | `;stopmeteors` | Lets a meteor shower fade away right now. | `unmeteors` | `fun.stopmeteors` | Admin |
 | `;stopnuke` | Ends a nuke at once and cleans up after it. | `unnuke` | `fun.stopnuke` | Admin |
+| `;stopsandstorm` | Lets a sandstorm clear up. | `unsandstorm` | `fun.stopsandstorm` | Admin |
 | `;stoptornado` | Ends a tornado at once and cleans up after it. | `untornado` | `fun.stoptornado` | Admin |
 | `;stoptsunami` | Lets a tsunami run off right away. | `untsunami` | `fun.stoptsunami` | Admin |
 | `;stopvolcano` | Lets a volcano sink back into the ground right away. | `unvolcano` | `fun.stopvolcano` | Admin |

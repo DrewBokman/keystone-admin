@@ -85,7 +85,7 @@ local function readServer(self, humanoid, root)
 		blow = if force and force.Enabled then force else blow
 	end
 	local carry = root:FindFirstChild("KeystoneCarry")
-	local wind = root:FindFirstChild("KeystoneWind")
+	local wind = root:FindFirstChild("KeystoneWind") or root:FindFirstChild("KeystoneGale")
 	local gust = wind and wind:FindFirstChildOfClass("LinearVelocity")
 	local flightSpeed = nil
 	for _, child in root:GetChildren() do

@@ -268,7 +268,7 @@ function Full.Show(body: Body, entry: Book.Entry, now: number, isAtOnce: boolean
 		Full.Twist(neck, neckYaw, math.clamp(entry.Pitch, -Turn.PITCH, Turn.PITCH))
 	end
 	if waist then
-		Full.Twist(waist, waistYaw, 0)
+		Full.Twist(waist, waistYaw, -Turn.Lean)
 	end
 
 	return Ground.Step(entry, look.Scale, now, LOOKS)

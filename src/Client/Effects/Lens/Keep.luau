@@ -16,6 +16,9 @@
 	so in the end everything is as if this had never been. When a script of the experience insists on a value of its own,
 	it gets it: two that change the same thing back and forth would never end.
 
+	What a show does to the light, such as an eclipse, is held beneath all others: Keep.new(scope, true). So somebody who takes a
+	photo, or has fullbright on, still decides on their own screen, whichever began first.
+
 	One thing can't be noticed: a change to the very value that a property is held at, such as a screen that the experience
 	hides while it is hidden here. Where something else tells what is right in the end, Hold takes a function for that.
 
@@ -84,7 +87,7 @@ function Keep.SetReal(instance: Instance, property: string, value: any)
 	end
 end
 
-function Keep.new(scope: Scope.Scope): Keep
+function Keep.new(scope: Scope.Scope, isBeneath: boolean?): Keep
 	local me: { [any]: any } = {}
 
 	local function release(instance: Instance, property: string)
@@ -146,7 +149,11 @@ function Keep.new(scope: Scope.Scope): Keep
 						return
 					end
 				end
-				table.insert(entry.Holders, { By = me, Value = value })
+				table.insert(
+					entry.Holders,
+					if isBeneath then 1 else #entry.Holders + 1,
+					{ By = me, Value = value }
+				)
 				put(instance, property, entry)
 				return
 			end

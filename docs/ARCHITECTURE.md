@@ -328,8 +328,7 @@ tornado is where, is in `Shared/<Name>Timeline.luau`. Tell late players from `Pl
 finds ground and says whether someone can be thrown somewhere, and `Services/Harm` who may be hurt. `Services/Blast`
 pushes people away from an explosion, and `Services/Whirl` is what a tornado does to them. `Client/Effects/Disaster` has
 textures, fire by its heat, parts that nothing can feel, and `Vanish`, which lets a whole show fade when it is stopped. Leave the
-light, haze and clouds of the game alone, as the tornado does. The nuke bends some of them, and two shows that did so at once
-would take each other's values for the game's own.
+light, haze and clouds of the game alone, as the tornado does, or go through `Disaster/Daylight` as the next ones do.
 
 **Something that shakes the screen.** Everything goes through `Client/Shake`, so that all of it together has one ceiling, one
 setting and one way to put the camera back. Never move the camera yourself.
@@ -373,6 +372,35 @@ and nobody who is protected, sits, is held or has a wall or roof over them. It s
 device draws how they are stretched while the server takes them to a spawn. Loose things fly by their velocity without
 colliding, wait in the black, and are put back during the flash. `Services/Loose` finds those and notices what others have
 taken, for this and for `;earthquake`.
+
+**Shows in the sky**, `;eclipse`, `;aurora` and `;sandstorm`, change the light, which is where shows can break a game.
+
+- `Disaster/Daylight` is the only one that does. Each show tells it every frame what it wants, such as a fifth of the sunlight, a
+  time of day or a thicker haze. It puts the wishes of all of them together, works them out from what the game has at that
+  moment and holds the result with `Lens/Keep`. So commands and scripts can change the light in the middle of a show, two shows
+  can overlap, and in the end everything is what the game wants by then. Shows are held beneath what players do on their own
+  screens: `Keep.new(scope, true)`. The nuke holds the haze and the clouds in the same way.
+- `Disaster/Dome` is a sky of our own in front of the game's, so a show looks the same with every `Sky`. It is a tent of beams,
+  and every ray from the camera goes through it once, which is one screen of overdraw. The eclipse and the night of the aurora
+  use one. The sandstorm has two or three small ones around the camera, one behind the other, because Roblox's haze isn't
+  thick enough.
+- `Sandstorm/Wall` is made of up to 400 opaque balls that turn over and swell out of it, with soft smoke on them. Particles alone
+  look like popcorn where they are dense enough to hide the sky, and cost a phone many screens of overdraw. The balls cost none,
+  and get their light and shade from the game's own sun, by day and by night. They move with one `BulkMoveTo` a frame, and are gone
+  once the front has passed. The closer it gets, the less smoke there is, since each cloud then covers more of the screen, and the
+  dust that runs ahead of it, the last shell of `Sandstorm/Air`, takes over.
+- A beam blends with a bright sky before the picture is made darker again, so something dark in front of the sky has to be
+  all opaque.
+- `Services/Spectacle` runs one on the server: who sees it, late joiners, a soft end. `Disaster/Play` does the same on a device.
+  `Spectacle.ClockSet` tells when a command sets the time of day: `;day` ends an aurora and `;night` an eclipse.
+- `Services/Wonders` says where there is something to see. Bots look there.
+- The time of day is only held on devices. The server works out which one from its own `Lighting` and sends it, so that all see
+  the same.
+
+The wind of a sandstorm is `Services/Sand`. It and the tornado push with `Services/Gust`, as the effects `Gale` and `Wind`, which
+the anti-cheat knows. Whoever stands still in a gale isn't pushed: their device turns the push off, so nobody drifts off an edge
+while they are away.
+`Effects/Sandstorm/Bend` turns joints of people near the camera after the animations of a frame, and gives them back.
 
 **The water of `;flood`** is no terrain and is on no server: `Shared/FloodTimeline.luau` says for any place and time how high it
 stands, how it slopes and how fast it runs, and each device lays pieces of water on that around its camera. So the size of

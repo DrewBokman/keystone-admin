@@ -31,6 +31,7 @@ local Dangers = require(script.Parent.Dangers)
 local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Ground = require(script.Parent.Ground)
+local Gust = require(script.Parent.Gust)
 local Harm = require(script.Parent.Harm)
 local Lift = require(script.Parent.Lift)
 local Permissions = require(Server.Permissions)
@@ -181,9 +182,8 @@ Whirl.FORCES = {
 Whirl.TICK = 0.1
 
 local WIND, WHIRL = "Wind", "Whirl"
---- What holds the constraints, in the root part. Client/Effects/Wind reads the attribute.
+--- What holds the constraints, in the root part.
 local WIND_NAME, WHIRL_NAME = Disguise.Get("KeystoneWind"), Disguise.Get("KeystoneWhirl")
-local PULL = "Pull"
 
 --- The wind on the ground moves people from this strength on.
 local LEAST_POWER = 0.35
@@ -193,15 +193,10 @@ local SLACK = 1.1
 local LEAST_GRAVITY = 20
 --- Seconds until a way out is looked for again when there was none, which takes many rays.
 local STUCK = 1
---- Changes of the wind that nobody feels, in studs per second. Each one that is set goes to every device.
-local PULL_STEP = 0.5
 --- Nobody further up is touched, as a part of the height of the funnel, and nobody this many studs below its foot.
 local TOO_HIGH, TOO_LOW = 0.4, 30
---- How hard people are pushed, and turned, in studs per second squared and per unit of mass.
-local FORCE = 900
+--- How hard people are turned, in studs per second squared and per unit of mass.
 local TORQUE = 4000
---- What is left of someone's walking speed in the wind.
-local WALKING = 0.9
 --- Seconds in which it takes hold, and in which it throws.
 local GRAB_SECONDS = 0.6
 local THROW_SECONDS = 0.25
@@ -212,13 +207,8 @@ local REST = 6
 local MOST_TIMES = 3
 --- Someone who gets this far between two looks was taken elsewhere.
 local TAKEN_AWAY = 40
---- Studs above someone in which a roof keeps them from being lifted, and in which a ceiling ends a flight.
-local ROOF = 12
+--- Studs above someone in which a ceiling ends a flight.
 local CEILING = 6
---- Studs towards the funnel in which walls are looked for at least, and how far apart two rays are. One of them alone
---- can hit a lamp post.
-local WALL_REACH = 16
-local WALL_WIDTH = 1.5
 --- How much gets through a wall, by strength.
 local THROUGH_WALL = { 0, 0, 0, 1 / 3, 1 / 3 }
 --- Ground has to be this many studs below someone, or below the lowest place on their way.
@@ -242,9 +232,18 @@ local function whirlAllows(force: Force): Effects.Allows
 	}
 end
 
---- And to someone who walks in the wind.
-local function windAllows(force: Force, walkSpeed: number): Effects.Allows
-	return { Limits = { Speed = force.Pull + force.Drift + WALKING * walkSpeed + 6 }, Tail = 2 }
+--- The wind around it, as something that blows.
+local function windOf(force: Force): Gust.Kind
+	return {
+		Effect = WIND,
+		Name = WIND_NAME,
+		Allows = function(walkSpeed)
+			return {
+				Limits = { Speed = force.Pull + force.Drift + Gust.WALKING * walkSpeed + 6 },
+				Tail = 2,
+			}
+		end,
+	}
 end
 
 local function level(vector: Vector3): Vector3
@@ -256,70 +255,9 @@ local function around(out: Vector3): Vector3
 	return Vector3.new(out.Z, 0, -out.X)
 end
 
-local function findPusher(parts: Parts, name: string): LinearVelocity?
-	local attachment = parts.Root:FindFirstChild(name)
-	return attachment and attachment:FindFirstChildOfClass("LinearVelocity")
-end
-
---- Pushes a character with a constraint until the cleanup that is returned is called. Its velocity comes later.
-local function attach(parts: Parts, name: string): (Attachment, LinearVelocity, () -> ())
-	local attachment = Instance.new("Attachment")
-	attachment.Name = name
-	local pusher = Instance.new("LinearVelocity")
-	pusher.Enabled = false
-	pusher.RelativeTo = Enum.ActuatorRelativeTo.World
-	pusher.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
-	pusher.ForceLimitsEnabled = true
-	pusher.Attachment0 = attachment
-	pusher.Parent = attachment
-	attachment.Parent = parts.Root
-	return attachment, pusher, function()
-		attachment:Destroy()
-	end
-end
-
---- Sets the wind that someone feels. It starts the effect if they don't have it.
-local function blow(player: Player, parts: Parts, force: Force, pull: Vector3)
-	local walkSpeed = parts.Humanoid.WalkSpeed
-	if not Effects.Has(player, WIND) then
-		Effects.StartOnBoth(player, WIND, function(body)
-			local _, pusher, cleanup = attach(body, WIND_NAME)
-			pusher.ForceLimitMode = Enum.ForceLimitMode.PerAxis
-			return cleanup
-		end, {}, windAllows(force, walkSpeed))
-	end
-	local pusher = findPusher(parts, WIND_NAME)
-	if not pusher then
-		return
-	end
-	local attachment = pusher.Parent :: Attachment
-	-- Coils and commands change how fast someone walks.
-	if attachment:GetAttribute("WalkSpeed") ~= walkSpeed then
-		attachment:SetAttribute("WalkSpeed", walkSpeed)
-		Effects.SetAllows(player, WIND, windAllows(force, walkSpeed))
-	end
-	-- Only over the ground, so they can jump and fall.
-	local most = parts.Root.AssemblyMass * FORCE
-	pusher.MaxAxesForce = Vector3.new(most, 0, most)
-	local last = attachment:GetAttribute(PULL)
-	if typeof(last) ~= "Vector3" then
-		pusher.VectorVelocity = pull
-	elseif (last - pull).Magnitude < PULL_STEP then
-		return
-	end
-	-- From here on their own device sets the velocity, and adds what they walk, which it knows at once.
-	attachment:SetAttribute(PULL, pull)
-	pusher.Enabled = true
-end
-
 --- How much of the wind gets to someone behind walls, and whether it can lift them.
 local function shelter(root: Vector3, inwards: Vector3, distance: number, strength: number): (number, boolean)
-	local params = Readings.SolidParams()
-	local ray = inwards * math.max(distance, WALL_REACH)
-	local aside = around(inwards) * WALL_WIDTH
-	local hasWall = Workspace:Raycast(root + aside, ray, params) ~= nil
-		and Workspace:Raycast(root - aside, ray, params) ~= nil
-	local hasRoof = Workspace:Raycast(root, Vector3.new(0, ROOF, 0), params) ~= nil
+	local hasWall, hasRoof = Gust.Shelter(root, inwards, distance)
 	if hasWall and hasRoof then
 		return 0, false
 	elseif hasWall then
@@ -357,6 +295,7 @@ end
 function Whirl.new(storm: Storm): Whirl
 	local strength = storm.Strength
 	local kind, force = Timeline.KINDS[strength], Whirl.FORCES[strength]
+	local breeze = windOf(force)
 	local people: { [Player]: Person } = {}
 	--- The lowest level that whoever started it had so far, and none any more once they have left.
 	local lowest = storm.Level
@@ -442,7 +381,7 @@ function Whirl.new(storm: Storm): Whirl
 				or if mayDefeat(player, parts) then nil else newShield(parts),
 		}
 		Effects.Start(player, WHIRL, function(body)
-			local attachment, pusher, cleanup = attach(body, WHIRL_NAME)
+			local attachment, pusher, cleanup = Gust.Attach(body, WHIRL_NAME)
 			pusher.ForceLimitMode = Enum.ForceLimitMode.Magnitude
 			-- Upright, so that nobody lands on their head and the camera stays calm.
 			local turner = Instance.new("AngularVelocity")
@@ -459,9 +398,9 @@ function Whirl.new(storm: Storm): Whirl
 	end
 
 	local function steer(parts: Parts, velocity: Vector3)
-		local pusher = findPusher(parts, WHIRL_NAME)
+		local pusher = Gust.Find(parts, WHIRL_NAME)
 		if pusher then
-			pusher.MaxForce = parts.Root.AssemblyMass * FORCE
+			pusher.MaxForce = parts.Root.AssemblyMass * Gust.FORCE
 			pusher.VectorVelocity = velocity
 			pusher.Enabled = true
 		end
@@ -571,7 +510,7 @@ function Whirl.new(storm: Storm): Whirl
 			then math.max(1 - (distance - hold) / (wind.Grown * force.Reach - hold), 0)
 			else distance / hold
 		local amount = near * share * wind.Power
-		blow(player, parts, force, (around(out) * force.Drift - out * force.Pull) * amount)
+		Gust.Blow(player, parts, breeze, (around(out) * force.Drift - out * force.Pull) * amount)
 	end
 
 	--- Throws a dancing copy that is as near as somebody would be held.

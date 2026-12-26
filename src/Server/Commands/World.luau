@@ -17,6 +17,7 @@ local Disguise = require(Server.Parent.Shared.Disguise)
 local Effects = require(Server.Effects)
 local Format = require(Server.Format)
 local Registry = require(Server.Registry)
+local Spectacle = require(Server.Services.Spectacle)
 local States = require(Server.Services.Undo.States)
 
 type Context = Registry.Context
@@ -59,6 +60,12 @@ local function change(instance: Instance, property: string, value: any)
 	end
 	(instance :: any)[property] = value
 	properties[property] = { Original = saved.Original, Set = (instance :: any)[property] }
+end
+
+--- Sets the time of day, and tells the shows in the sky, which end when that isn't theirs.
+local function setClock(hours: number)
+	change(Lighting, "ClockTime", hours)
+	Spectacle.ClockSet:Fire(hours)
 end
 
 --- Puts one property back. Returns false when it was never changed.
@@ -167,13 +174,16 @@ States.Define("World", {
 		if saved and isTheirs(instance, property, saved) then
 			return false, "The game has changed some of it by itself since, and that stays."
 		end
-		if not before then
+		if before then
+			(instance :: any)[property] = before.Set
+			originals[instance] = originals[instance] or {}
+			originals[instance][property] = before
+		else
 			restore(instance, property)
-			return true
 		end
-		(instance :: any)[property] = before.Set
-		originals[instance] = originals[instance] or {}
-		originals[instance][property] = before
+		if property == "ClockTime" then
+			Spectacle.ClockSet:Fire(Lighting.ClockTime)
+		end
 		return true
 	end,
 })
@@ -308,7 +318,7 @@ return Registry.AllowUnattended({
 			if not time then
 				context:Fail(`"{text}" is not a time. Use hours from 0 to 24, or a time like 14:30.`)
 			end
-			change(Lighting, "ClockTime", time)
+			setClock(time :: number)
 			return `It is now {formatClock(time :: number)}.`
 		end,
 	},
@@ -318,7 +328,7 @@ return Registry.AllowUnattended({
 		Description = "Makes it day.",
 		Undo = { "World" },
 		Run = function()
-			change(Lighting, "ClockTime", DAY)
+			setClock(DAY)
 			return "It is now day."
 		end,
 	},
@@ -328,7 +338,7 @@ return Registry.AllowUnattended({
 		Description = "Makes it night.",
 		Undo = { "World" },
 		Run = function()
-			change(Lighting, "ClockTime", NIGHT)
+			setClock(NIGHT)
 			return "It is now night."
 		end,
 	},

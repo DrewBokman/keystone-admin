@@ -27,6 +27,7 @@ local Pack = require(script.Parent.Pack)
 local Places = require(script.Parent.Places)
 local Rays = require(script.Parent.Rays)
 local Routes = require(script.Parent.Routes)
+local Wonders = require(Server.Services.Wonders)
 
 type Person = Places.Person
 
@@ -1100,8 +1101,22 @@ function Mind.Think(bot: Bot, sight: Sight, now: number)
 		return
 	end
 
+	local wonder = Wonders.Find(bot.Nature.Share)
+	if
+		wonder
+		and (plan.Kind == "stands" or plan.Kind == "goes" or plan.Kind == "greets" or plan.Kind == "talks")
+	then
+		begin(bot, { Kind = "gazes", Until = math.huge })
+		Legs.Stop(legs)
+	elseif plan.Kind == "gazes" and not wonder then
+		rest(bot, between(0.5, 3))
+	end
+	plan = bot.Plan
+
 	local kind = plan.Kind
-	if kind == "sits" then
+	if kind == "gazes" then
+		Legs.Face(legs, legs.Place + (wonder :: Vector3) * 100)
+	elseif kind == "sits" then
 		local seat = plan.Seat :: Seat
 		local isWanted = danger ~= nil or not Places.IsFreeSeat(seat)
 		for _, person in sight.People do
@@ -1242,7 +1257,10 @@ end
 function Mind.Gaze(bot: Bot, sight: Sight): (number, number)
 	local target: Vector3? = nil
 	local legs = bot.Legs :: Legs.Legs
-	if bot.Watches then
+	local wonder = if bot.Plan.Kind == "gazes" then Wonders.Find(bot.Nature.Share) else nil
+	if wonder then
+		target = legs.Place + wonder * 1000
+	elseif bot.Watches then
 		local person = findPerson(sight, bot.Watches)
 		if not person then
 			bot.Watches = nil

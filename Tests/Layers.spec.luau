@@ -46,8 +46,11 @@ local LOOKS = {
 -- Not part of the interface: these light the world, or draw something in it. A field for colours has all of them
 local EXEMPT = {
 	["Components/ColorField"] = true,
+	["Effects/Aurora/Look"] = true,
 	["Effects/Disaster/Kit"] = true,
+	["Effects/Disaster/Stars"] = true,
 	["Effects/Disco"] = true,
+	["Effects/Eclipse/Look"] = true,
 	["Effects/Fireworks/Look"] = true,
 	["Effects/Fullbright"] = true,
 	["Effects/Horde/Look"] = true,
@@ -59,6 +62,7 @@ local EXEMPT = {
 	-- Emotes of Roblox.
 	["Effects/Photo/Poses"] = true,
 	["Effects/Replay/Look"] = true,
+	["Effects/Sandstorm/Look"] = true,
 	["Effects/Tornado/Look"] = true,
 	["Effects/Volcano/Look"] = true,
 	["Effects/Earthquake/Look"] = true,

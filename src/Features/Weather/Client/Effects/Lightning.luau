@@ -8,6 +8,8 @@
 		Middles     { { From, Place } }, see LightningTimeline. The server sends all of them again when there is another
 		Tier        string?, for tests: "low", "medium" or "high"
 
+	Other shows are made of the same parts, so all of these but the first are in Client/Effects/Lightning:
+
 	  LightningTimeline (Shared)  what flashes when and where, and how bright it is at each moment
 	  Target                      where a bolt ends, far from people
 	  Path, Bolt, Fall            its shape, the beams that draw it, and all of it from the clouds to the ground

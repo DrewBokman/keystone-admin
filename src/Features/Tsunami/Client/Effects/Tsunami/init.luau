@@ -8,7 +8,7 @@
 	  Wall       the wave until it breaks: a hollow wall with a white lip, and spray that the wind tears off it
 	  Wave       what is left of it on land: white water that tumbles through the streets
 
-	Everything else is the same water as in a flood, from Effects/Flood in other colors, with the same swimming and the same
+	Everything else is the same water as in a flood, from Effects/Surge in other colors, with the same swimming and the same
 	breath: the surface, foam, walls that it splits at, wreckage, mud, light, sound, and what it does to this player.
 
 	Shared/TsunamiTimeline says what is where when, for the server as well.

@@ -318,9 +318,12 @@ local function watch()
 	end)
 end
 
---- Modules of Keystone that code may require: only the one made for other scripts.
+--- Modules of Keystone that code may require: only the one made for other scripts. A path would be read from this module
+--- and not from the code, so "@Server/Permissions" would lead right to them.
 local function requireFor(module: any): any
-	if
+	if type(module) == "string" then
+		error("Code can't require a path. Give it the ModuleScript", 2)
+	elseif
 		typeof(module) == "Instance"
 		and module ~= (Keystone :: any).API
 		and ((module :: any) == Keystone or (module :: any):IsDescendantOf(Keystone))

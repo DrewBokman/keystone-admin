@@ -16,13 +16,16 @@
 		Ends        number?, server time at which somebody has stopped it. It can also come later, as data
 		Tier        string?, for tests: "low", "medium" or "high"
 
+	Its parts are in Client/Effects/Surge, since a tsunami and an avalanche are made of them as well:
+
 	  Water, Foam         the surface out to the horizon, and what drifts on it
 	  Wave, Walls         the front of it, and what it does at houses
 	  Debris, After       wreckage in the water, and mud when it is gone
 	  Air, Sound, Tiers   light, shaking and being under water; what is heard; how much of it a device draws
 	  Show, Stage         what plays it by the clock, for a tsunami and an avalanche as well, and what all parts know
-	  Swim                wading, being swept away, swimming and lying there afterwards. Shared/Surge/FloodTumble is how somebody turns,
-	                      Carry what moves the character and gives it back, Reel what that looks like from the inside
+	  Swim                wading, being swept away, swimming and lying there afterwards. Shared/Surge/FloodTumble is how
+	                      somebody turns, Carry what moves the character and gives it back, Reel what that looks like
+	                      from the inside
 	  Breath              the air that is left under water, for whoever can drown
 ]]
 

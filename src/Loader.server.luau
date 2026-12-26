@@ -3,8 +3,8 @@
 	Keystone. Put the folder containing this script in ServerScriptService and set up your
 	staff in Config.luau.
 
-	Players only get copies of modules in Shared, Client and Themes, and with Config.Hidden only those they need, see
-	Server/Delivery. Config, Server and API stay here.
+	Players only get copies of modules in Shared, Client and Themes, and in those folders of each feature. With
+	Config.Hidden they only get what they need, see Server/Delivery. Config, Server, API and Server of each feature stay here.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

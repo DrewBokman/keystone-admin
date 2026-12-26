@@ -104,8 +104,9 @@ Roblox's globals, and:
 | `own(instance)` | Destroys the instance when the code is stopped. Returns it. |
 | `print`, `warn` | Go to the person who ran it and not to the console. |
 
-`require` gives it Keystone's API but none of its other modules, and `getfenv` doesn't lead to them either. On the server
-that keeps accidents away and is no protection: code can still delete Keystone's instances or change its saved data.
+`require` takes a ModuleScript or the ID of an asset, and no path such as `"./Beside"`. It gives code Keystone's API but
+none of its other modules, and `getfenv` doesn't lead to them either. On the server that keeps accidents away and is no
+protection: code can still delete Keystone's instances or change its saved data.
 
 Output goes to the person who ran the code, and is shown to them as plain text. `developer.code` also lets those above
 them open it. Each run keeps its newest 300 lines, and a line can have 1,000 characters. The errors of a run are the last

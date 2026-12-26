@@ -364,6 +364,20 @@ test("code can't reach Keystone's modules or environment", function()
 			"Code can't use Keystone's modules"
 		)
 	end
+	-- A path would be read from where Keystone's own module is, which knows what "@Server" means.
+	for _, path in
+		{
+			"@Server/Permissions",
+			"@Features/Code/Server/Code/Rights",
+			"@Server/../API",
+			"./Rights",
+			"../../../../Server/Permissions",
+			"@self/Child",
+			"@game/ServerScriptService/Keystone/Server/Permissions",
+		}
+	do
+		refuse(world, players.Olive, `run require("{path}")`, "Code can't require a path")
+	end
 	expect(world, players.Olive, "run type(require(game.ServerScriptService.Keystone.API))", '"table"')
 	-- Whatever level is asked for, the environment is the one of the code.
 	expect(

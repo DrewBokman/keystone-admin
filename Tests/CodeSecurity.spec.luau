@@ -472,6 +472,20 @@ return table.concat(found, " ")]]
 	world:run(1)
 	local text = read(world, players.Dev, id).Lines[1].Text
 	assert(contains(text, "false") and not contains(text, "true"), text)
+	-- Paths would be read from where the script is that runs it.
+	id = expect(
+		world,
+		players.Dev,
+		[[runclient @Bob local found = {}
+for _, path in { "./Execution", "./Text", "../Text", "@Shared/Disguise", "@game/ReplicatedStorage/Keystone/Shared/Disguise" } do
+	local ok, problem = pcall(require, path)
+	table.insert(found, if ok then "got " .. path else tostring(problem))
+end
+return table.concat(found, " ")]]
+	).Runs[1]
+	world:run(1)
+	text = read(world, players.Dev, id).Lines[1].Text
+	assert(contains(text, "Code can't require a path") and not contains(text, "got "), text)
 	local _, message = expect(world, players.Olive, "runclient @Bob return 1 + 1")
 	assert(contains(message, "2"), message)
 end)

@@ -7,11 +7,10 @@
 		            also more bolts for one that was sent
 		Tier        string?, for tests: "low", "medium" or "high"
 
-	They look like those of a storm that strike close by, and are drawn by the same modules in
-	Features/Weather/Client/Effects/Lightning. Since there may be no storm, a dark cloud gathers first where a bolt
-	begins. One that is meant for somebody follows them on its way down, and goes through roofs. Only the closest bolt
-	of a volley is drawn in full, with light and thunder. The others have fewer bends, and on phones some only leave
-	their mark.
+	They look like those of a storm that strike close by, and are drawn by the same modules in Client/Effects/Lightning.
+	Since there may be no storm, a dark cloud gathers first where a bolt begins. One that is meant for somebody follows them
+	on its way down, and goes through roofs. Only the closest bolt of a volley is drawn in full, with light and thunder. The
+	others have fewer bends, and on phones some only leave their mark.
 
 	Of several volleys only two are there at a time: the older one fades when the next begins.
 

@@ -107,8 +107,8 @@ local Look = require("@self/Look") -- inside of this module
   the device say to set `Config.Hidden = false`. That message and commands in the chat need only what everyone gets.
 - What ends an effect doesn't wait for containers, and takes back starts of the same effect that still do.
 - `Client/Shell/Interface.luau` makes the layers of the interface again when something removes them from PlayerGui.
-- The device copies the modules to where they belong in the tree. So `script.Parent` works as usual, and a container isn't
-  needed after that.
+- The device copies the modules to where they belong in the tree. So `"@Client/..."` leads to the same ones as anywhere
+  else, and a container isn't needed after that.
 - When a role is lost, the interface closes and its modules leave. That only tidies up: whoever had them could have
   kept a copy.
 - `Shared/Disguise.luau` gives names that say nothing, others in every server. **Whatever others can see gets its name from

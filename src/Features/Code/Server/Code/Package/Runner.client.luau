@@ -67,9 +67,12 @@ local function isDelivered(instance: Instance): boolean
 	return gui ~= nil and gui.Parent == package.Parent and gui:GetAttribute("Size") ~= nil
 end
 
---- Keystone's own modules, and those of other runs, are nothing for code.
+--- Keystone's own modules, and those of other runs, are nothing for code. A path would be read from this script, and
+--- lead to them.
 local function requireFor(module: any): any
-	if typeof(module) == "Instance" then
+	if type(module) == "string" then
+		error("Code can't require a path. Give it the ModuleScript", 2)
+	elseif typeof(module) == "Instance" then
 		local instance = module :: Instance
 		local isOwn = instance:IsDescendantOf(keystone)
 			or instance:IsDescendantOf(holder)

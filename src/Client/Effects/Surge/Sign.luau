@@ -16,6 +16,7 @@ local Motion = require("@Client/Theme/Motion")
 local New = require("@Client/Core/New")
 local Scope = require("@Client/Core/Scope")
 local Shape = require("@Client/Components/Shape")
+local Signs = require("./Signs")
 local State = require("@Client/Core/State")
 local Theme = require("@Client/Theme")
 
@@ -50,7 +51,18 @@ return function(scope: Scope.Scope, options: Options)
 	})
 	local opacity = Motion.fade(scope, 0)
 	local shown = Motion.spring(scope, 0, Motion.Open)
+	local isCounted = false
+	local function count(is: boolean)
+		if is ~= isCounted then
+			isCounted = is
+			Signs:set(Signs:get() + (if is then 1 else -1))
+		end
+	end
+	scope:Add(function()
+		count(false)
+	end)
 	scope:Add(options.IsShown:observe(function(is)
+		count(is)
 		opacity:To(if is then 1 else 0)
 		shown:To(if is then 1 else 0, if is then Motion.Open else Motion.Close)
 	end))

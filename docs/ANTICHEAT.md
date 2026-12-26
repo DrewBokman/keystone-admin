@@ -335,6 +335,28 @@ That holds for everyone, so cheaters get as much.
 **Code that staff run** on a player's device, with `;runclient` or in Dex, isn't allowed anything by itself. Use
 `;allow <player>` before you move somebody with it. While someone has Dex open, their own movement isn't checked.
 
+### Gadgets that move people
+
+Whoever has a jetpack, a hoverboard, a grapple hook or goes through a portal moves by themselves, on their own device. The
+server allows exactly what that thing can do, and only while they have it:
+
+| Gadget | Allowed | From when to when |
+| --- | --- | --- |
+| Jetpack | 48 studs per second to the side, 35 up, 144 studs high, and 7.5 seconds in the air with a tank of 4 seconds. With an endless tank any height and time | While it is on their back |
+| Hoverboard | 55 studs per second and a jump of about 11 studs. Over water it may stay in the air | While they hold it |
+| Grapple hook | 98 studs per second and any time in the air, but only within the length of the rope and not above the hook for long | While the hook that the server placed holds on, and until they land after they let go |
+| Portal | The way to the other portal, and from there as fast as they went in, 160 studs per second at most | From the portal until they stand, 10 seconds at most |
+
+Two of the limits are only for Keystone itself, and not for `Expect`:
+
+- `Hover` is how many seconds somebody can stay in the air before they have to stand for half as long. That is the tank of
+  a jetpack. Who flies on after that is put back, and gets points.
+- `Climb` is how fast they can go up.
+
+**What that leaves to a cheater.** One who was given a jetpack can fly as far and as high as a jetpack can, without
+looking like it. A speed only a little over the limit takes some seconds to be noticed, as everywhere else. Whoever hangs on a rope can be
+anywhere within its length. So give these things to people as you would give `;fly`, and take them away after.
+
 ### More for scripts
 
 | | |
@@ -575,7 +597,7 @@ the checks act without learning first.
 | 4 | Fill a server with as many devices or test clients as you can. Look at the script time in the MicroProfiler with `Config.AntiCheat.Enabled` on and off | It costs well under a millisecond per frame | Nothing depends on it, but turn it off if it doesn't fit |
 | 5 | Stand, walk and jump on a conveyor, a part moved by TweenService, an elevator, and a raft with `SetNetworkOwner(nil)` | Nothing in `;why`. On a raft without that, lines with few points are normal | `;acmode speed watch` if your game has those |
 | 6 | Play three real games of yours for an hour each with friends, with vehicles, launch pads and sprinting if they have them | Nobody who played honestly has over 10 points | Leave the checks to learn by themselves, and don't use `;acmode <check> on` |
-| 7 | Use every command that moves people on the second account: `;fly`, `;noclip`, `;float`, `;infinitejump`, `;launch`, `;rocket`, `;bounce`, `;moongravity`, `;conga`, `;swap`, `;size`, `;speed`, `;trip`, `;slippery`, `;nuke`, `;tornado`, `;meteors 4`, `;volcano` (stand on it while it grows), `;earthquake 9`, `;flood` (swim, dive, and jump out onto a roof), `;tsunami`, `;avalanche` (get buried, and dig yourself out), `;blackhole` (stand below it), `;sandstorm extreme` (walk with the wind), `;boss` (stand below it), and end each one in the air or in motion | Nothing in `;why` that counts | `;allow <player>` before you use the one that failed |
+| 7 | Use every command that moves people on the second account: `;fly`, `;noclip`, `;float`, `;infinitejump`, `;launch`, `;rocket`, `;bounce`, `;moongravity`, `;conga`, `;swap`, `;size`, `;speed`, `;trip`, `;slippery`, `;jetpack` (until it is empty, and again right after landing), `;hoverboard` (over water as well), `;grapple` (swing and let go at the fastest), `;portalgun` (fall into one on a floor), `;nuke`, `;tornado`, `;meteors 4`, `;volcano` (stand on it while it grows), `;earthquake 9`, `;flood` (swim, dive, and jump out onto a roof), `;tsunami`, `;avalanche` (get buried, and dig yourself out), `;blackhole` (stand below it), `;sandstorm extreme` (walk with the wind), `;boss` (stand below it), and end each one in the air or in motion | Nothing in `;why` that counts | `;allow <player>` before you use the one that failed |
 | 8 | Use a prompt, a click detector and a sword with Guard at the edge of their range, on the phone and with a slow connection | Nothing is refused that should have worked | Give `Range` a few studs more |
 | 9 | Add a LocalScript for the second account that calls `game.ReplicatedStorage.Keystone.Relay:FireServer()` after 30 seconds, and set `Config.Hidden = false` for this test, so that it has that name. It doesn't count in Studio | It is kicked after 20 to 60 seconds with K-11, and nobody else is | `;acmode decoy watch` |
 | 10 | Add a LocalScript for the second account that sets `game.Players.LocalPlayer.GameplayPaused = true`, and print the same property on the server | It stays `false` on the server | Pauses excuse nobody for more than 30 seconds in 10 minutes |

@@ -1,9 +1,16 @@
 --!strict
---- Tools that carry, freeze and blow up. The staff that calls lightning is in Lightning.
+--- Tools that carry, freeze and blow up, and those that people get around with: the portal gun, the grapple hook, the hoverboard and
+--- the jetpack. The staff that calls lightning is in Lightning.
 
+local CharacterActions = require("@Server/Services/CharacterActions")
 local Format = require("@Server/Format")
 local FreezeRay = require("./FreezeRay")
+local Grapple = require("./Grapple")
 local GravityGun = require("./GravityGun")
+local Hoverboard = require("./Hoverboard")
+local Jetpack = require("./Jetpack")
+local Network = require("@Server/Network")
+local PortalGun = require("./PortalGun")
 local Registry = require("@Server/Registry")
 local RocketLauncher = require("./RocketLauncher")
 local ToolCommands = require("@Server/Services/ToolCommands")
@@ -78,6 +85,77 @@ local giveRocket, takeRocket = ToolCommands.New({
 	end,
 })
 
+local givePortal, takePortal = ToolCommands.New({
+	Command = PortalGun.COMMAND,
+	Aliases = { "portals" },
+	UndoAliases = { "unportals" },
+	Noun = "portal gun",
+	Description = "Gives players a gun that opens two linked portals. People, bots, rockets and loose things go through.",
+	Give = PortalGun.Give,
+	Take = PortalGun.Take,
+	Tells = true,
+	Explain = function()
+		return "Hold it and click or tap a wall, a floor or a ceiling, then another one. Taking the gun away closes its portals."
+	end,
+})
+
+local giveGrapple, takeGrapple = ToolCommands.New({
+	Command = Grapple.COMMAND,
+	Aliases = { "grapplehook", "grapplinghook" },
+	UndoAliases = { "ungrapplehook", "ungrapplinghook" },
+	Noun = "grapple hook",
+	Description = "Gives players a hook on a rope that they swing on. It also pulls small loose things and bots.",
+	Give = Grapple.Give,
+	Take = Grapple.Take,
+	Tells = true,
+	Explain = function()
+		return "Hold it and click or tap a wall to swing. Hold the button to reel in, and jump to let go."
+	end,
+})
+
+local giveBoard, takeBoard = ToolCommands.New({
+	Command = Hoverboard.COMMAND,
+	Aliases = { "board" },
+	UndoAliases = { "unboard" },
+	Noun = "hoverboard",
+	Description = "Gives players a hoverboard. It rides over ground and water.",
+	Give = Hoverboard.Give,
+	Take = Hoverboard.Take,
+	Tells = true,
+	Explain = function()
+		return "Take it out to ride. Jump works on it, and a second jump in the air spins."
+	end,
+})
+
+local giveJetpack: Registry.Definition = {
+	Name = "jetpack",
+	Aliases = { "jet" },
+	Category = "Fun",
+	Description = "Puts a jetpack on players. They fly while they hold jump.",
+	Args = {
+		{ Name = "players", Type = "players", Default = "me" },
+	},
+	Undo = { "Effects" },
+	Run = function(context: Registry.Context, players: { Player })
+		local names = CharacterActions.Each(context, players, function(player)
+			Jetpack.Give(player)
+			if player ~= context.Executor then
+				Network.Toast(player, "You got a jetpack. Hold jump in the air to fly.")
+			end
+		end)
+		return `Gave {names} a jetpack. Hold jump in the air to fly.`
+	end,
+}
+
+local takeJetpack = CharacterActions.Removal({
+	Name = "unjetpack",
+	Aliases = { "unjet" },
+	Category = "Fun",
+	Description = "Takes jetpacks away. Whoever is in the air comes down unharmed.",
+	Effect = "Jetpack",
+	Noun = "the jetpack",
+})
+
 return {
 	giveGravity,
 	takeGravity,
@@ -85,4 +163,12 @@ return {
 	takeFreeze,
 	giveRocket,
 	takeRocket,
+	givePortal,
+	takePortal,
+	giveGrapple,
+	takeGrapple,
+	giveJetpack,
+	takeJetpack,
+	giveBoard,
+	takeBoard,
 } :: { Registry.Definition }

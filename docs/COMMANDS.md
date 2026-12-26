@@ -278,12 +278,15 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;flood [height] [seconds] [deadly]` | Lets a wave flood the whole map. It sweeps people away, they swim, and the water runs off again. Asks first. |  | `fun.flood` | Admin |
 | `;freezeray [players] [seconds]` | Gives players a ray that freezes people in a block of ice. | `icegun` | `fun.freezeray` | Admin |
 | `;giant [players]` | Makes players three times as big. |  | `fun.giant` | Admin |
+| `;grapple [players]` | Gives players a hook on a rope that they swing on. It also pulls small loose things and bots. | `grapplehook`, `grapplinghook` | `fun.grapple` | Admin |
 | `;gravitygun [players]` | Gives players a gun that carries and throws loose things and people. | `gravgun`, `physgun` | `fun.gravitygun` | Admin |
 | `;halo [players]` | Puts a halo above players. |  | `fun.halo` | Admin |
 | `;hat <players> <catalogId>` | Puts a hat or another accessory from the Roblox catalogue on players. |  | `fun.hat` | Admin |
 | `;headsize <players> <scale>` | Changes the size of players' heads. 1 is the normal size. |  | `fun.headsize` | Admin |
 | `;hearts [players]` | Lets hearts circle around players. |  | `fun.hearts` | Admin |
 | `;hideandseek [players] [minutes] [found] [when]` | Asks players to play hide and seek. Some of them search, the others hide first. | `hide`, `hns` | `fun.hideandseek` | Admin |
+| `;hoverboard [players]` | Gives players a hoverboard. It rides over ground and water. | `board` | `fun.hoverboard` | Admin |
+| `;jetpack [players]` | Puts a jetpack on players. They fly while they hold jump. | `jet` | `fun.jetpack` | Admin |
 | `;launch <players> [height]` | Shoots players into the air. They come down gently. |  | `fun.launch` | Admin |
 | `;light [players] [color]` | Makes players give off light. |  | `fun.light` | Admin |
 | `;lightningtool [players] [damage]` | Gives players a staff that calls lightning to where they click. | `zeus` | `fun.lightningtool` | Admin |
@@ -294,6 +297,7 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;nuke [target] [size] [deadly]` | Drops a huge bomb with a mushroom cloud. People are only pushed, unless deadly is on. Asks first. |  | `fun.nuke` | Admin |
 | `;paper [players]` | Makes players as flat as paper. |  | `fun.paper` | Admin |
 | `;party [seconds]` | Starts a short party with disco lights, confetti and dancing. |  | `fun.party` | Admin |
+| `;portalgun [players]` | Gives players a gun that opens two linked portals. People, bots, rockets and loose things go through. | `portals` | `fun.portalgun` | Admin |
 | `;race [players] [laps] [when]` | Asks players to race along the course that was set with racepoint. |  | `fun.race` | Admin |
 | `;racepoint [what]` | Sets the course for races: the start line, checkpoints and the finish, each where you stand. | `checkpoint` | `fun.racepoint` | Admin |
 | `;rainbow [players]` | Lets players shine in slowly changing colors. |  | `fun.rainbow` | Admin |
@@ -341,17 +345,21 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;unemote [players]` | Ends the emote that players are doing. |  | `fun.unemote` | Admin |
 | `;unfire [players]` | Removes fire. |  | `fun.unfire` | Admin |
 | `;unfreezeray [players]` | Takes freeze rays away. | `unicegun` | `fun.unfreezeray` | Admin |
+| `;ungrapple [players]` | Takes grapple hooks away. | `ungrapplehook`, `ungrapplinghook` | `fun.ungrapple` | Admin |
 | `;ungravitygun [players]` | Takes gravity guns away. | `ungravgun`, `unphysgun` | `fun.ungravitygun` | Admin |
 | `;unhalo [players]` | Removes halo. |  | `fun.unhalo` | Admin |
 | `;unhat [players]` | Takes off what hat put on. Other accessories stay. |  | `fun.unhat` | Admin |
 | `;unheadsize [players]` | Undoes headsize and bighead. | `unbighead` | `fun.unheadsize` | Admin |
 | `;unhearts [players]` | Removes hearts. |  | `fun.unhearts` | Admin |
+| `;unhoverboard [players]` | Takes hoverboards away. | `unboard` | `fun.unhoverboard` | Admin |
+| `;unjetpack [players]` | Takes jetpacks away. Whoever is in the air comes down unharmed. | `unjet` | `fun.unjetpack` | Admin |
 | `;unlight [players]` | Removes light. |  | `fun.unlight` | Admin |
 | `;unlightningtool [players]` | Takes lightning staffs away. | `unzeus` | `fun.unlightningtool` | Admin |
 | `;unmaterial [players]` | Undoes material. |  | `fun.unmaterial` | Admin |
 | `;unmoongravity [players]` | Gives players normal gravity again. |  | `fun.unmoongravity` | Admin |
 | `;unpaper [players]` | Makes flat players normal again. |  | `fun.unpaper` | Admin |
 | `;unparty` | Ends the party or disco early. | `undisco` | `fun.unparty` | Admin |
+| `;unportalgun [players]` | Takes portal guns away. | `unportals` | `fun.unportalgun` | Admin |
 | `;unrainbow [players]` | Removes rainbow. |  | `fun.unrainbow` | Admin |
 | `;unrocketlauncher [players]` | Takes rocket launchers away. | `unrpg`, `unbazooka` | `fun.unrocketlauncher` | Admin |
 | `;unsize [players]` | Puts players back to their normal size after giant, tiny or size. | `ungiant`, `untiny` | `fun.unsize` | Admin |

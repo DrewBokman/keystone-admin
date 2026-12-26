@@ -31,6 +31,8 @@ type Shown = {
 	Rocket: ToolShows.Rocket,
 	Scope: Scope.Scope,
 	Missile: Missile.Missile?,
+	--- Portals that it has flown through.
+	Leg: number,
 	--- How far the tube on this device is from where the server lets it start.
 	Aside: Vector3,
 	StopSound: (seconds: number?) -> (),
@@ -132,12 +134,27 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 				shown[id] = nil
 				continue
 			end
-			local missile = one.Missile
-			if missile then
+			if one.Missile then
 				local t = math.max(now - rocket.At, 0)
-				local joins = 1 - math.clamp(t / JOINS, 0, 1)
-				local place = rocket.From + rocket.Way * ToolShows.ROCKET_SPEED * t + one.Aside * joins
-				missile.Set(place, rocket.Way, t * 5)
+				local studs = ToolShows.ROCKET_SPEED * t
+				local next = rocket.Legs[one.Leg + 1]
+				if next and studs >= next.Since then
+					-- A new one, so that its trail doesn't go across the map.
+					one.Leg += 1
+					one.Missile.Stop()
+					local new = Missile(one.Scope, others, Tiers.pick().Name)
+					one.Missile = new
+					one.StopSound(0.1)
+					one.StopSound = Sounds.Play("RocketFlies", { Place = new.Body })
+				end
+				local leg = rocket.Legs[one.Leg]
+				local missile = one.Missile :: Missile.Missile
+				if leg then
+					missile.Set(leg.From + leg.Way * (studs - leg.Since), leg.Way, t * 5)
+				else
+					local joins = 1 - math.clamp(t / JOINS, 0, 1)
+					missile.Set(rocket.From + rocket.Way * studs + one.Aside * joins, rocket.Way, t * 5)
+				end
 			end
 		end
 		if not next(shown) and running then
@@ -170,6 +187,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 			Rocket = rocket,
 			Scope = own,
 			Missile = missile,
+			Leg = 0,
 			Aside = if aside.Magnitude < 8 then aside else Vector3.zero,
 			StopSound = Sounds.Play("RocketFlies", { Place = missile.Body }),
 			HasBurst = false,
@@ -215,6 +233,8 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 			return
 		elseif news.Rocket then
 			add(news.Rocket)
+		elseif news.Leg and shown[news.Id] then
+			table.insert(shown[news.Id].Rocket.Legs, news.Leg)
 		elseif news.Burst and shown[news.Id] then
 			shown[news.Id].Rocket.Burst = news.Burst
 			Flashes.Reserve(news.Burst.At, news.Burst.At)

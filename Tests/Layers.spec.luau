@@ -59,7 +59,8 @@ local USES: { [string]: { string } } = {
 	},
 	Discord = { "AntiCheat", "Reports" },
 	Films = { "Games" },
-	Gadgets = {},
+	-- What moves people is allowed by the anti-cheat, and ends when a round begins.
+	Gadgets = { "AntiCheat", "Games" },
 	-- Zombies are bots, freeze tag uses the freeze ray, and winners get fireworks.
 	Games = { "Bots", "Fireworks", "Gadgets", "Looks" },
 	General = { "Capes" },
@@ -195,6 +196,8 @@ local EXEMPT = {
 	["Effects/Meteors/Look"] = true,
 	["Effects/Nuke/Look"] = true,
 	["Effects/Photo/Filters"] = true,
+	["Effects/Portals/Look"] = true,
+	["Effects/Ride/Look"] = true,
 	-- Emotes of Roblox.
 	["Effects/Photo/Poses"] = true,
 	["Effects/Replay/Look"] = true,

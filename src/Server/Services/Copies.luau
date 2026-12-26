@@ -946,6 +946,24 @@ function Copies.Push(copy: Copy, speed: Vector3): boolean
 	return true
 end
 
+--- Lets it come out somewhere else at a speed, facing an angle around Y, as from a portal. Returns false when somebody holds it.
+function Copies.Emerge(copy: Copy, place: Vector3, facing: number, speed: Vector3): boolean
+	if not Copies.IsThere(copy) or copy.State == "held" then
+		return false
+	end
+	local parts = copy.Parts
+	if parts then
+		-- At once, or it would be pulled there through everything in between.
+		parts.Root.CFrame = CFrame.new(place) * CFrame.Angles(0, facing, 0)
+		copy.Lean = 0
+	end
+	copy.Place, copy.Facing = place, facing
+	launch(copy, speed, if speed.Magnitude < TURNS_OVER then 0 else -SPIN, 0, place)
+	copy.Floor = place.Y - copy.Foot
+	copy.Towards = if (speed * LEVEL).Magnitude > 1 then angleOf(speed * LEVEL) else facing
+	return true
+end
+
 --- Notes what scripts of the experience have done to the health of a light one while it has a body, which they can only do to that.
 function Copies.Notice(copy: Copy)
 	local parts = copy.Parts

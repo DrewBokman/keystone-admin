@@ -437,6 +437,9 @@ local function getLimits(player: Player, push: Movers.Reading, now: number): All
 	local merged = table.clone(limits)
 	merged.Speed = math.max(limits.Speed, push.Speed)
 	merged.FreeAir = limits.FreeAir or isFloating
+	if isFloating then
+		merged.Climb = nil
+	end
 	return merged
 end
 

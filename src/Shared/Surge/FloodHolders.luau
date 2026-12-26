@@ -19,7 +19,9 @@ local Holders = {
 		"Launch",
 		"Noclip",
 		"Refuge",
+		"Ride",
 		"Stun",
+		"Swing",
 		"Whirl",
 	},
 }

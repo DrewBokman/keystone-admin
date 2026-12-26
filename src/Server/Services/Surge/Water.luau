@@ -9,6 +9,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
 
 local Characters = require("@Server/Characters")
 local Dangers = require("../Dangers")
@@ -16,6 +17,7 @@ local Ground = require("../Ground")
 local Timeline = require("@Shared/Surge/FloodTimeline")
 local WaterCopies = require("./WaterCopies")
 local WaterPeople = require("./WaterPeople")
+local Waters = require("./Waters")
 
 export type Options = WaterPeople.Options
 --- The same for a flood, which is told by what devices get of it.
@@ -93,6 +95,11 @@ function Water.Over(options: Options): Water
 		Step = function(_, t)
 			local dt = math.clamp(t - before, 0, 1)
 			before = t
+			if t > surge.Gone + 1 then
+				Waters.Remove(surge)
+			else
+				Waters.Add(surge, Workspace:GetServerTimeNow() - t)
+			end
 			local comes, wide = surge.Front(0, t), surge.Wide
 			if wide then
 				-- Those who are beside it are safe, and the others run there. It is as high as the ground is below it.
@@ -129,6 +136,7 @@ function Water.Over(options: Options): Water
 		end,
 		Stop = function()
 			Dangers.Forget(surge.Name)
+			Waters.Remove(surge)
 			swarm.Drop()
 			for _, player in Players:GetPlayers() do
 				local parts = Characters.Get(player)

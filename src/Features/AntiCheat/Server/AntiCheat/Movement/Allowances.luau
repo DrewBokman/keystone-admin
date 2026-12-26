@@ -31,7 +31,16 @@ type Allowance = { Limits: Limits, Reason: string, Until: number? }
 type Move = { To: Vector3, Reason: string, Until: number }
 
 --- Everything that is allowed at the moment, put together. Speed is infinite when it has no limit.
-export type Merged = { Speed: number, Rise: number, FreeAir: boolean, Walls: boolean, Any: boolean }
+export type Merged = {
+	Speed: number,
+	Rise: number,
+	FreeAir: boolean,
+	Walls: boolean,
+	Any: boolean,
+	Hover: number?,
+	--- Nil when nothing says how fast they may go up.
+	Climb: number?,
+}
 
 local Allowances = {}
 
@@ -50,6 +59,8 @@ local function isSame(first: Limits, second: Limits): boolean
 	return first.Speed == second.Speed
 		and first.Rise == second.Rise
 		and first.FreeAir == second.FreeAir
+		and first.Hover == second.Hover
+		and first.Climb == second.Climb
 		and first.Walls == second.Walls
 		and first.Any == second.Any
 end
@@ -124,6 +135,7 @@ function Allowances.Get(player: Player, now: number): Merged
 		return NONE
 	end
 	local merged: Merged = table.clone(NONE)
+	local climb, isUnlimited = 0, false
 	for key, allowance in list do
 		if allowance.Until and allowance.Until <= now then
 			list[key] = nil
@@ -136,7 +148,15 @@ function Allowances.Get(player: Player, now: number): Merged
 		merged.FreeAir = merged.FreeAir or limits.FreeAir == true or limits.Any == true
 		merged.Walls = merged.Walls or limits.Walls == true or limits.Any == true
 		merged.Any = merged.Any or limits.Any == true
+		merged.Hover = math.max(merged.Hover or 0, limits.Hover or 0)
+		if limits.Climb then
+			climb = math.max(climb, limits.Climb)
+		elseif limits.Rise or limits.FreeAir or limits.Any then
+			-- Whoever flies as well can go up as fast as that takes them.
+			isUnlimited = true
+		end
 	end
+	merged.Climb = if climb > 0 and not isUnlimited then climb else nil
 	if not next(list) then
 		allowances[player] = nil
 	end
@@ -208,6 +228,11 @@ function Allowances.Describe(player: Player, now: number): { string }
 		end
 		if limits.FreeAir then
 			table.insert(parts, "stay in the air")
+		elseif limits.Hover then
+			table.insert(parts, string.format("stay in the air for %.0f seconds", limits.Hover))
+		end
+		if limits.Climb then
+			table.insert(parts, string.format("go up at %.0f studs/s", limits.Climb))
 		end
 		if limits.Walls then
 			table.insert(parts, "go through walls")

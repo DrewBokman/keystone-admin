@@ -72,11 +72,15 @@ export type Rocket = {
 	At: number,
 	Ready: number,
 	Seed: number,
+	--- Where it goes on after each portal that it flew through.
+	Legs: { Leg },
 	--- Where and when it goes off, once that is known, which is a moment before it does.
 	Burst: Burst?,
 }
+--- From so many studs of its way on it flies from there, that way.
+export type Leg = { Since: number, From: Vector3, Way: Vector3 }
 export type Burst = { Place: Vector3, Normal: Vector3?, At: number }
-export type RocketNews = { Rocket: Rocket? } | { Id: number, Burst: Burst }
+export type RocketNews = { Rocket: Rocket? } | { Id: number, Burst: Burst?, Leg: Leg? }
 
 --- Studs per second.
 ToolShows.ROCKET_SPEED = 110
@@ -84,5 +88,50 @@ ToolShows.ROCKET_SPEED = 110
 ToolShows.BLAST_RADIUS = 14
 --- Seconds after which nobody has anything left of a rocket that went off.
 ToolShows.BLAST_OVER = 4
+
+------------------------------------------------------------------------------- the grapple hook, for Client/Effects/Ropes
+
+--- What a hook does where it ends: it holds whoever shot it, pulls something over, or comes back.
+export type HookKind = "holds" | "pulls" | "misses"
+export type Hook = {
+	Id: number,
+	Holder: Player,
+	From: Vector3,
+	Place: Vector3,
+	Normal: Vector3?,
+	At: number,
+	Lands: number,
+	Kind: HookKind,
+	--- What it pulls over. Nil on devices to which that part of the map hasn't come, and for bots.
+	Thing: BasePart?,
+}
+--- One more, or the ID of one that somebody let go of.
+export type RopeNews = { Hook: Hook? } | { Over: number }
+
+--- Seconds in which a hook comes back to the tool.
+ToolShows.HOOK_BACK = 0.5
+
+------------------------------------------------------------------------------- the portal gun, for Client/Effects/Portals
+
+--- One of the two of somebody, see Shared/Portals. It is open from At on, and was shot at Shot from From.
+export type Portal = {
+	Id: number,
+	Holder: Player,
+	Which: number,
+	Frame: CFrame,
+	From: Vector3,
+	Shot: number,
+	At: number,
+}
+--- One more, which takes the place of that with the same Holder and Which, the ID of one that is gone, that something went through
+--- from one into another, or whether everyone may go through.
+export type PortalNews =
+	{ Portal: Portal }
+	| { Closed: number }
+	| { Passed: { From: number, To: number, Who: Player? } }
+	| { ForEveryone: boolean }
+
+--- Studs per second at which one flies to its wall.
+ToolShows.PORTAL_SPEED = 380
 
 return ToolShows

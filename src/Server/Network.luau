@@ -4,7 +4,7 @@
 
 	  Request (RemoteFunction)  client -> server: "hello", "run", "query" and "dex", "code" from devices
 	                            that run code, when that is turned on, "settings" from the creator, "strike",
-	                            "grab", "freeze" and "rocket" from whoever has the tool for it, "report"
+	                            "grab", "freeze", "rocket", "hook" and "portal" from whoever has the tool for it, "report"
 	                            from players who report somebody, "find" from seekers in a game of hide
 	                            and seek, "film" from whoever makes one or is shown one, "photo" from
 	                            whoever is in photo mode, "bots" from whoever sees bots with a camera that is
@@ -48,6 +48,8 @@ local COSTS: { [string]: number } = {
 	grab = 1,
 	freeze = 1,
 	rocket = 1,
+	hook = 1,
+	portal = 1,
 	find = 1,
 	film = 1,
 	photo = 1,
@@ -72,6 +74,9 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 	report = { Burst = 6, Rate = 0.5, MaxActive = 1 },
 	freeze = { Burst = 8, Rate = 4, MaxActive = 2 },
 	rocket = { Burst = 8, Rate = 4, MaxActive = 2 },
+	-- Each shot of a grapple hook is let go of again.
+	hook = { Burst = 12, Rate = 6, MaxActive = 3 },
+	portal = { Burst = 8, Rate = 4, MaxActive = 2 },
 	find = { Burst = 8, Rate = 4, MaxActive = 2 },
 	-- Presses of somebody who makes a film or skips one, and who leaves photo mode.
 	film = { Burst = 10, Rate = 1, MaxActive = 3 },

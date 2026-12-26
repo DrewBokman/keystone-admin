@@ -81,6 +81,16 @@ The lightning staff has the thunder of the weather. Carrying something is silent
 | RocketFlies | A rocket of a launcher flies | 9118591417 Rocket Amateur Model Ignite Quick Burn 2 (SFX) |
 | RocketBurst | A rocket of a launcher goes off | 9114086424 Dirt Explosion 2 (SFX)<br>9114087096 Dirt Explosion 3 (SFX) |
 | RocketReload | The next rocket is in the tube | 15675059323 Roblox_UI_Bright_Click |
+| JetStarts | The jets of a jetpack light up | 9118591417 Rocket Amateur Model Ignite Quick Burn 2 (SFX) |
+| JetBurns | A jetpack burns | 9120610106 Water Wake Constant 1 (SFX) |
+| HookShot | A grapple hook is shot | 9125647857 Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) |
+| HookHits | A grapple hook holds on to something | 9119747138 Sword Impact 202 (SFX) |
+| HookReels | The drum of a grapple hook clicks while it reels, for its holder | 15675059323 Roblox_UI_Bright_Click |
+| AirRushes | The air around somebody who swings fast or rides a hoverboard, for them only | 9113203785 Attic Wind Whistley Cold Hollow 1 (SFX) |
+| BoardGlides | A hoverboard rides | 9120610106 Water Wake Constant 1 (SFX) |
+| BoardJumps | A hoverboard jumps | 9125647857 Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) |
+| PortalOpens | A portal opens | 9125647857 Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) |
+| PortalPasses | Something goes through a portal | 9119669295 Suction Pop 2 (SFX) |
 
 ### The nuke
 

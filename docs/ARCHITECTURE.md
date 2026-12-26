@@ -125,14 +125,14 @@ Two remotes connect the sides, both made in `Server/Network.luau`:
 
 | Remote | Direction | Carries |
 | --- | --- | --- |
-| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings`, `strike`, `freeze`, `rocket`, `grab`, `shoot`, `boss`, `report`, `find` |
+| `Request` | client to server | `hello` (the catalog), `run` (a line of text), `query` (read-only data by name), `dex`, `settings`, `strike`, `freeze`, `rocket`, `grab`, `hook`, `portal`, `shoot`, `boss`, `report`, `find` |
 | `Push` | server to client | messages, new catalogs, effects to start and stop |
 
 They have other names in the game, see above. There are two more RemoteEvents, `Channel` and `Relay`. Nothing uses them, so whoever calls one is trying everything.
 
 Requests are limited in rate and in how many can run at once. `dex` only answers players for whom the server has opened
 Dex, checks their permission on every request, and `Server/Dex/Guard.luau` decides what stays out of its reach. `settings`
-only exists for the creator, see below, `strike`, `freeze`, `rocket` and `grab` for whoever has the tool that sends them, `report` for whoever has the button for it, and
+only exists for the creator, see below, `strike`, `freeze`, `rocket`, `grab`, `hook` and `portal` for whoever has the tool that sends them, `report` for whoever has the button for it, and
 `find` for a seeker while they search.
 
 ## Dex
@@ -561,7 +561,8 @@ storm. There the server says where each one strikes, because people can be hurt.
   down as each device sees them, and the server hurts whoever it was meant for. A bolt joins a volley until 0.6 seconds
   before that strikes. A device that hears of one while its volley is on the way down already draws it too, more simply.
 
-**Tools with a power**: the lightning staff, the gravity gun, the freeze ray and the rocket launcher. What they share is
+**Tools with a power**: the lightning staff, the gravity gun, the freeze ray, the rocket launcher, the
+portal gun, the grapple hook and the hoverboard. What they share is
 in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of each. A new one needs its model
 (`Services/ToolModel`), what happens when it is used, and a show.
 
@@ -588,6 +589,31 @@ in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of 
   while it grows or cracks.
 - **A rocket** flies in a straight line with one speed, so its start is all that devices need. The server looks a quarter
   of a second ahead and says where it goes off before it gets there. `Services/Blast` pushes people, as for the nuke.
+- **What people get around with** is the jetpack, the hoverboard, the grapple hook and portals. The holder's own device
+  moves their character, by a `LinearVelocity` in `Features/Gadgets/Client/Effects/Ride/Body`, so there is no delay. How
+  each flies, rides and swings is in `Features/Gadgets/Shared/Jetpack`, `Features/Gadgets/Shared/Hoverboard`,
+  `Features/Gadgets/Shared/Grapple` and `Features/Gadgets/Shared/Portals`: numbers in, numbers out. The device steps
+  them, and the server takes from the same file what is possible and gives exactly that to the anti-cheat as an effect
+  with limits. Whoever changes a speed there changes both. [ANTICHEAT.md](ANTICHEAT.md#gadgets-that-move-people) has the
+  numbers.
+- Several of them, the flood and a fling can move one body. `Features/Gadgets/Client/Effects/Ride/Own` is where those on
+  one device know of each other: the board leaves a hanging rope alone, a jetpack takes over from a rope that let go,
+  and so on. `Shared/Surge/FloodHolders` says which of them the flood leaves alone.
+- What everyone sees of them is `Jets`, `Boards`, `Ropes` and `Portals`, one show for all holders. Others work out from
+  how somebody moves how bright their jets burn, so nothing is sent while they fly.
+- **The grapple hook** asks with `hook` where it may hold on. The server casts the ray, checks the length, and tells
+  everyone. It holds what is anchored. Something small and loose, or a bot, comes along instead, moved by the server.
+- **Portals** are placed by the server with `portal` (`Features/Gadgets/Server/Portals`). It looks at the middle and
+  twelve places of the edge, and moves the oval by up to 5 studs until all of it lies on something flat, firm and
+  anchored. A body has to be able to get there in a straight line, it needs room and ground on the other side, and
+  nothing on the way may look like a door that a script watches. A pair closes when its owner goes through such a door
+  or a wall, is moved elsewhere, or loses the gun. Who goes through moves on their own device at once, says so with
+  `portal`, and the server allows exactly that jump. Bots, copies, rockets and loose things are moved by the server.
+- **What is seen in a portal** isn't a `ViewportFrame`: that would need a second copy of all that is on the other side,
+  and it has no terrain, sky or shadows. `Features/Gadgets/Client/Effects/Portals/Through` casts 24 to 96 rays, by tier,
+  up to 12 times per second for each portal that is near and in view, never for two in one frame. They go the way that
+  the eyes look, and `Hole` paints the colors that they hit as a soft picture, as through frosted glass. While only one
+  of the two is there, or from far away, it is a dark swirl.
 - **The dancing copies of `;clone`** are in `Services/Copies`, which knows them by who made them and not by their
   names. The gravity gun, the freeze ray, the rocket launcher, the lightning staff, the nuke and the tornado reach
   them through it. `;smite` doesn't, since it strikes chosen players and nobody else. Copies never collide, and rays

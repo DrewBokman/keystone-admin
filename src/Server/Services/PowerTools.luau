@@ -40,6 +40,8 @@ export type Grant = {
 	Power: number,
 	--- Server time at which it has charged again.
 	Ready: number,
+	--- The character that holds it, for kinds that are told of that.
+	Out: Model?,
 	Connections: { RBXScriptConnection },
 }
 
@@ -50,16 +52,19 @@ export type Kind = {
 	--- What somebody must be able to use for those that they gave to work. Nil for what belongs to a game and not to whoever
 	--- began that: nobody else can take or renew such a tool, and it is no part of what Undo puts back.
 	Command: string?,
-	--- The kind of request that uses it.
-	Request: string,
+	--- The kind of request that uses it. Nil for what only does something by being held.
+	Request: string?,
 	--- What it is called in answers, such as "staff".
 	Noun: string,
 	Build: () -> Tool,
 	--- After somebody got one, and after it was taken from them.
 	Given: ((grant: Grant) -> ())?,
 	Taken: ((grant: Grant) -> ())?,
-	--- Answers a request that may be one. It must not yield.
-	Use: (grant: Grant, parts: Characters.Parts, aim: Aim.Aim, payload: { [string]: any }) -> any,
+	--- When they take it into their hand, and when they put it away, also because they lose it, die or leave.
+	TakenOut: ((grant: Grant, parts: Characters.Parts) -> ())?,
+	PutAway: ((grant: Grant) -> ())?,
+	--- Answers a request that may be one. It must not yield. Every kind with a Request has it.
+	Use: ((grant: Grant, parts: Characters.Parts, aim: Aim.Aim, payload: { [string]: any }) -> any)?,
 	--- Whether a request has to wait until the tool has charged. All of them if left out.
 	NeedsCharge: ((payload: { [string]: any }) -> boolean)?,
 }
@@ -264,6 +269,25 @@ end
 
 ------------------------------------------------------------------------------------- who has one
 
+--- Tells a kind when its tool is taken out or put away.
+local function follow(grant: Grant)
+	local kind = grant.Kind
+	if not kind.TakenOut then
+		return
+	end
+	local parts = if PowerTools.IsHeld(grant) then Characters.Get(grant.Player) else nil
+	local now = if parts then parts.Character else nil
+	if grant.Out == now then
+		return
+	elseif grant.Out and kind.PutAway then
+		kind.PutAway(grant)
+	end
+	grant.Out = now
+	if parts then
+		kind.TakenOut(grant, parts)
+	end
+end
+
 local function take(kind: Kind, player: Player): boolean
 	local grants = all[kind]
 	local grant = grants[player]
@@ -274,6 +298,8 @@ local function take(kind: Kind, player: Player): boolean
 	for _, connection in grant.Connections do
 		connection:Disconnect()
 	end
+	-- While it is still there, so that whoever is up in the air with it can be let down.
+	follow(grant)
 	grant.Tool:Destroy()
 	Effects.Stop(player, kind.Effect)
 	if kind.Taken then
@@ -323,7 +349,13 @@ local function give(kind: Kind, player: Player, giver: Player, power: number): b
 			end
 		end)
 	end
-	table.insert(grant.Connections, tool.AncestryChanged:Connect(check))
+	table.insert(
+		grant.Connections,
+		tool.AncestryChanged:Connect(function()
+			follow(grant)
+			check()
+		end)
+	)
 	table.insert(grant.Connections, player.CharacterAdded:Connect(check))
 	table.insert(
 		grant.Connections,
@@ -415,17 +447,19 @@ local function use(kind: Kind, player: Player, payload: any): any
 	elseif (aim.Origin - parts.Root.Position).Magnitude > MOST_CAMERA then
 		return PowerTools.Refuse("That is too far away.")
 	end
-	return kind.Use(grant, parts, aim, payload)
+	return if kind.Use then kind.Use(grant, parts, aim, payload) else Network.REFUSAL
 end
 
 --- Adds a kind of tool. Once for each, when the server starts.
 function PowerTools.Define(kind: Kind): Tools
 	all[kind] = {}
-	Network.Handle(kind.Request, function(player, payload)
-		return use(kind, player, payload)
-	end, function(player)
-		return all[kind][player] ~= nil
-	end)
+	if kind.Request then
+		Network.Handle(kind.Request, function(player, payload)
+			return use(kind, player, payload)
+		end, function(player)
+			return all[kind][player] ~= nil
+		end)
+	end
 	return {
 		Give = function(player, giver, power)
 			return give(kind, player, giver, power)

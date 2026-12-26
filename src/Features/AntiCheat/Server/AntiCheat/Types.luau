@@ -64,6 +64,11 @@ export type Limits = {
 	Rise: number?,
 	--- May stay in the air.
 	FreeAir: boolean?,
+	--- Seconds that somebody may stay in the air or go up in it before they have to stand on something for half as long, for
+	--- what holds them up only for a while, such as a jetpack. Keystone's own only.
+	Hover: number?,
+	--- Studs per second at which they may go up at most. As high as Rise or FreeAir says if left out. Keystone's own only.
+	Climb: number?,
 	--- May go through walls.
 	Walls: boolean?,
 	--- May do all of this. Speed then still holds when it is given.

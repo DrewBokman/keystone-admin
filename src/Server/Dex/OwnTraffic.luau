@@ -114,6 +114,8 @@ local function describeRequest(viewer: Player, player: Player, arguments: Table)
 		return table.pack(kind, pick(payload, { "Action" }))
 	elseif kind == "strike" or kind == "freeze" or kind == "rocket" or kind == "find" or kind == "shoot" then
 		return table.pack(kind, pick(payload, { "Origin", "Direction" }))
+	elseif kind == "hook" or kind == "portal" then
+		return table.pack(kind, pick(payload, { "Do", "Which", "Origin", "Direction" }))
 	elseif kind == "grab" then
 		return table.pack(kind, pick(payload, { "Do", "Origin", "Direction", "Distance" }))
 	elseif kind == "film" then

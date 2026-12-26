@@ -14,6 +14,10 @@ You need to be Admin for everything here, as Keystone starts out.
 | `;freezeray` | Freezes whoever you hit in a block of ice for 6 seconds |
 | `;rocketlauncher` | Fires rockets that hurt and push people |
 | `;lightningtool` | Calls lightning to where you click, which hurts people there |
+| `;portalgun` | Opens two linked portals. People, bots, rockets and loose things go through |
+| `;grapple` | A hook on a rope that you swing on |
+| `;jetpack` | Fly while you hold jump, until the tank is empty |
+| `;hoverboard` | Rides over ground and water |
 
 To take one back, put `un` in front, as in `;unfreezeray bob`.
 
@@ -42,6 +46,30 @@ For the freeze ray the number is seconds, up to 60. For the other two it is how 
 - **Gamepad:** aim at something and hold the right trigger. X throws, and up and down on the D-pad change the distance.
 
 People can be carried for 20 seconds at a time. What is fixed to your map stays where it is.
+
+### Portals
+
+1. Hold the gun and click or tap a wall, a floor or a ceiling. The blue portal opens there.
+2. Do it again somewhere else for the orange one. Now they are linked, and each next one takes the place of the older.
+3. Walk, fall or fly in. You come out of the other one just as fast.
+
+R (X on a gamepad) switches which one comes next, and C (down on the D-pad) closes both. On a phone there are buttons for it.
+
+**Where portals can be.** Only where the shooter could walk or fall to in a straight line, up to 220 studs away. That keeps them out of locked rooms. They don't open behind a door that a script of your game watches, such as one of a VIP room, and they close when their owner walks through such a door or is teleported. To keep them off a building altogether, select its model in Studio and add the attribute `NoPortals`, ticked. On Workspace it turns them off everywhere.
+
+Everyone can go through. If only whoever shot them should, turn off **Everyone can go through portals** in the settings.
+
+### Grapple hook, jetpack and hoverboard
+
+| | Computer | Phone | Gamepad |
+| --- | --- | --- | --- |
+| **Grapple hook** | Click to shoot, hold or E to reel in, Q to let out, jump to let go | Tap to shoot, buttons to reel, jump to let go | Right trigger, D-pad, A |
+| **Jetpack** | Hold Space in the air | Hold the jump button | Hold A |
+| **Hoverboard** | Walk to steer, Space to jump, again in the air to spin | The same with the stick and the jump button | The same with the stick and A |
+
+The hook also pulls small loose things and bots to you. A jetpack stays on until `;unjetpack`, also after a respawn. It lands softly by itself, and fills up while its wearer stands. You choose how long it burns with **Fuel of a jetpack** in the settings: 4 seconds, or 0 for one that never runs empty.
+
+The anti-cheat knows all of them, so nobody is flagged for using one. Games are the exception: nobody can take part in a round with one, so take it away first.
 
 ### Rockets
 

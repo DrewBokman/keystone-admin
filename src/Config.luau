@@ -170,6 +170,15 @@ Config.Photo = {
 	Safe = false,
 }
 
+--- The jetpack and the portal gun, which staff give with ;jetpack and ;portalgun.
+Config.Gadgets = {
+	--- Seconds that a jetpack burns with a full tank, which fills up while its wearer stands on something. Up to 60, and 0
+	--- never runs empty.
+	JetpackFuel = 4,
+	--- Whether everyone can go through portals, or only whoever shot them.
+	PortalsForEveryone = true,
+}
+
 --- The mesh of capes: the number in the MeshId of the MeshPart that Studio makes when you import assets/Cape.glb.
 --- The ID of the imported model is another one and doesn't work. With 0 the server makes the mesh itself, which
 --- needs "Allow Mesh / Image APIs" in Experience Settings, Security, and an ID-verified owner. docs/CAPES.md has the

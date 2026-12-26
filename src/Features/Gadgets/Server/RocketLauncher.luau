@@ -22,6 +22,7 @@ local Characters = require("@Server/Characters")
 local Copies = require("@Server/Services/Copies")
 local Dangers = require("@Server/Services/Dangers")
 local Disguise = require("@Shared/Disguise")
+local Portals = require("./Portals")
 local PowerTools = require("@Server/Services/PowerTools")
 local Readings = require("@Server/Services/Readings")
 local ToolModel = require("@Server/Services/ToolModel")
@@ -33,6 +34,8 @@ type Flying = {
 	Rays: RaycastParams,
 	--- Studs of its way that have been looked at.
 	Seen: number,
+	--- The part of it that it is on: since how many studs, from where and which way.
+	Leg: ToolShows.Leg,
 }
 
 local RocketLauncher = {
@@ -45,6 +48,8 @@ local RocketLauncher = {
 local REACH = 600
 --- Seconds that the server looks ahead. By then every device has heard where it goes off.
 local AHEAD = 0.25
+--- Portals that it flies through at most, and studs that one can be behind what it is on.
+local MOST_LEGS, FLUSH = 12, 0.3
 --- Studs from somebody's middle in which one hits them.
 local TOUCH = 2.6
 --- In the whole server: rockets in the air, and launches at once and per second.
@@ -196,33 +201,50 @@ local function look(flight: Flying, isNew: boolean)
 	local rocket = flight.Rocket
 	local now = Workspace:GetServerTimeNow()
 	local to = math.min((now + AHEAD - rocket.At) * ToolShows.ROCKET_SPEED, REACH)
-	local from = flight.Seen
-	if to <= from then
+	while flight.Seen < to do
+		local from, leg = flight.Seen, flight.Leg
+		local start = leg.From + leg.Way * (from - leg.Since)
+		local hit = Aim.Cast(start, leg.Way * (to - from), flight.Rays, function(part)
+			-- A wall stops it even if nobody sees that. Whom nobody can see isn't given away by it.
+			return if Aim.IsBody(part) then Aim.IsSeen(part) else part.CanCollide
+		end)
+		local length = if hit then (hit.Position - start).Magnitude else to - from
+		local who, copy, along = Aim.FindBody(rocket.Holder, start, leg.Way, length, TOUCH)
+		-- A portal lies on what the rocket would hit otherwise.
+		local mayBend = #rocket.Legs < MOST_LEGS
+		local reach = if who or copy then along else length + FLUSH
+		local at, newFrom, newWay = nil :: number?, start, leg.Way
+		if mayBend then
+			at, newFrom, newWay = Portals.Cross(start, leg.Way, reach)
+		end
+		if at then
+			local new: ToolShows.Leg = { Since = from + at, From = newFrom, Way = newWay }
+			table.insert(rocket.Legs, new)
+			flight.Leg, flight.Seen = new, from + at + 0.01
+			if not isNew then
+				audience.Send({ Id = rocket.Id, Leg = new })
+			end
+			continue
+		end
+		flight.Seen = to
+		local ends: number? = nil
+		local normal: Vector3? = nil
+		if who or copy then
+			ends = from + math.max(along - 1, 0)
+		elseif hit then
+			ends, normal = from + length, hit.Normal
+		elseif to >= REACH then
+			ends = REACH
+		end
+		if ends then
+			local burst: ToolShows.Burst = {
+				Place = leg.From + leg.Way * (ends - leg.Since),
+				Normal = normal,
+				At = rocket.At + ends / ToolShows.ROCKET_SPEED,
+			}
+			setBurst(flight, burst, isNew)
+		end
 		return
-	end
-	local start = rocket.From + rocket.Way * from
-	local hit = Aim.Cast(start, rocket.Way * (to - from), flight.Rays, function(part)
-		-- A wall stops it even if nobody sees that. Whom nobody can see isn't given away by it.
-		return if Aim.IsBody(part) then Aim.IsSeen(part) else part.CanCollide
-	end)
-	local length = if hit then (hit.Position - start).Magnitude else to - from
-	local who, copy, along = Aim.FindBody(rocket.Holder, start, rocket.Way, length, TOUCH)
-	flight.Seen = to
-	local at, normal: Vector3? = nil :: number?, nil
-	if who or copy then
-		at = from + math.max(along - 1, 0)
-	elseif hit then
-		at, normal = from + length, hit.Normal
-	elseif to >= REACH then
-		at = REACH
-	end
-	if at then
-		local burst: ToolShows.Burst = {
-			Place = rocket.From + rocket.Way * at,
-			Normal = normal,
-			At = rocket.At + at / ToolShows.ROCKET_SPEED,
-		}
-		setBurst(flight, burst, isNew)
 	end
 end
 
@@ -278,8 +300,15 @@ local function launch(grant: PowerTools.Grant, parts: Characters.Parts, aim: Aim
 		At = now,
 		Ready = grant.Ready,
 		Seed = random:NextInteger(1, 1e6),
+		Legs = {},
 	}
-	local flight: Flying = { Rocket = rocket, Grant = grant, Rays = params, Seen = 0 }
+	local flight: Flying = {
+		Rocket = rocket,
+		Grant = grant,
+		Rays = params,
+		Seen = 0,
+		Leg = { Since = 0, From = from, Way = rocket.Way },
+	}
 	table.insert(rockets, rocket)
 	flying[rocket.Id] = flight
 	audience.Wake()

@@ -52,12 +52,12 @@ local LAYER, INSET = 0.6, 0.3
 
 --- How many parts something consists of if it can be moved: it lies there on its own and is part of nothing that works. Nil
 --- otherwise.
-local function countLoose(root: BasePart): number?
+local function countLoose(root: BasePart, isAnySpeed: boolean?): number?
 	if
 		root:IsGrounded()
 		or not root:CanSetNetworkOwnership()
-		or not root:GetNetworkOwnershipAuto()
-		or root.AssemblyLinearVelocity.Magnitude > MOVES
+		or not (root:GetNetworkOwnershipAuto() or (isAnySpeed and root:GetNetworkOwner() == nil))
+		or (not isAnySpeed and root.AssemblyLinearVelocity.Magnitude > MOVES)
 		or GravityGun.HasTaken(root)
 	then
 		return nil
@@ -76,6 +76,37 @@ local function countLoose(root: BasePart): number?
 		end
 	end
 	return count
+end
+
+local function take(root: BasePart, pieces: number): Thing
+	root:SetNetworkOwner(nil)
+	return {
+		Root = root,
+		Home = root.CFrame,
+		Mass = root.AssemblyMass,
+		Pieces = pieces,
+		Last = root.Position,
+		Speed = 0,
+	}
+end
+
+--- Whether something lies there on its own and is part of nothing that works, so that it can be moved.
+function Loose.IsLoose(root: BasePart): boolean
+	return countLoose(root) ~= nil
+end
+
+--- Whether something can go through a portal: it isn't part of anything, however fast it is, and nobody carries it.
+function Loose.MayPass(root: BasePart): boolean
+	return countLoose(root, true) ~= nil
+end
+
+--- Takes one thing over that is loose, and returns it. Nil when it isn't, or not any more.
+function Loose.Take(root: BasePart): Thing?
+	local pieces = if root:IsDescendantOf(Workspace) then countLoose(root) else nil
+	if not pieces then
+		return nil
+	end
+	return take(root, pieces)
 end
 
 --- Finds what lies around a place, within the largest of these distances where there aren't too many parts. Looks closely at
@@ -121,15 +152,7 @@ function Loose.Around(
 		end
 		local pieces = countLoose(root)
 		if pieces then
-			table.insert(found, {
-				Root = root,
-				Home = root.CFrame,
-				Mass = root.AssemblyMass,
-				Pieces = pieces,
-				Last = root.Position,
-				Speed = 0,
-			})
-			root:SetNetworkOwner(nil)
+			table.insert(found, take(root, pieces))
 		end
 	end
 	return found, reach, isAll

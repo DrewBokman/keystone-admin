@@ -73,6 +73,8 @@ local MANY = 30
 local SOFT = 0.25
 --- Seconds of staying up that are too much.
 local HOVER = 1
+--- Studs that somebody can be further up than the speed at which they may climb takes them: a jump, and steps.
+local LEAPS = 14
 --- Seconds in which nothing arrives from somebody who hangs in the air, before that is too much as well. Whoever is
 --- without a connection for that long doesn't mind being put on the ground.
 local FROZEN = 10
@@ -108,7 +110,17 @@ local QUIET = 5
 local MAX_POSITION = 1e6
 
 --- What a player may do beyond the usual. Speed is infinite when Any was given without one.
-export type Limits = { Speed: number, Rise: number, FreeAir: boolean, Walls: boolean, Any: boolean }
+--- Hover is the seconds in the air that something such as a jetpack gives them, and Climb the studs per second at which they
+--- may go up. Without a Climb nothing says how fast that is.
+export type Limits = {
+	Speed: number,
+	Rise: number,
+	FreeAir: boolean,
+	Walls: boolean,
+	Any: boolean,
+	Hover: number?,
+	Climb: number?,
+}
 
 export type Sample = {
 	--- By os.clock.
@@ -217,6 +229,8 @@ export type State = {
 	Peak: number,
 	PeakAt: number,
 	Hover: number,
+	--- Studs that they went up beyond what the speed at which they may climb explains. Below 0 after a pause.
+	Climbed: number,
 	IsFalling: boolean,
 	--- Seconds between the last two positions that differ.
 	Span: number,
@@ -289,6 +303,7 @@ function Model.new(at: number, x: number, y: number, z: number, hasSpawned: bool
 		Peak = y,
 		PeakAt = at,
 		Hover = 0,
+		Climbed = 0,
 		IsFalling = false,
 		Span = 0,
 		IsThrown = false,
@@ -374,6 +389,7 @@ local function accept(state: State, sample: Sample)
 	state.At, state.X, state.Y, state.Z = sample.At, sample.X, sample.Y, sample.Z
 	state.Floor = sample.Floor
 	state.Still = 0
+	state.Climbed = 0
 	resetHeight(state, sample.At, sample.Y)
 end
 
@@ -923,6 +939,25 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 	---------------------------------------------------------------------------------------- height
 
 	local y, floor = sample.Y, sample.Floor
+	local climb = limits.Climb
+	if climb and not state.IsExcused then
+		-- What didn't arrive in a pause comes all at once after it.
+		local least = -climb * math.min(state.Still, MAX_CREDIT)
+		local isStanding = floor ~= nil and y <= floor + GROUND
+		state.Climbed = math.max(least, state.Climbed - climb * dt)
+			+ math.max(0, y - state.Y - math.max(0, sample.CarriedY))
+		if state.Climbed > climb * burst + LEAPS then
+			if not isStruck(state, at, look) then
+				local studs, most = state.Climbed + climb * burst, climb * burst
+				found = add(found, state, at, "Rise", 1, { studs, most }, at, true)
+			end
+			state.Climbed = 0
+		elseif isStanding then
+			state.Climbed = math.min(state.Climbed, 0)
+		end
+	else
+		state.Climbed = 0
+	end
 	if limits.Any or limits.FreeAir or state.IsExcused then
 		resetHeight(state, at, y)
 	else
@@ -1045,15 +1080,20 @@ function Model.Step(state: State, sample: Sample, look: Look?): { Found }
 			else
 				state.Frozen = 0
 				local fall = math.max(0, at - state.PeakAt - (0.25 + 0.6 * burst))
-				if y > state.Peak - 0.5 * gravity * fall * fall + 2 then
+				local mayHover = limits.Hover or 0
+				if
+					y > state.Peak - 0.5 * gravity * fall * fall + 2
+					-- What holds somebody up only for a while also brings them up only for as long.
+					or (mayHover > 0 and up > 0)
+				then
 					state.Hover += dt
 				end
-				if state.Hover > HOVER and not isHeldUp(state, at, y, look) then
+				if state.Hover > HOVER + mayHover and not isHeldUp(state, at, y, look) then
 					if not isStruck(state, at, look) then
 						local above = y - (floor or state.Ground)
 						found = add(found, state, at, "Hover", 1, { above }, at - HOVER, true)
 					end
-					state.Hover = 0
+					state.Hover = mayHover
 				end
 			end
 		end

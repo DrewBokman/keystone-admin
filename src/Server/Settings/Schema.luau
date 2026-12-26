@@ -152,7 +152,7 @@ Schema.Groups = {
 		Id = "games",
 		Label = "Games and photos",
 		Icon = "People",
-		Explain = "Hide and seek, tag and races, which staff start for everyone, and photo mode.",
+		Explain = "Hide and seek, tag and races, which staff start for everyone, photo mode, and gadgets.",
 	},
 	{ Id = "dex", Label = "Dex", Icon = "List", Explain = "The explorer that the dex command opens." },
 	{
@@ -1136,6 +1136,25 @@ add("games", "Photo mode", {
 	Default = false,
 	When = "Counts from the next time that somebody opens it.",
 	Keywords = "photo protect god force field invulnerable fight",
+})
+
+add("games", "Gadgets", {
+	Path = "Gadgets.JetpackFuel",
+	Label = "Fuel of a jetpack",
+	Explain = "How long it lifts whoever wears one. It fills up again while they stand on something.",
+	Rule = { Kind = "number", Min = 0, Max = 60, Unit = "s", Zero = "Never runs empty" },
+	Default = 4,
+	Step = 1,
+	When = "Counts for jetpacks that are given from then on.",
+	Keywords = "jetpack fly fuel tank endless infinite unlimited",
+})
+add("games", "Gadgets", {
+	Path = "Gadgets.PortalsForEveryone",
+	Label = "Everyone can go through portals",
+	Explain = "Off, only whoever shot them with their portal gun can.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Keywords = "portal gun teleport walk through",
 })
 
 ---------------------------------------------------------------------------------------------------- dex

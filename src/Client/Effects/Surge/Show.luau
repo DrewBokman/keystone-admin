@@ -21,6 +21,7 @@ local Surge = require("@Shared/Surge")
 local Tiers = require("./Tiers")
 local Timeline = require("@Shared/Surge/FloodTimeline")
 local Vanish = require("@Client/Effects/Disaster/Vanish")
+local Waters = require("./Waters")
 
 type Params = { [string]: any }
 export type Update = (camera: Camera, dt: number) -> ()
@@ -167,6 +168,7 @@ local function build(scope: Scope.Scope, options: Options, params: Params, began
 		table.insert(updates, part(scope, stage, params) :: any)
 	end
 	base.Parent = Workspace
+	Waters.Add(scope, stage)
 
 	local vanish = Vanish(base)
 	local frames, measured, count, kept = 0, 0, 0, 1

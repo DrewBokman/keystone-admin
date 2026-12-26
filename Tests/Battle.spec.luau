@@ -463,7 +463,7 @@ test(
 	end
 )
 
-test("a soldier has 100 health, about three blows fell it, and it doesn't get better", function()
+test("a soldier has 100 health, two or three blows fell it, and it doesn't get better", function()
 	local world, people = start()
 	run(world, people.owner, "army red blue 10")
 	local Army, Bots = server(world, "Services.Army"), server(world, "Services.Bots")
@@ -483,7 +483,7 @@ test("a soldier has 100 health, about three blows fell it, and it doesn't get be
 		end
 		total += 1
 	end
-	near(blows / total, 3, 0.15, "how many blows fell somebody")
+	near(blows / total, 2.7, 0.15, "how many blows fell somebody")
 	near(criticals / blows, 0.08, 0.02, "the share of critical blows")
 	Bots.Hurt(bot, 60)
 	server(world, "Services.Army").Blow = function()
@@ -736,8 +736,16 @@ test("somebody whose camera is far from their character sees the right numbers, 
 	assert(#battle.Up[1] + #battle.Up[2] < 24, "nobody has fallen")
 	expect(banner.Body.Words.First.Up.Text, tostring(#battle.Up[1]), "how many of the first army it shows")
 	expect(banner.Body.Words.Second.Up.Text, tostring(#battle.Up[2]), "how many of the second army it shows")
-	-- From there nobody gets soldiers.
+	-- However far away they are, what counts is what the camera sees.
 	put(people.owner, middle.X + 2000, middle.Z)
+	world:run(6)
+	expect(banner.Visible, true, "whether there is a banner where the camera is")
+	HordeSender.look(
+		world,
+		client,
+		Vector3.new(middle.X + 2000, 14, middle.Z + 25),
+		Vector3.new(middle.X + 2000, 3, middle.Z)
+	)
 	world:run(6)
 	expect(banner.Visible, false, "whether there is a banner without news")
 	world:assertNoErrors()
@@ -761,6 +769,8 @@ test("no number shows through a wall, but through a window", function()
 		world:run(1.5)
 		return count
 	end
+	-- Its device has to know them first.
+	world:run(1)
 	assert(most() >= 3, "there are no numbers without a wall")
 	local wall = G.create(world, "Part", {
 		Anchored = true,

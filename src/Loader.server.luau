@@ -20,6 +20,23 @@ if not script:IsDescendantOf(game:GetService("ServerScriptService")) then
 end
 
 local Keystone = script.Parent
+
+-- Without .config, "@Server" below would mean whatever it does in the rest of the game, or nothing. Then the errors say
+-- nothing about the reason, which mostly is a sync that hasn't come to its end.
+local missing = {}
+for _, name in { ".config", "API", "Client", "Config", "Features", "Fragments", "Server", "Shared", "Themes" } do
+	if not Keystone:FindFirstChild(name) then
+		table.insert(missing, name)
+	end
+end
+if #missing > 0 then
+	local names = table.concat(missing, ", ")
+	error(
+		`[Keystone] The folder Keystone isn't complete, so it did not start. Missing: {names}. With Rojo, connect again and `
+			.. "wait until everything has arrived. Otherwise replace the folder with a new copy, and keep your Config."
+	)
+end
+
 local Delivery = require("@Server/Delivery")
 local Disguise = require("@Shared/Disguise")
 local Main = require("@Server/Main")

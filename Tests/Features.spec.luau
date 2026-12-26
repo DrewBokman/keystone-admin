@@ -178,6 +178,43 @@ test("a list that names something of the server doesn't get it sent", function()
 	end
 end)
 
+test(
+	"a game with names of its own after @ doesn't matter, and a folder that isn't complete says so",
+	function()
+		local function start(missing: string?)
+			local world = Harness.new({ hidden = true, creatorId = OWNER })
+			local service = world.game.ServerScriptService
+			newModule(world, ".config", service, [[return { luau = { aliases = { Server = "./Server" } } }]])
+			newFolder(world, "Server", service)
+			if missing then
+				service.Keystone:FindFirstChild(missing):Destroy()
+			end
+			world:bootServer()
+			return world
+		end
+		local whole = start()
+		local _, client = join(whole, "Olivia", OWNER)
+		whole:run(3)
+		whole:assertNoErrors()
+		assert(#client:gui():GetChildren() > 1, "it doesn't begin")
+		for _, name in { ".config", "Shared", "Features" } do
+			local ok, problem = pcall(function()
+				start(name):assertNoErrors()
+			end)
+			assert(
+				not ok
+					and string.find(
+						problem,
+						`isn't complete, so it did not start. Missing: {name}. `,
+						1,
+						true
+					),
+				problem
+			)
+		end
+	end
+)
+
 test("the device waits for .config, which arrives last here", function()
 	for _, isHidden in { true, false } do
 		local world = newWorld(isHidden)

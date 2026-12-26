@@ -25,6 +25,7 @@ This page answers what goes wrong most often, and explains the messages that Key
 - **Were the keys changed?** Look at **Keys** under **Settings**, **Just for you** in the panel, or in `Config.Interface`. On a phone or with a gamepad, use <img src="images/tile-command-bar.svg" align="absmiddle" alt="the command bar's icon, an arrow and a line"> and <img src="images/tile-panel.svg" align="absmiddle" alt="the panel's icon, a window with a sidebar"> at the right of the top bar.
 - **Are you typing?** The keys do nothing while you write in chat or in another text box.
 - **Is Keystone running?** If `;role` in chat does nothing either, look at the output. The folder `Keystone` has to be in **ServerScriptService**, with everything in it.
+- **Does the output say that the folder isn't complete?** Then something didn't arrive. With Rojo, connect again and wait until it is done. Otherwise replace the folder with a new copy, and keep your `Config`. An error such as `could not resolve alias` has the same reason: the module `.config` is missing, which is right inside of the folder `Keystone`.
 
 ### It says that the command bar and the panel haven't reached my device
 

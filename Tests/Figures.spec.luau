@@ -1,8 +1,9 @@
 --!nocheck
 --[[
 	That every bot is seen, all the time: figures, which stand for all who get no better body, and everything on the way from the
-	server to the screen that could make one vanish, come twice or flicker. With the real Services/Bots/Sender and a real client.
-	The harness has no pictures and no streaming of its own, so what Roblox takes away and brings back is done by hand here.
+	server to the screen that could make one vanish, come twice or flicker. With the real
+	Features/Bots/Server/Bots/Sender and a real client. The harness has no pictures and no streaming of its own, so what
+	Roblox takes away and brings back is done by hand here.
 ]]
 
 local Datatypes = require("./Harness/Datatypes")
@@ -29,7 +30,7 @@ local function near(actual, expected, tolerance: number, what: string)
 end
 
 local function levelsOf(world, client)
-	return client:require(Harness.tree(world).Client.Effects.Horde.Levels)
+	return client:require(Harness.tree(world).Features.Bots.Client.Effects.Horde.Levels)
 end
 
 --- Lets a device draw everybody in one way.
@@ -51,7 +52,8 @@ local function start(options, more)
 	local world, owner, client = HordeSender.world(more)
 	local looks = HordeSender.new(world)
 	local server = world.root.proxy.Server
-	local Sender, Network = world:require(server.Services.Bots.Sender), world:require(server.Network)
+	local Sender, Network =
+		world:require(world.root.proxy.Features.Bots.Server.Bots.Sender), world:require(server.Network)
 	local bodies = HordeSender.watch(world, client)
 	local random = Datatypes.Random.new(options.Seed or 3)
 	local all = {
@@ -382,7 +384,7 @@ test(
 
 test("a crowd that wanders doesn't change its bodies all the time", function()
 	local world = Harness.new({})
-	local Levels = world:require(world.root.proxy.Client.Effects.Horde.Levels)
+	local Levels = world:require(world.root.proxy.Features.Bots.Client.Effects.Horde.Levels)
 	local random = Datatypes.Random.new(4)
 	for name, details in { Computer = Levels.Computer[1], Touch = Levels.Touch[1] } do
 		local list, state, queue = {}, Levels.NewState(), {}
@@ -716,8 +718,8 @@ end)
 
 test("silence only counts while there could be news, and longer within reach", function()
 	local world = Harness.new({})
-	local Wire = world:require(world.root.proxy.Shared.HordeWire)
-	local Book = world:require(world.root.proxy.Client.Effects.Horde.Book)
+	local Wire = world:require(world.root.proxy.Features.Bots.Shared.HordeWire)
+	local Book = world:require(world.root.proxy.Features.Bots.Client.Effects.Horde.Book)
 	local book = Book.new(1)
 	for id, x in { 0, 1000 } do
 		local bot = { Id = id, X = x, Y = 0, Z = 0, Facing = 0, Yaw = 0, Pitch = 0, Pose = 0, Look = 1 }

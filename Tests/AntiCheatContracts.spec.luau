@@ -166,10 +166,10 @@ test("every part has what the others call", function()
 end)
 
 test("what moves players can announce it without needing itself", function()
-	local source = fs.readFile("src/Server/AntiCheat/Movement/Allowances.luau")
+	local source = fs.readFile("src/Features/AntiCheat/Server/AntiCheat/Movement/Allowances.luau")
 	for expression in string.gmatch(source, "require(%b())") do
 		assert(
-			string.find(expression, "Types)", 1, true) or string.find(expression, "Shared.", 1, true),
+			string.find(expression, '/Types")', 1, true) or string.find(expression, "Shared/", 1, true),
 			`Allowances may only use Types and Shared, not {expression}`
 		)
 	end
@@ -384,11 +384,11 @@ test("commands work when the anti-cheat is off, and when a part of it fails", fu
 		})
 		local server = world.root.proxy.Server
 		-- Before the server starts, so that it finds this in place of the real one.
-		world:require(server.AntiCheat.Traffic).Start = function()
+		world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat.Traffic).Start = function()
 			error("broken on purpose")
 		end
 		local started = 0
-		world:require(server.AntiCheat.Tools).Start = function()
+		world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat.Tools).Start = function()
 			started += 1
 		end
 		world:bootServer()

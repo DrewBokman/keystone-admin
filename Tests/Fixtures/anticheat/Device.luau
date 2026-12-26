@@ -210,7 +210,7 @@ local function move(self, known, dt)
 	end
 	local walked = way * known.walk
 	if known.wind then
-		-- As Client/Effects/Wind does.
+		-- As Features/Tornado/Client/Effects/Wind does.
 		walked = 0.9 * walked + known.wind
 	end
 	local step = (walked + self.push) * dt

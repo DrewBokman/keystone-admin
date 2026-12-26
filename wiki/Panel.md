@@ -21,7 +21,7 @@ You only see the pages that your role may use.
 | Players | Everybody in this server, and what you can do with each of them |
 | Anti-cheat | Who stands out and why. See [Anti-cheat](Anti-Cheat.md) |
 | Reports | What players told your staff. See [Reports and replays](Reports-and-Replays.md) |
-| Commands | Every command you can use, by category. Pick one and fill it in |
+| Commands | Every command you can use, by category. Open a category, pick a command and fill it in |
 | Code | Running code, only when you turned that on. See [Running code](Running-Code.md) |
 | Automation | Pins, keys, your own commands and events. See [Automation](Automation.md) |
 | Bans | People who are banned, why, and a button to unban them |

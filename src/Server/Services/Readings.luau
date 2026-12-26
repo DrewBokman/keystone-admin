@@ -4,7 +4,7 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
-local Characters = require(script.Parent.Parent.Characters)
+local Characters = require("../Characters")
 
 --- Studs to look for ground below a character.
 local GROUND_DISTANCE = 2000

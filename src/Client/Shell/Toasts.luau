@@ -12,21 +12,20 @@
 
 local TweenService = game:GetService("TweenService")
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local Each = require(Client.Core.Each)
-local Fade = require(Client.Components.Fade)
-local Input = require(Client.Core.Input)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Room = require(script.Parent.Room)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
-local Toast = require(Client.Components.Toast)
-local Toasts = require(Client.Stores.Toasts)
-local Windows = require(Client.Stores.Windows)
+local Device = require("@Client/Core/Device")
+local Each = require("@Client/Core/Each")
+local Fade = require("@Client/Components/Fade")
+local Input = require("@Client/Core/Input")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Room = require("./Room")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
+local Toast = require("@Client/Components/Toast")
+local Toasts = require("@Client/Stores/Toasts")
+local Windows = require("@Client/Stores/Windows")
 
 export type Options = {
 	Layer: ScreenGui,

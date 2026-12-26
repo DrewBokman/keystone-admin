@@ -15,7 +15,7 @@ local OWNER, ALAN, GRACE = 1, 12, 31
 local function play(all, server, name, start)
 	local world = server.world
 	local function module(path)
-		return world:require(world.root.proxy.Server.AntiCheat[path])
+		return world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat[path])
 	end
 	local player = server.people[name]
 	local walk = Walk.new(world, player, start, function()
@@ -49,7 +49,7 @@ end
 local function openPage(client, world, id)
 	local stores = world.game.ReplicatedStorage.Keystone.Client.Stores
 	client:run(function()
-		client:require(stores.Reports).Open(id)
+		client:require(world.game.ReplicatedStorage.Keystone.Features.Reports.Client.Stores.Reports).Open(id)
 	end)
 end
 

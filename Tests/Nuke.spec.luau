@@ -1,7 +1,7 @@
 --[[
-	Commands/Nuke and Client/Effects/Nuke. The harness has no physics and draws nothing, so these check who is
-	told what and when, what is put on characters, that the client stays within its limits, and that nothing
-	is left over. What it looks like has to be seen in Studio.
+	Features/Nuke/Server/Commands and Features/Nuke/Client/Effects/Nuke. The harness has no physics and draws nothing,
+	so these check who is told what and when, what is put on characters, that the client stays within its limits, and
+	that nothing is left over. What it looks like has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -702,7 +702,7 @@ end)
 
 test("the flash rises and falls once, and is much softer with reduced motion", function()
 	local world = start()
-	local Timeline = world:require(world.game.ReplicatedStorage.Keystone.Shared.NukeTimeline)
+	local Timeline = world:require(world.game.ReplicatedStorage.Keystone.Features.Nuke.Shared.NukeTimeline)
 	local peaks = {}
 	for _, reduced in { false, true } do
 		local turns, rising, last, peak = 0, true, 0, 0
@@ -790,7 +790,7 @@ test("each tier stays within its limits", function()
 	local world, people = start()
 	local client = world:bootClient(people.bob)
 	world:run(1)
-	local effect = client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Nuke)
+	local effect = client:require(world.game.ReplicatedStorage.Keystone.Features.Nuke.Client.Effects.Nuke)
 	for tier, most in limits do
 		local stop = client:run(effect, {
 			Position = Vector3.new(0, 0, -200),

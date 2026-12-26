@@ -13,7 +13,7 @@
 	thrown away, and when something else arrived while this server was saving, it reads again to know what is newest.
 ]]
 
-local Store = require(script.Parent.Store)
+local Store = require("./Store")
 
 local RETRY_SECONDS = 30
 --- Seconds between two reads without any message, and by how much of that it varies.

@@ -6,9 +6,9 @@
 	otherwise stay in the order they were added in.
 ]]
 
-local CompletionTypes = require(script.Parent.Types)
-local Edit = require(script.Parent.Edit)
-local Fuzzy = require(script.Parent.Parent.Fuzzy)
+local CompletionTypes = require("./Types")
+local Edit = require("./Edit")
+local Fuzzy = require("../Fuzzy")
 
 type Suggestion = CompletionTypes.Suggestion
 

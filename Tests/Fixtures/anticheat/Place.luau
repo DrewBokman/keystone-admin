@@ -40,11 +40,7 @@ end
 
 --- A module of the server, by its path in src/Server: place:module("AntiCheat.Movement").
 function Place:module(path)
-	local module = self.world.root.proxy.Server
-	for _, name in path:split(".") do
-		module = module[name]
-	end
-	return self.world:require(module)
+	return self.world:require(Harness.find(self.world.root.proxy, "Server", path))
 end
 
 --- Lets checks act without learning first, or all of them when none is named. What they may do is still up to

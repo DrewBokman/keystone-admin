@@ -15,15 +15,14 @@
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent
-local Buzz = require(script.Buzz)
-local EffectRunner = require(Client.EffectRunner)
-local Kinds = require(script.Kinds)
-local Mix = require(script.Mix)
-local Motion = require(Client.Theme.Motion)
-local Scope = require(Client.Core.Scope)
-local Session = require(Client.Stores.Session)
-local View = require(script.View)
+local Buzz = require("@self/Buzz")
+local EffectRunner = require("./EffectRunner")
+local Kinds = require("@self/Kinds")
+local Mix = require("@self/Mix")
+local Motion = require("@Client/Theme/Motion")
+local Scope = require("@Client/Core/Scope")
+local Session = require("@Client/Stores/Session")
+local View = require("@self/View")
 
 export type Options = {
 	--- Where it comes from. Without a place it is the player's own, such as the jerk of a tool in their hands.

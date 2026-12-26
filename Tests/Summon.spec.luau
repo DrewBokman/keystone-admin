@@ -579,7 +579,7 @@ end)
 
 test("the list stays below what Roblox takes, whatever is written, and costs little", function()
 	local all, here = start({}, { Cleo = 101, Bob = BOB, Adam = ADMIN })
-	local Board = here.world:require(here.world.root.proxy.Server.Services.Calls.Board)
+	local Board = here.world:require(here.world.root.proxy.Features.Reports.Server.Calls.Board)
 	here.world:await(function()
 		for index = 1, 60 do
 			local ok = Board.Change(function(board, now)

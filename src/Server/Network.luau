@@ -10,7 +10,7 @@
 	                            whoever is in photo mode, "bots" from whoever sees bots with a camera that is
 	                            far from their character, and "shoot" and "boss" from whoever is in a boss fight
 	  Push    (RemoteEvent)     server -> client: messages, effects and updates
-	  Stream  (UnreliableRemoteEvent)  server -> client: where bots are, several times a second, see Shared/HordeWire
+	  Stream  (UnreliableRemoteEvent)  server -> client: where bots are, several times a second, see Features/Bots/Shared/HordeWire
 
 	Players see them under other names, see Shared/Disguise. What isn't in their tree is told those by Network.Describe.
 
@@ -20,11 +20,10 @@
 
 local Players = game:GetService("Players")
 
-local Keystone = script.Parent.Parent
-local Disguise = require(Keystone.Shared.Disguise)
-local Settings = require(script.Parent.Settings)
-local Tap = require(script.Parent.Tap)
-local Types = require(Keystone.Shared.Types)
+local Disguise = require("@Shared/Disguise")
+local Settings = require("./Settings")
+local Tap = require("./Tap")
+local Types = require("@Shared/Types")
 
 local Network = {}
 
@@ -63,13 +62,13 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 	-- Dex polls twice a second with up to 11 requests, and sends one per instance when it acts on a
 	-- selection. Its client keeps below these numbers, see Stores/Server.luau in Server/Dex.
 	dex = { Burst = 200, Rate = 60, MaxActive = 64 },
-	-- Every run on a device reports up to four times a second, see Server/Code/Package.
+	-- Every run on a device reports up to four times a second, see Features/Code/Server/Code/Package.
 	code = { Burst = 60, Rate = 30, MaxActive = 30 },
 	-- So that a limit that somebody saved too low can always be put right.
 	settings = { Burst = 20, Rate = 2, MaxActive = 3 },
 	-- A staff takes longer than that to charge. The rest is for clicks that come too early.
 	strike = { Burst = 8, Rate = 4, MaxActive = 2 },
-	-- A form that somebody fills in. How many reports are taken is up to Services/Reports.
+	-- A form that somebody fills in. How many reports are taken is up to Features/Reports/Server/Reports.
 	report = { Burst = 6, Rate = 0.5, MaxActive = 1 },
 	freeze = { Burst = 8, Rate = 4, MaxActive = 2 },
 	rocket = { Burst = 8, Rate = 4, MaxActive = 2 },
@@ -77,12 +76,13 @@ local OWN_ALLOWANCES: { [string]: Allowance } = {
 	-- Presses of somebody who makes a film or skips one, and who leaves photo mode.
 	film = { Burst = 10, Rate = 1, MaxActive = 3 },
 	photo = { Burst = 4, Rate = 1, MaxActive = 2 },
-	-- A blaster fires up to 4.5 times a second, see Services/Boss/Blaster.
+	-- A blaster fires up to 4.5 times a second, see Features/Boss/Server/Boss/Blaster.
 	shoot = { Burst = 12, Rate = 6, MaxActive = 6 },
 	boss = { Burst = 4, Rate = 1, MaxActive = 2 },
-	-- Where a camera is that flies around, twice a second at most, see Client/Effects/Horde/Focus.
+	-- Where a camera is that flies around, twice a second at most, see Features/Bots/Client/Effects/Horde/Focus.
 	bots = { Burst = 8, Rate = 3, MaxActive = 2 },
-	-- Whoever carries something says up to 12 times a second where they aim, see Client/Effects/GravityGun.
+	-- Whoever carries something says up to 12 times a second where they aim, see
+	-- Features/Gadgets/Client/Effects/GravityGun.
 	grab = { Burst = 40, Rate = 20, MaxActive = 8 },
 }
 

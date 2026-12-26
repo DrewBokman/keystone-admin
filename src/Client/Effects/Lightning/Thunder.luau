@@ -7,10 +7,9 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent.Parent
-local Scope = require(Client.Core.Scope)
-local Shake = require(Client.Shake)
-local Sounds = require(Client.Sounds)
+local Scope = require("@Client/Core/Scope")
+local Shake = require("@Client/Shake")
+local Sounds = require("@Client/Sounds")
 
 --- Studs that sound comes far per second. In truth it is about 1200, but then nobody would notice on a map.
 local SPEED = 340

@@ -265,10 +265,10 @@ function BotCourse.new(options)
 
 	local services = world.root.proxy.Server.Services
 	course.Bots = map.service()
-	course.Routes = world:require(services.Bots.Routes)
-	course.Rays = world:require(services.Bots.Rays)
-	course.Lanes = world:require(services.Bots.Lanes)
-	course.Legs = world:require(services.Bots.Legs)
+	course.Routes = world:require(world.root.proxy.Features.Bots.Server.Bots.Routes)
+	course.Rays = world:require(world.root.proxy.Features.Bots.Server.Bots.Rays)
+	course.Lanes = world:require(world.root.proxy.Features.Bots.Server.Bots.Lanes)
+	course.Legs = world:require(world.root.proxy.Features.Bots.Server.Bots.Legs)
 	local copies = world:require(services.Copies)
 	course.Copies = copies
 

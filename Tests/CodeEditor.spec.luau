@@ -58,7 +58,7 @@ local function start(platform: string?)
 	local bench = { World = world, Client = client, Layer = layer }
 	bench.Editor = client:require(keystone.Shared.CodeEditor)
 	bench.Kits = {
-		Panel = client:require(keystone.Client.Apps.Panel.Code.Kit).new(layer),
+		Panel = client:require(keystone.Features.Code.Client.Panel.Code.Kit).new(layer),
 		Dex = client:require(dex.Kit),
 	}
 	bench.Scopes = {

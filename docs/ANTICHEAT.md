@@ -130,7 +130,7 @@ removed from PlayerGui before it could leave is replaced once, for free too, and
 the usual rules hold, so whoever stops a script on purpose gains no more than that. Once it has happened to three
 players, and to no fewer than those for whom it works, that script stays in PlayerGui for everyone who joins the server
 later. `;doctor` says where they are. To have them all stay, set `Hiding.IsOn = false` in
-`src/Server/AntiCheat/Beat/Hiding.luau`.
+`src/Features/AntiCheat/Server/AntiCheat/Beat/Hiding.luau`.
 
 **When one stops**, it is sent again. That happens by itself, for example when a script of your server clears PlayerGui, and
 counts against nobody. When a script has worked on a device, and then two new copies in a row start and stop without a single
@@ -585,15 +585,15 @@ the checks act without learning first.
 | 14 | Put the game on the phone in the background for 10 minutes, come back and walk around. Then the same with the screen locked, and both once for 30 seconds only | "Answers" again within a minute, and nothing in `;why`, above all no "Forged answer" | Silence is only told to staff |
 | 15 | Add a server script that calls `PlayerGui:ClearAllChildren()` for the second account on each respawn, and respawn ten times. Take it out again, and add a LocalScript that destroys everything in `PlayerGui` **once**, 2 minutes after joining | The scripts come back each time, or never stop: **Their device** says "Answers" for all four again within 2 minutes. Nothing counts | `;acmode client off` in such a game |
 | 16 | Join on a slow connection, such as a phone with poor reception, five times. Give the account a role for one of them | "Answers" within two minutes, and nothing counts. The command bar comes, however long it takes | `Silence` is only told to staff |
-| 17 | Set `Hiding.IsOn = false` in `src/Server/AntiCheat/Beat/Hiding.luau` for this test. Add a LocalScript for the second account that destroys everything that comes into `PlayerGui` and has a RemoteEvent in it from 2 minutes after joining on, and walk around for 8 minutes. Then let a third player do the same at the same time | Staff are told once, after 5 to 8 minutes, and nobody else is named. With two of them, one message says that it is more likely the game | `Silence` is only told to staff |
+| 17 | Set `Hiding.IsOn = false` in `src/Features/AntiCheat/Server/AntiCheat/Beat/Hiding.luau` for this test. Add a LocalScript for the second account that destroys everything that comes into `PlayerGui` and has a RemoteEvent in it from 2 minutes after joining on, and walk around for 8 minutes. Then let a third player do the same at the same time | Staff are told once, after 5 to 8 minutes, and nobody else is named. With two of them, one message says that it is more likely the game | `Silence` is only told to staff |
 | 18 | In the private place, change `isNative` and `isBlind` in the script `Fragments.Link` so that they return `false` from 2 minutes after the start on, and join with the second account | `;why` shows "Tampering" once, and the game goes on for them without an error | Staff keep their commands after it |
 | 19 | Play for 20 minutes with a computer and a phone, and type `;doctor` after 3 minutes and at the end | Both times it says that Keystone's scripts on players' devices have left PlayerGui, and **Their device** says "Answers" for all four | A script that doesn't go on outside of the tree stays in PlayerGui, and `;doctor` names it |
 | 20 | The same as 19, but look only at Engine. It is in an Actor, which Roblox may stop when it leaves the tree | `;doctor` doesn't say that Engine has to stay | Engine stays in PlayerGui, the others don't |
 | 21 | Play in Studio, open the client's side, and look into ReplicatedStorage and your PlayerGui after 2 minutes. Then play in the real game for 20 minutes | Eight remotes with names that say nothing are in ReplicatedStorage, PlayerGui has no container with a LocalScript of Keystone, and `;why` shows no "Outdated value", "Messages held back" or "Messages dropped" | A script whose remotes or values don't work there is sent again, and stays in PlayerGui |
 | 22 | In Studio as in 21, type `;acmode client off`, wait 10 seconds, look, and turn it on again. Then run `game.Players:GetPlayers()[1].PlayerGui:ClearAllChildren()` on the server, and look again | The eight remotes are gone each time, and eight others come. All four scripts say "Answers" again within 2 minutes | An old copy ends by itself after 5 minutes without a message. It can't answer meanwhile, since the server only asks the newest |
 
-Test 1 decides what `Teleport` may do. Once it has passed, set it in `src/Server/AntiCheat/Checks.luau`, below
-`Checks.LiveTested`:
+Test 1 decides what `Teleport` may do. Once it has passed, set it in
+`src/Features/AntiCheat/Server/AntiCheat/Checks.luau`, below `Checks.LiveTested`:
 
 ```lua
 Checks.LiveTested.Teleport = true

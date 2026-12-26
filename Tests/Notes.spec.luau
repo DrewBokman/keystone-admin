@@ -253,7 +253,7 @@ test("whoever a note is about, and players, never learn of it", function()
 	local logs = send(world, people.Bob, "query", { Name = "logs", Params = { Name = "commands" } })
 	local all = table.concat(flatten(logs), "\n")
 	has(all, "setrole bob admin")
-	for _, words in { "note bob", "note cleo", "pinnote", "Undid note", "Quokka" } do
+	for _, words in { "note bob", "note cleo", "pinnote", ";note", "Quokka" } do
 		assert(not string.find(all, words, 1, true), `the log says "{words}"`)
 	end
 	for _, player in { people.Bob, people.Cleo } do
@@ -437,6 +437,96 @@ test("eraseuser takes the notes about somebody, and they aren't told of any more
 	world:assertNoErrors()
 end)
 
+test("a typo in the name of the command doesn't put a note into a log", function()
+	local world, people = start()
+	for _, line in { "nte adam Quokka cheats", "notee adam Quokka cheats", "noteadam Quokka cheats" } do
+		assert(not run(world, people.Olga, line), `"{line}" worked`)
+		world:chat(people.Olga, `;{line}`)
+	end
+	-- What has nothing to do with notes is there as it was.
+	run(world, people.Olga, "banana split")
+	world:run(1)
+	local all = ""
+	for _, kind in { "commands", "chat" } do
+		local logs =
+			send(world, people.Adam, "query", { Name = "logs", Params = { Kind = kind, Name = kind } })
+		all ..= table.concat(flatten(logs), "\n")
+	end
+	has(all, "banana split")
+	has(all, "nte")
+	assert(not string.find(all, "Quokka", 1, true), "a log has the note")
+	world:assertNoErrors()
+end)
+
+test("undoing doesn't bring back a note that somebody removed or that was erased", function()
+	local world, people = start()
+	succeed(world, people.Helga, "note bob Quokka")
+	succeed(world, people.Adam, "pinnote bob")
+	succeed(world, people.Helga, "unnote bob")
+	run(world, people.Adam, "undo")
+	expect(texts(world, people.Olga, BOB), "", "what there is after undoing the pin")
+	-- The same for a request to be forgotten, for all that is saved about somebody.
+	succeed(world, people.Olga, "note bob Quokka")
+	succeed(world, people.Olga, "unnote bob")
+	succeed(world, people.Olga, "warn bob Quokka")
+	succeed(world, people.Olga, "unwarn bob")
+	succeed(world, people.Olga, "eraseuser 30")
+	for _ = 1, 4 do
+		-- Each of them, since one more would take back what the last one brought.
+		run(world, people.Olga, "undo")
+		local saved = table.concat(flatten(world.datastores[STORE]), "\n")
+		assert(not string.find(saved, "Quokka", 1, true), "it is saved again")
+	end
+	world:assertNoErrors()
+end)
+
+test("what is unpinned or erased in another server isn't told of any more, nor brought back there", function()
+	local all, here, there = Servers.start(
+		{},
+		{ Olga = OWNER },
+		{ Helga = HELPER, Bob = BOB, Cleo = 101, Dan = 102 }
+	)
+	for _, name in { "dan", "bob", "cleo" } do
+		Servers.succeed(all, there, there.people.Helga, `note {name} Quokka {name}`)
+		Servers.succeed(all, there, there.people.Helga, `pinnote {name}`)
+	end
+	Servers.succeed(all, there, there.people.Helga, "unnote cleo")
+	Servers.succeed(all, here, here.people.Olga, "unpinnote Bob")
+	Servers.succeed(all, here, here.people.Olga, "eraseuser 101")
+	all.run(2)
+	local from = #there.world.traffic
+	local amy = there.world:addPlayer({ Name = "Amy", UserId = SECOND })
+	all.run(12)
+	local told = notices(there.world, amy, from)
+	expect(#told, 1, "how often somebody who comes is told")
+	expect(told[1].Text, "Quokka dan", "what they are told")
+	Servers.send(all, there, there.people.Helga, "run", "undo")
+	expect(here.world.datastores[STORE]["notes/101"], nil, "what is saved about somebody erased")
+	here.world:assertNoErrors()
+	there.world:assertNoErrors()
+end)
+
+test("a player who comes and goes all the time doesn't cover the screens of staff", function()
+	local world, people, join = start({ bob = false })
+	world:addUser({ Name = "Bob", UserId = BOB })
+	succeed(world, people.Helga, "note Bob Takes flags")
+	succeed(world, people.Helga, "pinnote Bob")
+	world:run(10)
+	local from = #world.traffic
+	for _ = 1, 10 do
+		local bob = join("Bob", BOB)
+		world:run(3)
+		world:removePlayer(bob)
+		world:run(1)
+	end
+	expect(#notices(world, people.Helga, from), 1, "how often staff are told")
+	world:run(300)
+	join("Bob", BOB)
+	world:run(3)
+	expect(#notices(world, people.Helga, from), 2, "how often with some minutes between")
+	world:assertNoErrors()
+end)
+
 ------------------------------------------------------------------------------------------- the device
 
 local function find(root, name)
@@ -470,7 +560,7 @@ test("the page of a player has the notes about them, and a field for another", f
 	assert(not find(find(section, "Note"), "Remove"), "a helper is offered to remove that of an admin")
 	client:run(function()
 		client
-			:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Notes)
+			:require(world.game.ReplicatedStorage.Keystone.Features.Notes.Client.Stores.Notes)
 			.Draft(BOB)
 			:set('Says "stop" && fly')
 	end)

@@ -98,6 +98,15 @@ function Renamed.follow(world)
 						for _, name in { "Shared", "Themes", "Client" } do
 							complete(Instances.record(world.root.proxy[name]), Instances.record(folder[name]))
 						end
+						local features = world.root.proxy.Features:Clone()
+						for _, feature in features:GetChildren() do
+							local server = feature:FindFirstChild("Server")
+							if server then
+								server:Destroy()
+							end
+						end
+						complete(Instances.record(features), Instances.record(folder.Features))
+						features:Destroy()
 					end
 				end
 			end)

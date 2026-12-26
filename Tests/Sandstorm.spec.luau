@@ -1,8 +1,9 @@
 --[[
-	Commands/Sandstorm, Services/Sand and Gust, and Client/Effects/Sandstorm and Gale. The harness has no physics and draws
-	nothing, so these check where the wall is and when, whom the wind pushes and how hard, that the anti-cheat is told, that
-	shelter works, that nobody is moved while they stand, that no more than the allowed flashes are seen, that joints are given
-	back, and that nothing is left over. What it looks and feels like has to be seen in Studio.
+	Features/Sandstorm/Server/Commands, Features/Sandstorm/Server/Sand and Gust, and
+	Features/Sandstorm/Client/Effects/Sandstorm and Gale. The harness has no physics and draws nothing, so these check
+	where the wall is and when, whom the wind pushes and how hard, that the anti-cheat is told, that shelter works, that
+	nobody is moved while they stand, that no more than the allowed flashes are seen, that joints are given back, and
+	that nothing is left over. What it looks and feels like has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -22,7 +23,7 @@ local function start(options)
 end
 
 local function timelineOf(world)
-	return world:require(world.root.proxy.Shared.SandstormTimeline)
+	return world:require(world.root.proxy.Features.Sandstorm.Shared.SandstormTimeline)
 end
 
 local function now(world)
@@ -298,8 +299,13 @@ test("the wall has no holes, whatever its shape, and none of it gets into the ai
 	world:run(1)
 	local Timeline = timelineOf(world)
 	local effects = world.game.ReplicatedStorage.Keystone.Client.Effects
-	local effect = client:require(effects.Sandstorm)
-	local Air, Tiers = client:require(effects.Sandstorm.Air), client:require(effects.Sandstorm.Tiers)
+	local effect =
+		client:require(world.game.ReplicatedStorage.Keystone.Features.Sandstorm.Client.Effects.Sandstorm)
+	local Air, Tiers =
+		client:require(world.game.ReplicatedStorage.Keystone.Features.Sandstorm.Client.Effects.Sandstorm.Air),
+		client:require(
+			world.game.ReplicatedStorage.Keystone.Features.Sandstorm.Client.Effects.Sandstorm.Tiers
+		)
 	local heading = Vector3.new(0.6, 0, 0.8)
 	local side = heading:Cross(Vector3.yAxis)
 	for strength, kind in Timeline.KINDS do
@@ -376,7 +382,7 @@ test("the front comes at the same speed all the way, through us and on behind us
 		local heading = Vector3.new(0.6, 0, 0.8)
 		local at, place = now(world), people.bob.Character.HumanoidRootPart.Position
 		client:run(function()
-			client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Sandstorm)({
+			client:require(world.game.ReplicatedStorage.Keystone.Features.Sandstorm.Client.Effects.Sandstorm)({
 				At = at,
 				Heading = heading,
 				Place = place,

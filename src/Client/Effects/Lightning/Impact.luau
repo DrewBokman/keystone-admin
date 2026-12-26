@@ -1,11 +1,10 @@
 --!strict
 --- What flies off and rises where a bolt strikes: sparks and steam. It goes on after the flash until it is gone by itself.
 
-local Client = script.Parent.Parent.Parent
-local Look = require(script.Parent.Look)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Tiers = require(script.Parent.Tiers)
+local Look = require("./Look")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Tiers = require("./Tiers")
 
 export type Impact = {
 	--- Where all of it is, on something of its own, since what the bolt is on is used again before the steam has gone.

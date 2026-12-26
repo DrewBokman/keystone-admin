@@ -8,10 +8,9 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
-local Server = script.Parent.Parent
-local Characters = require(Server.Characters)
-local Copies = require(script.Parent.Copies)
-local Effects = require(Server.Effects)
+local Characters = require("../Characters")
+local Copies = require("./Copies")
+local Effects = require("../Effects")
 
 --- A ray whose direction is one stud long.
 export type Aim = { Origin: Vector3, Direction: Vector3 }

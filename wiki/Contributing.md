@@ -69,14 +69,23 @@ The first lists the scenes, and the second paints those with "panel" in their na
 
 | Folder | |
 | --- | --- |
-| `src/Server` | Everything that decides. Commands are in `src/Server/Commands` |
-| `src/Client` | The interface and what is seen on a device |
+| `src/Features` | A folder for each feature, such as `Tsunami`, `Bots` or `Reports`, with all that belongs to it |
+| `src/Server` | What decides and is used by many features |
+| `src/Client` | The interface, and what many effects are made of |
 | `src/Shared` | What both sides use |
 | `src/Config.luau` | The settings that owners edit |
 | `Tests` | The tests, the simulated Roblox and the preview tool |
 | `docs` | The long references |
 
-[docs/ARCHITECTURE.md](https://github.com/DrewBokman/keystone-admin/blob/main/docs/ARCHITECTURE.md) explains how it fits together. Its part [Adding things](https://github.com/DrewBokman/keystone-admin/blob/main/docs/ARCHITECTURE.md#adding-things) says what a new command, setting, sound or effect needs.
+[docs/ARCHITECTURE.md](https://github.com/DrewBokman/keystone-admin/blob/main/docs/ARCHITECTURE.md) explains how it fits together, and has [a map of the features](https://github.com/DrewBokman/keystone-admin/blob/main/docs/ARCHITECTURE.md#where-things-are). Its part [Adding things](https://github.com/DrewBokman/keystone-admin/blob/main/docs/ARCHITECTURE.md#adding-things) says what a new command, setting, sound or effect needs.
+
+## Add a feature
+
+1. Make a folder in `src/Features` with the name of the feature.
+2. Put its commands into `Server/Commands.luau` in it. The module returns a list, and Keystone loads it by itself. Look at `src/Features/Tornado` for a small one that has everything.
+3. Put what players see into `Client`, and what both sides need into `Shared`. Nothing in `Server` ever gets to a player's device.
+4. Require other modules by a path: `require("@Server/Effects")`, `require("@Client/Theme")`, `require("./Beside")`.
+5. Run `lune run scripts/parts.luau` and `lune run scripts/commands.luau`.
 
 ## Before you open a pull request
 

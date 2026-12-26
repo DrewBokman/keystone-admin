@@ -39,7 +39,9 @@ local function press(place, text)
 end
 
 local function store(place)
-	return place.client:require(place.world.game.ReplicatedStorage.Keystone.Client.Stores.AntiCheat)
+	return place.client:require(
+		place.world.game.ReplicatedStorage.Keystone.Features.AntiCheat.Client.Stores.AntiCheat
+	)
 end
 
 --- Opens the panel at a page.

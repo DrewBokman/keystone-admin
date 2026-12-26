@@ -1,11 +1,10 @@
 --!strict
 --- What commands that act on characters share, so that all of them answer the same way.
 
-local Server = script.Parent.Parent
-local Characters = require(Server.Characters)
-local Effects = require(Server.Effects)
-local Format = require(Server.Format)
-local Registry = require(Server.Registry)
+local Characters = require("../Characters")
+local Effects = require("../Effects")
+local Format = require("../Format")
+local Registry = require("../Registry")
 
 local CharacterActions = {}
 
@@ -91,7 +90,7 @@ type Removal = {
 	Also: string?,
 	--- What the effect is called in replies, without an article, e.g. "god mode".
 	Noun: string,
-	--- What it changes, when that is more than effects. See Services/Undo.
+	--- What it changes, when that is more than effects. See Features/Undo/Server/Undo.
 	Undo: Registry.Undo?,
 }
 

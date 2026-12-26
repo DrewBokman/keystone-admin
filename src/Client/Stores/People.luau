@@ -11,12 +11,11 @@
 local Players = game:GetService("Players")
 local Teams = game:GetService("Teams")
 
-local Client = script.Parent.Parent
-local Autocomplete = require(Client.Parent.Shared.Autocomplete)
-local Net = require(script.Parent.Net)
-local Scope = require(Client.Core.Scope)
-local Session = require(script.Parent.Session)
-local State = require(Client.Core.State)
+local Autocomplete = require("@Shared/Autocomplete")
+local Net = require("./Net")
+local Scope = require("@Client/Core/Scope")
+local Session = require("./Session")
+local State = require("@Client/Core/State")
 
 local People = {}
 

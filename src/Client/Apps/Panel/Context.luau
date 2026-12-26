@@ -1,8 +1,7 @@
 --!strict
 --- What the window gives to each page, and the measures they share.
 
-local Client = script.Parent.Parent.Parent
-local State = require(Client.Core.State)
+local State = require("@Client/Core/State")
 
 export type Context = {
 	--- Whether there is only room for a list or its details, not both.

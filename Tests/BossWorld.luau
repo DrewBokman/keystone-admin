@@ -28,15 +28,11 @@ function World:buildCharacter(...)
 end
 
 function BossWorld.server(world, path)
-	local module = world.game.ServerScriptService.Keystone.Server
-	for name in string.gmatch(path, "[^.]+") do
-		module = module[name]
-	end
-	return world:require(module)
+	return world:require(Harness.find(world.root.proxy, "Server", (string.gsub(path, "^Services%.", ""))))
 end
 
 function BossWorld.shared(world, name)
-	return world:require(world.root.proxy.Shared[name])
+	return world:require(Harness.find(world.root.proxy, "Shared", name))
 end
 
 --- A server with people on a wide floor, see ShowWorld.start.
@@ -46,9 +42,9 @@ function BossWorld.start(options)
 	return ShowWorld.start(options)
 end
 
---- The fight that is on, as Services/Boss has it, or nil.
+--- The fight that is on, as Features/Boss/Server/Boss has it, or nil.
 function BossWorld.fight(world)
-	return BossWorld.server(world, "Services.Boss").Get()
+	return BossWorld.server(world, "Boss").Get()
 end
 
 --- Starts a fight and lets the giant arrive. Returns the fight.

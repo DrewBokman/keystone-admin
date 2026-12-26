@@ -8,8 +8,8 @@ local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Scope = require(script.Parent.Scope)
-local State = require(script.Parent.State)
+local Scope = require("./Scope")
+local State = require("./State")
 
 export type Input = "mouse" | "touch" | "gamepad"
 

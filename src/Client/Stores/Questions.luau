@@ -12,8 +12,7 @@
 	One question is on screen at a time. Asking another answers the first one with no.
 ]]
 
-local Client = script.Parent.Parent
-local State = require(Client.Core.State)
+local State = require("@Client/Core/State")
 
 export type Question = {
 	Title: string,

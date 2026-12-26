@@ -7,9 +7,8 @@
 		if Session.CanUse("ban") then ... end
 ]]
 
-local Client = script.Parent.Parent
-local State = require(Client.Core.State)
-local Types = require(Client.Parent.Shared.Types)
+local State = require("@Client/Core/State")
+local Types = require("@Shared/Types")
 
 local Session = {}
 

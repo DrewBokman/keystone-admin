@@ -8,8 +8,7 @@
 	Both are told to the anti-cheat as Allows. Check first whether somebody may be touched.
 ]]
 
-local Server = script.Parent.Parent
-local Effects = require(Server.Effects)
+local Effects = require("../Effects")
 
 --- Seconds until somebody who fell gets up, and that a jerk takes.
 local FALL, JERK = 2.5, 0.4

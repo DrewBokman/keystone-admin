@@ -44,8 +44,8 @@ All files are `--!nonstrict`, end in `.luau` and have Keystone's formatting. The
 - **`Theme/init`, `Theme/Sounds`**: comments. Sounds are set in `Config.Dex`.
 - A few lines elsewhere for selene and the type checker: shadowed names and casts.
 
-`Extensions/CodeExecution` is left out. Keystone's own is in `src/Server/Code/DexEditor` and only added for people who may
-run code.
+`Extensions/CodeExecution` is left out. Keystone's own is in `src/Features/Code/Server/Code/DexEditor` and only added
+for people who may run code.
 
 `RemoteSpy.luau` takes functions, `Send` and `Excluded`, instead of a remote and a set. Each player's calls have a share
 of the limits for themselves (`SHARE`), and what scripts report without a list of arguments counts as none. `BeginOwn`

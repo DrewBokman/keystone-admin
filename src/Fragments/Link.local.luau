@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Link, the first of four scripts that show the server that Keystone still runs on this device. docs/ANTICHEAT.md
-	says what they do, and Server/AntiCheat/Beat asks them.
+	says what they do, and Features/AntiCheat/Server/AntiCheat/Beat asks them.
 
 	They only look at Keystone itself and at functions of Roblox, never at what else somebody runs, and send numbers.
 	Finding something never does anything to the device.
@@ -20,7 +20,7 @@ type Check = {
 	Method: number?,
 }
 
---- Has to be the same as in Server/AntiCheat/Beat/Plan.
+--- Has to be the same as in Features/AntiCheat/Server/AntiCheat/Beat/Plan.
 local VERSION = 1
 local CHALLENGE, ANSWER, SECRET, COUNTED, AGAIN, READY, PANIC, LEAVING, STOP = 1, 2, 3, 4, 5, 6, 7, 8, 9
 --- Added to what READY says when the script has left PlayerGui.

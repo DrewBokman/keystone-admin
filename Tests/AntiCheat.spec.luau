@@ -498,11 +498,11 @@ test("nobody is blamed for standing on a volcano while it grows, but for the sam
 		live(place, 6)
 		table.clear(place.devices)
 		local shared = place.world.root.proxy.Shared
-		local Timeline = place.world:require(shared.VolcanoTimeline)
+		local Timeline = place.world:require(place.world.root.proxy.Features.Volcano.Shared.VolcanoTimeline)
 		local kind = Timeline.KINDS[1]
 		local middle, seed = Vector3.new(0, 0, 400), 5
 		if isThere then
-			local Mountain = place:module("Services.Mountain")
+			local Mountain = place:module("Mountain")
 			local find, new = Mountain.Find, Mountain.new
 			Mountain.Find = function()
 				return middle
@@ -515,7 +515,9 @@ test("nobody is blamed for standing on a volcano while it grows, but for the sam
 			Mountain.Find, Mountain.new = find, new
 			assert(ok, message)
 		end
-		local shape = place.world:require(shared.VolcanoShape).new(kind, seed, { Sectors = 25, Rings = 6 })
+		local shape = place.world
+			:require(place.world.root.proxy.Features.Volcano.Shared.VolcanoShape)
+			.new(kind, seed, { Sectors = 25, Rings = 6 })
 		local offset = Vector3.new(0.45 * kind.Radius, 0, 0)
 		local surface = shape.At(0, offset.X).Y
 		local at = place.world.game.Workspace:GetServerTimeNow()
@@ -543,7 +545,7 @@ end)
 --- Starts a flood on a place and returns it with the moment that it began. The wave runs through where people are.
 local function floodPlace(place, owner, line)
 	local flood = nil
-	local Water = place:module("Services.Water")
+	local Water = place:module("Services.Surge.Water")
 	local new = Water.new
 	Water.new = function(options)
 		flood = options.Flood
@@ -567,8 +569,8 @@ test("nobody is blamed for being swept away and swimming in a flood, but for the
 		end
 		live(place, 6)
 		table.clear(place.devices)
-		local Timeline = place.world:require(place.world.root.proxy.Shared.FloodTimeline)
-		local Body = place.world:require(place.world.root.proxy.Shared.FloodBody)
+		local Timeline = place.world:require(place.world.root.proxy.Shared.Surge.FloodTimeline)
+		local Body = place.world:require(place.world.root.proxy.Shared.Surge.FloodBody)
 		local Characters = place:module("Characters")
 		local workspace = place.world.game.Workspace
 		local flood, at
@@ -645,8 +647,8 @@ for _, name in { "Tsunami", "Avalanche" } do
 		end
 		live(place, 6)
 		table.clear(place.devices)
-		local Body = place.world:require(place.world.root.proxy.Shared.FloodBody)
-		local Water = place:module("Services.Water")
+		local Body = place.world:require(place.world.root.proxy.Shared.Surge.FloodBody)
+		local Water = place:module("Services.Surge.Water")
 		local over = Water.Over
 		local surge = nil
 		Water.Over = function(options)
@@ -705,7 +707,7 @@ test("a flood is no excuse for hovering over it, or for being faster than the wa
 		local cheat = join(place, "Cheat", 41, NETS.good)
 		live(place, 6)
 		table.clear(place.devices)
-		local Timeline = place.world:require(place.world.root.proxy.Shared.FloodTimeline)
+		local Timeline = place.world:require(place.world.root.proxy.Shared.Surge.FloodTimeline)
 		local flood, at = floodPlace(place, owner, "flood 18 12 no")
 		local frame = Timeline.frame(flood)
 		local high, _, gone = Timeline.times(flood)
@@ -946,7 +948,7 @@ for _, strength in { "e1", "e3", "e5" } do
 		local place = open()
 		local owner = join(place, "Olga", OWNER, NETS.good)
 		local Characters = place:module("Characters")
-		local Force = place:module("Services.Whirl").FORCES[tonumber(string.sub(strength, 2))]
+		local Force = place:module("Whirl").FORCES[tonumber(string.sub(strength, 2))]
 		-- The anti-cheat also sees by itself what pushes a character. What the tornado declares has to be enough alone.
 		place:module("AntiCheat.Movement.Movers").Read = function()
 			return { Speed = 0, FreeAir = false, Lift = 0 }

@@ -7,19 +7,18 @@
 	window, so that the button that opened one also closes it.
 ]]
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local Fade = require(Client.Components.Fade)
-local Icon = require(Client.Components.Icon)
-local IconButton = require(Client.Components.IconButton)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
-local Windows = require(Client.Stores.Windows)
+local Device = require("@Client/Core/Device")
+local Fade = require("@Client/Components/Fade")
+local Icon = require("@Client/Components/Icon")
+local IconButton = require("@Client/Components/IconButton")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
+local Windows = require("@Client/Stores/Windows")
 
 export type Options = {
 	--- Covers the free part of the top bar.

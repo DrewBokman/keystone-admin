@@ -13,11 +13,10 @@
 	depends on it being there.
 ]]
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Device = require("@Client/Core/Device")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	--- Whether the surface is on screen.

@@ -21,6 +21,7 @@
 	to do. Commands in the chat need none of this.
 
 	What a module requires is in Parts.luau. Without Config.Hidden everything is in the tree and nothing else is sent.
+	Either way only the folders Client and Shared of a feature are, and a feature that has neither isn't even named.
 	None of this protects anything by itself. The server checks every request, whatever is on the device.
 ]]
 
@@ -28,20 +29,23 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Keystone = script.Parent.Parent
-local Disguise = require(Keystone.Shared.Disguise)
-local Network = require(script.Parent.Network)
-local Parts = require(script.Parent.Parts)
-local Types = require(script.Parent.AntiCheat.Types)
+local Disguise = require("@Shared/Disguise")
+local Network = require("./Network")
+local Parts = require("./Parts")
+local Types = require("@Features/AntiCheat/Server/AntiCheat/Types")
 
 export type Bundle = "staff" | "report"
 
 local Delivery = {}
 
 --- The folders that players have in common.
-local TREES = { "Shared", "Themes", "Client" }
+local TREES = { "Shared", "Themes", "Client", "Features" }
+--- What a device may have of a feature. The rest of it never leaves the server.
+local SIDES = { "Client", "Shared" }
+--- The module that says what "@Client" and the like mean, for all modules below the folder that it is in.
+local CONFIG = ".config"
 --- What each bundle starts with.
 local ROOTS: { [Bundle]: { string } } = { staff = { "Client/Staff" }, report = { "Client/Report" } }
-local EFFECTS = "Client/Effects/"
 --- Folder with the scripts that Replace sends, and what each one is called there.
 local SCRIPTS = "Fragments"
 local SLOTS: { [Types.Slot]: string } = { "Link", "Body", "Engine", "Face" }
@@ -93,6 +97,23 @@ local named: { [Player]: Instance } = {}
 local own: { [Instance]: boolean } = {}
 local lastId = 0
 
+--- Where the module of each effect is, by the name of the effect.
+local effects: { [string]: string } = {}
+for path in Parts do
+	local name = string.match(path, "^Client/Effects/([^/]+)$")
+		or string.match(path, "^Features/[^/]+/Client/Effects/([^/]+)$")
+	if name then
+		effects[name] = path
+	end
+end
+
+--- Whether a path is of something that a device may have.
+local function isForDevices(path: string): boolean
+	local names = string.split(path, "/")
+	return table.find(SIDES, if names[1] == "Features" then names[3] else names[1]) ~= nil
+		or names[1] == "Themes"
+end
+
 --- A copy of each module without the modules in it, made when it is first sent.
 local templates: { [string]: Instance } = {}
 
@@ -122,7 +143,7 @@ end
 
 --- Adds a module and everything it requires to a set. A module inside of another one can't be there without it.
 local function collect(path: string, into: { [string]: boolean })
-	if into[path] or not Parts[path] or not find(path) then
+	if into[path] or not Parts[path] or not isForDevices(path) or not find(path) then
 		return
 	end
 	into[path] = true
@@ -177,6 +198,31 @@ local function build(paths: { string }, container: Instance)
 		end
 		getTemplate(path):Clone().Parent = at
 	end
+end
+
+--- Puts a copy of the module with the aliases where they count for all modules in a tree.
+local function addConfig(tree: Instance)
+	(find(CONFIG) :: Instance):Clone().Parent = tree
+end
+
+--- A copy of the folder with the features that has only what devices may have.
+local function copyFeatures(): Folder
+	local all = Instance.new("Folder")
+	all.Name = "Features"
+	for _, feature in (Keystone :: any).Features:GetChildren() do
+		local copy = Instance.new("Folder")
+		copy.Name = feature.Name
+		for _, side in SIDES do
+			local folder = feature:FindFirstChild(side)
+			if folder then
+				folder:Clone().Parent = copy
+			end
+		end
+		if copy:FindFirstChildWhichIsA("Instance") then
+			copy.Parent = all
+		end
+	end
+	return all
 end
 
 --- Puts something into a player's PlayerGui, which can take a moment to exist when they just joined.
@@ -322,9 +368,12 @@ end
 --- Fills the folder that everyone gets. The folders in it say how many descendants they have, for Client/Main.
 function Delivery.Fill(replicated: Instance)
 	Disguise.Share(replicated)
+	addConfig(replicated)
 	if not Disguise.IsOn() then
 		for _, name in TREES do
-			local copy = (Keystone :: any)[name]:Clone() :: Instance
+			local copy = if name == "Features"
+				then copyFeatures()
+				else (Keystone :: any)[name]:Clone() :: Instance
 			copy:SetAttribute("Size", #copy:GetDescendants())
 			copy.Parent = replicated
 		end
@@ -337,7 +386,7 @@ function Delivery.Fill(replicated: Instance)
 	for _, name in TREES do
 		-- Anyone may add themes, and they are sent whether they are in Parts or not.
 		if name ~= "Themes" then
-			reportUnlisted((Keystone :: any)[name], name)
+			reportUnlisted(if name == "Features" then copyFeatures() else (Keystone :: any)[name], name)
 		end
 	end
 	for path in Parts do
@@ -358,7 +407,8 @@ function Delivery.Fill(replicated: Instance)
 	(all :: any).Themes:Destroy()
 	themes.Parent = all
 	for _, name in TREES do
-		local copy = all:FindFirstChild(name) :: Instance
+		local copy = all:FindFirstChild(name) or Instance.new("Folder")
+		copy.Name = name
 		copy:SetAttribute("Size", #copy:GetDescendants())
 		copy.Parent = replicated
 	end
@@ -371,7 +421,10 @@ end
 
 --- Sends an effect that is about to start for a player, unless they have it already.
 function Delivery.GiveEffect(player: Player, name: string)
-	send(player, { EFFECTS .. name }, name)
+	local path = effects[name]
+	if path then
+		send(player, { path }, name)
+	end
 end
 
 --- Takes a bundle away again. The device is told to forget it. That doesn't undo that it had it.
@@ -487,8 +540,10 @@ function Delivery.NameRemotes(player: Player, target: Instance?)
 	end
 end
 
---- Copies modules and all that they require into a container that something else sends, such as Dex.
+--- Copies modules and all that they require into a container that something else sends, such as Dex. The container gets
+--- the aliases as well, since what is in one may be anywhere on the device.
 function Delivery.Copy(roots: { string }, container: Instance)
+	addConfig(container)
 	build(getNeeded(roots), container)
 end
 

@@ -1,20 +1,19 @@
 --!strict
 --- The pages that have no tab of their own on a phone, with what each is for.
 
-local Client = script.Parent.Parent.Parent
-local Context = require(script.Parent.Context)
-local Header = require(script.Parent.Header)
-local Icon = require(Client.Components.Icon)
-local Interaction = require(Client.Components.Interaction)
-local Label = require(Client.Components.Label)
-local New = require(Client.Core.New)
-local Pages = require(script.Parent.Pages)
-local Panel = require(Client.Stores.Panel)
-local Parts = require(script.Parent.Parts)
-local Scope = require(Client.Core.Scope)
-local Session = require(Client.Stores.Session)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
+local Context = require("./Context")
+local Header = require("./Header")
+local Icon = require("@Client/Components/Icon")
+local Interaction = require("@Client/Components/Interaction")
+local Label = require("@Client/Components/Label")
+local New = require("@Client/Core/New")
+local Pages = require("./Pages")
+local Panel = require("@Client/Stores/Panel")
+local Parts = require("./Parts")
+local Scope = require("@Client/Core/Scope")
+local Session = require("@Client/Stores/Session")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
 
 local function row(scope: Scope.Scope, page: Pages.Page, order: number, parent: Instance)
 	local root: TextButton = New(scope, "TextButton", {

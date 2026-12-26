@@ -14,13 +14,12 @@
 	the height. A change of their height is followed too.
 ]]
 
-local Client = script.Parent.Parent
-local Fade = require(script.Parent.Fade)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
+local Fade = require("./Fade")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
 
 export type Options = {
 	Open: State.State<boolean>,

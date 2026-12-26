@@ -10,9 +10,8 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent.Parent
-local EffectRunner = require(Client.EffectRunner)
-local Motion = require(Client.Theme.Motion)
+local EffectRunner = require("@Client/EffectRunner")
+local Motion = require("@Client/Theme/Motion")
 
 --- Effects that have flashes of their own, each within the limit, but not together with lightning.
 local FLASHING: { [string]: boolean } = { Nuke = true, Fireworks = true, Disco = true }

@@ -124,12 +124,8 @@ local function query(world, player, name, params)
 	return answer.Data
 end
 
-local function server(world, ...)
-	local module = world.game.ServerScriptService.Keystone.Server
-	for _, name in { ... } do
-		module = module[name]
-	end
-	return world:require(module)
+local function server(world, path)
+	return world:require(Harness.find(world.game.ServerScriptService.Keystone, "Server", path))
 end
 
 local function respawn(world, player)
@@ -165,7 +161,7 @@ end
 
 test("every command has decided what undoing it does", function()
 	local world = start()
-	local Registry, States = server(world, "Registry"), server(world, "Services", "Undo", "States")
+	local Registry, States = server(world, "Registry"), server(world, "Services.States")
 	local undecided, counts = {}, {}
 	for _, command in Registry.GetAll() do
 		local kind, problem = decisionOf(command)
@@ -183,7 +179,7 @@ test("every command has decided what undoing it does", function()
 	end
 	assert(
 		#undecided == 0,
-		`see Services/Undo for what to write:\n        {table.concat(undecided, "\n        ")}`
+		`see Features/Undo/Server/Undo for what to write:\n        {table.concat(undecided, "\n        ")}`
 	)
 	Harness.note(
 		`{counts.states} put back, {counts.never} never, {counts.nothing} change nothing, {counts.steps} run others`
@@ -216,7 +212,7 @@ end
 
 --- All states of everybody, where people are, and how many tools they have.
 local function readAll(world, people)
-	local States = server(world, "Services", "Undo", "States")
+	local States = server(world, "Services.States")
 	local Characters = server(world, "Characters")
 	local looks = {}
 	for _, name in world.stateNames do
@@ -416,7 +412,7 @@ test("it goes back to what was before, not to the usual", function()
 	assert(has(world, people.bob, "Fire") and not has(world, people.ann, "Fire"), "Bob had fire before")
 
 	succeed(world, people.owner, "mute bob 1h Spamming")
-	local Moderation = server(world, "Services", "Moderation")
+	local Moderation = server(world, "Moderation")
 	local before = Moderation.GetMute(10)
 	world:run(3)
 	succeed(world, people.owner, "mute bob 7d Shouting")
@@ -703,7 +699,7 @@ test("a ban by mistake is lifted the usual way, unless somebody else has banned 
 	succeed(world, people.owner, "ban Offline 7d Cheating")
 	contains(succeed(world, people.owner, "undo"), "They have to join again by themselves.")
 	contains(succeed(world, people.owner, "baninfo Offline"), "")
-	local Moderation = server(world, "Services", "Moderation")
+	local Moderation = server(world, "Moderation")
 	local function banned()
 		local _, record = world:await(Moderation.GetRecord, 50)
 		return record.Ban ~= nil
@@ -765,7 +761,7 @@ test("whoever ranks as high by now is safe after leaving too", function()
 	succeed(world, people.admin, "unmute Dan")
 	succeed(world, people.owner, "setrole Dan admin")
 	refuse(world, people.admin, "undo", "not below your role")
-	local _, record = world:await(server(world, "Services", "Moderation").GetRecord, 12)
+	local _, record = world:await(server(world, "Moderation").GetRecord, 12)
 	equal(record.Mute, nil)
 end)
 
@@ -820,7 +816,7 @@ test("a show answers only for whom it has reached", function()
 	equal(people.bob.Character.Humanoid.Health, 0, "health of whoever died of something else")
 
 	-- What it did to their health comes back, but nobody who only stumbled is dragged back.
-	local Harm = server(world, "Services", "Harm")
+	local Harm = server(world, "Services.Harm")
 	succeed(world, people.owner, "earthquake")
 	world:run(1)
 	Harm.Hurt(people.dan, people.dan.Character.Humanoid, 30)
@@ -865,7 +861,7 @@ test("whoever was kicked for a warning has to come back by themselves, and the a
 	succeed(world, people.owner, "warn bob Spam")
 	world:run(1)
 	contains(succeed(world, people.owner, "undo"), "has to join again by themselves.")
-	local _, record = world:await(server(world, "Services", "Moderation").GetRecord, 10)
+	local _, record = world:await(server(world, "Moderation").GetRecord, 10)
 	equal(#record.Warnings, 0)
 end)
 
@@ -873,7 +869,7 @@ end)
 
 test("only so much is kept, for some minutes, and until they leave", function()
 	local world, people = start()
-	local Undo = server(world, "Services", "Undo")
+	local Undo = server(world, "Undo")
 	for index = 1, 14 do
 		succeed(world, people.owner, `speed all {20 + index}`)
 	end
@@ -916,7 +912,7 @@ test("the newest can always be undone, and players without a role push nothing o
 			assert(id, `no button in round {round} for number {index}`)
 		end
 	end
-	local steps = server(world, "Services", "Undo").Count()
+	local steps = server(world, "Undo").Count()
 	assert(steps <= 60, `{steps} steps`)
 
 	succeed(world, people.owner, "speed ann 50")

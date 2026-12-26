@@ -4,12 +4,11 @@
 
 local UserInputService = game:GetService("UserInputService")
 
-local Client = script.Parent.Parent.Parent
-local Context = require(script.Parent.Context)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local TextField = require(Client.Components.TextField)
+local Context = require("./Context")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local TextField = require("@Client/Components/TextField")
 
 export type Options = {
 	Text: State.State<string>,

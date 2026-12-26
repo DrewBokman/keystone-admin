@@ -1,8 +1,8 @@
 --!strict
 --!optimize 2
 --[[
-	The movement model that Server/AntiCheat/Movement/Model.luau comes from, against made-up tracks. Prints how often
-	it is wrong about honest players and how soon it notices cheats.
+	The movement model that Features/AntiCheat/Server/AntiCheat/Movement/Model.luau comes from, against made-up tracks.
+	Prints how often it is wrong about honest players and how soon it notices cheats.
 
 		lune run Tests/Fixtures/anticheat/movement.luau [share of the players, default 1]
 ]]

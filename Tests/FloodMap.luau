@@ -248,7 +248,7 @@ function FloodMap.new(options)
 	for index, name in { "admin", "other", "mod", "bob" } do
 		ShowWorld.put(people[name], -40, 200 + 12 * index)
 	end
-	map.Timeline = world:require(world.root.proxy.Shared.FloodTimeline)
+	map.Timeline = world:require(world.root.proxy.Shared.Surge.FloodTimeline)
 
 	--- Boots somebody's device and puts them somewhere. Returns their body.
 	function map.join(player, x, z, y)
@@ -271,12 +271,13 @@ function FloodMap.new(options)
 		ShowWorld.succeed(world, by or people.owner, line)
 		local updates = ShowWorld.told(world, people.owner, effect)
 		map.params = updates[#updates].Params
-		map.surge = world:require(world.root.proxy.Shared[`{effect}Timeline`]).surge(map.params)
+		map.surge =
+			world:require(Harness.find(world.root.proxy, "Shared", `{effect}Timeline`)).surge(map.params)
 		-- What it looks like takes long and is tested elsewhere.
 		for _, body in map.bodies do
 			body.Client:run(function()
 				local tiers =
-					body.Client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Flood.Tiers)
+					body.Client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Surge.Tiers)
 				for _, tier in tiers.All do
 					for name, most in SMALL do
 						tier[name] = most

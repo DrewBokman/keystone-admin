@@ -95,7 +95,7 @@ return function(Harness: any, given: Options?): any
 
 	--- A module of the server's anti-cheat.
 	function place.module(name: string): any
-		return world:require(world.root.proxy.Server.AntiCheat[name])
+		return world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat[name])
 	end
 
 	--- Something was found about somebody.

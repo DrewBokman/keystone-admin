@@ -8,18 +8,17 @@
 
 local Players = game:GetService("Players")
 
-local Client = script.Parent.Parent.Parent
-local Button = require(Client.Components.Button)
-local Device = require(Client.Core.Device)
-local KeyHint = require(Client.Components.KeyHint)
-local Label = require(Client.Components.Label)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Surface = require(Client.Components.Surface)
-local Theme = require(Client.Theme)
+local Button = require("@Client/Components/Button")
+local Device = require("@Client/Core/Device")
+local KeyHint = require("@Client/Components/KeyHint")
+local Label = require("@Client/Components/Label")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Surface = require("@Client/Components/Surface")
+local Theme = require("@Client/Theme")
 
 export type Options = {
 	--- Who is carried, or nil for a thing.

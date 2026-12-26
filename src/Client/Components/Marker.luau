@@ -11,13 +11,12 @@
 	Position and Size in Props are for the other axis.
 ]]
 
-local Client = script.Parent.Parent
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Range = {
 	Start: number,

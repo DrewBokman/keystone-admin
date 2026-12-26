@@ -32,12 +32,7 @@ local function start(options)
 end
 
 local function get(client, world, path)
-	local module = Harness.folderOf and Harness.folderOf(world) or world.game.ReplicatedStorage.Keystone
-	module = module.Client
-	for name in string.gmatch(path, "[^/]+") do
-		module = module[name]
-	end
-	return client:require(module)
+	return client:require(Harness.find(world.game.ReplicatedStorage.Keystone, "Client", path))
 end
 
 local function look(world, client)

@@ -5,15 +5,14 @@
 	Shows what a theme can do beyond tokens: it draws its own Button and Toast.
 ]]
 
-local Client = script.Parent.Parent.Client
-local Interaction = require(Client.Components.Interaction)
-local Label = require(Client.Components.Label)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Surface = require(Client.Components.Surface)
-local Theme = require(Client.Theme)
+local Interaction = require("@Client/Components/Interaction")
+local Label = require("@Client/Components/Label")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Surface = require("@Client/Components/Surface")
+local Theme = require("@Client/Theme")
 
 local MONO = "rbxasset://fonts/families/RobotoMono.json"
 local REGULAR = Font.new(MONO, Enum.FontWeight.Regular)

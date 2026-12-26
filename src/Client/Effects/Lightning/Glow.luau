@@ -1,8 +1,8 @@
 --!strict
 --- Lights the ribbons of a flash at each moment: the leader on its way, each stroke, and what glows on after the last.
 
-local Pool = require(script.Parent.Pool)
-local Timeline = require(script.Parent.Parent.Parent.Parent.Shared.LightningTimeline)
+local Pool = require("./Pool")
+local Timeline = require("@Shared/LightningTimeline")
 
 local Glow = {
 	--- Seconds that the return stroke takes from the ground to the clouds. In truth it can't be seen.

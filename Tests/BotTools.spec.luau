@@ -29,7 +29,7 @@ local function run(map, text)
 end
 
 local function get(map, name)
-	return map.world:require(map.world.root.proxy.Server.Services[name])
+	return map.world:require(Harness.find(map.world.root.proxy, "Server", name))
 end
 
 --- Many who stand around on open ground.
@@ -79,7 +79,7 @@ do
 	test(`300 bots in the middle of ;{name}: their rays have a limit, and nobody is lost`, function()
 		local map = crowd(300)
 		-- Rocks come down anywhere, so for those it counts who stood where one did.
-		local Dangers = get(map, "Dangers")
+		local Dangers = get(map, "Services/Dangers")
 		local note, zones, since = Dangers.Note, {}, 0
 		Dangers.Note = function(key, place, radius, seconds)
 			if since < 22 then
@@ -89,7 +89,7 @@ do
 		end
 		local ok, message = map.run(map.owner, line)
 		assert(ok, message)
-		local Rays = map.world:require(map.world.root.proxy.Server.Services.Bots.Rays)
+		local Rays = map.world:require(map.world.root.proxy.Features.Bots.Server.Bots.Rays)
 		local worst, moved, bodies = 0, 0, 0
 		local before = {}
 		for _, body in map.bodies() do
@@ -124,7 +124,7 @@ do
 		else
 			assert(moved > 20, `only {moved} noticed it`)
 		end
-		assert(bodies <= get(map, "Copies").MOST_HELD, `{bodies} real bodies at once`)
+		assert(bodies <= get(map, "Services/Copies").MOST_HELD, `{bodies} real bodies at once`)
 		-- Those that were defeated come back after a while.
 		map.live(40, function()
 			worst = math.max(worst, Rays.Used)
@@ -221,9 +221,9 @@ test(
 
 test("all 400 defeated at once: they come back within the limits of each frame", function()
 	local map = crowd(400, "wander")
-	local Rays = map.world:require(map.world.root.proxy.Server.Services.Bots.Rays)
+	local Rays = map.world:require(map.world.root.proxy.Features.Bots.Server.Bots.Rays)
 	for _, body in map.bodies() do
-		get(map, "Copies").Hurt(body.Copy, math.huge)
+		get(map, "Services/Copies").Hurt(body.Copy, math.huge)
 	end
 	local worst = 0
 	map.live(25, function()
@@ -281,7 +281,7 @@ end)
 test("with a slow server some ticks are left out, and devices know how much later it is", function()
 	local map = crowd(60, "wander")
 	local world = map.world
-	local Sender = world:require(world.root.proxy.Server.Services.Bots.Sender)
+	local Sender = world:require(world.root.proxy.Features.Bots.Server.Bots.Sender)
 	local send, ticks = Sender.Step, {}
 	Sender.Step = function(tick, untilWhen)
 		if ticks[#ticks] ~= tick then

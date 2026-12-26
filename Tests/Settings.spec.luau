@@ -6,6 +6,7 @@
 local fs = require("@lune/fs")
 
 local Harness = require("./Harness")
+local Modules = require("../scripts/modules")
 local SettingsServer = require("./SettingsServer")
 local test = Harness.test
 
@@ -37,6 +38,15 @@ local function readSources(folder, sources)
 		elseif string.match(name, "%.luau$") then
 			sources[path] = fs.readFile(path)
 		end
+	end
+	return sources
+end
+
+--- All of the server's own modules, those of features included.
+local function readServer()
+	local sources = {}
+	for _, folder in Modules.getFolders("Server") do
+		readSources(`src/{folder}`, sources)
 	end
 	return sources
 end
@@ -190,7 +200,7 @@ test("every entry is complete, and its default passes its own rule", function()
 	for _, command in module(world, "Registry").GetRegistered() do
 		known[command.Permission] = true
 	end
-	for path, source in readSources("src/Server") do
+	for path, source in readServer() do
 		for permission in string.gmatch(source, 'Permissions%.Has%([%w_%.]+, "([%w_%.]+)"%)') do
 			assert(
 				known[permission],
@@ -216,12 +226,12 @@ test("settings that are read exist, and no module keeps one from when it was loa
 	assert(Schema.Find("Warps").Option.Lock)
 	--- What is only ever decided when a server starts, and by Config.luau alone.
 	local MAY = {
-		["src/Server/Code/init.luau"] = "CodeExecution",
-		["src/Server/Commands/Code.luau"] = "CodeExecution",
+		["src/Features/Code/Server/Code/init.luau"] = "CodeExecution",
+		["src/Features/Code/Server/Commands.luau"] = "CodeExecution",
 		["src/Server/Store.luau"] = "DataStoreName",
 	}
 
-	for path, source in readSources("src/Server") do
+	for path, source in readServer() do
 		if string.find(path, "src/Server/Settings/", 1, true) then
 			continue
 		end

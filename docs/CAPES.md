@@ -125,18 +125,18 @@ once, and what it had is written again if it is gone.
 
 | | |
 | --- | --- |
-| `src/Server/Commands/Looks.luau` | The cape command. Makes the strips. |
-| `src/Server/Services/CapeMesh.luau` | Gets or makes the mesh. |
-| `src/Shared/CapePart.luau` | Loads a mesh and checks that it can be a cape, on the server and on every device. |
-| `src/Shared/CapeShape.luau` | The numbers of the mesh and its bones. After changing them, run `lune run scripts/cape-mesh.luau` to write `assets/Cape.glb` anew, and upload it. |
-| `src/Client/Stores/CapeStyle.luau` | Which style this device shows. |
-| `src/Client/Capes/init.luau` | Finds the capes and hands each to one style. |
-| `src/Client/Capes/Simple.luau` | The simple style. |
-| `src/Client/Capes/Smooth.luau` | The smooth style, with `Mesh` for loading the mesh, `Solver` for how the cloth moves, and `Cloth` for the bones. |
-| `src/Client/Capes/Detail.luau` | Which step of detail this device has now, for both styles. |
-| `src/Client/Capes/Levels.luau` | The numbers of the steps, and how much work each cape gets. |
-| `src/Client/Capes/Pace.luau` | Finds a step by how smoothly the game runs, while the quality is automatic. |
-| `src/Client/Capes/Body.luau` | Reads the body and the strips, for both. |
+| `src/Features/Looks/Server/Commands.luau` | The cape command. Makes the strips. |
+| `src/Features/Capes/Server/CapeMesh.luau` | Gets or makes the mesh. |
+| `src/Features/Capes/Shared/CapePart.luau` | Loads a mesh and checks that it can be a cape, on the server and on every device. |
+| `src/Features/Capes/Shared/CapeShape.luau` | The numbers of the mesh and its bones. After changing them, run `lune run scripts/cape-mesh.luau` to write `assets/Cape.glb` anew, and upload it. |
+| `src/Features/Capes/Client/Stores/CapeStyle.luau` | Which style this device shows. |
+| `src/Features/Capes/Client/Capes/init.luau` | Finds the capes and hands each to one style. |
+| `src/Features/Capes/Client/Capes/Simple.luau` | The simple style. |
+| `src/Features/Capes/Client/Capes/Smooth.luau` | The smooth style, with `Mesh` for loading the mesh, `Solver` for how the cloth moves, and `Cloth` for the bones. |
+| `src/Features/Capes/Client/Capes/Detail.luau` | Which step of detail this device has now, for both styles. |
+| `src/Features/Capes/Client/Capes/Levels.luau` | The numbers of the steps, and how much work each cape gets. |
+| `src/Features/Capes/Client/Capes/Pace.luau` | Finds a step by how smoothly the game runs, while the quality is automatic. |
+| `src/Features/Capes/Client/Capes/Body.luau` | Reads the body and the strips, for both. |
 
 ## To try in Studio
 

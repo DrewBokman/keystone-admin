@@ -1,11 +1,10 @@
 --!strict
 --- Hides somebody's character from everyone, for ;invisible and for staff who come to look into a report.
 
-local Server = script.Parent.Parent
-local Characters = require(Server.Characters)
-local Effects = require(Server.Effects)
-local Permissions = require(Server.Permissions)
-local Registry = require(Server.Registry)
+local Characters = require("../Characters")
+local Effects = require("../Effects")
+local Permissions = require("../Permissions")
+local Registry = require("../Registry")
 
 local EFFECT, COMMAND = "Invisible", "invisible"
 

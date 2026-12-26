@@ -12,10 +12,9 @@
 
 local GuiService = game:GetService("GuiService")
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
+local Device = require("@Client/Core/Device")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
 
 local Selection = {}
 

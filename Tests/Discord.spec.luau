@@ -85,7 +85,7 @@ local function run(world, player, line)
 end
 
 local function alerts(world)
-	return SettingsServer.module(world, "Services.Alerts")
+	return SettingsServer.module(world, "Alerts")
 end
 
 --- A field of an embed by its name.
@@ -357,7 +357,7 @@ test("what waits is dropped when alerts are turned off, also what is on its way"
 		end
 		return if isBlocked then { StatusCode = 429, Headers = { ["Retry-After"] = "60" } } else nil
 	end)
-	Outbox = SettingsServer.module(world, "Services.Alerts.Outbox")
+	Outbox = SettingsServer.module(world, "Alerts.Outbox")
 	alerts(world).Post("Kick", { People = { { UserId = 77, Name = "Late" } } })
 	world:run(8)
 	SettingsServer.save(world, grace, { { "Discord.Enabled", false } })
@@ -568,7 +568,7 @@ end)
 
 test("only addresses of webhooks at Discord are taken from the configuration", function()
 	local world = start()
-	local Webhook = SettingsServer.module(world, "Services.Alerts.Webhook")
+	local Webhook = SettingsServer.module(world, "Alerts.Webhook")
 	local good = `{ID}/{TOKEN}`
 	same(Webhook.Read(ADDRESS), good)
 	same(Webhook.Read(`https://discordapp.com/api/webhooks/{good}`), good)

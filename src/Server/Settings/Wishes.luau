@@ -7,12 +7,12 @@
 	Never trusts the request. Nothing in here yields or changes what it is given.
 ]]
 
-local Document = require(script.Parent.Document)
-local File = require(script.Parent.File)
-local Layers = require(script.Parent.Layers)
-local OptionRules = require(script.Parent.Parent.Parent.Shared.OptionRules)
-local Schema = require(script.Parent.Schema)
-local SettingsTypes = require(script.Parent.Parent.Parent.Shared.SettingsTypes)
+local Document = require("./Document")
+local File = require("./File")
+local Layers = require("./Layers")
+local OptionRules = require("@Shared/OptionRules")
+local Schema = require("./Schema")
+local SettingsTypes = require("@Shared/SettingsTypes")
 
 type Where = SettingsTypes.Where
 

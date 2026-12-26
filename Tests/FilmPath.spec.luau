@@ -10,7 +10,7 @@ local test = Harness.test
 local CFrame, Vector3 = Harness.types.CFrame, Harness.types.Vector3
 
 local world = Harness.new()
-local FilmPath = world:require(world.game.ServerScriptService.Keystone.Shared.FilmPath)
+local FilmPath = world:require(world.game.ServerScriptService.Keystone.Features.Films.Shared.FilmPath)
 
 local FRAME = 1 / 60
 

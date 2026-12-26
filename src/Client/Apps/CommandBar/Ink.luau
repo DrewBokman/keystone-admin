@@ -8,13 +8,12 @@
 		New(scope, "TextLabel", { RichText = true, Text = ink.Text })
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Autocomplete = require(Client.Parent.Shared.Autocomplete)
-local Motion = require(Client.Theme.Motion)
-local Rich = require(script.Parent.Rich)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Autocomplete = require("@Shared/Autocomplete")
+local Motion = require("@Client/Theme/Motion")
+local Rich = require("./Rich")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
 
 export type Ink = {
 	Text: State.State<string>,

@@ -11,7 +11,7 @@ local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local EffectRunner = require(script.Parent.EffectRunner)
+local EffectRunner = require("./EffectRunner")
 
 --- Effects with a camera that the player flies, or that flies by itself.
 local FLYING_CAMERAS = { "Freecam", "Film", "FilmShow", "Photo" }

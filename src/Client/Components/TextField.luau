@@ -10,15 +10,14 @@
 	values to choose from.
 ]]
 
-local Client = script.Parent.Parent
-local Icon = require(script.Parent.Icon)
-local IconButton = require(script.Parent.IconButton)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Icon = require("./Icon")
+local IconButton = require("./IconButton")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	Text: State.State<string>,

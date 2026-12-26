@@ -13,9 +13,8 @@
 	written here is taken as the new unfaded value. Nothing is watched when fully visible.
 ]]
 
-local Client = script.Parent.Parent
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
 
 type Entry = {
 	Instance: any,

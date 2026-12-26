@@ -13,15 +13,14 @@
 		})
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Actions = require(script.Parent.Actions)
-local Choices = require(Client.Components.Choices)
-local FormPicker = require(script.Parent.FormPicker)
-local Runner = require(Client.Stores.Runner)
-local Scope = require(Client.Core.Scope)
-local Session = require(Client.Stores.Session)
-local State = require(Client.Core.State)
-local Types = require(Client.Parent.Shared.Types)
+local Actions = require("./Actions")
+local Choices = require("@Client/Components/Choices")
+local FormPicker = require("./FormPicker")
+local Runner = require("@Client/Stores/Runner")
+local Scope = require("@Client/Core/Scope")
+local Session = require("@Client/Stores/Session")
+local State = require("@Client/Core/State")
+local Types = require("@Shared/Types")
 
 type Command = Types.CatalogCommand
 

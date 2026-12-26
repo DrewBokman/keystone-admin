@@ -1,8 +1,9 @@
 --!nocheck
 --[[
-	Client/Effects/Horde, which draws bots that have no body on the server, with a real client and news from HordeSender. Also the
-	bytes of Shared/HordeWire. The harness has no physics and no animations, so these check where things are put, how joints are
-	turned and what is played, and count what there is. How it looks and what it costs in Roblox they can't tell.
+	Features/Bots/Client/Effects/Horde, which draws bots that have no body on the server, with a real client and news
+	from HordeSender. Also the bytes of Features/Bots/Shared/HordeWire. The harness has no physics and no animations, so
+	these check where things are put, how joints are turned and what is played, and count what there is. How it looks
+	and what it costs in Roblox they can't tell.
 ]]
 
 local Datatypes = require("./Harness/Datatypes")
@@ -99,10 +100,10 @@ end)
 --- What Book, Levels and the others know, without a client.
 local function modules()
 	local world = Harness.new({})
-	local shared, horde = world.root.proxy.Shared, world.root.proxy.Client.Effects.Horde
+	local horde = world.root.proxy.Features.Bots.Client.Effects.Horde
 	return {
 		World = world,
-		Wire = world:require(shared.HordeWire),
+		Wire = world:require(world.root.proxy.Features.Bots.Shared.HordeWire),
 		Book = world:require(horde.Book),
 		Levels = world:require(horde.Levels),
 		Turn = world:require(horde.Turn),
@@ -883,7 +884,7 @@ test("a camera that flies through a crowd never finds one missing, doubled or ju
 	local looks =
 		{ 1, sender.Look(owner, { Tag = "Two", IsR6 = true }), sender.Look(owner, { Tag = "Three" }) }
 	local COUNT = 240
-	local Levels = client:require(Harness.tree(world).Client.Effects.Horde.Levels)
+	local Levels = client:require(Harness.tree(world).Features.Bots.Client.Effects.Horde.Levels)
 	for _, details in Levels.Computer do
 		-- So few that not everybody can be one, or nobody would be a figure.
 		details.Kinds[FAR].Most, details.Kinds[DOLL].Most = 60, 60
@@ -956,7 +957,7 @@ end)
 
 --- Lets a device draw everybody in one way.
 local function onlyLevel(world, client, level: number)
-	local Levels = client:require(Harness.tree(world).Client.Effects.Horde.Levels)
+	local Levels = client:require(Harness.tree(world).Features.Bots.Client.Effects.Horde.Levels)
 	for _, steps in { Levels.Computer, Levels.Touch } do
 		for _, details in steps do
 			for index, kind in details.Kinds do
@@ -1183,7 +1184,7 @@ local function templateOf(change, level, more)
 	more = more or {}
 	more.change = change(world)
 	local index, _, model = sender.Look(owner, more)
-	local Rig = client:require(Harness.tree(world).Client.Effects.Horde.Rig)
+	local Rig = client:require(Harness.tree(world).Features.Bots.Client.Effects.Horde.Rig)
 	local template = client:run(function()
 		return Rig.Prepare(model, sender.Looks[index], level)
 	end)
@@ -1496,7 +1497,7 @@ test("in a crowd everybody goes in steps that are small on the screen", function
 	local world, owner, client, sender, look = start({ viewport = Harness.types.Vector2.new(1920, 1080) })
 	-- With enough time for all of them, or the clock of this machine would decide.
 	client:run(function()
-		local Levels = client:require(Harness.tree(world).Client.Effects.Horde.Levels)
+		local Levels = client:require(Harness.tree(world).Features.Bots.Client.Effects.Horde.Levels)
 		for _, details in Levels.Computer do
 			details.Budget = 10
 		end
@@ -1765,7 +1766,7 @@ test("1000 bots on a phone are all drawn within its numbers, and nothing is left
 	end
 	sender.Start(owner)
 	sender.Run(1)
-	local Levels = client:require(Harness.tree(world).Client.Effects.Horde.Levels)
+	local Levels = client:require(Harness.tree(world).Features.Bots.Client.Effects.Horde.Levels)
 	local most = Levels.Touch[3].Kinds
 	local highest = 0
 	for turn = 1, 4 do

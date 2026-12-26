@@ -112,6 +112,34 @@ function Harness.tree(world)
 	error("tree: the server has not made it, or hasn't been booted")
 end
 
+--- A module by its path in a side, wherever it is: in the folder of that side, or in that of a feature. The tree is
+--- world.root.proxy or what a client has. What it is in can be left out, if that is directly in the side, such as
+--- Surge. Fails when there is none.
+---   Harness.find(Harness.tree(world), "Client", "Stores/Poll")
+---   Harness.find(world.root.proxy, "Server", "AntiCheat.Movement")
+function Harness.find(tree, side: string, path: string)
+	local places = { tree:FindFirstChild(side) }
+	for _, feature in tree.Features:GetChildren() do
+		table.insert(places, feature:FindFirstChild(side))
+	end
+	for _, place in table.clone(places) do
+		for _, inside in place:GetChildren() do
+			table.insert(places, inside)
+		end
+	end
+	for _, place in places do
+		local at = place
+		for name in string.gmatch(path, "[^./]+") do
+			at = at and at:FindFirstChild(name)
+		end
+		-- A folder can have the same name as the module of a feature.
+		if at and at:IsA("ModuleScript") then
+			return at
+		end
+	end
+	error(`find: there is no module {path} in {side}`)
+end
+
 --- The name that something has in this world: Harness.nameOf(world, "KeystoneTitle"). The same without hidden names.
 function Harness.nameOf(world, readable: string): string
 	return world:require(world.root.proxy.Shared.Disguise).Get(readable)

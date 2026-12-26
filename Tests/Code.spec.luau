@@ -127,7 +127,7 @@ end)
 
 test("a loop without a pause is stopped by each limit", function()
 	local world, players = newServer()
-	world:require(server(world).Code.Runs).Clock = os.clock
+	world:require(Harness.find(world.root.proxy, "Server", "Code.Runs")).Clock = os.clock
 	refuse(world, players.Olive, "runwith normal,busy=0.1 while true do end", "0.1 s without a pause")
 	refuse(world, players.Olive, "runwith normal,steps=10k while true do end", "more than 10k steps")
 	world:shutdown()
@@ -354,11 +354,13 @@ end)
 test("code can't reach Keystone's modules or environment", function()
 	local world, players = newServer()
 	expect(world, players.Olive, "run player.Name, typeof(character), script", '"Olive"\n"Instance"\nnil')
-	for _, path in { "Server.Settings", "Config", "Server.Code.Runs", "Server.Lumen.LumenLuau" } do
+	local keystone = world.game.ServerScriptService.Keystone
+	local runs = Harness.find(keystone, "Server", "Code.Runs")
+	for _, module in { keystone.Server.Settings, keystone.Config, runs, keystone.Server.Lumen.LumenLuau } do
 		refuse(
 			world,
 			players.Olive,
-			`run require(game.ServerScriptService.Keystone.{path})`,
+			`run require(game.{module:GetFullName()})`,
 			"Code can't use Keystone's modules"
 		)
 	end
@@ -380,7 +382,7 @@ end)
 -- ---------------------------------------------------------------- Limits
 
 local function useRealClock(world)
-	world:require(server(world).Code.Runs).Clock = os.clock
+	world:require(Harness.find(world.root.proxy, "Server", "Code.Runs")).Clock = os.clock
 end
 
 local function stateOf(world, player, id)
@@ -957,7 +959,7 @@ test("saved scripts have caps, and names that can be shown", function()
 		local ok = run(world, players.Olive, `savescript {name} 1`)
 		assert(not ok, name)
 	end
-	local Scripts = world:require(server(world).Code.Scripts)
+	local Scripts = world:require(Harness.find(world.root.proxy, "Server", "Code.Scripts"))
 	Scripts.MAX_SCRIPTS = 2
 	expect(world, players.Olive, "savescript a 1")
 	expect(world, players.Bea, "savescript b 1")

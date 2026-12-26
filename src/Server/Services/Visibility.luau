@@ -5,11 +5,10 @@
 	Moderation.HideInvisibleStaff can turn this off.
 ]]
 
-local Server = script.Parent.Parent
-local Effects = require(Server.Effects)
-local Permissions = require(Server.Permissions)
-local Settings = require(Server.Settings)
-local Signal = require(Server.Parent.Shared.Signal)
+local Effects = require("../Effects")
+local Permissions = require("../Permissions")
+local Settings = require("../Settings")
+local Signal = require("@Shared/Signal")
 
 local Visibility = {}
 

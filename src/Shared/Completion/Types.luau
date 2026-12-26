@@ -1,7 +1,7 @@
 --!strict
 --- Types of the completion modules. Shared/Autocomplete.luau exports the ones the interface uses.
 
-local Types = require(script.Parent.Parent.Types)
+local Types = require("../Types")
 
 --- Someone in the server. Role is a role ID from the catalog, nil while it isn't known.
 export type Person = { UserId: number, Name: string, DisplayName: string, Team: string?, Role: string? }

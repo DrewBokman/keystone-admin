@@ -4,8 +4,7 @@
 	rockets. Nothing else of them names a colour. The tools themselves are made on the server and have theirs there.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Lightning = require(Client.Effects.Lightning.Look)
+local Lightning = require("@Client/Effects/Lightning/Look")
 
 local Look = {}
 

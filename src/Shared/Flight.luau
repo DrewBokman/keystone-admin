@@ -27,7 +27,7 @@
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Disguise = require(script.Parent.Disguise)
+local Disguise = require("./Disguise")
 
 --- Frames per second that speeds are counted in: the ones below are in studs per frame.
 local FRAMES = 60

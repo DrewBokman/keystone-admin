@@ -4,9 +4,9 @@
 	that path instead of failing later.
 ]]
 
-local OptionRules = require(script.Parent.Parent.Parent.Shared.OptionRules)
-local Schema = require(script.Parent.Schema)
-local SettingsTypes = require(script.Parent.Parent.Parent.Shared.SettingsTypes)
+local OptionRules = require("@Shared/OptionRules")
+local Schema = require("./Schema")
+local SettingsTypes = require("@Shared/SettingsTypes")
 
 export type File = {
 	--- By path. Missing for what Config.luau leaves out or gets wrong.

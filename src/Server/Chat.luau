@@ -14,13 +14,13 @@
 
 local TextChatService = game:GetService("TextChatService")
 
-local Dispatcher = require(script.Parent.Dispatcher)
-local Guard = require(script.Parent.Dex.Guard)
-local Log = require(script.Parent.Log)
-local Network = require(script.Parent.Network)
+local Dispatcher = require("./Dispatcher")
+local Guard = require("@Server/Dex/Guard")
+local Log = require("./Log")
+local Network = require("./Network")
 local Players = game:GetService("Players")
-local Registry = require(script.Parent.Registry)
-local Settings = require(script.Parent.Settings)
+local Registry = require("./Registry")
+local Settings = require("./Settings")
 
 --- Seconds after which a command is no longer the same message as an earlier one.
 local FORGET_SECONDS = 10

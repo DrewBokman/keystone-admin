@@ -1,12 +1,11 @@
 --!strict
 --- A player's headshot in a circle. Shows the first letter of their name until it has loaded.
 
-local Client = script.Parent.Parent
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	UserId: State.Can<number>,

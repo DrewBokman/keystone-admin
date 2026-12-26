@@ -6,9 +6,9 @@
 	"theme" argument type.
 ]]
 
-local Arguments = require(script.Parent.Parent.Arguments)
-local Choice = require(script.Parent.Choice)
-local Settings = require(script.Parent.Parent.Settings)
+local Arguments = require("../Arguments")
+local Choice = require("./Choice")
+local Settings = require("../Settings")
 
 local names = Settings.Interface.Themes
 

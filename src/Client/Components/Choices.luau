@@ -11,17 +11,16 @@
 	Items can be a state, for values that are searched. For switching views use Tabs.
 ]]
 
-local Client = script.Parent.Parent
-local Each = require(Client.Core.Each)
-local Interaction = require(script.Parent.Interaction)
-local Label = require(script.Parent.Label)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Each = require("@Client/Core/Each")
+local Interaction = require("./Interaction")
+local Label = require("./Label")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Item = {
 	Id: string,

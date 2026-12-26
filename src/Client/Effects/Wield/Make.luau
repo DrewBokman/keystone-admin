@@ -2,11 +2,10 @@
 --- What the shows of the tools are made of: parts that nobody can touch, and soft ribbons of light between two places.
 --- Everything is only on this device.
 
-local Client = script.Parent.Parent.Parent
-local Lightning = require(Client.Effects.Lightning.Look)
-local Look = require(script.Parent.Look)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
+local Lightning = require("@Client/Effects/Lightning/Look")
+local Look = require("./Look")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
 
 export type Ribbon = {
 	Beam: Beam,

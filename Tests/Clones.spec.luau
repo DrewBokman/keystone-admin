@@ -78,11 +78,7 @@ local function start(options)
 end
 
 local function server(world, path)
-	local module = world.game.ServerScriptService.Keystone.Server
-	for name in string.gmatch(path, "[^.]+") do
-		module = module[name]
-	end
-	return world:require(module)
+	return world:require(Harness.find(world.game.ServerScriptService.Keystone, "Server", path))
 end
 
 local function try(world, player, text)
@@ -123,7 +119,7 @@ end
 --- Starts making clones without waiting for them. Returns what tells how many there are and why it isn't more, once that is
 --- known.
 local function begin(world, player, count, level)
-	local Clones = server(world, "Services.Clones")
+	local Clones = server(world, "Clones")
 	local made, problem = nil, nil
 	world.scheduler:spawn(world.test, function()
 		made, problem = Clones.Make(player, count, { Level = level or 1000, MakerId = OWNER })
@@ -352,7 +348,7 @@ test("none stands in a wall, behind one, over a cliff, in the air or in anybody"
 	-- Nothing at all below him.
 	people.bob.Character:PivotTo(CFrame.new(500, 3, 500))
 	refuse(world, people.owner, "clone bob 3", "There is no room on the ground near Bobby.")
-	expect(server(world, "Services.Clones").Count(), #clones(world), "the places that are taken")
+	expect(server(world, "Clones").Count(), #clones(world), "the places that are taken")
 	world:assertNoErrors()
 end)
 
@@ -362,7 +358,7 @@ test("none stands beyond a gap, and a small platform is given up on soon", funct
 	block(world, Vector3.new(0, -1, 50), Vector3.new(60, 2, 60))
 	people.bob.Character:PivotTo(CFrame.new(0, 3, 0))
 	people.bob.Character.HumanoidRootPart.Anchored = true
-	local Formation = server(world, "Services.Formation")
+	local Formation = server(world, "Formation")
 	local next, looks = Formation.Next, 0
 	Formation.Next = function(formation, pace)
 		return next(formation, function()
@@ -475,7 +471,7 @@ test("a failed avatar is said and takes no room, and one is asked for once", fun
 	local world, people = start({ most = 10 })
 	world.failing["Players.CreateHumanoidModelFromDescriptionAsync"] = true
 	refuse(world, people.owner, "clone all 2", "The avatar of 5 players could not be copied.")
-	expect(server(world, "Services.Clones").Count(), 0, "the places that are taken")
+	expect(server(world, "Clones").Count(), 0, "the places that are taken")
 	world.failing["Players.CreateHumanoidModelFromDescriptionAsync"] = nil
 	world:clearErrors()
 	local Copies = server(world, "Services.Copies")
@@ -518,7 +514,7 @@ test("a script that takes clones out of the map is said, and uses no places up",
 		error("It is gone.")
 	end
 	refuse(world, people.owner, "clone bob 5", "Something in this game takes clones of Bobby away.")
-	expect(server(world, "Services.Clones").Count(), 0, "the places that are taken")
+	expect(server(world, "Clones").Count(), 0, "the places that are taken")
 	expect(#clones(world), 0, "the number of clones")
 	world:clearErrors()
 	Copies.Add = add
@@ -604,7 +600,7 @@ end)
 
 test("they go in every state, also while they are being made", function()
 	local world, people = start()
-	local Copies, Clones = server(world, "Services.Copies"), server(world, "Services.Clones")
+	local Copies, Clones = server(world, "Services.Copies"), server(world, "Clones")
 	run(world, people.owner, "clone bob 6")
 	local copies = Copies.GetAll()
 	local freed = 0
@@ -687,7 +683,7 @@ test("an emptied map and the end of the server leave nothing behind", function()
 		clone:Destroy()
 	end
 	world:run(0.2)
-	expect(server(world, "Services.Clones").Count(), 0, "the places that are taken")
+	expect(server(world, "Clones").Count(), 0, "the places that are taken")
 	refuse(world, people.owner, "clearclones", "There are no clones.")
 	run(world, people.owner, "clone bob 8 1h")
 	for _, clone in clones(world) do

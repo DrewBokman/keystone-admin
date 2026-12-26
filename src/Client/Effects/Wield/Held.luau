@@ -15,10 +15,9 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent.Parent
-local Disguise = require(Client.Parent.Shared.Disguise)
-local Motion = require(Client.Theme.Motion)
-local Scope = require(Client.Core.Scope)
+local Disguise = require("@Shared/Disguise")
+local Motion = require("@Client/Theme/Motion")
+local Scope = require("@Client/Core/Scope")
 
 --- A part of a tool that moves, and where it is when it doesn't.
 export type Piece = { Part: BasePart, Weld: Weld, At: CFrame, Size: Vector3 }

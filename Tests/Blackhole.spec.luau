@@ -1,8 +1,8 @@
 --[[
-	Commands/Blackhole, Services/Maw and Client/Effects/Blackhole. The harness has no physics and draws nothing, so these
-	move people and things the way they are pushed, and check who is taken and who isn't, that everybody and everything
-	comes back, that devices stay within their limits, and that nothing is left over. What it looks and feels like has to
-	be seen in Studio.
+	Features/Blackhole/Server/Commands, Features/Blackhole/Server/Maw and Features/Blackhole/Client/Effects/Blackhole.
+	The harness has no physics and draws nothing, so these move people and things the way they are pushed, and check who
+	is taken and who isn't, that everybody and everything comes back, that devices stay within their limits, and that
+	nothing is left over. What it looks and feels like has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -47,7 +47,7 @@ local function start(options)
 end
 
 local function timeline(world)
-	return world:require(world.root.proxy.Shared.BlackholeTimeline)
+	return world:require(world.root.proxy.Features.Blackhole.Shared.BlackholeTimeline)
 end
 local function now(world)
 	return world.game.Workspace:GetServerTimeNow()
@@ -484,7 +484,7 @@ test("the anti-cheat leaves room for all of it, and nothing more than that", fun
 	local world, people = start()
 	put(people.bob, 14, -66)
 	local params = open(world, people, "blackhole")
-	local Allowances = world:require(world.root.proxy.Server.AntiCheat.Movement.Allowances)
+	local Allowances = world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat.Movement.Allowances)
 	flow(world, params, 12, function()
 		local pusher = pusherOf(world, people.bob, "KeystoneDevour")
 		if pusher and pusher.Enabled and #eaten(world, people.owner) == 0 then
@@ -717,8 +717,8 @@ test("a tornado leaves whoever is held to the black hole", function()
 	flow(world, params, 4)
 	expect(isHeld(world, people.bob), true, "whether it holds him")
 	local proxy = world.root.proxy
-	local Whirl = world:require(proxy.Server.Services.Whirl)
-	local Tornado = world:require(proxy.Shared.TornadoTimeline)
+	local Whirl = world:require(proxy.Features.Tornado.Server.Whirl)
+	local Tornado = world:require(proxy.Features.Tornado.Shared.TornadoTimeline)
 	local kind = Tornado.KINDS[5]
 	local points = {}
 	for index = 1, (Tornado.steps(kind)) do
@@ -844,7 +844,7 @@ test("when something goes wrong everybody is let go, and there can be another on
 	local world, people = start()
 	put(people.bob, 14, -66)
 	local crate = thing(world, "Crate", 20, -66)
-	local Maw = world:require(world.root.proxy.Server.Services.Maw)
+	local Maw = world:require(world.root.proxy.Features.Blackhole.Server.Maw)
 	local look = Maw.Look
 	Maw.Look = function(self, t)
 		if t > 6 then
@@ -882,7 +882,9 @@ end)
 local function play(world, client, options, look)
 	local at = now(world) - (options.began or 0)
 	local stop, receive = client:run(function()
-		return client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Blackhole)({
+		return client:require(
+			world.game.ReplicatedStorage.Keystone.Features.Blackhole.Client.Effects.Blackhole
+		)({
 			Position = options.position or Vector3.new(0, 0, -66),
 			At = at,
 			Seconds = options.stays or 20,
@@ -911,7 +913,9 @@ test("the far half of the disk stands over the black like an arch, and the near 
 	local client = world:bootClient(people.owner)
 	world:run(1)
 	client:run(function()
-		local Lens = client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Blackhole.Lens)
+		local Lens = client:require(
+			world.game.ReplicatedStorage.Keystone.Features.Blackhole.Client.Effects.Blackhole.Lens
+		)
 		for _, tilt in { math.rad(8), math.rad(14), math.rad(20) } do
 			for _, distance in { 2, 5, 12, 60 } do
 				for step = 0, 72 do
@@ -1184,7 +1188,7 @@ test("the flash counts for the limit, and is only a glow with reduced motion", f
 		local flash
 		client:run(function()
 			local Keystone = world.game.ReplicatedStorage.Keystone
-			local _, at = client:require(Keystone.Shared.BlackholeTimeline).times(10)
+			local _, at = client:require(Keystone.Features.Blackhole.Shared.BlackholeTimeline).times(10)
 			flash = at
 			if case == "reduced" then
 				client:require(Keystone.Client.Theme.Motion).Reduced:set(true)

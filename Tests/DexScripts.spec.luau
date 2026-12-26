@@ -11,7 +11,7 @@ local task = require("@lune/task")
 local Harness = require("./Harness")
 local test = Harness.test
 
-local EXTENSION = "src/Server/Code/DexEditor/CodeExecution/"
+local EXTENSION = "src/Features/Code/Server/Code/DexEditor/CodeExecution/"
 
 --- Runs a module on its own, with these globals added.
 local function load(path: string, globals: { [string]: any }?): any

@@ -366,7 +366,7 @@ test("a tool folder that Roblox doesn't let scripts read doesn't take the other 
 	tool.Name = "Sword"
 	tool.Parent = world.game.ServerStorage
 	world:run(1)
-	local Tools = module(world, "Services.Tools")
+	local Tools = module(world, "Tools")
 	assert(Tools.Find("sword"), "the setup is wrong")
 	local answer =
 		SettingsServer.trySave(world, grace, { { "ToolFolders", { "CoreGui", "ServerStorage" } } }, "all")

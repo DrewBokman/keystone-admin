@@ -17,18 +17,17 @@
 
 local UserInputService = game:GetService("UserInputService")
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local Hotkey = require(Client.Parent.Shared.Automation.Hotkey)
-local Interaction = require(script.Parent.Interaction)
-local Label = require(script.Parent.Label)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local TextField = require(script.Parent.TextField)
-local Theme = require(Client.Theme)
+local Device = require("@Client/Core/Device")
+local Hotkey = require("@Shared/Automation/Hotkey")
+local Interaction = require("./Interaction")
+local Label = require("./Label")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local TextField = require("./TextField")
+local Theme = require("../Theme")
 
 export type Options = {
 	Value: State.State<string>,

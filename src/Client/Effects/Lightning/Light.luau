@@ -15,15 +15,14 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent.Parent
-local Impact = require(script.Parent.Impact)
-local Look = require(script.Parent.Look)
-local New = require(Client.Core.New)
-local Picture = require(Client.Effects.Weather.Picture)
-local Pool = require(script.Parent.Pool)
-local Scope = require(Client.Core.Scope)
-local Target = require(script.Parent.Target)
-local Tiers = require(script.Parent.Tiers)
+local Impact = require("./Impact")
+local Look = require("./Look")
+local New = require("@Client/Core/New")
+local Picture = require("./Picture")
+local Pool = require("./Pool")
+local Scope = require("@Client/Core/Scope")
+local Target = require("./Target")
+local Tiers = require("./Tiers")
 
 export type Options = {
 	Tier: Tiers.Tier,

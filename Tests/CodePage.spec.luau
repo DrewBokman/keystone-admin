@@ -625,7 +625,7 @@ test("code of someone else is opened as it ran, and asked about before it runs",
 	click(world, client, "Bob's device, by Bea")
 	scrollDown(world, client)
 	click(world, client, "Open in the editor")
-	local Code = client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Code)
+	local Code = client:require(world.game.ReplicatedStorage.Keystone.Features.Code.Client.Stores.Code)
 	assert(Code.Where:get() == "players" and Code.Players:get() == "@Bob")
 	assert(Code.Limits:get().Timeout == 5, Code.Limits:get().Timeout)
 	click(world, client, "Run", part(client, "DetailPane"))
@@ -640,7 +640,7 @@ test("code of someone else is opened as it ran, and asked about before it runs",
 	end)
 	world:run(1)
 	client:execute([[
-		local Code = require(game.ReplicatedStorage.Keystone.Client.Stores.Code)
+		local Code = require(game.ReplicatedStorage.Keystone.Features.Code.Client.Stores.Code)
 		task.spawn(Code.Restart, Code.Details.Data:get().Run, Code.Limits:get())
 	]])
 	world:run(1)
@@ -676,7 +676,7 @@ test("the output says whose device each line is from, and how the runs ended", f
 	world:bootClient(players.Bob)
 	world:bootClient(players.Cleo)
 	openPage(world, client, players.Olive)
-	local Code = client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Code)
+	local Code = client:require(world.game.ReplicatedStorage.Keystone.Features.Code.Client.Stores.Code)
 	client:run(function()
 		Code.Where:set("players")
 		Code.Players:set("nonstaff")
@@ -699,7 +699,9 @@ test("lines that were left out are counted at the top, and too long code is poin
 	click(world, client, "Run")
 	world:run(2)
 	local output = client:run(function()
-		return client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Code).Output:get()
+		return client
+			:require(world.game.ReplicatedStorage.Keystone.Features.Code.Client.Stores.Code).Output
+			:get()
 	end)
 	assert(#output == 301 and output[1].Text == "600 earlier lines were left out", output[1].Text)
 	assert(output[2].Text == "n601" and output[301].Text == "n900")

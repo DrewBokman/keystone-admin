@@ -1,7 +1,7 @@
 --[[
-	Commands/Meteors and Client/Effects/Meteors. The harness has no physics and draws nothing, so these check who is told what
-	and when, what is done to characters, that devices stay within their limits, and that nothing is left over. What it
-	looks like has to be seen in Studio.
+	Features/Meteors/Server/Commands and Features/Meteors/Client/Effects/Meteors. The harness has no physics and draws
+	nothing, so these check who is told what and when, what is done to characters, that devices stay within their
+	limits, and that nothing is left over. What it looks like has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -24,7 +24,7 @@ local function start(options)
 end
 
 local function timeline(world)
-	return world:require(world.root.proxy.Shared.MeteorTimeline)
+	return world:require(world.root.proxy.Features.Meteors.Shared.MeteorTimeline)
 end
 
 --- Starts a shower and returns what devices were told.
@@ -530,7 +530,7 @@ local function play(world, client, strength, seed, options, look)
 	end
 	local at = now(world) - (options.began or 0)
 	local stop = client:run(function()
-		return client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Meteors)({
+		return client:require(world.game.ReplicatedStorage.Keystone.Features.Meteors.Client.Effects.Meteors)({
 			Position = options.middle or Vector3.zero,
 			At = at,
 			Strength = strength,

@@ -8,12 +8,11 @@
 		Panel.ShowPerson(156)      -- in this server or not
 ]]
 
-local Client = script.Parent.Parent
-local Automation = require(script.Parent.Automation)
-local Code = require(script.Parent.Code)
-local Query = require(script.Parent.Query)
-local State = require(Client.Core.State)
-local Windows = require(script.Parent.Windows)
+local Automation = require("@Features/Automation/Client/Stores/Automation")
+local Code = require("@Features/Code/Client/Stores/Code")
+local Query = require("./Query")
+local State = require("@Client/Core/State")
+local Windows = require("./Windows")
 
 --- The form of a command that is being filled in.
 export type Form = {
@@ -56,8 +55,8 @@ Panel.Reviewing = State.value(false)
 
 --- Name of the command that is shown.
 Panel.Command = State.value(nil :: string?)
---- Categories that are closed on the commands page, and open among the actions of a player.
-Panel.ClosedCategories = State.value({} :: { [string]: boolean })
+--- Categories that are open on the commands page, and among the actions of a player. All start closed.
+Panel.OpenCommands = State.value({} :: { [string]: boolean })
 Panel.OpenCategories = State.value({} :: { [string]: boolean })
 
 --- User ID of the ban that is shown.

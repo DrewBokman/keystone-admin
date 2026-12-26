@@ -145,7 +145,7 @@ end)
 
 test("what every client has says nothing about the checks", function()
 	local fs = require("@lune/fs")
-	local source = fs.readFile("src/Shared/AntiCheatTypes.luau")
+	local source = fs.readFile("src/Features/AntiCheat/Shared/AntiCheatTypes.luau")
 	local Checks = Place.new():module("AntiCheat.Checks")
 	for id, check in Checks.All do
 		-- Names that are ordinary words can stand in any comment.

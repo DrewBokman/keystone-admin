@@ -14,7 +14,7 @@
 	reads back everything that Words writes.
 ]]
 
-local Duration = require(script.Parent.Duration)
+local Duration = require("./Duration")
 
 export type Limits = {
 	--- Seconds that code may go on without a pause. The server or device stands still meanwhile, so

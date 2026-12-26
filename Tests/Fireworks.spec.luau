@@ -1,7 +1,8 @@
 --[[
-	Shared/FireworksShow, Commands/Fireworks and Client/Effects/Fireworks. The harness draws nothing and makes no
-	sound, so these check what a show is made of, who is told what, that a device keeps to its limits and to what is
-	safe to look at, and that nothing is left over. What it looks and sounds like has to be found out in Studio.
+	Features/Fireworks/Shared/FireworksShow, Features/Fireworks/Server/Commands and
+	Features/Fireworks/Client/Effects/Fireworks. The harness draws nothing and makes no sound, so these check what a
+	show is made of, who is told what, that a device keeps to its limits and to what is safe to look at, and that
+	nothing is left over. What it looks and sounds like has to be found out in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -117,7 +118,7 @@ local function told(world, player)
 end
 
 local function showIn(world)
-	return world:require(world.game.ServerScriptService.Keystone.Shared.FireworksShow)
+	return world:require(world.game.ServerScriptService.Keystone.Features.Fireworks.Shared.FireworksShow)
 end
 
 --- The unseen part that holds everything on a device.
@@ -129,7 +130,8 @@ end
 
 --- Starts a show on a device without a command.
 local function begin(world, client, options)
-	local effect = client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Fireworks)
+	local effect =
+		client:require(world.game.ReplicatedStorage.Keystone.Features.Fireworks.Client.Effects.Fireworks)
 	return client:run(effect, {
 		Position = options.position or Vector3.new(0, 0, -260),
 		Heading = math.pi,
@@ -275,7 +277,8 @@ test("the same seed makes the same show everywhere, and another one another", fu
 	local world, people = start()
 	local client = world:bootClient(people.bob)
 	local Show = showIn(world)
-	local Other = client:require(world.game.ReplicatedStorage.Keystone.Shared.FireworksShow)
+	local Other =
+		client:require(world.game.ReplicatedStorage.Keystone.Features.Fireworks.Shared.FireworksShow)
 	local function write(shells)
 		local lines = {}
 		for _, shell in shells do
@@ -299,7 +302,13 @@ test(
 		local world, people = start()
 		local client = world:bootClient(people.bob)
 		local Effects = world.game.ReplicatedStorage.Keystone.Client.Effects
-		local Kinds, Look = client:require(Effects.Fireworks.Kinds), client:require(Effects.Fireworks.Look)
+		local Kinds, Look =
+			client:require(
+				world.game.ReplicatedStorage.Keystone.Features.Fireworks.Client.Effects.Fireworks.Kinds
+			),
+			client:require(
+				world.game.ReplicatedStorage.Keystone.Features.Fireworks.Client.Effects.Fireworks.Look
+			)
 		local Show = showIn(world)
 		for _, style in Show.STYLES do
 			for seed = 1, 20 do
@@ -758,7 +767,7 @@ end)
 
 --- The plan of what a device draws, from a client's modules.
 local function planner(world, client)
-	local Fireworks = world.game.ReplicatedStorage.Keystone.Client.Effects.Fireworks
+	local Fireworks = world.game.ReplicatedStorage.Keystone.Features.Fireworks.Client.Effects.Fireworks
 	return client:require(Fireworks.Plan), client:require(Fireworks.Kinds), client:require(Fireworks.Tiers)
 end
 
@@ -971,7 +980,9 @@ test(
 	function()
 		local world, people = start()
 		local client = world:bootClient(people.bob)
-		local Look = client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Fireworks.Look)
+		local Look = client:require(
+			world.game.ReplicatedStorage.Keystone.Features.Fireworks.Client.Effects.Fireworks.Look
+		)
 		for name, palette in Look.PALETTES do
 			for _, kind in { "star", "charcoal", "glitter", "rising", "comet", "trunk" } do
 				local night = Look.tail(palette.Star, kind, false, false)

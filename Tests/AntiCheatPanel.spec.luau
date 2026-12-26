@@ -41,7 +41,7 @@ local function start(options)
 	world:bootServer()
 	local place = { world = world, players = {}, runs = {}, asked = {} }
 	function place.module(name)
-		return world:require(world.root.proxy.Server.AntiCheat[name])
+		return world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat[name])
 	end
 	if options.learned ~= false then
 		local Calibration = place.module("Calibration")
@@ -94,8 +94,7 @@ local function start(options)
 	function place.client(userId, given)
 		local client = world:bootClient(place.players[userId], given)
 		world:run(1)
-		place.stores = world.game.ReplicatedStorage.Keystone.Client.Stores
-		local Net = client:require(place.stores.Net)
+		local Net = client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.Net)
 		local run, query = Net.Run, Net.Query
 		Net.Run = function(line)
 			table.insert(place.runs, line)
@@ -111,7 +110,8 @@ local function start(options)
 end
 
 local function store(place, client, name)
-	return client:require(place.stores[name or "AntiCheat"])
+	local keystone = place.world.game.ReplicatedStorage.Keystone
+	return client:require(Harness.find(keystone, "Client", `Stores/{name or "AntiCheat"}`))
 end
 
 local function open(place, client, page)

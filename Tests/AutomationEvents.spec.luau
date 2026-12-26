@@ -32,7 +32,10 @@ end
 
 local function loadWhen(world)
 	return world:awaitAs(world.server, function()
-		return Sandbox.require(world.server, world.game.ServerScriptService.Keystone.Shared.Automation.When)
+		return Sandbox.require(
+			world.server,
+			world.game.ServerScriptService.Keystone.Features.Automation.Shared.When
+		)
 	end)
 end
 
@@ -157,7 +160,7 @@ test("a game can begin by itself, and only asks", function()
 	refuse(world, people.olga, 'saveevent new 0 Point "every 5" no racepoint', "needs somebody who runs it")
 	world:removePlayer(people.olga)
 	pass(world, 306)
-	local Games = world:require(world.game.ServerScriptService.Keystone.Server.Services.Games)
+	local Games = world:require(world.game.ServerScriptService.Keystone.Features.Games.Server.Games)
 	assert(Games.IsOn(), "nobody was asked")
 	assert(not Games.IsPlaying(people.bob), "somebody was taken along")
 	succeed(world, people.bob, "joingame")

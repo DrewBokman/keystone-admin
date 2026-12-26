@@ -4,19 +4,18 @@
 	put there.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Autocomplete = require(Client.Parent.Shared.Autocomplete)
-local Describe = require(Client.Parent.Shared.Describe)
-local Each = require(Client.Core.Each)
-local Label = require(Client.Components.Label)
-local Marker = require(Client.Components.Marker)
-local Measure = require(Client.Core.Measure)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
-local Types = require(Client.Parent.Shared.Types)
+local Autocomplete = require("@Shared/Autocomplete")
+local Describe = require("@Shared/Describe")
+local Each = require("@Client/Core/Each")
+local Label = require("@Client/Components/Label")
+local Marker = require("@Client/Components/Marker")
+local Measure = require("@Client/Core/Measure")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
+local Types = require("@Shared/Types")
 
 export type Options = {
 	Completion: State.State<Autocomplete.Completion>,

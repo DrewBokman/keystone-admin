@@ -5,14 +5,13 @@
 		Hint(scope, layer, "Tap to skip", 4)
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Label = require(Client.Components.Label)
-local Look = require(script.Parent.Look)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
+local Label = require("@Client/Components/Label")
+local Look = require("./Look")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
 
 return function(scope: Scope.Scope, layer: ScreenGui, text: string, seconds: number)
 	local shown = Motion.fade(scope, 0)

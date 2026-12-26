@@ -9,18 +9,17 @@
 
 local Players = game:GetService("Players")
 
-local Client = script.Parent.Parent.Parent
-local Avatar = require(Client.Components.Avatar)
-local IconButton = require(Client.Components.IconButton)
-local Label = require(Client.Components.Label)
-local Marks = require(script.Parent.Marks)
-local New = require(Client.Core.New)
-local Runner = require(Client.Stores.Runner)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Surface = require(Client.Components.Surface)
-local Theme = require(Client.Theme)
+local Avatar = require("@Client/Components/Avatar")
+local IconButton = require("@Client/Components/IconButton")
+local Label = require("@Client/Components/Label")
+local Marks = require("./Marks")
+local New = require("@Client/Core/New")
+local Runner = require("@Client/Stores/Runner")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Surface = require("@Client/Components/Surface")
+local Theme = require("@Client/Theme")
 
 export type Options = {
 	--- Name of the layer.

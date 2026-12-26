@@ -1,0 +1,143 @@
+--!strict
+--- Bolts of lightning on people, and a staff that calls them. The lightning of a storm is in Weather, and hurts nobody.
+
+local Workspace = game:GetService("Workspace")
+
+local CharacterActions = require("@Server/Services/CharacterActions")
+local Characters = require("@Server/Characters")
+local Format = require("@Server/Format")
+local Harm = require("@Server/Services/Harm")
+local LightningTool = require("./LightningTool")
+local OfPlayers = require("@Features/Undo/Server/Undo/OfPlayers")
+local Readings = require("@Server/Services/Readings")
+local Registry = require("@Server/Registry")
+local Strikes = require("./Strikes")
+local ToolCommands = require("@Server/Services/ToolCommands")
+local Undo = require("@Features/Undo/Server/Undo")
+
+type Context = Registry.Context
+
+--- The most damage, as for the damage command.
+local MOST_DAMAGE = 1e6
+--- What a staff does in the middle: half of the usual health.
+local STAFF_DAMAGE = "50"
+--- Seconds that somebody waits for a bolt at most, before those of the same command.
+local LONGEST = 5
+--- Studs below somebody's middle in which a bolt goes on to the ground.
+local BELOW = 8
+
+--- A bolt on somebody. Without a damage it defeats them. It belongs to a step of Features/Undo/Server/Undo.
+local function strike(
+	player: Player,
+	parts: Characters.Parts,
+	damage: number?,
+	step: Undo.Step?
+): Strikes.Order
+	local isOver = false
+	Undo.AddRunner(step, {
+		IsRunning = function()
+			return not isOver
+		end,
+		Stop = function()
+			isOver = true
+		end,
+	})
+	local ground = Workspace:Raycast(parts.Root.Position, Vector3.new(0, -BELOW, 0), Readings.SolidParams())
+	return {
+		Position = if ground then ground.Position else parts.Root.Position,
+		Normal = if ground then ground.Normal else nil,
+		Who = player,
+		Land = function()
+			-- They may have died, respawned or left, or got a force field since.
+			local now = Characters.Get(player)
+			local isCalledOff = isOver
+			isOver = true
+			if
+				damage == 0
+				or isCalledOff
+				or not now
+				or now.Character ~= parts.Character
+				or Harm.IsProtected(player, now)
+			then
+				return
+			end
+			local humanoid = now.Humanoid
+			local before = OfPlayers.ReadHealth(now)
+			humanoid.Health = if damage then humanoid.Health - damage else 0
+			Undo.Note(step, "smite", "Health", player, "Health", before, OfPlayers.ReadHealth(now))
+		end,
+	}
+end
+
+local giveStaff, takeStaff = ToolCommands.New({
+	Command = LightningTool.COMMAND,
+	Aliases = { "zeus" },
+	UndoAliases = { "unzeus" },
+	Noun = "lightning staff",
+	Description = "Gives players a staff that calls lightning to where they click.",
+	Give = LightningTool.Give,
+	Take = LightningTool.Take,
+	Argument = {
+		Name = "damage",
+		Type = "number",
+		Description = "Health it takes where it strikes, less around it. 0 is only a show",
+		Default = STAFF_DAMAGE,
+		Min = 0,
+		Max = MOST_DAMAGE,
+	},
+	Explain = function(damage)
+		local harm = if damage == 0 then "It harms nobody." else "It hurts people who rank below you."
+		return `Hold it and click or tap where lightning should strike. {harm}`
+	end,
+})
+
+-- The staff needs whoever gave it to be here.
+return Registry.AllowUnattended(
+	{
+		{
+			Name = "smite",
+			Category = "Fun",
+			Description = "Strikes players down with lightning. Nobody next to them is harmed.",
+			Args = {
+				{ Name = "players", Type = "players" },
+				{
+					Name = "damage",
+					Type = "number",
+					Description = "Health it takes. Defeats them if left out, 0 is only a show",
+					Optional = true,
+					Min = 0,
+					Max = MOST_DAMAGE,
+				},
+			},
+			Undo = { "Body", "Health" },
+			Run = function(context: Context, players: { Player }, damage: number?)
+				local orders: { Strikes.Order } = {}
+				local hurt: { Player } = {}
+				local protected: { Player } = {}
+				if Strikes.GetWait() > LONGEST then
+					context:Fail("There is a lot of lightning already. Try again in a moment.", true)
+				end
+				local names = CharacterActions.Each(context, players, function(player, parts)
+					table.insert(orders, strike(player, parts, damage, context.Step))
+					table.insert(if Harm.IsProtected(player, parts) then protected else hurt, player)
+				end)
+				Strikes.Call(orders, LONGEST)
+				if #protected > 0 and damage ~= 0 then
+					context:Reply(
+						`{Format.Players(protected)} can't be hurt, because of god mode or a force field.`,
+						"warning"
+					)
+				end
+				if damage == 0 or #hurt == 0 then
+					return `Struck {names} with lightning that harms nobody.`
+				end
+				return if damage
+					then `Struck {Format.Players(hurt)} with lightning for {Format.Number(damage)} health.`
+					else `Struck down {Format.Players(hurt)} with lightning.`
+			end,
+		},
+		giveStaff,
+		takeStaff,
+	} :: { Registry.Definition },
+	{ LightningTool.COMMAND }
+)

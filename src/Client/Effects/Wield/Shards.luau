@@ -7,11 +7,10 @@
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent.Parent
-local Look = require(script.Parent.Look)
-local Make = require(script.Parent.Make)
-local Motion = require(Client.Theme.Motion)
-local Scope = require(Client.Core.Scope)
+local Look = require("./Look")
+local Make = require("./Make")
+local Motion = require("@Client/Theme/Motion")
+local Scope = require("@Client/Core/Scope")
 
 export type Burst = {
 	Count: number,

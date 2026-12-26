@@ -6,13 +6,12 @@
 		Sparkline(scope, { Values = history, Steps = 30, Max = 40, Props = { Size = UDim2.fromOffset(120, 28) } })
 ]]
 
-local Client = script.Parent.Parent
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	--- Oldest first. Fewer than there are columns leave the left ones low.

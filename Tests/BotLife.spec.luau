@@ -41,7 +41,7 @@ local function run(map, text)
 end
 
 local function get(map, name)
-	return map.world:require(map.world.root.proxy.Server.Services[name])
+	return map.world:require(Harness.find(map.world.root.proxy, "Server", name))
 end
 
 --- A map with two people who have a device each, and a third player who has none.
@@ -292,7 +292,7 @@ test("they wander, greet and talk, and devices show it", function()
 	run(map, "bot me 10 wander")
 	local look = watch(map)
 	local waves, seen = {}, { computer = false, phone = false }
-	local sets = map.world:require(map.world.root.proxy.Server.Services.Bots.Looks).Params.Looks
+	local sets = map.world:require(map.world.root.proxy.Features.Bots.Server.Bots.Looks).Params.Looks
 	for _, id in sets[1].Set.wave do
 		waves[id] = true
 	end

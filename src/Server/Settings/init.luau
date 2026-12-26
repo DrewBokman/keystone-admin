@@ -10,15 +10,14 @@
 	Schema has the list of all settings. Until Server/Saved.luau has loaded what was saved, Config.luau counts.
 ]]
 
-local Keystone = script.Parent.Parent
-local CheckTypes = require(script.Parent.AntiCheat.Types)
-local CodeLimits = require(Keystone.Shared.CodeLimits)
-local Document = require(script.Document)
-local File = require(script.File)
-local Layers = require(script.Layers)
-local OptionRules = require(Keystone.Shared.OptionRules)
-local Reader = require(script.Reader)
-local Signal = require(Keystone.Shared.Signal)
+local CheckTypes = require("@Features/AntiCheat/Server/AntiCheat/Types")
+local CodeLimits = require("@Shared/CodeLimits")
+local Document = require("@self/Document")
+local File = require("@self/File")
+local Layers = require("@self/Layers")
+local OptionRules = require("@Shared/OptionRules")
+local Reader = require("@self/Reader")
+local Signal = require("@Shared/Signal")
 
 export type GroupRule = Reader.GroupRule
 export type RoleConfig = Reader.RoleConfig
@@ -126,7 +125,7 @@ local function report(path: string, text: string)
 	end
 end
 
-local file = File.Read(require(Keystone.Config) :: any, report)
+local file = File.Read(require("../Config") :: any, report)
 local layered: Layers.Layered
 
 --- Puts new values into the tables that others may hold on to.

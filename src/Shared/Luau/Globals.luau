@@ -18,7 +18,7 @@ for name in
 		"assert collectgarbage error gcinfo getfenv getmetatable ipairs loadstring newproxy next pairs pcall print"
 			.. " rawequal rawget rawlen rawset require select setfenv setmetatable tonumber tostring type typeof unpack"
 			.. " xpcall delay spawn wait tick time elapsedTime ElapsedTime settings UserSettings version warn"
-			-- Added by Server/Code/Package/Execution.
+			-- Added by Features/Code/Server/Code/Package/Execution.
 			.. " connect own",
 		"[%w_]+"
 	)

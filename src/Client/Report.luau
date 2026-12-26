@@ -7,12 +7,11 @@
 		Report.Stop()    when it no longer does
 ]]
 
-local Client = script.Parent
-local Interface = require(Client.Shell.Interface)
-local ReportButton = require(Client.Shell.ReportButton)
-local ReportForm = require(Client.Shell.ReportForm)
-local ReportStore = require(Client.Stores.Report)
-local Scope = require(Client.Core.Scope)
+local Interface = require("@Client/Shell/Interface")
+local ReportButton = require("@Features/Reports/Client/Shell/ReportButton")
+local ReportForm = require("@Features/Reports/Client/Shell/ReportForm")
+local ReportStore = require("@Features/Reports/Client/Stores/Report")
+local Scope = require("@Client/Core/Scope")
 
 local Report = {}
 

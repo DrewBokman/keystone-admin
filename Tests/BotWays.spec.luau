@@ -1,8 +1,8 @@
 --!nocheck
 --[[
-	Services/Bots, how the bots find and walk their ways: straight on, however late Roblox answers, through sharp turns, after
-	somebody who jumps, and without any answers. And what is behind that: how fast it asks, who comes first, where somebody gets
-	onto a new way, who keeps away from whom, and who has which place.
+	Features/Bots/Server/Bots, how the bots find and walk their ways: straight on, however late Roblox answers, through
+	sharp turns, after somebody who jumps, and without any answers. And what is behind that: how fast it asks, who comes
+	first, where somebody gets onto a new way, who keeps away from whom, and who has which place.
 ]]
 
 local BotCourse = require("./BotCourse")
@@ -26,7 +26,7 @@ end
 
 --- A module of the bots, by its name.
 local function get(course, name)
-	return course.world:require(course.world.root.proxy.Server.Services.Bots[name])
+	return course.world:require(course.world.root.proxy.Features.Bots.Server.Bots[name])
 end
 
 --- Lets nobody go anywhere without a way.

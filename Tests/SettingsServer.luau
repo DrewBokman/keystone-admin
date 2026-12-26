@@ -62,11 +62,7 @@ end
 
 --- A module of the server, by its name with dots.
 function SettingsServer.module(world, name)
-	local current = world.game.ServerScriptService.Keystone.Server
-	for _, part in string.split(name, ".") do
-		current = current[part]
-	end
-	return world:require(current)
+	return world:require(Harness.find(world.game.ServerScriptService.Keystone, "Server", name))
 end
 
 --- The answer to any request, as a client gets it.

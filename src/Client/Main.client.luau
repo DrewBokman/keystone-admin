@@ -7,25 +7,26 @@ end
 
 local Client = script.Parent
 
--- This starts as soon as it arrives, which can be before the modules do.
-for _, name in { "Shared", "Themes", "Client" } do
+-- This starts as soon as it arrives, which can be before the modules do. A require by a path doesn't wait for anything, so
+-- all of them have to be there first, and .config, which says what "@Client" means.
+for _, name in { ".config", "Shared", "Themes", "Client", "Features" } do
 	local tree = Client.Parent:WaitForChild(name)
 	while #tree:GetDescendants() < (tree:GetAttribute("Size") :: number? or 0) do
 		tree.DescendantAdded:Wait()
 	end
 end
 
-local Capes = require(Client.Capes)
-local EffectRunner = require(Client.EffectRunner)
-local Interface = require(Client.Shell.Interface)
-local Net = require(Client.Stores.Net)
-local Landing = require(Client.Shake.Landing)
-local Parts = require(Client.Stores.Parts)
-local Session = require(Client.Stores.Session)
-local Shake = require(Client.Shake)
-local Sounds = require(Client.Sounds)
-local Types = require(Client.Parent.Shared.Types)
-local Warn = require(Client.Core.Warn)
+local Capes = require("@Features/Capes/Client/Capes")
+local EffectRunner = require("./EffectRunner")
+local Interface = require("@Client/Shell/Interface")
+local Net = require("@Client/Stores/Net")
+local Landing = require("@Client/Shake/Landing")
+local Parts = require("@Client/Stores/Parts")
+local Session = require("@Client/Stores/Session")
+local Shake = require("./Shake")
+local Sounds = require("./Sounds")
+local Types = require("@Shared/Types")
+local Warn = require("@Client/Core/Warn")
 
 --- Seconds between attempts to connect.
 local RETRY_SECONDS = 5

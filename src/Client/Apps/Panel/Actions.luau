@@ -8,9 +8,8 @@
 			--> 'ban @Bob perm "being rude"'
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Parser = require(Client.Parent.Shared.Parser)
-local Types = require(Client.Parent.Shared.Types)
+local Parser = require("@Shared/Parser")
+local Types = require("@Shared/Types")
 
 type Command = Types.CatalogCommand
 

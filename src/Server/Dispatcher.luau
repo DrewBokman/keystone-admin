@@ -13,21 +13,20 @@
 
 local Players = game:GetService("Players")
 
-local Keystone = script.Parent.Parent
-local Arguments = require(script.Parent.Arguments)
-local Code = require(script.Parent.Code)
-local Commands = require(Keystone.Shared.Completion.Commands)
-local Log = require(script.Parent.Log)
-local Network = require(script.Parent.Network)
-local Parser = require(Keystone.Shared.Parser)
-local Permissions = require(script.Parent.Permissions)
-local Registry = require(script.Parent.Registry)
-local Settings = require(script.Parent.Settings)
-local StandIn = require(script.Parent.StandIn)
-local Steps = require(Keystone.Shared.Automation.Steps)
-local Targets = require(script.Parent.Targets)
-local Types = require(Keystone.Shared.Types)
-local Undo = require(script.Parent.Services.Undo)
+local Arguments = require("./Arguments")
+local Code = require("@Features/Code/Server/Code")
+local Commands = require("@Shared/Completion/Commands")
+local Log = require("./Log")
+local Network = require("./Network")
+local Parser = require("@Shared/Parser")
+local Permissions = require("./Permissions")
+local Registry = require("./Registry")
+local Settings = require("./Settings")
+local StandIn = require("./StandIn")
+local Steps = require("@Shared/Automation/Steps")
+local Targets = require("./Targets")
+local Types = require("@Shared/Types")
+local Undo = require("@Features/Undo/Server/Undo")
 
 type Segment = Types.Segment
 type Result = Types.CommandResult
@@ -335,7 +334,9 @@ function Dispatcher.Execute(executor: Player, input: unknown, fromChat: boolean?
 		if entry then
 			entry.Ok = result.Ok
 		elseif not Registry.IsDiscreet(first.Value) then
-			entry = Log.Add("commands", executor, text, result.Ok, {
+			-- A note about somebody isn't for everyone who reads the log, also with a typo in the name of the command.
+			local shown = if Registry.IsDiscreetTypo(first.Value) then first.Value else text
+			entry = Log.Add("commands", executor, shown, result.Ok, {
 				Command = result.Command,
 				IsMinor = result.Command == nil or not isStaff,
 				Note = note,

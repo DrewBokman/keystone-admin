@@ -4,12 +4,12 @@
 	their clouds are above it something else leads down to it from there.
 ]]
 
-local Bolt = require(script.Parent.Bolt)
-local Glow = require(script.Parent.Glow)
-local Path = require(script.Parent.Path)
-local Pool = require(script.Parent.Pool)
-local Tiers = require(script.Parent.Tiers)
-local Timeline = require(script.Parent.Parent.Parent.Parent.Shared.LightningTimeline)
+local Bolt = require("./Bolt")
+local Glow = require("./Glow")
+local Path = require("./Path")
+local Pool = require("./Pool")
+local Tiers = require("./Tiers")
+local Timeline = require("@Shared/LightningTimeline")
 
 export type Options = {
 	Seed: number,

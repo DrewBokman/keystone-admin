@@ -1,35 +1,33 @@
 --!strict
 --- Every command the player can use, by category, and how to use them.
 
-local Client = script.Parent.Parent.Parent
-local Shared = Client.Parent.Shared
-local Button = require(Client.Components.Button)
-local Context = require(script.Parent.Context)
-local Describe = require(Shared.Describe)
-local Header = require(script.Parent.Header)
-local IconButton = require(Client.Components.IconButton)
-local Icon = require(Client.Components.Icon)
-local Label = require(Client.Components.Label)
-local ListPage = require(script.Parent.ListPage)
-local ListSearch = require(script.Parent.ListSearch)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Panel = require(Client.Stores.Panel)
-local Parser = require(Shared.Parser)
-local Parts = require(script.Parent.Parts)
-local Runner = require(Client.Stores.Runner)
-local Scope = require(Client.Core.Scope)
-local Session = require(Client.Stores.Session)
-local Shape = require(Client.Components.Shape)
-local Shortcuts = require(Client.Stores.Shortcuts)
-local Split = require(script.Parent.Split)
-local State = require(Client.Core.State)
-local Status = require(script.Parent.Status)
-local SuggestCommands = require(Shared.Completion.Commands)
-local Types = require(Shared.Types)
-local VirtualList = require(Client.Components.VirtualList)
-local Windows = require(Client.Stores.Windows)
+local Button = require("@Client/Components/Button")
+local Context = require("./Context")
+local Describe = require("@Shared/Describe")
+local Header = require("./Header")
+local IconButton = require("@Client/Components/IconButton")
+local Icon = require("@Client/Components/Icon")
+local Label = require("@Client/Components/Label")
+local ListPage = require("./ListPage")
+local ListSearch = require("./ListSearch")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Panel = require("@Client/Stores/Panel")
+local Parser = require("@Shared/Parser")
+local Parts = require("./Parts")
+local Runner = require("@Client/Stores/Runner")
+local Scope = require("@Client/Core/Scope")
+local Session = require("@Client/Stores/Session")
+local Shape = require("@Client/Components/Shape")
+local Shortcuts = require("@Features/Shortcuts/Client/Stores/Shortcuts")
+local Split = require("./Split")
+local State = require("@Client/Core/State")
+local Status = require("./Status")
+local SuggestCommands = require("@Shared/Completion/Commands")
+local Types = require("@Shared/Types")
+local VirtualList = require("@Client/Components/VirtualList")
+local Windows = require("@Client/Stores/Windows")
 
 type Command = Types.CatalogCommand
 
@@ -39,7 +37,7 @@ type Row = {
 	Command: Command?,
 	Category: string,
 	Count: number,
-	Closed: boolean,
+	Open: boolean,
 }
 
 --- Values of an argument are only listed up to this many.
@@ -49,8 +47,8 @@ local function keyOf(row: Row): string
 	return row.Key
 end
 
---- Commands by category, without those of closed ones.
-local function byCategory(commands: { Command }, closed: { [string]: boolean }): { Row }
+--- Every category, with the commands of those that are open.
+local function byCategory(commands: { Command }, open: { [string]: boolean }): { Row }
 	local sorted = table.clone(commands)
 	table.sort(sorted, function(a: Command, b: Command)
 		if a.Category ~= b.Category then
@@ -66,23 +64,23 @@ local function byCategory(commands: { Command }, closed: { [string]: boolean }):
 	local category = nil
 	for _, command in sorted do
 		local name = command.Category
-		local isClosed = closed[name] == true
+		local isOpen = open[name] == true
 		if name ~= category then
 			category = name
 			table.insert(rows, {
 				Key = `category {name}`,
 				Category = name,
 				Count = counts[name],
-				Closed = isClosed,
+				Open = isOpen,
 			})
 		end
-		if not isClosed then
+		if isOpen then
 			table.insert(rows, {
 				Key = command.Name,
 				Command = command,
 				Category = name,
 				Count = 0,
-				Closed = false,
+				Open = false,
 			})
 		end
 	end
@@ -101,7 +99,7 @@ local function search(catalog: Types.Catalog, text: string, usage: { [string]: n
 				Command = command,
 				Category = command.Category,
 				Count = 0,
-				Closed = false,
+				Open = false,
 			})
 		end
 	end
@@ -213,7 +211,7 @@ local function fill(scope: Scope.Scope, row: VirtualList.Row<Row>)
 				Rotation = Motion.follow(
 					scope,
 					State.computed(scope, { item }, function(current: Row)
-						return if current.Closed then 0 else 90
+						return if current.Open then 90 else 0
 					end),
 					Motion.Glide
 				),
@@ -261,10 +259,10 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 	local text = Panel.Search.commands
 	local rows = State.computed(
 		scope,
-		{ Session.Catalog, text, Panel.ClosedCategories, Runner.Usage },
-		function(catalog, typed, closed, usage)
+		{ Session.Catalog, text, Panel.OpenCommands, Runner.Usage },
+		function(catalog, typed, open, usage)
 			local words = string.match(typed, "^%s*(.-)%s*$") :: string
-			return if words == "" then byCategory(catalog.Commands, closed) else search(catalog, words, usage)
+			return if words == "" then byCategory(catalog.Commands, open) else search(catalog, words, usage)
 		end
 	)
 	local selected = State.computed(scope, { Panel.Command, Session.Catalog }, function(name)
@@ -345,7 +343,7 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 			if row.Command then
 				Panel.Command:set(row.Key)
 			else
-				Panel.Toggle(Panel.ClosedCategories, row.Category)
+				Panel.Toggle(Panel.OpenCommands, row.Category)
 			end
 		end,
 		Props = { Parent = area },

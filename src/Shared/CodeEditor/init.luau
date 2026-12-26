@@ -26,12 +26,12 @@
 
 local UserInputService = game:GetService("UserInputService")
 
-local Caret = require(script.Caret)
-local Highlighter = require(script.Parent.Luau.Highlighter)
-local Lexer = require(script.Parent.Luau.Lexer)
-local Measure = require(script.Measure)
-local Popup = require(script.Popup)
-local Text = require(script.Text)
+local Caret = require("@self/Caret")
+local Highlighter = require("@Shared/Luau/Highlighter")
+local Lexer = require("@Shared/Luau/Lexer")
+local Measure = require("@self/Measure")
+local Popup = require("@self/Popup")
+local Text = require("@self/Text")
 
 --- What Color of a kit has to know. The first ones are the kinds of Highlighter.
 local COLORS = {

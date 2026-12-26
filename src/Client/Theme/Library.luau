@@ -9,9 +9,8 @@
 	theme it extends, and a theme that can't be read at all to the default one.
 ]]
 
-local Client = script.Parent.Parent
-local Theme = require(script.Parent)
-local Warn = require(script.Parent.Parent.Core.Warn)
+local Theme = require("../Theme")
+local Warn = require("@Client/Core/Warn")
 
 --- The one every other theme is filled up with.
 local DEFAULT = "Graphite"
@@ -26,7 +25,7 @@ local OPTIONAL = { Colors = { Selected = "Color3" } }
 
 local Library = {}
 
-local folder: Instance = Client.Parent.Themes
+local folder: Instance = script.Parent.Parent.Parent.Themes
 local loaded: { [string]: Theme.Resolved } = {}
 
 local function problem(id: string, message: string)

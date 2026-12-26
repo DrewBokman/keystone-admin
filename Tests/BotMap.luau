@@ -148,7 +148,7 @@ function BotMap.new(options)
 
 	local Services = world.root.proxy.Server.Services
 	local Copies = world:require(Services.Copies)
-	local Sender = world:require(Services.Bots.Sender)
+	local Sender = world:require(world.root.proxy.Features.Bots.Server.Bots.Sender)
 	-- Which entry of the stream belongs to which copy: it is the last one that was new before that.
 	local newest, entries, standins, order = nil, {}, setmetatable({}, { __mode = "k" }), 0
 	local put, addLight = Sender.Put, Copies.AddLight
@@ -210,7 +210,7 @@ function BotMap.new(options)
 
 	--- Everything about bots that only the server knows.
 	function map.service()
-		return world:require(world.root.proxy.Server.Services.Bots)
+		return world:require(world.root.proxy.Features.Bots.Server.Bots)
 	end
 
 	--- Lets time pass, and calls something with the bodies after every step.

@@ -11,10 +11,10 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local Permissions = require(script.Parent.Permissions)
-local Settings = require(script.Parent.Settings)
-local Signal = require(script.Parent.Parent.Shared.Signal)
-local Store = require(script.Parent.Store)
+local Permissions = require("./Permissions")
+local Settings = require("./Settings")
+local Signal = require("@Shared/Signal")
+local Store = require("./Store")
 
 --- "unknown" while Roblox hasn't said what somebody is in the group that the experience belongs to.
 export type Answer = "yes" | "no" | "unknown"

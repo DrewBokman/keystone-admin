@@ -576,7 +576,7 @@ test("code for many devices is compiled once, and only so much of it", function(
 		world:addPlayer({ Name = `Guest{index}`, UserId = 1000 + index })
 	end
 	world:run(1)
-	local Runs = world:require(server(world).Code.Runs)
+	local Runs = world:require(Harness.find(world.root.proxy, "Server", "Code.Runs"))
 	local count, compile = 0, Runs.Compile
 	Runs.Compile = function(...)
 		count += 1
@@ -645,7 +645,7 @@ end)
 
 test("the limiter holds against pcall, coroutines, metamethods, sort and new threads", function()
 	local world, players = newServer()
-	world:require(server(world).Code.Runs).Clock = os.clock
+	world:require(Harness.find(world.root.proxy, "Server", "Code.Runs")).Clock = os.clock
 	for _, code in
 		{
 			"while true do pcall(function() while true do end end) end",

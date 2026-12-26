@@ -1,8 +1,8 @@
 --!nocheck
 --[[
-	How hurt bots are, and how a battle goes, as devices show it: the bytes of Shared/BlowsWire, Services/Blows and Services/Army/Herald,
-	and the effects Blows and Battle, with a real server and a real client. The battle itself is in Army.spec. How it looks has to be
-	seen in Studio.
+	How hurt bots are, and how a battle goes, as devices show it: the bytes of Features/Bots/Shared/BlowsWire,
+	Features/Bots/Server/Blows and Features/Bots/Server/Army/Herald, and the effects Blows and Battle, with a real
+	server and a real client. The battle itself is in Army.spec. How it looks has to be seen in Studio.
 ]]
 
 local G = require("./GamesWorld")
@@ -83,7 +83,7 @@ local function tap(world, kind, loses)
 end
 
 local function battleOf(world)
-	return server(world, "Services.Army").Look()
+	return server(world, "Army").Look()
 end
 
 local function untilFight(world, more)
@@ -120,7 +120,7 @@ end
 
 --- How much health each soldier has that isn't whole, by the id that devices know.
 local function hurtOf(world, battle)
-	local Bots, list = server(world, "Services.Bots"), {}
+	local Bots, list = server(world, "Bots"), {}
 	for _, side in battle.Up do
 		for _, bot in side do
 			local health = Bots.HealthOf(bot)
@@ -137,7 +137,9 @@ end
 test("blows and counts come out of their bytes as they went in, and are no news of bots", function()
 	local world = Harness.new({})
 	local shared = world.root.proxy.Shared
-	local Wire, HordeWire = world:require(shared.BlowsWire), world:require(shared.HordeWire)
+	local Wire, HordeWire =
+		world:require(world.root.proxy.Features.Bots.Shared.BlowsWire),
+		world:require(world.root.proxy.Features.Bots.Shared.HordeWire)
 	local list = {
 		{ Id = 65535, Health = 100, Damage = 0, IsCritical = false },
 		{ Id = 1, Health = 0, Damage = 95, IsCritical = true },
@@ -264,7 +266,7 @@ test(
 		local late = world:bootClient(people.bob)
 		put(people.bob, battle.Field.Middle.X, battle.Field.Middle.Z + 20)
 		-- From now on nobody hits anybody.
-		server(world, "Services.Army").Blow = function()
+		server(world, "Army").Blow = function()
 			return 0, false
 		end
 		HordeSender.look(world, late, battle.Field.Middle + Vector3.new(0, 14, 25), battle.Field.Middle)
@@ -291,7 +293,7 @@ test(
 test("no bar comes or goes while the camera turns, and only the nearest have one", function()
 	local world, _, client, battle = watch(60)
 	untilFight(world, 4)
-	server(world, "Services.Army").Blow = function()
+	server(world, "Army").Blow = function()
 		return 0, false
 	end
 	-- Everybody stays where they are.
@@ -299,7 +301,7 @@ test("no bar comes or goes while the camera turns, and only the nearest have one
 	battle.Troop.Step = function(bot)
 		return bot.Legs.Place, bot.Legs.Facing, 1
 	end
-	local Bots = server(world, "Services.Bots")
+	local Bots = server(world, "Bots")
 	for _, side in battle.Up do
 		for _, bot in side do
 			if Bots.HealthOf(bot) >= 100 then
@@ -375,11 +377,11 @@ test(
 	"whoever is hit jerks back around its feet and stands straight again, but not with reduced motion",
 	function()
 		local world, _, client, battle = watch(4)
-		server(world, "Services.Army").Blow = function()
+		server(world, "Army").Blow = function()
 			return 0, false
 		end
-		local Bots = server(world, "Services.Bots")
-		local Sight = client:require(Harness.tree(world).Client.Effects.Horde.Sight)
+		local Bots = server(world, "Bots")
+		local Sight = client:require(Harness.tree(world).Features.Bots.Client.Effects.Horde.Sight)
 		local bot = battle.Up[1][1]
 		world:run(0.5)
 		local entry = client:run(Sight.Find, Bots.ShownOf(bot).Id)
@@ -424,12 +426,12 @@ test(
 		run(world, people.owner, "army red blue 10")
 		local battle = untilFight(world, 0)
 		put(people.owner, battle.Field.Middle.X, battle.Field.Middle.Z)
-		server(world, "Services.Army").Blow = function()
+		server(world, "Army").Blow = function()
 			return 0, false
 		end
 		world:run(0.3)
-		local Bots, Copies = server(world, "Services.Bots"), server(world, "Services.Copies")
-		local Wire = world:require(world.root.proxy.Shared.BlowsWire)
+		local Bots, Copies = server(world, "Bots"), server(world, "Services.Copies")
+		local Wire = world:require(world.root.proxy.Features.Bots.Shared.BlowsWire)
 		local packets = tap(world, BLOWS)
 		local function heard(bot)
 			local id, best = Bots.ShownOf(bot).Id, nil
@@ -470,7 +472,7 @@ test(
 test("a soldier has 100 health, two or three blows fell it, and it doesn't get better", function()
 	local world, people = start()
 	run(world, people.owner, "army red blue 10")
-	local Army, Bots = server(world, "Services.Army"), server(world, "Services.Bots")
+	local Army, Bots = server(world, "Army"), server(world, "Bots")
 	local battle = battleOf(world)
 	local bot = battle.Up[1][1]
 	expect(Bots.HealthOf(bot), 100, "its health")
@@ -490,7 +492,7 @@ test("a soldier has 100 health, two or three blows fell it, and it doesn't get b
 	near(blows / total, 2.7, 0.15, "how many blows fell somebody")
 	near(criticals / blows, 0.08, 0.02, "the share of critical blows")
 	Bots.Hurt(bot, 60)
-	server(world, "Services.Army").Blow = function()
+	server(world, "Army").Blow = function()
 		return 0, false
 	end
 	world:run(12)
@@ -612,7 +614,7 @@ test("nothing stays on the screen however it ends", function()
 		expect(#numbersOf(world, client), 0, `the numbers after ending {index}`)
 		local banner = bannerOf(world, client)
 		assert(not banner or not banner.Visible, `the banner stays after ending {index}`)
-		expect(server(world, "Services.Blows").Count(), 0, `who is told about after ending {index}`)
+		expect(server(world, "Blows").Count(), 0, `who is told about after ending {index}`)
 	end
 	-- One that can't begin.
 	put(people.owner, 5000, 5000, 63)
@@ -642,7 +644,7 @@ test("zombies have the same bars, in one color", function()
 	end
 	assert(hit >= 5, `only {hit} zombies came`)
 	world:run(0.6)
-	expect(server(world, "Services.Blows").Count(), hit, "how many hurt zombies are told about")
+	expect(server(world, "Blows").Count(), hit, "how many hurt zombies are told about")
 	local bars = barsOf(world, client)
 	assert(#bars >= math.min(nearby, 5), `{#bars} have a bar, and {nearby} are near`)
 	for _, bar in bars do
@@ -680,7 +682,7 @@ test("a team with a long name fits on an upright phone, while they fight and whe
 	fits("they fight", second.Up, second.Count, second.Title)
 	untilFight(world, 0)
 	-- Those with the long name win.
-	local Bots = server(world, "Services.Bots")
+	local Bots = server(world, "Bots")
 	for _, bot in table.clone(battle.Up[2]) do
 		Bots.Hurt(bot, 100)
 	end
@@ -735,7 +737,7 @@ test("somebody whose camera is far from their character sees the right numbers, 
 	untilFight(world, 5)
 	local banner = bannerOf(world, client)
 	assert(banner.Visible, "there is no banner")
-	server(world, "Services.Army").Blow = function()
+	server(world, "Army").Blow = function()
 		return 0, false
 	end
 	world:run(1.5)
@@ -759,10 +761,10 @@ end)
 
 test("no number shows through a wall, but through a window", function()
 	local world, _, client, battle = watch(6)
-	server(world, "Services.Army").Blow = function()
+	server(world, "Army").Blow = function()
 		return 0, false
 	end
-	local Bots, field = server(world, "Services.Bots"), battle.Field
+	local Bots, field = server(world, "Bots"), battle.Field
 	local function most()
 		for _, bot in battle.Up[1] do
 			Bots.Hurt(bot, 10)
@@ -797,11 +799,11 @@ test(
 	"bars are gone while something hides the interface, and follow a theme that only changes their color",
 	function()
 		local world, people, client, battle = watch(6)
-		server(world, "Services.Army").Blow = function()
+		server(world, "Army").Blow = function()
 			return 0, false
 		end
 		for _, bot in battle.Up[1] do
-			server(world, "Services.Bots").Hurt(bot, 30)
+			server(world, "Bots").Hurt(bot, 30)
 		end
 		world:run(1)
 		local layer, count = layerOf(world, client, "KeystoneBlowNumbers"), #barsOf(world, client)

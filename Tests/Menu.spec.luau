@@ -23,11 +23,7 @@ local function start(options)
 	local client = world:bootClient(world:addPlayer({ Name = "Olga", UserId = 1 }))
 	world:run(1)
 	local function get(path)
-		local module = world.game.ReplicatedStorage.Keystone.Client
-		for name in string.gmatch(path, "[^/]+") do
-			module = module[name]
-		end
-		return client:require(module)
+		return client:require(Harness.find(world.game.ReplicatedStorage.Keystone, "Client", path))
 	end
 	return world, client, get
 end

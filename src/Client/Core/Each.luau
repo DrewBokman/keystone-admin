@@ -13,8 +13,8 @@
 	Remove is called. Coming back before that makes it present again.
 ]]
 
-local Scope = require(script.Parent.Scope)
-local State = require(script.Parent.State)
+local Scope = require("./Scope")
+local State = require("./State")
 
 export type Entry<T> = {
 	--- Ends with the entry.

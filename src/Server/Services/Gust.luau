@@ -10,10 +10,9 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Server = script.Parent.Parent
-local Characters = require(Server.Characters)
-local Effects = require(Server.Effects)
-local Readings = require(script.Parent.Readings)
+local Characters = require("../Characters")
+local Effects = require("../Effects")
+local Readings = require("./Readings")
 
 type Parts = Characters.Parts
 

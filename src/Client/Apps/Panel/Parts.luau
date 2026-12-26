@@ -3,20 +3,19 @@
 
 local UserInputService = game:GetService("UserInputService")
 
-local Client = script.Parent.Parent.Parent
-local Avatar = require(Client.Components.Avatar)
-local Context = require(script.Parent.Context)
-local Icon = require(Client.Components.Icon)
-local Label = require(Client.Components.Label)
-local Interaction = require(Client.Components.Interaction)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Scroller = require(Client.Components.Scroller)
-local Session = require(Client.Stores.Session)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
-local Types = require(Client.Parent.Shared.Types)
+local Avatar = require("@Client/Components/Avatar")
+local Context = require("./Context")
+local Icon = require("@Client/Components/Icon")
+local Label = require("@Client/Components/Label")
+local Interaction = require("@Client/Components/Interaction")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Scroller = require("@Client/Components/Scroller")
+local Session = require("@Client/Stores/Session")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
+local Types = require("@Shared/Types")
 
 type Scope = Scope.Scope
 

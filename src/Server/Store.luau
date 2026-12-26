@@ -7,7 +7,7 @@
 local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
 
-local Settings = require(script.Parent.Settings)
+local Settings = require("./Settings")
 
 local ATTEMPTS = 4
 

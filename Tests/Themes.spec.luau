@@ -2,6 +2,7 @@
 local fs = require("@lune/fs")
 
 local Harness = require("./Harness")
+local Modules = require("../scripts/modules")
 local Instances = require("./Harness/Instances")
 
 local Types = Harness.types
@@ -26,11 +27,7 @@ local function start(options)
 	return world,
 		client,
 		function(path)
-			local module = world.game.ReplicatedStorage.Keystone.Client
-			for name in string.gmatch(path, "[^/]+") do
-				module = module[name]
-			end
-			return client:require(module)
+			return client:require(Harness.find(world.game.ReplicatedStorage.Keystone, "Client", path))
 		end
 end
 
@@ -198,15 +195,18 @@ test("the guide has examples that work and every token and component", function(
 		end
 	end
 	local listed = string.match(guide, "These can be replaced:(.-)%.%s")
-	for _, folder in { "Components", "Shell", "Apps/CommandBar", "Apps/Panel", "Apps/Panel/Code" } do
-		for _, file in fs.readDir(`src/Client/{folder}`) do
-			if not fs.isFile(`src/Client/{folder}/{file}`) then
+	local function look(folder)
+		for _, file in fs.readDir(folder) do
+			if fs.isDir(`{folder}/{file}`) then
+				look(`{folder}/{file}`)
 				continue
 			end
-			local source = fs.readFile(`src/Client/{folder}/{file}`)
-			local name = string.match(source, 'Theme%.component%("(%w+)"')
+			local name = string.match(fs.readFile(`{folder}/{file}`), '\n[^-\n]*Theme%.component%("(%w+)"')
 			assert(not name or string.find(listed, name, 1, true), `{name} is missing`)
 		end
+	end
+	for _, folder in Modules.getFolders("Client") do
+		look(`src/{folder}`)
 	end
 
 	local count = 0

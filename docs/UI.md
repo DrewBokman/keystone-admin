@@ -12,6 +12,9 @@ The client code is in `src/Client`. A folder only uses the ones above it, and `T
 | `Shell` | The windows every app shares, `Floating` for making one, and `Interface`, which starts what everyone has. |
 | `Apps` | The command bar and the panel. They don't know of each other. |
 
+What belongs to one feature is in `src/Features/<Name>/Client` instead, in folders with the same names and rules, and its
+page of the panel in `Panel`. [ARCHITECTURE.md](ARCHITECTURE.md#where-things-are) has the map.
+
 `Staff.luau` starts the command bar, the panel, the buttons in the top bar and questions. Only people with a role are sent
 those, see [ARCHITECTURE.md](ARCHITECTURE.md#what-a-player-is-sent). So nothing in `Interface` may require them.
 
@@ -50,9 +53,10 @@ options. To see the result, run `lune run Tests/Preview/capture.luau gallery`; `
 
 ## The page for settings
 
-`Apps/Panel/GameSettings` is the Settings page for whoever may set up the experience. `Apps/Panel/Settings` is what
-everybody chooses for themselves, and one of its entries. Nothing in either lists the settings of the experience: they come
-from the server with their texts, rules and groups, so a new one shows up by itself.
+`Features/Settings/Client/Panel/GameSettings` is the Settings page for whoever may set up the experience.
+`Features/Settings/Client/Panel/Settings` is what everybody chooses for themselves, and one of its entries. Nothing in
+either lists the settings of the experience: they come from the server with their texts, rules and groups, so a new one
+shows up by itself.
 
 | Module | What it is for |
 | --- | --- |

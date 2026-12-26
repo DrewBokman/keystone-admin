@@ -6,13 +6,13 @@
 	and nothing else depends on it: the server reads the line again and decides for itself.
 ]]
 
-local Commands = require(script.Parent.Completion.Commands)
-local CompletionTypes = require(script.Parent.Completion.Types)
-local Edit = require(script.Parent.Completion.Edit)
-local Parser = require(script.Parent.Parser)
-local Pieces = require(script.Parent.Pieces)
-local Types = require(script.Parent.Types)
-local Values = require(script.Parent.Completion.Values)
+local Commands = require("@Shared/Completion/Commands")
+local CompletionTypes = require("@Shared/Completion/Types")
+local Edit = require("@Shared/Completion/Edit")
+local Parser = require("./Parser")
+local Pieces = require("./Pieces")
+local Types = require("./Types")
+local Values = require("@Shared/Completion/Values")
 
 export type Person = CompletionTypes.Person
 export type World = CompletionTypes.World

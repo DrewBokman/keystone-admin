@@ -4,10 +4,9 @@
 	text and the caret, which is the byte it is in front of, as in TextBox.CursorPosition.
 ]]
 
-local Keystone = script.Parent.Parent.Parent.Parent
-local Autocomplete = require(Keystone.Shared.Autocomplete)
-local Parser = require(Keystone.Shared.Parser)
-local Types = require(Keystone.Shared.Types)
+local Autocomplete = require("@Shared/Autocomplete")
+local Parser = require("@Shared/Parser")
+local Types = require("@Shared/Types")
 
 local Edits = {}
 

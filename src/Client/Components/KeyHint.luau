@@ -7,14 +7,13 @@
 	Hidden on touch screens, which have no keys.
 ]]
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local Label = require(script.Parent.Label)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Device = require("@Client/Core/Device")
+local Label = require("./Label")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	--- As printed on the key. A state can name another one for gamepads.

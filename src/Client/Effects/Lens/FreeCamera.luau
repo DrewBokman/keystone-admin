@@ -23,11 +23,10 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent.Parent
-local Keep = require(script.Parent.Keep)
-local MoveInput = require(Client.MoveInput)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
+local Keep = require("./Keep")
+local MoveInput = require("@Client/MoveInput")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
 
 export type Options = {
 	--- Whether it can tilt and zoom. Without it the field of view is left alone.

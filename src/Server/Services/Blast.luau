@@ -11,12 +11,11 @@
 
 local Players = game:GetService("Players")
 
-local Server = script.Parent.Parent
-local Characters = require(Server.Characters)
-local Disguise = require(Server.Parent.Shared.Disguise)
-local Effects = require(Server.Effects)
-local Ground = require(script.Parent.Ground)
-local Lift = require(script.Parent.Lift)
+local Characters = require("../Characters")
+local Disguise = require("@Shared/Disguise")
+local Effects = require("../Effects")
+local Ground = require("./Ground")
+local Lift = require("./Lift")
 
 local EFFECT = "Blast"
 --- Seconds that people go on flying and sliding after it.

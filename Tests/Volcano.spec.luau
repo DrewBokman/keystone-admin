@@ -1,7 +1,8 @@
 --[[
-	Commands/Volcano, Services/Mountain and Client/Effects/Volcano. The harness has no physics and draws nothing, so these
-	check who is told what and when, where it grows, what is done to people on it, that devices stay within their limits, and
-	that nothing is left over. What it looks like, and how it carries somebody, has to be seen in Studio.
+	Features/Volcano/Server/Commands, Features/Volcano/Server/Mountain and Features/Volcano/Client/Effects/Volcano. The
+	harness has no physics and draws nothing, so these check who is told what and when, where it grows, what is done to
+	people on it, that devices stay within their limits, and that nothing is left over. What it looks like, and how it
+	carries somebody, has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -24,7 +25,7 @@ local function start(options)
 end
 
 local function shared(world, name)
-	return world:require(world.root.proxy.Shared[name])
+	return world:require(Harness.find(world.root.proxy, "Shared", name))
 end
 
 local function now(world)
@@ -349,7 +350,7 @@ test("the anti-cheat allows no more than the mountain does", function()
 	local world, people = start()
 	local params = erupt(world, people, "volcano 2 me no")
 	local _, kind, Timeline = shapeOf(world, params)
-	local Allowances = world:require(world.root.proxy.Server.AntiCheat.Movement.Allowances)
+	local Allowances = world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat.Movement.Allowances)
 	local out = 0.5 * kind.Radius
 	local function allowed()
 		return Allowances.Get(people.bob, world:env().os.clock())
@@ -505,7 +506,7 @@ end)
 
 test("a mistake in the middle of one ends it, and there can be a next one", function()
 	local world, people = start()
-	local Mountain = world:require(world.root.proxy.Server.Services.Mountain)
+	local Mountain = world:require(world.root.proxy.Features.Volcano.Server.Mountain)
 	local make = Mountain.new
 	Mountain.new = function(options)
 		local mountain = make(options)
@@ -562,7 +563,7 @@ end)
 local function play(world, client, params, options, look)
 	local at = now(world) - (options.began or 0)
 	local stop, receive = client:run(function()
-		return client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Volcano)({
+		return client:require(world.game.ReplicatedStorage.Keystone.Features.Volcano.Client.Effects.Volcano)({
 			Position = params.Position or Vector3.zero,
 			At = at,
 			Strength = params.Strength,

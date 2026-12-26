@@ -695,7 +695,7 @@ end)
 ------------------------------------------------------------------------------------------- noclip
 
 both("flight's noclip and the command's don't end each other", function(mode)
-	-- Client/Effects/Noclip needs the client to simulate the character.
+	-- Features/Movement/Client/Effects/Noclip needs the client to simulate the character.
 	local game, owner = start(mode)
 	local before = game:colliding(owner)
 	assert(before ~= "", "something should collide")

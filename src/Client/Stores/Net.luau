@@ -2,9 +2,9 @@
 --- Talks to Server/Network.luau.
 
 local Keystone = script.Parent.Parent.Parent
-local Disguise = require(Keystone.Shared.Disguise)
-local Parts = require(script.Parent.Parts)
-local Types = require(Keystone.Shared.Types)
+local Disguise = require("@Shared/Disguise")
+local Parts = require("./Parts")
+local Types = require("@Shared/Types")
 
 local Net = {}
 
@@ -66,8 +66,9 @@ function Net.Query(name: string, params: { [string]: any }?): (boolean, any)
 	return response.Ok, if response.Ok then response.Data else response.Message
 end
 
---- Reads or changes the settings of the experience, for whoever may. Server/Configure.luau lists the actions.
---- Returns false and a reason only when there was no usable answer, so a save that was refused is in the data. Yields.
+--- Reads or changes the settings of the experience, for whoever may. Features/Settings/Server/Configure.luau lists the
+--- actions. Returns false and a reason only when there was no usable answer, so a save that was refused is in the data.
+--- Yields.
 function Net.Settings(action: string, params: { [string]: any }?): (boolean, any)
 	local response = send("settings", { Action = action, Params = params or {} })
 	return response.Ok, if response.Ok then response.Data else response.Message

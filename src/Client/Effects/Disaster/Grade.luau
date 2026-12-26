@@ -9,10 +9,9 @@
 	promises to show everything, so it is off meanwhile.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local EffectRunner = require(Client.EffectRunner)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
+local EffectRunner = require("@Client/EffectRunner")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
 
 export type Grade = (
 	camera: Camera,

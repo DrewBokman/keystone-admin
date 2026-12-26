@@ -15,18 +15,17 @@
 	A button for which Form returns nil calls OnPressed instead.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Choices = require(Client.Components.Choices)
-local Each = require(Client.Core.Each)
-local Form = require(script.Parent.Form)
-local Measure = require(Client.Core.Measure)
-local New = require(Client.Core.New)
-local Panel = require(Client.Stores.Panel)
-local Reveal = require(Client.Components.Reveal)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Types = require(Client.Parent.Shared.Types)
+local Choices = require("@Client/Components/Choices")
+local Each = require("@Client/Core/Each")
+local Form = require("./Form")
+local Measure = require("@Client/Core/Measure")
+local New = require("@Client/Core/New")
+local Panel = require("@Client/Stores/Panel")
+local Reveal = require("@Client/Components/Reveal")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Types = require("@Shared/Types")
 
 export type Contents = {
 	Command: Types.CatalogCommand,

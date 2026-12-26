@@ -6,10 +6,9 @@
 
 local Players = game:GetService("Players")
 
-local Server = script.Parent.Parent
-local Characters = require(Server.Characters)
-local Effects = require(Server.Effects)
-local StandIn = require(Server.StandIn)
+local Characters = require("../Characters")
+local Effects = require("../Effects")
+local StandIn = require("../StandIn")
 
 local Viewer = {}
 

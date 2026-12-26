@@ -11,10 +11,10 @@ local create, dot, magnitude = vector.create, vector.dot, vector.magnitude
 
 local world = Harness.new()
 local keystone = world.game.ServerScriptService.Keystone
-local Shape = world:require(keystone.Shared.CapeShape)
-local Solver = world:require(keystone.Client.Capes.Solver)
-local Levels = world:require(keystone.Client.Capes.Levels)
-local Pace = world:require(keystone.Client.Capes.Pace)
+local Shape = world:require(keystone.Features.Capes.Shared.CapeShape)
+local Solver = world:require(keystone.Features.Capes.Client.Capes.Solver)
+local Levels = world:require(keystone.Features.Capes.Client.Capes.Levels)
+local Pace = world:require(keystone.Features.Capes.Client.Capes.Pace)
 
 local COLUMNS, ROWS = Shape.Columns, Shape.Rows
 local UP = create(0, 1, 0)

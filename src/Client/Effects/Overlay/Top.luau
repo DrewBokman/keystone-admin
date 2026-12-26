@@ -7,9 +7,8 @@
 		Top.Taken                   -- the most that anybody has, for whoever goes below them
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
 
 local Top = {
 	Taken = State.value(0),

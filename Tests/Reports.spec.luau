@@ -77,7 +77,7 @@ end
 --- The number of the newest open report about somebody, whoever may see it.
 local function idOf(world, player)
 	local viewer = world.game.Players:GetPlayerByUserId(OWNER) or world.game.Players:GetPlayerByUserId(ADMIN)
-	local Reports = world:require(world.root.proxy.Server.Services.Reports)
+	local Reports = world:require(world.root.proxy.Features.Reports.Server.Reports)
 	for _, one in Reports.List(viewer) do
 		if one.UserId == player.UserId then
 			return one.Id
@@ -402,7 +402,7 @@ end)
 test("others can listen to what is added", function()
 	local world, people = start()
 	local heard = {}
-	world:require(world.root.proxy.Server.Services.Reports).Added:Connect(function(added, reason)
+	world:require(world.root.proxy.Features.Reports.Server.Reports).Added:Connect(function(added, reason)
 		table.insert(heard, { added.Name, added.Count, reason.Text })
 	end)
 	report(world, people.Cleo, people.Bob, "Spam")
@@ -595,7 +595,9 @@ for _, device in { "desktop", "touch" } do
 		world:run(3)
 		assert(pressable(client, nil, "Report sent"), "there is no answer")
 		expect(
-			world:require(world.root.proxy.Server.Services.Reports).List(people.Helga)[1].Reasons[1].Text,
+			world
+				:require(world.root.proxy.Features.Reports.Server.Reports)
+				.List(people.Helga)[1].Reasons[1].Text,
 			"Cheating or exploiting: through walls",
 			"the text"
 		)

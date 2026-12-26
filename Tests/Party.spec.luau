@@ -1,6 +1,6 @@
 --[[
-	Commands/Party and Commands/Weather, with their client effects and the poll window. The harness
-	has no physics, so these check what the engine is told to do, and move characters themselves.
+	Features/Party/Server/Commands and Features/Weather/Server/Commands, with their client effects and the poll window.
+	The harness has no physics, so these check what the engine is told to do, and move characters themselves.
 ]]
 
 local Harness = require("./Harness")

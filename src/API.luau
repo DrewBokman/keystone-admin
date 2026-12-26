@@ -26,18 +26,17 @@
 	This can't be required from the client.
 ]]
 
-local Server = script.Parent.Server
-local AntiCheat = require(Server.AntiCheat.ForScripts)
-local Arguments = require(Server.Arguments)
-local Characters = require(Server.Characters)
-local Dex = require(Server.Dex)
-local Dispatcher = require(Server.Dispatcher)
-local Effects = require(Server.Effects)
-local Filter = require(Server.Filter)
-local Guard = require(Server.AntiCheat.Guard)
-local Permissions = require(Server.Permissions)
-local Registry = require(Server.Registry)
-local Types = require(script.Parent.Shared.Types)
+local AntiCheat = require("@Features/AntiCheat/Server/AntiCheat/ForScripts")
+local Arguments = require("@Server/Arguments")
+local Characters = require("@Server/Characters")
+local Dex = require("@Server/Dex")
+local Dispatcher = require("@Server/Dispatcher")
+local Effects = require("@Server/Effects")
+local Filter = require("@Server/Filter")
+local Guard = require("@Features/AntiCheat/Server/AntiCheat/Guard")
+local Permissions = require("@Server/Permissions")
+local Registry = require("@Server/Registry")
+local Types = require("@Shared/Types")
 
 local API = {}
 

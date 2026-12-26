@@ -20,17 +20,16 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
-local Client = script.Parent.Parent.Parent
-local Device = require(Client.Core.Device)
-local Fade = require(Client.Components.Fade)
-local Marks = require(script.Parent.Parent.Overlay.Marks)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Surface = require(Client.Components.Surface)
-local Windows = require(Client.Stores.Windows)
+local Device = require("@Client/Core/Device")
+local Fade = require("@Client/Components/Fade")
+local Marks = require("@Client/Effects/Overlay/Marks")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Surface = require("@Client/Components/Surface")
+local Windows = require("@Client/Stores/Windows")
 
 export type Options = {
 	--- Of its layer, with Keystone in front.

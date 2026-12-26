@@ -146,9 +146,10 @@ function CapeWorld.setQuality(world, client, level: number)
 	client:set(world:service("UserGameSettings"), "SavedQualityLevel", Enum.SavedQualitySetting[setting])
 end
 
---- Counts how often the scripts of a device call a function of one of the modules in Client/Capes from now on.
+--- Counts how often the scripts of a device call a function of one of the modules in Features/Capes/Client/Capes from
+--- now on.
 function CapeWorld.count(world, client, module: string, name: string)
-	local loaded = client:require(world.game.ReplicatedStorage.Keystone.Client.Capes[module])
+	local loaded = client:require(world.game.ReplicatedStorage.Keystone.Features.Capes.Client.Capes[module])
 	local original = loaded[name]
 	local counter = { Count = 0 }
 	loaded[name] = function(...)

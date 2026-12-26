@@ -6,16 +6,15 @@
 	do, the row moves over to them.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Button = require(Client.Components.Button)
-local Line = require(script.Parent.Line)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Button = require("@Client/Components/Button")
+local Line = require("./Line")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
 
 export type Options = {
 	Line: Line.Line,

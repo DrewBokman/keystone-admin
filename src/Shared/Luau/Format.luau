@@ -15,7 +15,7 @@
 	assignment, continue and interpolated strings.
 ]]
 
-local Lexer = require(script.Parent.Lexer)
+local Lexer = require("./Lexer")
 
 local INDENT = "    "
 local UNFINISHED = "The code has an unfinished string or comment"

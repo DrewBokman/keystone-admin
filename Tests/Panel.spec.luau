@@ -61,11 +61,7 @@ local function start(options)
 		client,
 		players,
 		function(path)
-			local module = world.game.ReplicatedStorage.Keystone.Client
-			for name in string.gmatch(path, "[^/]+") do
-				module = module[name]
-			end
-			return client:require(module)
+			return client:require(Harness.find(world.game.ReplicatedStorage.Keystone, "Client", path))
 		end
 end
 
@@ -253,7 +249,7 @@ test("it opens where it was left, dragged and on the same page", function()
 	world:run(1)
 	client:tapKey(Enum.KeyCode.F4)
 	world:run(1)
-	assert(says(client, "acalerts"), "it did not open on the commands")
+	assert(says(client, "Anti-cheat"), "it did not open on the commands")
 	assert((root.AbsolutePosition - after).Magnitude < 1, "it did not open where it was")
 	world:assertNoErrors()
 end)
@@ -804,14 +800,22 @@ test("commands are found by what they do, and Use opens the command bar", functi
 	world:assertNoErrors()
 end)
 
-test("a category closes and opens again", function()
+test("categories of commands start closed, and the arrow turns when one opens", function()
 	local world, client = start()
 	open(world, client, "commands")
-	assert(says(client, "acstatus"))
-	press(world, client, "Anti-cheat")
-	assert(not says(client, "acstatus"), "the category did not close")
+	local function arrow()
+		local text = showing(client, "Anti-cheat")
+		return text.Parent:FindFirstChild("ChevronRightIcon", true).Rotation
+	end
+	assert(not says(client, "acstatus"), "it is open at first")
+	assert(says(client, "Fun") or says(client, "General"), "the categories aren't there")
+	expect(arrow(), 0, "the arrow of a closed one")
 	press(world, client, "Anti-cheat")
 	assert(says(client, "acstatus"), "the category did not open")
+	assert(math.abs(arrow() - 90) < 1, "the arrow of an open one")
+	press(world, client, "Anti-cheat")
+	assert(not says(client, "acstatus"), "the category did not close")
+	assert(math.abs(arrow() - 0) < 1, "the arrow after it closed")
 	world:assertNoErrors()
 end)
 

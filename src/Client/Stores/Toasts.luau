@@ -9,9 +9,8 @@
 	the same Key instead.
 ]]
 
-local Client = script.Parent.Parent
-local State = require(Client.Core.State)
-local Types = require(Client.Parent.Shared.Types)
+local State = require("@Client/Core/State")
+local Types = require("@Shared/Types")
 
 --- Replaced rather than changed, like everything in a state.
 export type Entry = {

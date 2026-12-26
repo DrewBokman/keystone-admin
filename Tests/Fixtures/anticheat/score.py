@@ -1,4 +1,4 @@
-# Where the numbers of Server/AntiCheat/Score.luau come from: how high cheaters and honest players get.
+# Where the numbers of Features/AntiCheat/Server/AntiCheat/Score.luau come from: how high cheaters and honest players get.
 #   python3 Tests/Fixtures/anticheat/score.py
 import random
 # add = weight*strength*max(0.2, 0.6^n) ; n halves per 60 s; points halve per half-life; family cap

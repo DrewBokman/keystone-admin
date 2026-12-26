@@ -42,7 +42,9 @@ local function start(harness, options, more)
 	end)
 	world:run(4)
 	client:run(function()
-		client:require(modules.Stores.GameSettings).Show("discord")
+		client
+			:require(world.game.ReplicatedStorage.Keystone.Features.Settings.Client.Stores.GameSettings)
+			.Show("discord")
 	end)
 	world:run(2)
 	return world, client

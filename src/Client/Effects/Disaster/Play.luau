@@ -17,10 +17,9 @@
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent.Parent
-local Kit = require(script.Parent.Kit)
-local Motion = require(Client.Theme.Motion)
-local Scope = require(Client.Core.Scope)
+local Kit = require("./Kit")
+local Motion = require("@Client/Theme/Motion")
+local Scope = require("@Client/Core/Scope")
 
 export type Stage = {
 	--- Seconds since it began, and since the last frame.

@@ -396,7 +396,7 @@ test("no command acts on someone who outranks the caller", function()
 	sword.Parent = world:service("ServerStorage")
 	world:run(1)
 	local point = { X = 0, Y = 9, Z = 0, Pitch = 0, Yaw = 0, Roll = 0, Fov = 70, Time = 1, Hold = 0 }
-	local Films = world:require(world.game.ServerScriptService.Keystone.Server.Services.Films)
+	local Films = world:require(world.game.ServerScriptService.Keystone.Features.Films.Server.Films)
 	local film = { Points = { point, table.clone(point) }, Speed = 1 }
 	for _, choice in { "Even", "Ease", "Loop", "Handheld", "Bars", "Count", "Clean", "Aim", "Along" } do
 		film[choice] = false
@@ -685,7 +685,11 @@ test("clients never receive the configuration or any server code", function()
 			continue
 		end
 		assert(string.find(path, "ReplicatedStorage.Keystone.", 1, true), `clients can see {path}`)
-		local part = string.match(path, "ReplicatedStorage%.Keystone%.(%w+)")
+		if path == "ReplicatedStorage.Keystone..config" then
+			continue
+		end
+		local part = string.match(path, "ReplicatedStorage%.Keystone%.Features%.%w+%.(%w+)%.")
+			or string.match(path, "ReplicatedStorage%.Keystone%.(%w+)")
 		assert(part == "Shared" or part == "Client" or part == "Themes", `clients can see {path}`)
 		assert(not string.find(path, "Dex", 1, true), `clients can see {path}`)
 	end

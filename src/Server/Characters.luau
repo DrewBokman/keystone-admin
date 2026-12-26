@@ -1,10 +1,10 @@
 --!strict
 --- Helpers for working with player characters.
 
-local Allowances = require(script.Parent.AntiCheat.Movement.Allowances)
-local Flight = require(script.Parent.Parent.Shared.Flight)
-local Hold = require(script.Parent.Hold)
-local Signal = require(script.Parent.Parent.Shared.Signal)
+local Allowances = require("@Features/AntiCheat/Server/AntiCheat/Movement/Allowances")
+local Flight = require("@Shared/Flight")
+local Hold = require("./Hold")
+local Signal = require("@Shared/Signal")
 
 local Characters = {}
 

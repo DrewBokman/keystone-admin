@@ -18,9 +18,9 @@
 	and buttons without Roblox's own press effect.
 ]]
 
-local Disguise = require(script.Parent.Parent.Parent.Shared.Disguise)
-local Scope = require(script.Parent.Scope)
-local State = require(script.Parent.State)
+local Disguise = require("@Shared/Disguise")
+local Scope = require("./Scope")
+local State = require("./State")
 
 export type Properties = { [string]: any }
 

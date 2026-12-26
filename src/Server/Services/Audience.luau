@@ -5,7 +5,7 @@
 
 		local audience = Audience.new("Strike", params)
 		audience.Hold(player)      -- somebody has the tool for it, so devices stay ready
-		audience.Send(message)     -- to Client/Effects/Strike on every device
+		audience.Send(message)     -- to Features/Lightning/Client/Effects/Strike on every device
 		audience.Release(player)
 
 	Params is what a device gets when it starts, so whoever joins late too. The table is sent as it is by then, so it
@@ -15,9 +15,8 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
-local Server = script.Parent.Parent
-local Effects = require(Server.Effects)
-local Network = require(Server.Network)
+local Effects = require("../Effects")
+local Network = require("../Network")
 
 --- Seconds after the last thing that happened until devices stop waiting for more, if nobody has a tool.
 local LINGER = 30

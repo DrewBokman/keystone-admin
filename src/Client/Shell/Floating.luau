@@ -23,20 +23,19 @@
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local Disguise = require(Client.Parent.Shared.Disguise)
-local Edges = require(script.Parent.Edges)
-local Fade = require(Client.Components.Fade)
-local Input = require(Client.Core.Input)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local SceneBlur = require(script.Parent.SceneBlur)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Surface = require(Client.Components.Surface)
-local Theme = require(Client.Theme)
+local Device = require("@Client/Core/Device")
+local Disguise = require("@Shared/Disguise")
+local Edges = require("./Edges")
+local Fade = require("@Client/Components/Fade")
+local Input = require("@Client/Core/Input")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local SceneBlur = require("./SceneBlur")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Surface = require("@Client/Components/Surface")
+local Theme = require("../Theme")
 
 --- May lie above the layer, in the top bar.
 export type Place = (available: Vector2, size: Vector2) -> Vector2

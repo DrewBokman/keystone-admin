@@ -8,11 +8,10 @@
 	decided there.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Aim = require(script.Parent.Aim)
-local Follow = require(script.Parent.Follow)
-local Scope = require(Client.Core.Scope)
-local Toasts = require(Client.Stores.Toasts)
+local Aim = require("./Aim")
+local Follow = require("./Follow")
+local Scope = require("@Client/Core/Scope")
+local Toasts = require("@Client/Stores/Toasts")
 
 export type Options = {
 	--- The part that tells such a tool from others.

@@ -5,7 +5,7 @@
 	Check that the player is authorized before calling any of this.
 ]]
 
-local Guard = require(script.Parent.Guard)
+local Guard = require("./Guard")
 
 local CHILD_LIMIT = 5000
 local SEARCH_LIMIT = 500

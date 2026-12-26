@@ -35,7 +35,7 @@ local function run(theme, line)
 		film(client, "opening", { seconds = 0.4 })
 		world:run(1)
 		capture(client, "ready", { crop = "Battle", scale = 3, backdrop = "all" })
-		local Army = world:require(world.game.ServerScriptService.Keystone.Server.Services.Army)
+		local Army = world:require(world.game.ServerScriptService.Keystone.Features.Bots.Server.Army)
 		local battle = Army.Look()
 		for _ = 1, 300 do
 			world:run(0.1)

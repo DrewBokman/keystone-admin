@@ -43,11 +43,7 @@ local function start(options)
 
 	--- A client module by its path, such as "Stores/Runner".
 	function bar.get(path)
-		local module = world.game.ReplicatedStorage.Keystone.Client
-		for name in string.gmatch(path, "[^/]+") do
-			module = module[name]
-		end
-		return client:require(module)
+		return client:require(Harness.find(world.game.ReplicatedStorage.Keystone, "Client", path))
 	end
 	function bar.layer(name)
 		return client:gui():FindFirstChild(`Keystone{name}`)

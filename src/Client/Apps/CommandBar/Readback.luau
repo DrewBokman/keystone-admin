@@ -4,19 +4,18 @@
 	is for, and the rest in words. Or why it can't run, which is only red once that was tried.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local ChipRow = require(Client.Components.ChipRow)
-local Icon = require(Client.Components.Icon)
-local KeyHint = require(Client.Components.KeyHint)
-local Label = require(Client.Components.Label)
-local Meaning = require(script.Parent.Meaning)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local ChipRow = require("@Client/Components/ChipRow")
+local Icon = require("@Client/Components/Icon")
+local KeyHint = require("@Client/Components/KeyHint")
+local Label = require("@Client/Components/Label")
+local Meaning = require("./Meaning")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
 
 export type Options = {
 	Meaning: State.State<Meaning.Meaning>,

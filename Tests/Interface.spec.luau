@@ -23,11 +23,7 @@ local function start(options)
 	return world,
 		client,
 		function(path)
-			local module = world.game.ReplicatedStorage.Keystone.Client
-			for name in string.gmatch(path, "[^/]+") do
-				module = module[name]
-			end
-			return client:require(module)
+			return client:require(Harness.find(world.game.ReplicatedStorage.Keystone, "Client", path))
 		end
 end
 
@@ -88,7 +84,8 @@ test("the client waits for its modules, whatever order they arrive in", function
 	take(keystone.Client)
 	take(keystone.Shared)
 	take(keystone.Themes)
-	for _, name in { "Shared", "Themes" } do
+	take(keystone.Features)
+	for _, name in { "Shared", "Themes", "Features", ".config" } do
 		table.insert(missing, { Child = keystone[name], Parent = keystone })
 		keystone[name].Parent = nil
 	end

@@ -11,7 +11,7 @@
 
 local Players = game:GetService("Players")
 
-local Keep = require(script.Parent.Keep)
+local Keep = require("./Keep")
 
 local Unseen = {}
 

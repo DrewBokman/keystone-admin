@@ -14,10 +14,9 @@
 	stays one value: it can't end the step and start another one.
 ]]
 
-local Shared = script.Parent.Parent
-local Duration = require(Shared.Duration)
-local Parser = require(Shared.Parser)
-local Types = require(Shared.Types)
+local Duration = require("../Duration")
+local Parser = require("../Parser")
+local Types = require("../Types")
 
 type FindArgs = (name: string) -> { Types.ArgSpec }?
 

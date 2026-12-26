@@ -19,7 +19,7 @@ local MemoryStoreService = game:GetService("MemoryStoreService")
 local Players = game:GetService("Players")
 local TextService = game:GetService("TextService")
 
-local StandIn = require(script.Parent.StandIn)
+local StandIn = require("./StandIn")
 
 --- Seconds between two texts by the same person. Not a setting on purpose, see above.
 local SUBMIT_SECONDS = 60
@@ -180,7 +180,7 @@ function Filter.Saved(reader: Player, texts: { string }): { [string]: string }
 	return shown
 end
 
---- Services/Moderation says who is muted, since it needs the filter itself.
+--- Features/Moderation/Server/Moderation says who is muted, since it needs the filter itself.
 function Filter.Start(muted: (player: Player) -> boolean)
 	isMuted = muted
 	if game.GameId ~= 0 then

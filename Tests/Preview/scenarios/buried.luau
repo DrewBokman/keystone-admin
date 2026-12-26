@@ -22,7 +22,7 @@ local function play(harness, capture)
 			params = entry.arguments[2].Params
 		end
 	end
-	local surge = world:require(world.root.proxy.Shared.AvalancheTimeline).surge(params)
+	local surge = world:require(world.root.proxy.Features.Avalanche.Shared.AvalancheTimeline).surge(params)
 	local place = me.Character:GetPivot().Position
 	--- Keeps them where they are, since nothing moves them here.
 	local function stay(seconds)

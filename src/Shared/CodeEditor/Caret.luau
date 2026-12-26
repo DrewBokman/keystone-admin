@@ -10,7 +10,7 @@
 
 local RunService = game:GetService("RunService")
 
-local Blink = require(script.Parent.Blink)
+local Blink = require("./Blink")
 
 local CARET_WIDTH = 2
 

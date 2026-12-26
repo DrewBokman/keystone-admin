@@ -139,7 +139,7 @@ end
 --- Runs something with a store of the client.
 local function with(world, client, name, action)
 	client:run(function()
-		action(client:require(world.game.ReplicatedStorage.Keystone.Client.Stores[name]))
+		action(client:require(Harness.find(world.game.ReplicatedStorage.Keystone, "Client", `Stores.{name}`)))
 	end)
 end
 
@@ -268,6 +268,48 @@ local function stats(name, viewport, platform, theme)
 	}
 end
 
+--- A new game, where nobody has written or done anything, and then the longest note with nothing to break it at.
+local function empty(name, viewport, platform)
+	return {
+		name = name,
+		viewport = viewport,
+		platform = platform,
+		backdrop = "game",
+		run = function(harness, capture)
+			local world, client, players = session(harness, { startTime = NOW, gameId = 99, placeId = 4999 })
+			world:run(26)
+			go(world, client, "staff")
+			with(world, client, "StaffStats", function(StaffStats)
+				StaffStats.Shown:set(0)
+			end)
+			world:run(1.5)
+			capture(client, "stats")
+			go(world, client, "players")
+			with(world, client, "Panel", function(Panel)
+				Panel.ShowPerson(LONGNAME)
+			end)
+			world:run(2)
+			scrollTo(world, client, "Notes from staff")
+			capture(client, "notes")
+			world:chat(players.Builderman, `;note @xX_LongestNameXx_20 {string.rep("Wmmmmmmmmm", 12)}`)
+			world:run(1)
+			world:chat(
+				players.Builderman,
+				`;note @xX_LongestNameXx_20 {string.rep("He gave the sword back ", 13)}`
+			)
+			world:run(9)
+			go(world, client, "staff")
+			go(world, client, "players")
+			with(world, client, "Panel", function(Panel)
+				Panel.ShowPerson(LONGNAME)
+			end)
+			world:run(2)
+			scrollTo(world, client, "Notes from staff")
+			capture(client, "long")
+		end,
+	}
+end
+
 --- Going through the page, one picture for each twelfth of a second.
 local function film(name)
 	return {
@@ -313,4 +355,6 @@ return {
 	stats("phone-staffstats", PORTRAIT, "touch"),
 	stats("sideways-staffstats", LANDSCAPE, "touch"),
 	stats("paper-staffstats", DESKTOP, nil, "paper"),
+	empty("emptystaff", DESKTOP),
+	empty("phone-emptystaff", PORTRAIT, "touch"),
 }

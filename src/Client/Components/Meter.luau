@@ -18,14 +18,13 @@
 	there. Colours alone say nothing to some people, so put a Legend or a label beside a meter with several parts.
 ]]
 
-local Client = script.Parent.Parent
-local Each = require(Client.Core.Each)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Each = require("@Client/Core/Each")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Part = { Key: any, Value: number, Color: Color3 }
 

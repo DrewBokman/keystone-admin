@@ -1,8 +1,8 @@
 --[[
-	Commands/Skies, Services/Spectacle and Wonders, and Client/Effects/Eclipse and Aurora, with what the shows share: Daylight,
-	Dome, Grade, Play and the order of Lens/Keep. The harness draws nothing, so these check the moments of each show, that every
-	device is told the same, that commands about light work in the middle of one, and that the light is as it was in the end. What
-	it looks like has to be seen in Studio.
+	Features/Skies/Server/Commands, Services/Spectacle and Wonders, and Features/Skies/Client/Effects/Eclipse and
+	Aurora, with what the shows share: Daylight, Dome, Grade, Play and the order of Lens/Keep. The harness draws
+	nothing, so these check the moments of each show, that every device is told the same, that commands about light work
+	in the middle of one, and that the light is as it was in the end. What it looks like has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -38,7 +38,7 @@ local function start(options)
 end
 
 local function shared(world, name)
-	return world:require(world.root.proxy.Shared[name])
+	return world:require(Harness.find(world.root.proxy, "Shared", name))
 end
 
 local function now(world)
@@ -494,7 +494,7 @@ end)
 test("bots stop and look up at the dark sun, and go on afterwards", function()
 	local world, people = start()
 	succeed(world, people.owner, "bot bob 3 wander")
-	local Mind = world:require(world.root.proxy.Server.Services.Bots.Mind)
+	local Mind = world:require(world.root.proxy.Features.Bots.Server.Bots.Mind)
 	local think, bots = Mind.Think, {}
 	Mind.Think = function(bot, ...)
 		bots[bot.Id] = bot
@@ -508,7 +508,7 @@ test("bots stop and look up at the dark sun, and go on afterwards", function()
 		return count
 	end
 	world:run(3)
-	local Wonders = world:require(world.root.proxy.Server.Services.Wonders)
+	local Wonders = world:require(world.root.proxy.Features.Skies.Server.Wonders)
 	local params = show(world, people, "eclipse 6")
 	runTo(world, params, 20)
 	expect(Wonders.Find(0), nil, "what there is to see before it is dark")

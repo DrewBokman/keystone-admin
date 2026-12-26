@@ -4,7 +4,7 @@
 
 local Players = game:GetService("Players")
 
-local EffectRunner = require(script.Parent.Parent.EffectRunner)
+local EffectRunner = require("../EffectRunner")
 
 --- Push while falling, forwards in studs per second and head first in radians per second.
 local PUSH = 12

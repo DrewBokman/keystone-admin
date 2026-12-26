@@ -22,11 +22,10 @@ local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 
-local Client = script.Parent.Parent.Parent
-local Disguise = require(Client.Parent.Shared.Disguise)
-local Keep = require(script.Parent.Keep)
-local Scope = require(Client.Core.Scope)
-local Unseen = require(script.Parent.Unseen)
+local Disguise = require("@Shared/Disguise")
+local Keep = require("./Keep")
+local Scope = require("@Client/Core/Scope")
+local Unseen = require("./Unseen")
 
 export type What = "none" | "own" | "theirs" | "screens" | "all"
 

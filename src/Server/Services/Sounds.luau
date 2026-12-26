@@ -10,13 +10,12 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
-local Server = script.Parent.Parent
-local Choice = require(script.Parent.Choice)
-local Effects = require(Server.Effects)
-local Network = require(Server.Network)
-local Settings = require(Server.Settings)
-local SoundList = require(Server.Parent.Shared.SoundList)
-local Types = require(Server.Parent.Shared.Types)
+local Choice = require("./Choice")
+local Effects = require("../Effects")
+local Network = require("../Network")
+local Settings = require("../Settings")
+local SoundList = require("@Shared/SoundList")
+local Types = require("@Shared/Types")
 
 local Sounds = {}
 

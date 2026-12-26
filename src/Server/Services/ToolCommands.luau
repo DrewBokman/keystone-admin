@@ -4,10 +4,9 @@
 	them answer the same way.
 ]]
 
-local Server = script.Parent.Parent
-local Format = require(Server.Format)
-local Network = require(Server.Network)
-local Registry = require(Server.Registry)
+local Format = require("../Format")
+local Network = require("../Network")
+local Registry = require("../Registry")
 
 type Context = Registry.Context
 

@@ -10,9 +10,8 @@
 	latest request counts: an answer to an earlier one is ignored.
 ]]
 
-local Client = script.Parent.Parent
-local Net = require(script.Parent.Net)
-local State = require(Client.Core.State)
+local Net = require("./Net")
+local State = require("@Client/Core/State")
 
 export type Params = { [string]: any }
 

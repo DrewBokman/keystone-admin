@@ -326,18 +326,19 @@ test("no command filters text on its own way to others", function()
 	-- Reasons, the log and what the creator types as a setting are the only ones that may do without the minute.
 	-- SettingsAbuse.spec makes sure that everyone else who may change settings needs it.
 	local allowed = {
-		["src/Server/Configure/init.luau"] = true,
+		["src/Features/Settings/Server/Configure/init.luau"] = true,
 		["src/Server/Filter.luau"] = true,
-		["src/Server/Commands/Logs.luau"] = true,
-		["src/Server/Commands/Moderation.luau"] = true,
-		["src/Server/Commands/Server.luau"] = true,
+		["src/Features/Logs/Server/Commands.luau"] = true,
+		["src/Features/Moderation/Server/Commands.luau"] = true,
+		["src/Features/Announcements/Server/Commands.luau"] = true,
 		-- Names of commands and events, which only logs and those who may change them show. What the steps send to others takes
 		-- the minute when they run, and is only looked at when they are saved.
-		["src/Server/Automation/Checks.luau"] = true,
-		["src/Server/Automation/CustomCommands.luau"] = true,
-		["src/Server/Automation/Events.luau"] = true,
-		-- Reports go to staff, and have limits of their own.
-		["src/Server/Services/Reports.luau"] = true,
+		["src/Features/Automation/Server/Checks.luau"] = true,
+		["src/Features/Automation/Server/CustomCommands.luau"] = true,
+		["src/Features/Automation/Server/Events.luau"] = true,
+		-- Reports and notes only go to staff, and have limits of their own.
+		["src/Features/Reports/Server/Reports.luau"] = true,
+		["src/Features/Notes/Server/Commands.luau"] = true,
 	}
 	local function search(folder)
 		for _, name in fs.readDir(folder) do

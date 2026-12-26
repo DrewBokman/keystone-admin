@@ -1,10 +1,9 @@
 --!strict
 --- Recent activity in this server. Each log keeps the newest entries and forgets the rest.
 
-local Keystone = script.Parent.Parent
-local Cut = require(Keystone.Shared.Cut)
-local Settings = require(script.Parent.Settings)
-local Signal = require(Keystone.Shared.Signal)
+local Cut = require("@Shared/Cut")
+local Settings = require("./Settings")
+local Signal = require("@Shared/Signal")
 
 --- What is known about a command that ran or saved code.
 export type Code = {
@@ -77,7 +76,7 @@ local lastId = 0
 --- Whether Roblox has given the text of a message, and whether it has given an empty one instead.
 local hasChatText, hasEmptyChat = false, false
 
---- Says something about whoever runs a command, for its Note. Set by Server/Code/Runs.
+--- Says something about whoever runs a command, for its Note. Set by Features/Code/Server/Code/Runs.
 Log.NoteFor = nil :: ((player: Player) -> string?)?
 
 --- Forgets the oldest code when there is too much of it.

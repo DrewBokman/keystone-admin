@@ -9,8 +9,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local Client = script.Parent.Parent.Parent
-local Scope = require(Client.Core.Scope)
+local Scope = require("@Client/Core/Scope")
 
 --- What the server calls the attribute.
 local PULL = "Pull"

@@ -4,9 +4,8 @@
 
 local Players = game:GetService("Players")
 
-local Client = script.Parent.Parent.Parent
-local Disguise = require(Client.Parent.Shared.Disguise)
-local Scope = require(Client.Core.Scope)
+local Disguise = require("@Shared/Disguise")
+local Scope = require("@Client/Core/Scope")
 
 return function(scope: Scope.Scope, marker: string, onHeld: (held: Scope.Scope, tool: Tool) -> ())
 	local player = Players.LocalPlayer :: Player

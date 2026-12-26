@@ -17,17 +17,16 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent.Parent
-local Device = require(Client.Core.Device)
-local Icon = require(Client.Components.Icon)
-local New = require(Client.Core.New)
-local People = require(Client.Stores.People)
-local Placement = require(script.Parent.Placement)
-local Scope = require(Client.Core.Scope)
-local Session = require(Client.Stores.Session)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Device = require("@Client/Core/Device")
+local Icon = require("@Client/Components/Icon")
+local New = require("@Client/Core/New")
+local People = require("@Client/Stores/People")
+local Placement = require("./Placement")
+local Scope = require("@Client/Core/Scope")
+local Session = require("@Client/Stores/Session")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
 
 export type Request = {
 	--- Who, or nil for everyone else, also those who join later.

@@ -10,11 +10,10 @@
 	Give Drawn a state from 0 to 1 to have the lines draw themselves, one after another.
 ]]
 
-local Client = script.Parent.Parent
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Name =
 	"Search"

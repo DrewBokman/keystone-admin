@@ -67,9 +67,9 @@ local function replaysOf(all, server, viewer, userId)
 end
 
 local function modules(world)
-	local replay = world.root.proxy.Server.AntiCheat.Replay
+	local replay = world.root.proxy.Features.Replays.Server.Replay
 	return world:require(replay.Pack),
-		world:require(world.root.proxy.Shared.ReplayFormat),
+		world:require(world.root.proxy.Features.Replays.Shared.ReplayFormat),
 		world:require(replay.Archive)
 end
 
@@ -725,7 +725,7 @@ test("a replay goes on while others look at somebody else, and ends when a role 
 	all.run(6)
 	local adam = there.people.Adam
 	succeed(all, there, adam, "replay 30")
-	local Watching = there.world:require(there.world.root.proxy.Server.Services.Watching)
+	local Watching = there.world:require(there.world.root.proxy.Features.Watch.Server.Watching)
 	all.run(130)
 	-- Whose role was looked up long ago has to stay known, also when another one is looked up now.
 	replaysOf(all, there, adam, CLEO)

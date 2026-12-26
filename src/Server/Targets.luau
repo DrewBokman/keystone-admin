@@ -10,8 +10,8 @@
 local Players = game:GetService("Players")
 local Teams = game:GetService("Teams")
 
-local Permissions = require(script.Parent.Permissions)
-local Visibility = require(script.Parent.Services.Visibility)
+local Permissions = require("./Permissions")
+local Visibility = require("@Server/Services/Visibility")
 
 local Targets = {}
 

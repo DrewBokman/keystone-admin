@@ -14,11 +14,7 @@ local function start(harness, theme, solid)
 		end,
 	})
 	local function get(path)
-		local module = world.game.ReplicatedStorage.Keystone.Client
-		for name in string.gmatch(path, "[^/]+") do
-			module = module[name]
-		end
-		return client:require(module)
+		return client:require(Harness.find(world.game.ReplicatedStorage.Keystone, "Client", path))
 	end
 	return world, client, get, players
 end

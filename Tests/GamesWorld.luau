@@ -99,11 +99,7 @@ local function start(options)
 end
 
 local function server(world, path)
-	local module = world.game.ServerScriptService.Keystone.Server
-	for name in string.gmatch(path, "[^.]+") do
-		module = module[name]
-	end
-	return world:require(module)
+	return world:require(Harness.find(world.game.ServerScriptService.Keystone, "Server", path))
 end
 
 local function request(world, player, ...)

@@ -23,7 +23,7 @@ trap 'rm -rf "$work"' EXIT
 # - Files end in .luau and have Keystone's formatting.
 # - The client is all --!nonstrict, as NewDex checks its types itself and with other settings, and its UDim2s are
 #   written as selene wants them.
-# - The extension CodeExecution is left out, since Keystone has its own in src/Server/Code.
+# - The extension CodeExecution is left out, since Keystone has its own in src/Features/Code/Server/Code.
 # - The tests look for the files where they are in Keystone.
 pristine() {
 	files="$work/files"

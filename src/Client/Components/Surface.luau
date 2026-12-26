@@ -8,14 +8,13 @@
 	Shell/Floating.luau makes one that opens, closes and moves.
 ]]
 
-local Client = script.Parent.Parent
-local Blur = require(script.Parent.Blur)
-local Device = require(Client.Core.Device)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Blur = require("./Blur")
+local Device = require("@Client/Core/Device")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	--- "TextButton" for a surface that is pressed as a whole. Defaults to "Frame".

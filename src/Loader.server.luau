@@ -20,9 +20,9 @@ if not script:IsDescendantOf(game:GetService("ServerScriptService")) then
 end
 
 local Keystone = script.Parent
-local Delivery = require(Keystone.Server.Delivery)
-local Disguise = require(Keystone.Shared.Disguise)
-local Main = require(Keystone.Server.Main)
+local Delivery = require("@Server/Delivery")
+local Disguise = require("@Shared/Disguise")
+local Main = require("@Server/Main")
 
 --- Says that Keystone runs here, where only the server can read it.
 local RUNNING = "KeystoneIsRunning"

@@ -3,7 +3,7 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Readings = require(script.Parent.Readings)
+local Readings = require("./Readings")
 
 --- Studs above a place from which ground is looked for, so that roofs and hills count but not a sky that is built
 --- over the map, and how far down.

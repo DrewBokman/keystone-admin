@@ -13,12 +13,11 @@
 
 local GuiService = game:GetService("GuiService")
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local PollStore = require(Client.Stores.Poll)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Windows = require(Client.Stores.Windows)
+local Device = require("@Client/Core/Device")
+local PollStore = require("@Features/Polls/Client/Stores/Poll")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Windows = require("@Client/Stores/Windows")
 
 export type Room = {
 	--- Whether to be at the top rather than at the bottom.

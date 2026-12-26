@@ -6,13 +6,12 @@
 	was typed. So a small change with a large effect can't hide. Nothing in here yields.
 ]]
 
-local Keystone = script.Parent.Parent.Parent
-local Grants = require(Keystone.Shared.Grants)
-local Layers = require(script.Parent.Layers)
-local OptionRules = require(Keystone.Shared.OptionRules)
-local Reader = require(script.Parent.Reader)
-local Schema = require(script.Parent.Schema)
-local SettingsTypes = require(Keystone.Shared.SettingsTypes)
+local Grants = require("@Shared/Grants")
+local Layers = require("./Layers")
+local OptionRules = require("@Shared/OptionRules")
+local Reader = require("./Reader")
+local Schema = require("./Schema")
+local SettingsTypes = require("@Shared/SettingsTypes")
 
 type Line = SettingsTypes.Line
 

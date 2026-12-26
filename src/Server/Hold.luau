@@ -18,7 +18,7 @@
 
 local RunService = game:GetService("RunService")
 
-local Allowances = require(script.Parent.AntiCheat.Movement.Allowances)
+local Allowances = require("@Features/AntiCheat/Server/AntiCheat/Movement/Allowances")
 
 --- What this needs of Characters.Parts.
 type Parts = { Character: Model, Humanoid: Humanoid, Root: BasePart }

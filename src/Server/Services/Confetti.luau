@@ -3,10 +3,9 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Server = script.Parent.Parent
-local Characters = require(Server.Characters)
-local Disguise = require(Server.Parent.Shared.Disguise)
-local Sounds = require(script.Parent.Sounds)
+local Characters = require("../Characters")
+local Disguise = require("@Shared/Disguise")
+local Sounds = require("./Sounds")
 
 --- A particle texture that is part of Roblox.
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"

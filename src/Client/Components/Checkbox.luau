@@ -8,14 +8,13 @@
 	With Round it is a circle with a dot, for when only one of several can be picked.
 ]]
 
-local Client = script.Parent.Parent
-local Icon = require(script.Parent.Icon)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Icon = require("./Icon")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	Checked: State.State<boolean>,

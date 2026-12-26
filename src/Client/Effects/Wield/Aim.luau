@@ -5,9 +5,8 @@
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent.Parent
-local Device = require(Client.Core.Device)
-local Scope = require(Client.Core.Scope)
+local Device = require("@Client/Core/Device")
+local Scope = require("@Client/Core/Scope")
 
 --- With true a touch screen aims with its middle as well, for tools that are aimed by looking around.
 export type Read = (atMiddle: boolean?) -> Ray?

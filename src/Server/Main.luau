@@ -4,41 +4,41 @@
 local Players = game:GetService("Players")
 
 local Keystone = script.Parent.Parent
-local Alerts = require(script.Parent.Services.Alerts)
-local AlertSources = require(script.Parent.Services.Alerts.Sources)
-local AntiCheat = require(script.Parent.AntiCheat)
-local Arguments = require(script.Parent.Arguments)
-local Bus = require(script.Parent.Bus)
-local Chat = require(script.Parent.Chat)
-local Code = require(script.Parent.Code)
-local Configure = require(script.Parent.Configure)
-local Creators = require(script.Parent.Creators)
-local Delivery = require(script.Parent.Delivery)
-local Dispatcher = require(script.Parent.Dispatcher)
-local Effects = require(script.Parent.Effects)
-local Log = require(script.Parent.Log)
-local Network = require(script.Parent.Network)
-local Notes = require(script.Parent.Services.Notes)
-local Permissions = require(script.Parent.Permissions)
-local Queries = require(script.Parent.Queries)
-local Registry = require(script.Parent.Registry)
-local Replay = require(script.Parent.AntiCheat.Replay)
-local Reports = require(script.Parent.Services.Reports)
-local Calls = require(script.Parent.Services.Calls)
-local Saved = require(script.Parent.Saved)
-local Settings = require(script.Parent.Settings)
-local CustomCommands = require(script.Parent.Automation.CustomCommands)
-local Events = require(script.Parent.Automation.Events)
-local Shortcuts = require(script.Parent.Automation.Shortcuts)
-local CapeMesh = require(script.Parent.Services.CapeMesh)
-local CapeStyles = require(script.Parent.Services.CapeStyles)
-local FlightService = require(script.Parent.Services.Flight)
-local ScreenShake = require(script.Parent.Services.ScreenShake)
-local Sounds = require(script.Parent.Services.Sounds)
-local StaffStats = require(script.Parent.Services.StaffStats)
-local Themes = require(script.Parent.Services.Themes)
-local Types = require(Keystone.Shared.Types)
-local Undo = require(script.Parent.Services.Undo)
+local Alerts = require("@Features/Discord/Server/Alerts")
+local AlertSources = require("@Features/Discord/Server/Alerts/Sources")
+local AntiCheat = require("@Features/AntiCheat/Server/AntiCheat")
+local Arguments = require("./Arguments")
+local Bus = require("./Bus")
+local Chat = require("./Chat")
+local Code = require("@Features/Code/Server/Code")
+local Configure = require("@Features/Settings/Server/Configure")
+local Creators = require("./Creators")
+local Delivery = require("./Delivery")
+local Dispatcher = require("./Dispatcher")
+local Effects = require("./Effects")
+local Log = require("./Log")
+local Network = require("./Network")
+local Notes = require("@Features/Notes/Server/Notes")
+local Permissions = require("./Permissions")
+local Queries = require("./Queries")
+local Registry = require("./Registry")
+local Replay = require("@Features/Replays/Server/Replay")
+local Reports = require("@Features/Reports/Server/Reports")
+local Calls = require("@Features/Reports/Server/Calls")
+local Saved = require("./Saved")
+local Settings = require("./Settings")
+local CustomCommands = require("@Features/Automation/Server/CustomCommands")
+local Events = require("@Features/Automation/Server/Events")
+local Shortcuts = require("@Features/Shortcuts/Server/Shortcuts")
+local CapeMesh = require("@Features/Capes/Server/CapeMesh")
+local CapeStyles = require("@Features/Capes/Server/CapeStyles")
+local FlightService = require("@Features/Movement/Server/Flight")
+local ScreenShake = require("@Server/Services/ScreenShake")
+local Sounds = require("@Server/Services/Sounds")
+local StaffStats = require("@Features/StaffStats/Server/StaffStats")
+local Themes = require("@Server/Services/Themes")
+local Types = require("@Shared/Types")
+local Undo = require("@Features/Undo/Server/Undo")
 
 --- Longest text of a report that is looked at at all, in bytes.
 local MAX_REASON_BYTES = 1000
@@ -192,25 +192,28 @@ local function refreshCatalogs()
 	end)
 end
 
+--- Loads the commands of every feature, which are in its Server/Commands. A feature that was deleted has none.
 local function loadCommands()
-	local modules = (script.Parent :: any).Commands:GetChildren() :: { Instance }
-	table.sort(modules, function(a: Instance, b: Instance)
+	local features = (Keystone :: any).Features:GetChildren() :: { Instance }
+	table.sort(features, function(a: Instance, b: Instance)
 		return a.Name < b.Name
 	end)
-	for _, module in modules do
-		if not module:IsA("ModuleScript") then
+	for _, feature in features do
+		local server = feature:FindFirstChild("Server")
+		local module = server and server:FindFirstChild("Commands")
+		if not module or not module:IsA("ModuleScript") then
 			continue
 		end
 		-- One broken file must not take the others down.
 		local ok, result = pcall(require, module)
 		if not ok then
-			warn(`[Keystone] Could not load commands from {module.Name}: {result}`)
+			warn(`[Keystone] Could not load the commands of {feature.Name}: {result}`)
 			continue
 		end
 		for _, definition in result :: any do
 			local registered, problem = pcall(Registry.Register, definition)
 			if not registered then
-				warn(`[Keystone] {module.Name}: {problem}`)
+				warn(`[Keystone] {feature.Name}: {problem}`)
 			end
 		end
 	end

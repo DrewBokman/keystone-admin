@@ -16,11 +16,10 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
-local Server = script.Parent.Parent
-local Effects = require(Server.Effects)
-local Network = require(Server.Network)
-local States = require(Server.Services.Undo.States)
-local Signal = require(Server.Parent.Shared.Signal)
+local Effects = require("../Effects")
+local Network = require("../Network")
+local States = require("./States")
+local Signal = require("@Shared/Signal")
 
 export type Acts = {
 	Every: number,

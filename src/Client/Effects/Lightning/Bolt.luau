@@ -10,10 +10,10 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Look = require(script.Parent.Look)
-local Path = require(script.Parent.Path)
-local Pool = require(script.Parent.Pool)
-local Tiers = require(script.Parent.Tiers)
+local Look = require("./Look")
+local Path = require("./Path")
+local Pool = require("./Pool")
+local Tiers = require("./Tiers")
 
 export type Options = {
 	Channels: { Path.Channel },

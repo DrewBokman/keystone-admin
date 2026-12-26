@@ -263,13 +263,19 @@ function CommandLines.fill(world, viewer, line: string, userId: number?): string
 	local server = world.game.ServerScriptService.Keystone.Server
 	if string.find(line, "{report}", 1, true) then
 		local latest = 0
-		for _, report in world:require(server.Services.Reports).List(viewer) do
+		for _, report in
+			world
+				:require(world.game.ServerScriptService.Keystone.Features.Reports.Server.Reports)
+				.List(viewer)
+		do
 			latest = math.max(latest, report.Id)
 		end
 		line = string.gsub(line, "{report}", tostring(latest))
 	end
 	if userId and string.find(line, "{replay}", 1, true) then
-		local newest = world:require(server.AntiCheat.Replay).List(viewer, userId)[1]
+		local newest = world
+			:require(world.game.ServerScriptService.Keystone.Features.Replays.Server.Replay)
+			.List(viewer, userId)[1]
 		line = string.gsub(line, "{replay}", tostring(if newest then newest.Id else 0))
 	end
 	return line

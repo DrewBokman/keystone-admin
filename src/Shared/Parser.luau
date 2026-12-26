@@ -12,7 +12,7 @@
 	* A trailing "code" or "steps" argument takes everything up to the end of the input, && and all.
 ]]
 
-local Types = require(script.Parent.Types)
+local Types = require("./Types")
 
 type Token = Types.Token
 type Segment = Types.Segment

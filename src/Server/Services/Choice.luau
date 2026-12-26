@@ -15,10 +15,9 @@
 
 local Players = game:GetService("Players")
 
-local Server = script.Parent.Parent
-local Signal = require(Server.Parent.Shared.Signal)
-local States = require(script.Parent.Undo.States)
-local Store = require(Server.Store)
+local Signal = require("@Shared/Signal")
+local States = require("./States")
+local Store = require("../Store")
 
 --- Seconds between two saves for one player. Everyone may change their mind as often as they like, which must
 --- not use up the DataStore requests that roles and bans need.

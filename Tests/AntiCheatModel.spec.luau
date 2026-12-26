@@ -15,7 +15,7 @@ end
 local Model
 do
 	local world = Harness.new():bootServer()
-	Model = world:require(world.root.proxy.Server.AntiCheat.Movement.Model)
+	Model = world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat.Movement.Model)
 end
 
 local GRAVITY, JUMP = Tracks.GRAVITY, Tracks.JUMP_POWER

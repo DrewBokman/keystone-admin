@@ -17,20 +17,19 @@
 	light one a body, because something real has to be there for a tool to carry, and it goes away again soon after that. So
 	Parts can be nil, and PlaceOf, HealthOf and the others work either way.
 
-	Whoever was copied doesn't notice any of it. When one ends is up to whoever made it, see Services/Clones and Services/Bots,
-	and it can end in whatever state it is.
+	Whoever was copied doesn't notice any of it. When one ends is up to whoever made it, see
+	Features/Clones/Server/Clones and Features/Bots/Server/Bots, and it can end in whatever state it is.
 ]]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Server = script.Parent.Parent
-local Blast = require(script.Parent.Blast)
-local Characters = require(Server.Characters)
-local Disguise = require(Server.Parent.Shared.Disguise)
-local Rays = require(script.Parent.Bots.Rays)
-local Readings = require(script.Parent.Readings)
+local Blast = require("./Blast")
+local Characters = require("../Characters")
+local Disguise = require("@Shared/Disguise")
+local Rays = require("@Features/Bots/Server/Bots/Rays")
+local Readings = require("./Readings")
 
 --- What it does: it dances or walks, somebody holds it, it flies or slides, it lies there, it gets up, or it fell apart.
 type State = "stands" | "held" | "flies" | "lies" | "rises" | "broken"

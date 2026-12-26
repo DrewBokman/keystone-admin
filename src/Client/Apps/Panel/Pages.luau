@@ -1,10 +1,9 @@
 --!strict
 --- The pages of the panel, and who gets to see them.
 
-local Client = script.Parent.Parent.Parent
-local Actions = require(script.Parent.Actions)
-local Icon = require(Client.Components.Icon)
-local Types = require(Client.Parent.Shared.Types)
+local Actions = require("./Actions")
+local Icon = require("@Client/Components/Icon")
+local Types = require("@Shared/Types")
 
 export type Page = {
 	Id: string,

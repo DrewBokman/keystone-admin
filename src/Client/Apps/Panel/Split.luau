@@ -17,18 +17,17 @@
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
-local Client = script.Parent.Parent.Parent
-local Context = require(script.Parent.Context)
-local Device = require(Client.Core.Device)
-local EmptyState = require(Client.Components.EmptyState)
-local Icon = require(Client.Components.Icon)
-local Input = require(Client.Core.Input)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Swap = require(Client.Components.Swap)
-local Theme = require(Client.Theme)
+local Context = require("./Context")
+local Device = require("@Client/Core/Device")
+local EmptyState = require("@Client/Components/EmptyState")
+local Icon = require("@Client/Components/Icon")
+local Input = require("@Client/Core/Input")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Swap = require("@Client/Components/Swap")
+local Theme = require("@Client/Theme")
 
 export type Options = {
 	--- What is selected in the list, or nil.

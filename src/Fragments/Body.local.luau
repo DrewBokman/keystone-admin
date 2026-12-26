@@ -20,7 +20,7 @@ type Check = {
 	Method: number?,
 }
 
---- Has to be the same as in Server/AntiCheat/Beat/Plan.
+--- Has to be the same as in Features/AntiCheat/Server/AntiCheat/Beat/Plan.
 local VERSION = 1
 local CHALLENGE, ANSWER, SECRET, COUNTED, AGAIN, READY, PANIC, LEAVING, STOP = 1, 2, 3, 4, 5, 6, 7, 8, 9
 --- Added to what READY says when the script has left PlayerGui.

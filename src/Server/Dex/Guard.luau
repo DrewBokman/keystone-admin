@@ -15,11 +15,11 @@
 local Players = game:GetService("Players")
 
 local Keystone = script.Parent.Parent.Parent
-local Delivery = require(Keystone.Server.Delivery)
-local Disguise = require(Keystone.Shared.Disguise)
-local Moderation = require(Keystone.Server.Services.Moderation)
-local Network = require(Keystone.Server.Network)
-local Permissions = require(Keystone.Server.Permissions)
+local Delivery = require("../Delivery")
+local Disguise = require("@Shared/Disguise")
+local Moderation = require("@Features/Moderation/Server/Moderation")
+local Network = require("../Network")
+local Permissions = require("../Permissions")
 
 export type Refusal = { DexRefusal: string }
 

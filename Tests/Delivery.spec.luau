@@ -130,18 +130,19 @@ end
 --- What belongs to staff: modules that Client/Staff leads to and nobody else needs.
 local function isStaffs(path)
 	return string.find(path, "^Client/Apps") ~= nil
+		or string.find(path, "^Features/%w+/Client/Panel") ~= nil
 		or string.find(path, "^Client/Staff$") ~= nil
 		or string.find(path, "^Client/Shell/Launcher$") ~= nil
 		or string.find(path, "^Client/Shell/Confirm$") ~= nil
-		or string.find(path, "^Client/Stores/AntiCheat") ~= nil
+		or string.find(path, "^Features/AntiCheat/Client/Stores/AntiCheat") ~= nil
 		or string.find(path, "^Client/Stores/Runner$") ~= nil
 		or string.find(path, "^Client/Stores/People$") ~= nil
-		or string.find(path, "^Client/Stores/Code$") ~= nil
+		or string.find(path, "^Features/Code/Client/Stores/Code$") ~= nil
 		or string.find(path, "^Shared/Luau") ~= nil
 		or string.find(path, "^Shared/CodeEditor") ~= nil
 		or string.find(path, "^Shared/Completion") ~= nil
 		or string.find(path, "^Shared/Selectors$") ~= nil
-		or string.find(path, "^Shared/AntiCheatTypes$") ~= nil
+		or string.find(path, "^Features/AntiCheat/Shared/AntiCheatTypes$") ~= nil
 end
 
 local function assertNoStaff(paths, who)
@@ -172,7 +173,7 @@ test("without a role there is no staff module, effect, list or window on a devic
 	assert(paths["Client/Main"] and paths["Themes/Graphite"], "the base isn't there")
 	assertNoStaff(paths, "Bob")
 	for path in paths do
-		assert(not string.find(path, "^Client/Effects"), `Bob was sent {path}`)
+		assert(not string.find(path, "Client/Effects"), `Bob was sent {path}`)
 	end
 
 	assert(layer(world, clients.Bob, "Toasts"), "Bob has no toasts")
@@ -310,16 +311,19 @@ test("effects come when they start, with what they need, and only once", functio
 	succeed(world, players.Olivia, "fly bob")
 	world:run(1)
 	local paths = seen(world, clients.Bob)
-	assert(paths["Client/Effects/Fly"] and paths["Client/MoveInput"], "the effect isn't there")
-	assert(not paths["Client/Effects/Freecam"], "others came along")
-	assert(not seen(world, clients.Ann)["Client/Effects/Fly"], "Ann was sent it as well")
+	assert(
+		paths["Features/Movement/Client/Effects/Fly"] and paths["Client/MoveInput"],
+		"the effect isn't there"
+	)
+	assert(not paths["Features/Camera/Client/Effects/Freecam"], "others came along")
+	assert(not seen(world, clients.Ann)["Features/Movement/Client/Effects/Fly"], "Ann was sent it as well")
 	local count = #Delivery.GetContainers(players.Bob)
 	succeed(world, players.Olivia, "unfly bob")
 	succeed(world, players.Olivia, "fly bob")
 	assert(#Delivery.GetContainers(players.Bob) == count, "it was sent again")
 	succeed(world, players.Olivia, "rain")
 	world:run(1)
-	assert(seen(world, clients.Ann)["Client/Effects/Weather"], "Ann has no rain")
+	assert(seen(world, clients.Ann)["Features/Weather/Client/Effects/Weather"], "Ann has no rain")
 	world:assertNoErrors()
 end)
 
@@ -918,7 +922,9 @@ end)
 test("with Hidden off everything is in ReplicatedStorage under its own name", function()
 	local world, players, clients = start({ "Olivia", "Bob" }, { hidden = false })
 	local tree = world.game.ReplicatedStorage.Keystone
-	assert(tree.Request and tree.Push and tree.Client.Apps.Panel and tree.Client.Effects.Fly)
+	assert(
+		tree.Request and tree.Push and tree.Client.Apps.Panel and tree.Features.Movement.Client.Effects.Fly
+	)
 	assert(#findReadable(world, clients.Bob) > 1, "nothing was found where there is something")
 	assert(clients.Olivia:gui():FindFirstChild("KeystonePanel"))
 	assert(not clients.Bob:gui():FindFirstChild("KeystonePanel"), "Bob has a panel")
@@ -1040,7 +1046,7 @@ test("announcements are from the staff, unless they are to be signed", function(
 		takeBack(world, players.Olivia)
 		succeed(world, players.Olivia, "poll Shall we?")
 		world:run(1)
-		local poll = clients.Bob:require(Harness.tree(world).Client.Stores.Poll).Current:get()
+		local poll = clients.Bob:require(Harness.tree(world).Features.Polls.Client.Stores.Poll).Current:get()
 		assert(poll.From == if signed then "Olivia" else "Staff", poll.From)
 		world:assertNoErrors()
 	end
@@ -1086,8 +1092,14 @@ end)
 test("nothing on a device writes to the output but the one module that knows when it may", function()
 	local world = start({ "Olivia" })
 	local count = 0
-	for _, name in { "Client", "Shared", "Themes" } do
-		for _, module in world.game.ServerScriptService.Keystone[name]:GetDescendants() do
+	local keystone = world.game.ServerScriptService.Keystone
+	local roots = { keystone.Client, keystone.Shared, keystone.Themes }
+	for _, feature in keystone.Features:GetChildren() do
+		table.insert(roots, feature:FindFirstChild("Client"))
+		table.insert(roots, feature:FindFirstChild("Shared"))
+	end
+	for _, root in roots do
+		for _, module in root:GetDescendants() do
 			local source = Instances.record(module).source
 			if source and module.Name ~= "Warn" then
 				count += 1
@@ -1376,11 +1388,21 @@ test("the list of modules and what they need is up to date and leads everywhere"
 	world:bootServer()
 	local keystone = world.game.ServerScriptService.Keystone
 	local Parts = world:require(keystone.Server.Parts)
-	for _, effect in keystone.Client.Effects:GetChildren() do
-		if effect:IsA("ModuleScript") then
-			assert(Parts[`Client/Effects/{effect.Name}`], `{effect.Name} is missing`)
+	local count = 0
+	local function look(side, path)
+		local effects = side and side:FindFirstChild("Effects")
+		for _, effect in effects and effects:GetChildren() or {} do
+			if effect:IsA("ModuleScript") then
+				count += 1
+				assert(Parts[`{path}/Effects/{effect.Name}`], `{effect.Name} is missing`)
+			end
 		end
 	end
+	look(keystone.Client, "Client")
+	for _, feature in keystone.Features:GetChildren() do
+		look(feature:FindFirstChild("Client"), `Features/{feature.Name}/Client`)
+	end
+	assert(count > 30, `only {count} effects were found`)
 	world:assertNoErrors()
 end)
 

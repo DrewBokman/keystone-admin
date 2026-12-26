@@ -16,17 +16,16 @@
 	Selected is the row that Enter would accept, so what is marked is always what will happen.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Autocomplete = require(Client.Parent.Shared.Autocomplete)
-local Edits = require(script.Parent.Edits)
-local People = require(Client.Stores.People)
-local Runner = require(Client.Stores.Runner)
-local Scope = require(Client.Core.Scope)
-local Session = require(Client.Stores.Session)
-local Shortcuts = require(Client.Stores.Shortcuts)
-local State = require(Client.Core.State)
-local Types = require(Client.Parent.Shared.Types)
-local Windows = require(Client.Stores.Windows)
+local Autocomplete = require("@Shared/Autocomplete")
+local Edits = require("./Edits")
+local People = require("@Client/Stores/People")
+local Runner = require("@Client/Stores/Runner")
+local Scope = require("@Client/Core/Scope")
+local Session = require("@Client/Stores/Session")
+local Shortcuts = require("@Features/Shortcuts/Client/Stores/Shortcuts")
+local State = require("@Client/Core/State")
+local Types = require("@Shared/Types")
+local Windows = require("@Client/Stores/Windows")
 
 export type Content = {
 	Text: string,

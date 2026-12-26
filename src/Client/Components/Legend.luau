@@ -9,15 +9,14 @@
 		})
 ]]
 
-local Client = script.Parent.Parent
-local Counter = require(script.Parent.Counter)
-local Each = require(Client.Core.Each)
-local Label = require(script.Parent.Label)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Counter = require("./Counter")
+local Each = require("@Client/Core/Each")
+local Label = require("./Label")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Item = { Key: any, Label: string, Color: Color3, Value: string? }
 

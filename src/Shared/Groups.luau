@@ -1,7 +1,7 @@
 --!strict
 --- Whether what is typed for players uses a word that can stand for many of them, such as "all" or "%red".
 
-local Selectors = require(script.Parent.Selectors)
+local Selectors = require("./Selectors")
 
 local Groups = {}
 

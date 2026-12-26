@@ -1,7 +1,8 @@
 --[[
-	Bolts that somebody calls: ;smite, the lightning staff, Services/Strikes and Client/Effects/Strike. The harness draws
-	nothing, so these check who may call one, where it strikes and whom it hurts, that everybody gets the same, how often
-	it can flash, and that nothing is left over. What it looks like has to be seen in Studio.
+	Bolts that somebody calls: ;smite, the lightning staff, Features/Lightning/Server/Strikes and
+	Features/Lightning/Client/Effects/Strike. The harness draws nothing, so these check who may call one, where it
+	strikes and whom it hurts, that everybody gets the same, how often it can flash, and that nothing is left over. What
+	it looks like has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -911,11 +912,14 @@ test("a crawler of the storm is one flash for the eyes, however its arms spread"
 	local client = world:bootClient(people.eve)
 	world:run(1)
 	local keystone = world.game.ReplicatedStorage.Keystone
-	local lightning = keystone.Client.Effects.Lightning
 	local Timeline = client:require(keystone.Shared.LightningTimeline)
 	local Bolt, Glow, Path =
-		client:require(lightning.Bolt), client:require(lightning.Glow), client:require(lightning.Path)
-	local Pool, Tiers = client:require(lightning.Pool), client:require(lightning.Tiers)
+		client:require(keystone.Client.Effects.Lightning.Bolt),
+		client:require(keystone.Client.Effects.Lightning.Glow),
+		client:require(keystone.Client.Effects.Lightning.Path)
+	local Pool, Tiers =
+		client:require(keystone.Client.Effects.Lightning.Pool),
+		client:require(keystone.Client.Effects.Lightning.Tiers)
 	local New, Scope = client:require(keystone.Client.Core.New), client:require(keystone.Client.Core.Scope)
 	local crawlers = {}
 	for piece = 0, 200 do

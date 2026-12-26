@@ -1,12 +1,11 @@
 --!strict
 --- Where the search field and the rows of a list go, below its header. The same on every page.
 
-local Client = script.Parent.Parent.Parent
-local Context = require(script.Parent.Context)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Context = require("./Context")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
 
 local ListPage = {}
 

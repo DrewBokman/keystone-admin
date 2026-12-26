@@ -92,11 +92,7 @@ local function start(options)
 end
 
 local function server(world, path)
-	local module = world.game.ServerScriptService.Keystone.Server
-	for name in string.gmatch(path, "[^.]+") do
-		module = module[name]
-	end
-	return world:require(module)
+	return world:require(Harness.find(world.game.ServerScriptService.Keystone, "Server", path))
 end
 
 local function folderOf(world)
@@ -1794,7 +1790,7 @@ end)
 --- Makes the only copy of Bob, who then goes somewhere else, and puts it at a place. The options are the words after his
 --- name.
 local function newCopy(world, people, position, maker, options)
-	world:await(server(world, "Services.Clones").Clear, people.owner)
+	world:await(server(world, "Clones").Clear, people.owner)
 	local before = {}
 	for _, child in world.game.Workspace:GetChildren() do
 		before[child] = true
@@ -1886,7 +1882,7 @@ test("a rocket hits a clone that is in its way, hurts and throws it, and it danc
 	assert(copy.HumanoidRootPart.Position.Z < place.Z - 10, `it lies at {copy.HumanoidRootPart.Position}`)
 	dances(copy, "after it landed")
 	expect(humanoid(people.bob).Health, 100, "the health of the one who was copied")
-	expect(server(world, "Services.Clones").Count(), 1, "the number of clones")
+	expect(server(world, "Clones").Count(), 1, "the number of clones")
 	expect(far.AssemblyLinearVelocity.Magnitude, 0, "the speed of somebody next to it")
 
 	-- Less farther away, not at all behind a wall, and with 0 it is only thrown.
@@ -1941,7 +1937,7 @@ test(
 		)
 		world:run(1)
 		expect(copy.Parent, nil, "what is left of it")
-		expect(server(world, "Services.Clones").Count(), 0, "the number of clones")
+		expect(server(world, "Clones").Count(), 0, "the number of clones")
 		expect(humanoid(people.bob).Health, 100, "the health of the one who was copied")
 		dances(newCopy(world, people), "the next one")
 		world:assertNoErrors()
@@ -2096,7 +2092,7 @@ test(
 		assert(copy.Parent and root.Position.Z > 1005, `it is at {root.Position}`)
 		flow(world, copy, 6)
 		expect(copy.Parent, nil, "what fell off the map")
-		expect(server(world, "Services.Clones").Count(), 0, "the number of clones")
+		expect(server(world, "Clones").Count(), 0, "the number of clones")
 		world:assertNoErrors()
 	end
 )
@@ -2351,8 +2347,8 @@ test("lightning, a nuke and a tornado reach clones as well", function()
 	dances(copy, "after a nuke")
 
 	-- One that stands still, where the copy is a few studs from the middle.
-	local Whirl = server(world, "Services.Whirl")
-	local Timeline = world:require(folderOf(world).Shared.TornadoTimeline)
+	local Whirl = server(world, "Whirl")
+	local Timeline = world:require(folderOf(world).Features.Tornado.Shared.TornadoTimeline)
 	local kind = Timeline.KINDS[3]
 	for _, case in { { false, 1000, true }, { true, 0, true }, { true, 1e9, false } } do
 		local isDeadly, level, survives = case[1], case[2], case[3]

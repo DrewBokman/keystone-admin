@@ -8,14 +8,13 @@
 	next lower level counts instead, and the page says why. Nothing in here yields, raises or changes what it is given.
 ]]
 
-local Keystone = script.Parent.Parent.Parent
-local Document = require(script.Parent.Document)
-local File = require(script.Parent.File)
-local Grants = require(Keystone.Shared.Grants)
-local OptionRules = require(Keystone.Shared.OptionRules)
-local Schema = require(script.Parent.Schema)
-local SettingChecks = require(Keystone.Shared.SettingChecks)
-local SettingsTypes = require(Keystone.Shared.SettingsTypes)
+local Document = require("./Document")
+local File = require("./File")
+local Grants = require("@Shared/Grants")
+local OptionRules = require("@Shared/OptionRules")
+local Schema = require("./Schema")
+local SettingChecks = require("@Shared/SettingChecks")
+local SettingsTypes = require("@Shared/SettingsTypes")
 
 type Box = SettingsTypes.Box
 type Cell = SettingsTypes.Cell

@@ -20,14 +20,12 @@
 	shell is then built again.
 ]]
 
-local Client = script.Parent
-local Core = Client.Core
-local Device = require(Core.Device)
-local Graphite = require(Client.Parent.Themes.Graphite)
-local Motion = require(script.Motion)
-local Scope = require(Core.Scope)
-local State = require(Core.State)
-local Warn = require(Core.Warn)
+local Device = require("@Client/Core/Device")
+local Graphite = require("../Themes/Graphite")
+local Motion = require("@self/Motion")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Warn = require("@Client/Core/Warn")
 
 --- Values by group and name, with every colour a Color3.
 export type Tokens = { [string]: { [string]: any } }

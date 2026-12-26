@@ -9,20 +9,19 @@
 	the best one. Lines that the player pinned have a number of their own.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Autocomplete = require(Client.Parent.Shared.Autocomplete)
-local Avatar = require(Client.Components.Avatar)
-local Device = require(Client.Core.Device)
-local Icon = require(Client.Components.Icon)
-local KeyHint = require(Client.Components.KeyHint)
-local Label = require(Client.Components.Label)
-local New = require(Client.Core.New)
-local Rich = require(script.Parent.Rich)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
-local VirtualList = require(Client.Components.VirtualList)
+local Autocomplete = require("@Shared/Autocomplete")
+local Avatar = require("@Client/Components/Avatar")
+local Device = require("@Client/Core/Device")
+local Icon = require("@Client/Components/Icon")
+local KeyHint = require("@Client/Components/KeyHint")
+local Label = require("@Client/Components/Label")
+local New = require("@Client/Core/New")
+local Rich = require("./Rich")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
+local VirtualList = require("@Client/Components/VirtualList")
 
 type Suggestion = Autocomplete.Suggestion
 

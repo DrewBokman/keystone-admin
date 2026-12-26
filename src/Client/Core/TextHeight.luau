@@ -12,10 +12,9 @@
 
 local TextService = game:GetService("TextService")
 
-local Client = script.Parent.Parent
-local Measure = require(script.Parent.Measure)
-local Scope = require(Client.Core.Scope)
-local State = require(script.Parent.State)
+local Measure = require("./Measure")
+local Scope = require("./Scope")
+local State = require("./State")
 
 --- Without a width it is the one that the label has.
 return function(scope: Scope.Scope, label: TextLabel, width: State.State<number>?): State.State<number>

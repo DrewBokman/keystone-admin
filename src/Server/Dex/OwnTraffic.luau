@@ -20,17 +20,16 @@
 	    kind of push or query stays hidden until somebody adds it here.
 ]]
 
-local Server = script.Parent.Parent
-local Creators = require(Server.Creators)
-local Outline = require(Server.AntiCheat.Beat.Outline)
-local Parser = require(Server.Parent.Shared.Parser)
-local Permissions = require(Server.Permissions)
-local Queries = require(Server.Queries)
-local Registry = require(Server.Registry)
-local RemoteSpy = require(script.Parent.RemoteSpy)
-local Settings = require(Server.Settings)
-local Tap = require(Server.Tap)
-local Types = require(Server.Parent.Shared.Types)
+local Creators = require("../Creators")
+local Outline = require("@Features/AntiCheat/Server/AntiCheat/Beat/Outline")
+local Parser = require("@Shared/Parser")
+local Permissions = require("../Permissions")
+local Queries = require("../Queries")
+local Registry = require("../Registry")
+local RemoteSpy = require("./RemoteSpy")
+local Settings = require("../Settings")
+local Tap = require("../Tap")
+local Types = require("@Shared/Types")
 
 type Table = { [any]: any }
 

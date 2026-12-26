@@ -1,6 +1,6 @@
 #!/bin/sh
 # Puts the two Wally packages together from src, in the folder given or build/wally. A registry takes no package over 2 MiB, so
-# Client and Themes are in one of their own, see wally/keystone/init.luau.
+# Client, Themes and the Client of each feature are in one of their own, see wally/keystone/init.luau.
 #
 #   scripts/wally.sh
 #   wally publish --project-path build/wally/keystone-client
@@ -30,12 +30,18 @@ for name in keystone keystone-client; do
 		}
 	END
 done
-for path in src/*; do
+# .config.luau says what the @ in every require means. src/* alone would leave it out.
+for path in src/.config.luau src/*; do
 	half=keystone
 	for one in $SECOND; do
 		[ "$path" != "src/$one" ] || half=keystone-client
 	done
 	cp -R "$path" "$OUT/$half/src/Keystone/"
+done
+for path in "$OUT"/keystone/src/Keystone/Features/*/Client; do
+	feature="$(basename "$(dirname "$path")")"
+	mkdir -p "$OUT/keystone-client/src/Keystone/Features/$feature"
+	mv "$path" "$OUT/keystone-client/src/Keystone/Features/$feature/"
 done
 # The package starts it when everything is there.
 echo '{ "properties": { "Disabled": true } }' > "$OUT/keystone/src/Keystone/Loader.meta.json"

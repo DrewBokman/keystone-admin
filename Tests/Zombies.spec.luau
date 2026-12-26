@@ -1,6 +1,7 @@
 --[[
-	;zombies: Services/Games/Zombies with its horde, the undead of Services/Undead and what devices show of them. How bots walk is in
-	the specs of bots, and how games begin and end in Games.spec. How it looks and feels has to be seen in Studio.
+	;zombies: Features/Games/Server/Games/Zombies with its horde, the undead of Features/Games/Server/Undead and what
+	devices show of them. How bots walk is in the specs of bots, and how games begin and end in Games.spec. How it looks
+	and feels has to be seen in Studio.
 ]]
 
 local G = require("./GamesWorld")
@@ -24,7 +25,7 @@ local function horde(world)
 end
 
 local function count(world)
-	return server(world, "Services.Bots").Count()
+	return server(world, "Bots").Count()
 end
 
 local function nearest(world, place)
@@ -46,7 +47,7 @@ end
 
 --- Lets nothing catch some of them, so the round isn't over because of somebody whom a test isn't about. Returns what ends that for one.
 local function spare(world, ...): (player: any) -> ()
-	local Round = server(world, "Services.Games.Round")
+	local Round = server(world, "Games.Round")
 	local With, spared, last = Round.With, {}, nil
 	for _, player in { ... } do
 		spared[player] = true
@@ -110,7 +111,7 @@ test(
 		local view = viewOf(world, people.owner)
 		expect(view.Kind, "zombies", "the game")
 		local bots = {}
-		local Sender = server(world, "Services.Bots.Sender")
+		local Sender = server(world, "Bots.Sender")
 		local before = Sender.Put
 		Sender.Put = function(entry)
 			if not bots[entry] then
@@ -149,8 +150,8 @@ test(
 test("they rise first and can do nothing until they stand", function()
 	local world, people = start({ count = 1 })
 	begin(world, people, "zombies me 20 2 now", 1.5)
-	local Pose = world:require(world.root.proxy.Shared.HordeWire).Pose
-	local Bots = server(world, "Services.Bots")
+	local Pose = world:require(world.root.proxy.Features.Bots.Shared.HordeWire).Pose
+	local Bots = server(world, "Bots")
 	expect(Bots.GetAll()[1].Doing, "Hunting", "what the list says")
 	expect(Bots.GetAll()[1].Name, "A zombie", "what the list calls them")
 	local place = rootOf(people.owner).Position
@@ -201,7 +202,7 @@ end)
 test("whoever only passes one isn't caught, and a bad connection gets a little more time", function()
 	local world, people = start({ count = 3 })
 	begin(world, people, "zombies all 5 3 now")
-	local Zombies = server(world, "Services.Games.Zombies")
+	local Zombies = server(world, "Games.Zombies")
 	expect(Zombies.Title, "Zombies", "the title")
 	local function timeToCatch(player)
 		for _ = 1, 200 do
@@ -382,7 +383,7 @@ test("whoever becomes invisible, is jailed or frozen is out, and nobody hunts th
 	for _, name in { "bob", "eve", "mod" } do
 		expect(has(world, people[name], "Undead"), false, name)
 	end
-	for _, look in server(world, "Services.Bots.Looks").Params.Looks do
+	for _, look in server(world, "Bots.Looks").Params.Looks do
 		assert(look.Tag == "", `a zombie is called {look.Tag}`)
 	end
 	world:assertNoErrors()
@@ -448,7 +449,7 @@ test("the time is over: whoever is left wins, also somebody alone", function()
 	local world, people = start({ count = 1 })
 	-- On a floor that nothing gets off or on for this long would be noticed, so the horde is taken out of the game here, before one of them
 	-- is on its way.
-	local Hunt = server(world, "Services.Games.Zombies.Hunt")
+	local Hunt = server(world, "Games.Zombies.Hunt")
 	Hunt.Think = function(horde)
 		-- If nobody came for that long, some would rise right next to them.
 		for _, prey in horde.Preys do
@@ -701,7 +702,7 @@ test("the eyes hang on the face by an attachment, and nothing of them is left", 
 		for _, instance in character:GetDescendants() do
 			before[instance] = true
 		end
-		local Undead = server(world, "Services.Undead")
+		local Undead = server(world, "Undead")
 		Undead.Turn(people.admin, 0)
 		world:run(0.5)
 		local eyes = 0
@@ -736,7 +737,7 @@ test("they don't rise on roofs while there is ground next to those who are down 
 			Vector3.new(24, 9, 24)
 		)
 	end
-	local Bots = server(world, "Services.Bots")
+	local Bots = server(world, "Bots")
 	local before, high, all = Bots.Enlist, 0, 0
 	Bots.Enlist = function(troop, look, spot, ...)
 		all += 1
@@ -808,7 +809,7 @@ test("stopgame at any moment leaves nothing behind", function()
 		end
 		world:run(1)
 		expect(count(world), 0, `bots after {seconds} seconds`)
-		expect(#server(world, "Services.Bots.Looks").Params.Looks, 0, `looks after {seconds} seconds`)
+		expect(#server(world, "Bots.Looks").Params.Looks, 0, `looks after {seconds} seconds`)
 		for _, player in people do
 			for _, effect in { "Game", "Undead", "GameHold", "Speed" } do
 				expect(has(world, player, effect), false, `{effect} of {player.Name} after {seconds} seconds`)
@@ -936,7 +937,7 @@ test(
 	"a body without clothes keeps the color of what is painted on, only tired, and gets everything back",
 	function()
 		local world, people = start()
-		local Undead = server(world, "Services.Undead")
+		local Undead = server(world, "Undead")
 		local character = people.admin.Character
 		local Color3 = Harness.types.Color3
 		local before: { [string]: any } = {
@@ -965,7 +966,7 @@ test("devices stretch out the arms of whoever was turned, and give the joints ba
 	local world, people = start({ count = 2 })
 	local client = world:bootClient(people.owner)
 	world:run(6)
-	local Undead = server(world, "Services.Undead")
+	local Undead = server(world, "Undead")
 	local character = people.admin.Character
 	put(people.owner, 0, 0)
 	put(people.admin, 5, -20)
@@ -1000,7 +1001,7 @@ end)
 
 test("on a slow server they keep coming, though those who are there need all of the rays", function()
 	local world, people = start({ count = 2 })
-	server(world, "Services.Bots").IsUp = function()
+	server(world, "Bots").IsUp = function()
 		return false
 	end
 	run(world, people.owner, "zombies all 1000 1 now")
@@ -1024,7 +1025,7 @@ end)
 
 test("the first hundreds of a horde of a thousand stay within the rays of a frame", function()
 	local world, people = start()
-	local Rays = server(world, "Services.Bots.Rays")
+	local Rays = server(world, "Bots.Rays")
 	begin(world, people, "zombies me 1000 2 now")
 	-- Nobody listens here, and the harness keeps count of that.
 	server(world, "Network").Push = function() end

@@ -15,15 +15,14 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local Keystone = script.Parent.Parent
-local Bus = require(script.Parent.Bus)
-local Grants = require(Keystone.Shared.Grants)
-local Mirror = require(script.Parent.Mirror)
-local Names = require(script.Parent.Names)
-local Saved = require(script.Parent.Saved)
-local Settings = require(script.Parent.Settings)
-local Signal = require(Keystone.Shared.Signal)
-local StandIn = require(script.Parent.StandIn)
+local Bus = require("./Bus")
+local Grants = require("@Shared/Grants")
+local Mirror = require("./Mirror")
+local Names = require("./Names")
+local Saved = require("./Saved")
+local Settings = require("./Settings")
+local Signal = require("@Shared/Signal")
+local StandIn = require("./StandIn")
 
 local ASSIGNMENTS_KEY = "roles"
 local REFRESH_SECONDS = 300

@@ -2,9 +2,9 @@
 --!native
 --- Suggests commands by name, alias, likely misspelling and description.
 
-local CompletionTypes = require(script.Parent.Types)
-local Fuzzy = require(script.Parent.Parent.Fuzzy)
-local Types = require(script.Parent.Parent.Types)
+local CompletionTypes = require("./Types")
+local Fuzzy = require("../Fuzzy")
+local Types = require("../Types")
 
 type CatalogCommand = Types.CatalogCommand
 type Suggestion = CompletionTypes.Suggestion

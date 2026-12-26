@@ -1,9 +1,9 @@
 --!strict
 --- Finds the word around the caret and rewrites parts of it, taking care of quotes.
 
-local CompletionTypes = require(script.Parent.Types)
-local Parser = require(script.Parent.Parent.Parser)
-local Types = require(script.Parent.Parent.Types)
+local CompletionTypes = require("./Types")
+local Parser = require("../Parser")
+local Types = require("../Types")
 
 type Suggestion = CompletionTypes.Suggestion
 type Word = CompletionTypes.Word

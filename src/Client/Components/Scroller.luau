@@ -5,11 +5,10 @@
 		Scroller(scope, { Gap = 2, Padding = 4, Children = { ... }, Props = { Parent = page } })
 ]]
 
-local Client = script.Parent.Parent
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local Theme = require(Client.Theme)
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local Theme = require("../Theme")
 
 export type Options = {
 	--- Between children and around them, in steps of 4 pixels. The scroll bar sits inside it.

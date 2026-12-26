@@ -6,7 +6,7 @@
 	A rule is plain data, so the server can send it to the page. Values have the form of Config.luau.
 ]]
 
-local Keys = require(script.Parent.Keys)
+local Keys = require("./Keys")
 
 export type Choice = { Value: any, Label: string }
 

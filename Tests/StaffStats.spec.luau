@@ -82,7 +82,7 @@ local function report(world, by, target)
 	world:run(2)
 	local answer = send(world, by, "report", { UserId = target.UserId, Reason = "Cheating or exploiting" })
 	assert(answer.Ok, answer.Message)
-	local Reports = world:require(world.root.proxy.Server.Services.Reports)
+	local Reports = world:require(world.root.proxy.Features.Reports.Server.Reports)
 	local latest = 0
 	for _, one in Reports.List(world.game.Players:GetPlayerByUserId(OWNER)) do
 		latest = math.max(latest, one.Id)
@@ -326,7 +326,7 @@ end)
 test("a median of ranges is near the real one, and sums of servers give the same", function()
 	local world = Harness.new({ creatorId = OWNER })
 	world:bootServer()
-	local Numbers = world:require(world.root.proxy.Server.Services.StaffStats.Numbers)
+	local Numbers = world:require(world.root.proxy.Features.StaffStats.Server.StaffStats.Numbers)
 	local today = Numbers.Today()
 	local all, one, two = {}, {}, {}
 	for index, seconds in { 8, 12, 50, 55, 58, 700, 4000 } do
@@ -358,6 +358,87 @@ test("a median of ranges is near the real one, and sums of servers give the same
 	assert(size < 20000, `one person takes {size} bytes`)
 end)
 
+test("a friend who sends the same report again and again doesn't add up", function()
+	local world, people = start()
+	for _ = 1, 3 do
+		local id = report(world, people.Cleo, people.Bob)
+		succeed(world, people.Helga, `takereport {id}`)
+		succeed(world, people.Helga, `closereport {id} handled`)
+		world:run(620)
+	end
+	local own = of(world, people.Olga, HELPER)
+	assert(own.Taken == 1 and own.Closed == 1 and own.Handled == 1, `{own.Taken} taken, {own.Closed} closed`)
+	-- Somebody else who saw them do it is news, and so is another player.
+	succeed(world, people.Helga, `closereport {report(world, people.Dan, people.Bob)} handled`)
+	succeed(world, people.Helga, `closereport {report(world, people.Cleo, people.Dan)} nothing`)
+	expect(of(world, people.Olga, HELPER).Closed, 3, "closed")
+	world:assertNoErrors()
+end)
+
+test("a time begins when others open a report again, and not by leaving for a moment", function()
+	local world, people = start()
+	local id = report(world, people.Cleo, people.Bob)
+	world:run(900)
+	-- Helga saw it all the time.
+	world:removePlayer(people.Helga)
+	world:run(2)
+	people.Helga = world:addPlayer({ Name = "Helga", UserId = HELPER })
+	world:run(2)
+	succeed(world, people.Helga, `takereport {id}`)
+	assert(of(world, people.Olga, HELPER).TakeTime >= 900, "it seems that she was fast")
+	succeed(world, people.Helga, `closereport {id} nothing`)
+	world:run(3000)
+	succeed(world, people.Olga, `reopenreport {id}`)
+	succeed(world, people.Adam, `takereport {id}`)
+	assert(of(world, people.Olga, ADMIN).TakeTime < 60, "it seems that he was slow")
+	-- Nor is it hers what came while she was away.
+	world:removePlayer(people.Helga)
+	world:run(1)
+	local second = report(world, people.Cleo, people.Dan)
+	world:run(500)
+	people.Helga = world:addPlayer({ Name = "Helga", UserId = HELPER })
+	world:run(2)
+	succeed(world, people.Helga, `closereport {second} handled`)
+	assert(of(world, people.Olga, HELPER).CloseTime < 900, "time counts in which she wasn't there")
+	world:assertNoErrors()
+end)
+
+test(
+	"eraseuser reaches the numbers that wait in other servers, and a ban counts once in all of them",
+	function()
+		local all, here, there = Servers.start(
+			{},
+			{ Olga = OWNER, Bob = BOB },
+			{ Adam = ADMIN, Amy = SECOND, Cleo = 101 }
+		)
+		Servers.succeed(all, there, there.people.Adam, "warn cleo Too loud")
+		Servers.succeed(all, there, there.people.Amy, "ban Bob 1d Too loud")
+		Servers.succeed(all, here, here.people.Olga, `eraseuser {ADMIN}`)
+		there.world:removePlayer(there.people.Amy)
+		there.world:removePlayer(there.people.Adam)
+		all.run(2)
+		local amy = here.world:addPlayer({ Name = "Amy", UserId = SECOND })
+		all.run(1)
+		Servers.succeed(all, here, amy, "ban Bob 2d Too loud")
+		all.run(200)
+		local saved = here.world.datastores[STORE]
+		expect(saved[`staffstats/{ADMIN}`], nil, "what is saved of somebody erased")
+		expect(saved.staffstats.value.People[tostring(ADMIN)], nil, "their place in the index")
+		expect(select(2, next(saved[`staffstats/{SECOND}`].value.Days)).B, 1, "bans")
+		here.world:assertNoErrors()
+		there.world:assertNoErrors()
+	end
+)
+
+test("whoever is saved for the first time while a server closes can be found", function()
+	local world, people = start()
+	succeed(world, people.Helga, "warn bob Too loud")
+	world:removePlayer(people.Helga)
+	world:shutdown()
+	assert(world.datastores[STORE][`staffstats/{HELPER}`], "nothing was saved")
+	assert(world.datastores[STORE].staffstats.value.People[tostring(HELPER)], "they aren't in the index")
+end)
+
 ------------------------------------------------------------------------------------------- the device
 
 local function find(root, name)
@@ -376,7 +457,7 @@ local function openStaff(world, client)
 			.OpenPanel({ Page = "staff" })
 	end)
 	world:run(2)
-	return client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.StaffStats)
+	return client:require(world.game.ReplicatedStorage.Keystone.Features.StaffStats.Client.Stores.StaffStats)
 end
 
 local function readText(root)

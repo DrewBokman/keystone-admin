@@ -5,8 +5,7 @@
 	second bend and the smaller branches.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Device = require(Client.Core.Device)
+local Device = require("@Client/Core/Device")
 
 export type Tier = {
 	Name: string,

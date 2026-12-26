@@ -1,7 +1,8 @@
 --[[
-	The lightning of storms: Commands/Weather, Shared/LightningTimeline and Client/Effects/Lightning. The harness draws
-	nothing, so these check that everyone gets the same, how often it can flash, where it strikes, that nothing is left
-	over, and that the client stays within its limits. What it looks like has to be seen in Studio.
+	The lightning of storms: Features/Weather/Server/Commands, Shared/LightningTimeline and
+	Features/Weather/Client/Effects/Lightning. The harness draws nothing, so these check that everyone gets the same,
+	how often it can flash, where it strikes, that nothing is left over, and that the client stays within its limits.
+	What it looks like has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -118,7 +119,8 @@ end
 
 --- Plays the lightning on one client alone, so many seconds before a flash if there is one.
 local function play(world, client, params, flash, before)
-	local effect = client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Lightning)
+	local effect =
+		client:require(world.game.ReplicatedStorage.Keystone.Features.Weather.Client.Effects.Lightning)
 	local all = {
 		Seed = 7,
 		At = world.game.Workspace:GetServerTimeNow() - (if flash then flash.At - (before or 1) else 0),
@@ -963,7 +965,7 @@ test("a bolt takes the grey away for a moment, which comes back exactly", functi
 	run(world, people.owner, "clearweather")
 	world:run(4)
 	local storm = client:run(
-		client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Weather),
+		client:require(world.game.ReplicatedStorage.Keystone.Features.Weather.Client.Effects.Weather),
 		{ Kind = "Storm" }
 	)
 	world:run(3)

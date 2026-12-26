@@ -13,12 +13,11 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
-local Server = script.Parent.Parent
-local Aim = require(script.Parent.Aim)
-local Characters = require(Server.Characters)
-local GravityGun = require(script.Parent.GravityGun)
-local Guard = require(Server.Dex.Guard)
-local Readings = require(script.Parent.Readings)
+local Aim = require("./Aim")
+local Characters = require("../Characters")
+local GravityGun = require("@Features/Gadgets/Server/GravityGun")
+local Guard = require("@Server/Dex/Guard")
+local Readings = require("./Readings")
 
 export type Thing = {
 	Root: BasePart,

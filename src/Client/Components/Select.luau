@@ -12,17 +12,16 @@
 	well ComboField.
 ]]
 
-local Client = script.Parent.Parent
-local Icon = require(script.Parent.Icon)
-local Interaction = require(script.Parent.Interaction)
-local Label = require(script.Parent.Label)
-local Menu = require(script.Parent.Menu)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Icon = require("./Icon")
+local Interaction = require("./Interaction")
+local Label = require("./Label")
+local Menu = require("./Menu")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Item = {
 	Id: string,

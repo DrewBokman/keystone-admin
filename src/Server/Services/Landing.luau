@@ -8,11 +8,10 @@
 
 local Players = game:GetService("Players")
 
-local Server = script.Parent.Parent
-local Characters = require(Server.Characters)
-local Disguise = require(Server.Parent.Shared.Disguise)
-local Lift = require(script.Parent.Lift)
-local Readings = require(script.Parent.Readings)
+local Characters = require("../Characters")
+local Disguise = require("@Shared/Disguise")
+local Lift = require("./Lift")
+local Readings = require("./Readings")
 
 --- Seconds between looks.
 local TICK = 0.1

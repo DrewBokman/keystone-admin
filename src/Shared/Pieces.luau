@@ -7,7 +7,7 @@
 	The server splits it with this, and the interface shows every piece as if it were an argument of its own.
 ]]
 
-local Types = require(script.Parent.Types)
+local Types = require("./Types")
 
 type ArgSpec = Types.ArgSpec
 

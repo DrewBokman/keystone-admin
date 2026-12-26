@@ -10,34 +10,20 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 
 local Harness = require("./Harness")
+local Modules = require("../scripts/modules")
 
---- Loads modules that require each other through script.Parent. Some can be replaced, by path,
+--- Loads modules with all that they require. Some can be replaced, by path,
 --- and extra globals can be given.
 local function newLoader(replaced: { [string]: any }?, globals: { [string]: any }?): (path: string) -> any
 	local loaded = table.clone(replaced or {})
 	local load
 
-	local function node(path)
-		return setmetatable({}, {
-			__index = function(_, key)
-				if key == "Parent" then
-					return node(string.match(path, "^(.*)/[^/]*$") or "")
-				end
-				return node(`{path}/{key}`)
-			end,
-			__call = function()
-				return path
-			end,
-		})
-	end
-
 	function load(path)
 		if loaded[path] == nil then
 			local source = fs.readFile(`{path}.luau`)
 			local environment = table.clone(globals or {})
-			environment.script = node(path)
 			environment.require = function(target)
-				return load(target())
+				return load(`src/{Modules.resolve(string.sub(path, #"src/" + 1), target)}`)
 			end
 			local chunk = luau.load(luau.compile(source, { optimizationLevel = 2 }), {
 				debugName = path,
@@ -1343,7 +1329,7 @@ local function newServer(people)
 				return true
 			end,
 		},
-		["src/Server/Services/Undo"] = {
+		["src/Features/Undo/Server/Undo"] = {
 			Open = function()
 				return {}
 			end,
@@ -1368,7 +1354,7 @@ local function newServer(people)
 			Limits = { MaxInputLength = 600, MaxChain = 1000 },
 			CodeExecution = { Enabled = false },
 		},
-		["src/Server/Code"] = {
+		["src/Features/Code/Server/Code"] = {
 			IsOn = function()
 				return false
 			end,
@@ -1382,6 +1368,9 @@ local function newServer(people)
 				return found and found.Args
 			end,
 			IsDiscreet = function()
+				return false
+			end,
+			IsDiscreetTypo = function()
 				return false
 			end,
 			GetAvailable = function()

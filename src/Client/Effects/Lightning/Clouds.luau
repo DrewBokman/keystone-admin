@@ -5,8 +5,8 @@
 	it is these patches that show that they have a shape.
 ]]
 
-local Look = require(script.Parent.Look)
-local Pool = require(script.Parent.Pool)
+local Look = require("./Look")
+local Pool = require("./Pool")
 
 export type Options = {
 	--- In the clouds.

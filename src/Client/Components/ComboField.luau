@@ -17,16 +17,15 @@
 	closes the menu. Up and Down open it from the keyboard.
 ]]
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local IconButton = require(script.Parent.IconButton)
-local Menu = require(script.Parent.Menu)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local TextField = require(script.Parent.TextField)
-local Theme = require(Client.Theme)
+local Device = require("@Client/Core/Device")
+local IconButton = require("./IconButton")
+local Menu = require("./Menu")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local TextField = require("./TextField")
+local Theme = require("../Theme")
 
 export type Options = {
 	Text: State.State<string>,

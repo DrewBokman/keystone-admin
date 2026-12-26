@@ -14,7 +14,7 @@
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Mix = require(script.Parent.Mix)
+local Mix = require("./Mix")
 
 --- Pictures in a row that were painted before a deferred function ran, after which it is no longer deferred.
 local LATE = 3

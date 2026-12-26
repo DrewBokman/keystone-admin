@@ -312,7 +312,7 @@ test("other servers forget as well", function()
 	world:run(1)
 	other:run(3)
 	local keystone = other.game.ServerScriptService.Keystone
-	local moderation = other:require(keystone.Server.Services.Moderation)
+	local moderation = other:require(keystone.Features.Moderation.Server.Moderation)
 	local permissions = other:require(keystone.Server.Permissions)
 	assert(moderation.IsMuted(bob) and permissions.GetRole(bob).Id == "moderator", "nothing arrived")
 	succeed(world, people.olga, "eraseuser 10")
@@ -381,7 +381,13 @@ test("the licences are in the model and match those in the repository", function
 	do
 		contains(name, name)
 	end
-	for _, path in { "src/Server/Dex/init.luau", "src/Shared/Flight.luau", "src/Client/Effects/Fly.luau" } do
+	for _, path in
+		{
+			"src/Server/Dex/init.luau",
+			"src/Shared/Flight.luau",
+			"src/Features/Movement/Client/Effects/Fly.luau",
+		}
+	do
 		local text = fs.readFile(path)
 		assert(
 			not string.find(path, "Dex", 1, true)

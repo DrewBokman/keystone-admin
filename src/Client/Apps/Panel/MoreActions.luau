@@ -2,24 +2,23 @@
 --- Every command that can be used on someone and isn't among the main buttons, by category and
 --- searchable.
 
-local Client = script.Parent.Parent.Parent
-local Actions = require(script.Parent.Actions)
-local ActionGroup = require(script.Parent.ActionGroup)
-local Each = require(Client.Core.Each)
-local Icon = require(Client.Components.Icon)
-local Interaction = require(Client.Components.Interaction)
-local Label = require(Client.Components.Label)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Panel = require(Client.Stores.Panel)
-local Parts = require(script.Parent.Parts)
-local Reveal = require(Client.Components.Reveal)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local TextField = require(Client.Components.TextField)
-local Theme = require(Client.Theme)
-local Types = require(Client.Parent.Shared.Types)
+local Actions = require("./Actions")
+local ActionGroup = require("./ActionGroup")
+local Each = require("@Client/Core/Each")
+local Icon = require("@Client/Components/Icon")
+local Interaction = require("@Client/Components/Interaction")
+local Label = require("@Client/Components/Label")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Panel = require("@Client/Stores/Panel")
+local Parts = require("./Parts")
+local Reveal = require("@Client/Components/Reveal")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local TextField = require("@Client/Components/TextField")
+local Theme = require("@Client/Theme")
+local Types = require("@Shared/Types")
 
 type Scope = Scope.Scope
 type Target = Actions.Target

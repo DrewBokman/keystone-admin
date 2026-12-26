@@ -9,8 +9,17 @@
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 
+local Modules = require("./modules")
+
 local PATH = "src/Server/Parts.luau"
-local TREES = { "Client", "Shared", "Themes" }
+
+--- Everything that a device may have. Of a feature that is only what is in its folders Client and Shared.
+local folders = { "Themes" }
+for _, side in { "Client", "Shared" } do
+	for _, folder in Modules.getFolders(side) do
+		table.insert(folders, folder)
+	end
+end
 
 --- Modules that require something whose name is only known while they run. Whoever makes them do that also sees
 --- to it that it is there. Anywhere else such a line is a mistake.
@@ -52,7 +61,8 @@ local function read(folder: string, path: string)
 	end
 end
 
---- Follows an expression such as "script.Parent.Core.New" from a module. Nil when it isn't one.
+--- Where a way through instances such as "script.Parent.Theme" leads from a module, or nil when that isn't clear. Themes
+--- that owners wrote can have those.
 local function follow(expression: string, aliases: { [string]: { string } }): { string }?
 	local first, rest = string.match(expression, "^(%a[%w_]*)(.*)$")
 	local start = first and aliases[first]
@@ -71,13 +81,18 @@ local function follow(expression: string, aliases: { [string]: { string } }): { 
 end
 
 local function getRequired(path: string, source: string): { string }
-	local code = string.gsub(source, "%-%-%[(=*)%[.-%]%1%]", "")
 	local aliases: { [string]: { string } } = { script = string.split(path, "/") }
 	local required: { [string]: boolean } = {}
-	for _, whole in string.split(code, "\n") do
-		local line = string.gsub(whole, "%-%-.*$", "")
+	for _, text in Modules.getTexts(source) do
+		local at = Modules.resolve(path, text)
+		if not sources[at] then
+			error(`{path}: require("{text}") is no module that players could have`)
+		end
+		required[at] = true
+	end
+	for _, line in string.split(Modules.strip(source), "\n") do
 		local name, value = string.match(line, "^%s*local ([%w_]+) = (.-)%s*$")
-		local expression = string.match(line, "require%(([^%)]*)%)")
+		local expression = string.match(line, "require%(([^%)\"']*)%)")
 		if expression and not string.find(line, "[\"'`].*require%(") then
 			local found = follow(expression, aliases)
 			local at = if found then table.concat(found, "/") else ""
@@ -103,14 +118,25 @@ local function getRequired(path: string, source: string): { string }
 	return list
 end
 
-for _, tree in TREES do
-	read(`src/{tree}`, tree)
+for _, folder in folders do
+	read(`src/{folder}`, folder)
 end
 local paths = {}
 for path in sources do
 	table.insert(paths, path)
 end
 table.sort(paths)
+
+--- By its name, the module of each effect. The server starts effects by name, so there can't be two.
+local effects: { [string]: string } = {}
+for _, path in paths do
+	local name = string.match(path, "^Client/Effects/([^/]+)$")
+		or string.match(path, "^Features/[^/]+/Client/Effects/([^/]+)$")
+	if name then
+		assert(not effects[name], `{effects[name]} and {path} are both the effect {name}`)
+		effects[name] = path
+	end
+end
 
 local lines = { HEADER }
 for _, path in paths do

@@ -23,10 +23,9 @@
 
 local RunService = game:GetService("RunService")
 
-local Core = script.Parent.Parent.Core
-local Device = require(Core.Device)
-local Scope = require(Core.Scope)
-local State = require(Core.State)
+local Device = require("@Client/Core/Device")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
 
 export type Preset = {
 	--- Higher is faster. Most of the way takes about 4.7 divided by this, in seconds.

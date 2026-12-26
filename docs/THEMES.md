@@ -28,8 +28,8 @@ return {
 ```
 
 With `Config.Hidden`, themes are sent to every player, since everyone may pick them. So don't put anything in this folder
-that players shouldn't see. A theme's modules may require each other and what every player gets, such as `Client.Core.New`,
-`Client.Theme` and the components in the list below that aren't only for staff. The command bar and the panel are only on
+that players shouldn't see. A theme's modules may require each other and what every player gets, such as `@Client/Core/New`,
+`@Client/Theme` and the components in the list below that aren't only for staff. The command bar and the panel are only on
 the devices of staff.
 
 Mistakes appear in the output with the theme's name, and what can't be used falls back to the theme it extends. Every
@@ -45,9 +45,8 @@ and the original to build on. It has to return what the original does: an instan
 `{ Root, Time }` for a toast. If it fails, the original is used and the output says why.
 
 ```lua
-local Client = script.Parent.Parent.Client
-local New = require(Client.Core.New)
-local Theme = require(Client.Theme)
+local New = require("@Client/Core/New")
+local Theme = require("@Client/Theme")
 
 return {
 	Name = "Underline",

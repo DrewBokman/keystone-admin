@@ -1,8 +1,8 @@
 --!strict
 --- Explains the arguments of commands in words, for the help command and the panel.
 
-local Duration = require(script.Parent.Duration)
-local Types = require(script.Parent.Types)
+local Duration = require("./Duration")
+local Types = require("./Types")
 
 --- What to type for each argument type. Types added by other scripts simply have no hint.
 local HINTS: { [string]: string } = {

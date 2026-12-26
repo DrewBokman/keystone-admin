@@ -6,7 +6,7 @@
 	doesn't stay strong: whoever is shaken for longer gets less and less of it, until there was a break.
 ]]
 
-local Kinds = require(script.Parent.Kinds)
+local Kinds = require("./Kinds")
 
 --- Turn is in degrees: up, left, and tilted to the left. Shift is in studs. Both as the camera sees it.
 export type Motion = { Turn: Vector3, Shift: Vector3 }

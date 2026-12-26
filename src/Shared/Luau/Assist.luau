@@ -8,11 +8,11 @@
 
 local Players = game:GetService("Players")
 
-local Completion = require(script.Parent.Completion)
-local Linter = require(script.Parent.Linter)
+local Completion = require("./Completion")
+local Linter = require("./Linter")
 
 local MAX_CHILDREN = 300 -- Any more and it gets slow
-local MAX_CHECKED = 30000 -- Longest code which the server compiles; see Server/Code/Syntax
+local MAX_CHECKED = 30000 -- Longest code which the server compiles; see Features/Code/Server/Code/Syntax
 
 -- First argument is a child name
 local CHILD_METHODS = { FindFirstChild = true, WaitForChild = true }

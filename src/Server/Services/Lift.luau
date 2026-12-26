@@ -11,11 +11,10 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Server = script.Parent.Parent
-local Characters = require(Server.Characters)
-local Disguise = require(Server.Parent.Shared.Disguise)
-local Effects = require(Server.Effects)
-local Readings = require(script.Parent.Readings)
+local Characters = require("../Characters")
+local Disguise = require("@Shared/Disguise")
+local Effects = require("../Effects")
+local Readings = require("./Readings")
 
 type Parts = Characters.Parts
 

@@ -10,15 +10,14 @@ local Harness = require("./Harness")
 local test = Harness.test
 
 local modules = {}
---- The modules require each other through script.Parent.
+--- The modules only require others next to them.
 local function load(name: string): any
 	local path = `src/Shared/Luau/{name}.luau`
 	modules[name] = luau.load(fs.readFile(path), {
 		debugName = path,
 		environment = {
-			script = { Parent = modules },
-			require = function(module)
-				return module
+			require = function(path)
+				return modules[string.match(path, "^%./(%w+)$")]
 			end,
 		} :: any,
 	})()

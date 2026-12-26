@@ -400,19 +400,65 @@ function Sandbox.load(world, side, text)
 	})
 end
 
---- Finds a module by a string path such as "./Sibling", "../Shared/Types" or "@self/Child".
+--- What a module called .config says about aliases, by its record.
+local configs = setmetatable({}, { __mode = "k" })
+
+local function readAliases(record)
+	if not configs[record] then
+		if not record.source then
+			throw(`Harness: {Instances.fullName(record)} has no source`)
+		end
+		local config = luau.load(record.source.text, { debugName = "=.config", environment = {} })()
+		local aliases = {}
+		for name, value in config.luau and config.luau.aliases or {} do
+			local lower = name:lower()
+			if lower == "self" or lower == "std" or lower:find("^rbx%-") or lower:find("^roblox%-") then
+				throw(`.config: the alias "{name}" is reserved`)
+			elseif value:sub(1, 2) ~= "./" and value:sub(1, 3) ~= "../" then
+				throw(`Harness: the alias "{name}" leads to "{value}", which isn't known to work`)
+			end
+			aliases[lower] = value
+		end
+		configs[record] = aliases
+	end
+	return configs[record]
+end
+
+--- Where the alias of a path leads from: the instance that .config is in, and the path from there. Only the nearest
+--- .config on the way up from the script counts, and there has to be one: nothing is waited for, as in Roblox.
+local function resolveAlias(side, path, from)
+	local alias = path:match("^@([^/]*)")
+	local current = from.parent
+	while current do
+		local config = Context.with(side, Instances.childNamed, current, ".config")
+		if config and config.class.name == "ModuleScript" then
+			local value = readAliases(config)[alias:lower()]
+			if not value then
+				break
+			end
+			return current, value .. path:sub(#alias + 2)
+		end
+		current = current.parent
+	end
+	return throw(`error requiring module "{path}": @{alias} is not a valid alias`)
+end
+
+--- Finds a module by a string path such as "./Sibling", "../Shared/Types", "@self/Child" or "@Client/Theme".
 local function resolvePath(side, path, from)
 	local current
-	if path:sub(1, 5) == "@self" then
+	local rest = path:gsub("^@%w+", "")
+	if path:match("^@self%f[/\0]") then
 		current = from
-	elseif path:sub(1, 5) == "@game" then
+	elseif path:match("^@game%f[/\0]") then
 		current = Instances.record(from.world.game)
+	elseif path:sub(1, 1) == "@" then
+		current, rest = resolveAlias(side, path, from)
 	elseif path:sub(1, 2) == "./" or path:sub(1, 3) == "../" then
 		current = from.parent
 	else
 		throw(`require path must start with a valid prefix: ./, ../, or @`)
 	end
-	for _, part in path:gsub("^@%w+", ""):split("/") do
+	for _, part in rest:split("/") do
 		if part == "" or part == "." then
 			continue
 		elseif part == ".." then

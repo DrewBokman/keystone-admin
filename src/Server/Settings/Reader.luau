@@ -1,8 +1,8 @@
 --!strict
 --- Makes what scripts read out of what counts for each setting.
 
-local Layers = require(script.Parent.Layers)
-local Schema = require(script.Parent.Schema)
+local Layers = require("./Layers")
+local Schema = require("./Schema")
 
 export type GroupRule = { Id: number, Rank: number?, MinRank: number? }
 

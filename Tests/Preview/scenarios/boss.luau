@@ -35,7 +35,8 @@ local function fight(name, viewport, platform)
 			on.Health, on.News.Health = 0.83, 0.83
 			world:run(1.2)
 			on.Health, on.News.Health = 0.74, 0.74
-			local Link = client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Boss.Link)
+			local Link =
+				client:require(world.game.ReplicatedStorage.Keystone.Features.Boss.Client.Effects.Boss.Link)
 			client:run(function()
 				local chest = on.Body.Stand.Position + Vector3.new(0, 20, 5)
 				Link.Current.Score(chest, 22, "weak")
@@ -44,7 +45,7 @@ local function fight(name, viewport, platform)
 			world:run(0.3)
 			capture(client, "bar")
 			own.SafeUntil = 0
-			local Fighters = BossWorld.server(world, "Services.Boss.Fighters")
+			local Fighters = BossWorld.server(world, "Boss.Fighters")
 			Fighters.Hit(own, 500, nil, BossWorld.now(world))
 			on.Phase, on.Health, on.News.Phase, on.News.Health = 3, 0.21, 3, 0.21
 			world:run(1.4)
@@ -55,7 +56,7 @@ local function fight(name, viewport, platform)
 				local one = BossWorld.fighter(on, player)
 				one.Damage, one.Broken, one.Helps = 5 - index, 3 - index, index - 1
 			end
-			BossWorld.server(world, "Services.Boss").Finish(true)
+			BossWorld.server(world, "Boss").Finish(true)
 			world:run(9)
 			capture(client, "won")
 		end,

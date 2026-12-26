@@ -1,10 +1,10 @@
 --!strict
 --[[
 	What the server and the Settings page tell each other, with requests of the kind "settings". The server's side
-	is Server/Configure.luau. docs/ARCHITECTURE.md explains the levels.
+	is Features/Settings/Server/Configure.luau. docs/ARCHITECTURE.md explains the levels.
 ]]
 
-local OptionRules = require(script.Parent.OptionRules)
+local OptionRules = require("./OptionRules")
 
 --- "all", or a place ID as text.
 export type Where = string

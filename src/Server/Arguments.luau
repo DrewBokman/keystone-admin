@@ -8,12 +8,11 @@
 
 local Players = game:GetService("Players")
 
-local Keystone = script.Parent.Parent
-local Duration = require(Keystone.Shared.Duration)
-local Permissions = require(script.Parent.Permissions)
-local Signal = require(Keystone.Shared.Signal)
-local Targets = require(script.Parent.Targets)
-local Types = require(Keystone.Shared.Types)
+local Duration = require("@Shared/Duration")
+local Permissions = require("./Permissions")
+local Signal = require("@Shared/Signal")
+local Targets = require("./Targets")
+local Types = require("@Shared/Types")
 
 export type ArgSpec = Types.ArgSpec
 

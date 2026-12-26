@@ -65,7 +65,8 @@ local function start(harness, options)
 		end,
 	})
 	local modules = world.game.ReplicatedStorage.Keystone.Client
-	local store = client:require(modules.Stores.GameSettings)
+	local store =
+		client:require(world.game.ReplicatedStorage.Keystone.Features.Settings.Client.Stores.GameSettings)
 	local windows = client:require(modules.Stores.Windows)
 	local request = world.game.ReplicatedStorage.Keystone.Request
 	if options.history ~= false then

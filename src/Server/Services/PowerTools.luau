@@ -18,16 +18,15 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
-local Server = script.Parent.Parent
-local Aim = require(script.Parent.Aim)
-local Characters = require(Server.Characters)
-local Copies = require(script.Parent.Copies)
-local Effects = require(Server.Effects)
-local Harm = require(script.Parent.Harm)
-local Network = require(Server.Network)
-local Permissions = require(Server.Permissions)
-local Readings = require(script.Parent.Readings)
-local Registry = require(Server.Registry)
+local Aim = require("./Aim")
+local Characters = require("../Characters")
+local Copies = require("./Copies")
+local Effects = require("../Effects")
+local Harm = require("./Harm")
+local Network = require("../Network")
+local Permissions = require("../Permissions")
+local Readings = require("./Readings")
+local Registry = require("../Registry")
 
 --- Somebody's tool.
 export type Grant = {

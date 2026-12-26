@@ -15,15 +15,14 @@
 	the buttons.
 ]]
 
-local Client = script.Parent.Parent
-local IconButton = require(script.Parent.IconButton)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local OptionRules = require(Client.Parent.Shared.OptionRules)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local IconButton = require("./IconButton")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local OptionRules = require("@Shared/OptionRules")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	--- A number, or whatever was typed.

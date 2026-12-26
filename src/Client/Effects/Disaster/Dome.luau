@@ -11,10 +11,9 @@
 	camera goes through it once. That is as much as Roblox has to paint for it: the screen, one time.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Kit = require(script.Parent.Kit)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
+local Kit = require("./Kit")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
 
 export type Shape = {
 	--- Studs from the camera to the edge of it, and how high the top, the edge and the bottom are over the camera.

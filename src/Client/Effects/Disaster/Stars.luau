@@ -6,9 +6,8 @@
 		stars(eye, 0.8)     -- every frame, with how clearly they are seen
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Kit = require(script.Parent.Kit)
-local Scope = require(Client.Core.Scope)
+local Kit = require("./Kit")
+local Scope = require("@Client/Core/Scope")
 
 --- Studs across the ball on which they are, how large they are, and for how many seconds each shines.
 local ACROSS, SIZE, SHINES = 1060, 2.1, NumberRange.new(9, 17)

@@ -14,9 +14,9 @@
 
 local HttpService = game:GetService("HttpService")
 
-local Names = require(script.Parent.Parent.Names)
-local Schema = require(script.Parent.Schema)
-local SettingsTypes = require(script.Parent.Parent.Parent.Shared.SettingsTypes)
+local Names = require("../Names")
+local Schema = require("./Schema")
+local SettingsTypes = require("@Shared/SettingsTypes")
 
 type Box = SettingsTypes.Box
 type Where = SettingsTypes.Where

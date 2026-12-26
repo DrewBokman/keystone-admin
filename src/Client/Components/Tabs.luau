@@ -11,16 +11,15 @@
 	Scrolls sideways when the choices don't fit. With Stretch they share the full width.
 ]]
 
-local Client = script.Parent.Parent
-local Interaction = require(script.Parent.Interaction)
-local Marker = require(script.Parent.Marker)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Interaction = require("./Interaction")
+local Marker = require("./Marker")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Item = { Id: string, Label: string }
 

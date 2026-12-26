@@ -7,9 +7,8 @@
 	Shown together with the question that dangerous commands ask.
 ]]
 
-local Client = script.Parent.Parent
-local Duration = require(Client.Parent.Shared.Duration)
-local Types = require(Client.Parent.Shared.Types)
+local Duration = require("@Shared/Duration")
+local Types = require("@Shared/Types")
 
 --- A longer ban ends the subscription of the player to this experience.
 local SUBSCRIPTION_SECONDS = 14 * 86400

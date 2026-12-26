@@ -3,7 +3,7 @@
 
 local UserInputService = game:GetService("UserInputService")
 
-local Scope = require(script.Parent.Scope)
+local Scope = require("./Scope")
 
 export type Drag = {
 	--- Called with how far the pointer is from where it started.

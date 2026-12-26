@@ -8,8 +8,7 @@
 		end)
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Scope = require(Client.Core.Scope)
+local Scope = require("@Client/Core/Scope")
 
 type Receive = (data: any) -> ()
 type Params = { [string]: any }

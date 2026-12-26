@@ -8,18 +8,17 @@
 	command was used, for this session.
 ]]
 
-local Client = script.Parent.Parent
-local Cautions = require(script.Parent.Cautions)
-local Cut = require(Client.Parent.Shared.Cut)
-local Groups = require(Client.Parent.Shared.Groups)
-local Net = require(script.Parent.Net)
-local Parser = require(Client.Parent.Shared.Parser)
-local Questions = require(script.Parent.Questions)
-local Session = require(script.Parent.Session)
-local State = require(Client.Core.State)
-local Steps = require(Client.Parent.Shared.Automation.Steps)
-local Toasts = require(script.Parent.Toasts)
-local Types = require(Client.Parent.Shared.Types)
+local Cautions = require("./Cautions")
+local Cut = require("@Shared/Cut")
+local Groups = require("@Shared/Groups")
+local Net = require("./Net")
+local Parser = require("@Shared/Parser")
+local Questions = require("./Questions")
+local Session = require("./Session")
+local State = require("@Client/Core/State")
+local Steps = require("@Shared/Automation/Steps")
+local Toasts = require("./Toasts")
+local Types = require("@Shared/Types")
 
 --- Lines remembered.
 local MAX_HISTORY = 50

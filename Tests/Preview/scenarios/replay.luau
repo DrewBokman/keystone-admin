@@ -17,7 +17,7 @@ local function scenario(name, viewport, platform)
 			local bob = players.alanturing
 			world:run(8)
 			local function module(path)
-				return world:require(world.root.proxy.Server.AntiCheat[path])
+				return world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat[path])
 			end
 			Walk.story(Walk.new(world, bob, Vector3.new(0, 3, 0)), function(check, numbers)
 				module("Score").Add({

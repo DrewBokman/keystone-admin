@@ -1,8 +1,9 @@
 --[[
-	Commands/Tsunami, Services/Surges and Land, Shared/TsunamiTimeline and Client/Effects/Tsunami. What water does to a body is that
-	of a flood and is tested in FloodPeople.spec. These check what is different: one front that comes, breaks and stops, that it
-	comes from the sea, that it runs back out, who may do what, that there is never a second one, that devices stay within
-	their limits, and that nothing is left over. What it looks like has to be seen in Studio.
+	Features/Tsunami/Server/Commands, Services/Surge/Surges and Land, Features/Tsunami/Shared/TsunamiTimeline and
+	Features/Tsunami/Client/Effects/Tsunami. What water does to a body is that of a flood and is tested in
+	FloodPeople.spec. These check what is different: one front that comes, breaks and stops, that it comes from the sea,
+	that it runs back out, who may do what, that there is never a second one, that devices stay within their limits, and
+	that nothing is left over. What it looks like has to be seen in Studio.
 ]]
 
 local FloodMap = require("./FloodMap")
@@ -24,7 +25,7 @@ local function start(options)
 end
 
 local function timelineOf(world)
-	return world:require(world.root.proxy.Shared.TsunamiTimeline)
+	return world:require(world.root.proxy.Features.Tsunami.Shared.TsunamiTimeline)
 end
 
 local function plan(strength, seed)
@@ -149,7 +150,7 @@ end)
 
 test("a flood is told the same through what all of them share", function()
 	local world = start()
-	local Flood = world:require(world.root.proxy.Shared.FloodTimeline)
+	local Flood = world:require(world.root.proxy.Shared.Surge.FloodTimeline)
 	local flood =
 		{ Position = Vector3.new(1, 2, 3), Heading = 1, Height = 18, Seconds = 20, Reach = 500, Seed = 9 }
 	local surge = Flood.surge(flood)
@@ -267,7 +268,7 @@ end)
 
 test("a scheduled event can have a side, but still nobody who has to be there", function()
 	local world = start()
-	local Checks = world:require(world.root.proxy.Server.Automation.Checks)
+	local Checks = world:require(world.root.proxy.Features.Automation.Server.Checks)
 	expect(Checks.WhyNotAlone({ "tsunami 3 north", "avalanche 2 East" }), nil, "what is wrong with a side")
 	assert(Checks.WhyNotAlone({ "tsunami 3 northerner" }), "somebody who may not be there is accepted")
 	world:shutdown()
@@ -465,7 +466,7 @@ end)
 
 test("the anti-cheat allows being swept along where the water is, and nothing before and after", function()
 	local world, people = start()
-	local Allowances = world:require(world.root.proxy.Server.AntiCheat.Movement.Allowances)
+	local Allowances = world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat.Movement.Allowances)
 	local function allowed(player)
 		return Allowances.Get(player, world:env().os.clock())
 	end
@@ -515,7 +516,9 @@ local function watch(world, client, began, tier, eye, options)
 			Tide = -2,
 			Tier = tier,
 		}
-		return client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Tsunami)(params)
+		return client:require(world.game.ReplicatedStorage.Keystone.Features.Tsunami.Client.Effects.Tsunami)(
+			params
+		)
 	end)
 end
 

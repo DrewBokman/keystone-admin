@@ -3,7 +3,7 @@
 
 local RunService = game:GetService("RunService")
 
-local Disguise = require(script.Parent.Parent.Parent.Shared.Disguise)
+local Disguise = require("@Shared/Disguise")
 
 return function(text: string)
 	if not Disguise.IsOn() or RunService:IsStudio() then

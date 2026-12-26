@@ -25,11 +25,7 @@ function SettingsClient.start(options)
 	local client = world:bootClient(player, { platform = options.platform, viewport = options.viewport })
 	world:run(1)
 	local function get(path)
-		local module = world.game.ReplicatedStorage.Keystone.Client
-		for name in string.gmatch(path, "[^/]+") do
-			module = module[name]
-		end
-		return client:require(module)
+		return client:require(Harness.find(world.game.ReplicatedStorage.Keystone, "Client", path))
 	end
 	return world, client, get, player, get("Stores/GameSettings")
 end

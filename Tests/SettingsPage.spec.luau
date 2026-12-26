@@ -85,7 +85,7 @@ test(
 	function()
 		local world, client, get, _, store = start()
 		open(world, client, get)
-		local Controls = get("Apps/Panel/GameSettings/Controls")
+		local Controls = get("Panel/GameSettings/Controls")
 		local view = store.View:get()
 		local locked = 0
 		for _, group in view.Outline.Groups do
@@ -335,7 +335,7 @@ test("a role with a name that is taken is pointed out, and sentences of a list a
 		says(client, "There is a role with this name already. Both would be hard to tell apart."),
 		"nothing is said"
 	)
-	local Say = get("Apps/Panel/GameSettings/Say")
+	local Say = get("Panel/GameSettings/Say")
 	local shown = client:run(function()
 		return Say.Value(store.View:get(), "Rules", { "Be kind.", "No spam, please." })
 	end)

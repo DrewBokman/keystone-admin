@@ -18,20 +18,18 @@ local function equal(actual, expected, what)
 	assert(actual == expected, `{what or "value"}: expected {expected}, got {actual}`)
 end
 
---- A shared module of the server.
-local function load(world, ...)
-	local names = { ... }
+--- A module as the server has it.
+local function load(world, side, path)
 	return world:awaitAs(world.server, function()
-		local module = world.game.ServerScriptService.Keystone
-		for _, name in names do
-			module = module[name]
-		end
-		return Sandbox.require(world.server, module)
+		return Sandbox.require(
+			world.server,
+			Harness.find(world.game.ServerScriptService.Keystone, side, path)
+		)
 	end)
 end
 
 test("steps are taken apart and put together again", function()
-	local Steps = load(start(), "Shared", "Automation", "Steps")
+	local Steps = load(start(), "Shared", "Automation/Steps")
 	local steps = Steps.Split(';night && wait 5 && announce "A && B" now && ', ";")
 	equal(#steps, 3)
 	equal(steps[1], "night")
@@ -53,7 +51,7 @@ end)
 
 test("a value fills in one argument, whatever is in it", function()
 	local world = start()
-	local Steps = load(world, "Shared", "Automation", "Steps")
+	local Steps = load(world, "Shared", "Automation/Steps")
 	local Parser = load(world, "Shared", "Parser")
 	local Registry = load(world, "Server", "Registry")
 	local nasty = {

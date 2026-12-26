@@ -26,18 +26,17 @@
 	takes keyboard input itself: whoever has the focus sets that state.
 ]]
 
-local Client = script.Parent.Parent
-local Fade = require(script.Parent.Fade)
-local Interaction = require(script.Parent.Interaction)
-local Marker = require(script.Parent.Marker)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
-local Window = require(Client.Core.Window)
+local Fade = require("./Fade")
+local Interaction = require("./Interaction")
+local Marker = require("./Marker")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
+local Window = require("@Client/Core/Window")
 
 --- What CreateRow gets.
 export type Row<T> = {

@@ -6,7 +6,7 @@
 	up when it stops or the player leaves, so commands never track that themselves.
 
 	An effect has a half on the server (Apply), a half on the player's device (Params, and a module
-	in Client/Effects), or both. Characters are simulated by their own player's device. Noclip and
+	in Client/Effects of its feature), or both. Characters are simulated by their own player's device. Noclip and
 	similar movement therefore runs there, but only the server can start it: clients have no way
 	to ask for an effect. Other scripts on the server ask API.HasEffect.
 
@@ -20,15 +20,15 @@
 
 local Players = game:GetService("Players")
 
-local Allowances = require(script.Parent.AntiCheat.Movement.Allowances)
-local AntiCheatTypes = require(script.Parent.AntiCheat.Types)
-local Characters = require(script.Parent.Characters)
-local Delivery = require(script.Parent.Delivery)
-local Disguise = require(script.Parent.Parent.Shared.Disguise)
-local Flight = require(script.Parent.Parent.Shared.Flight)
-local Network = require(script.Parent.Network)
-local Signal = require(script.Parent.Parent.Shared.Signal)
-local Types = require(script.Parent.Parent.Shared.Types)
+local Allowances = require("@Features/AntiCheat/Server/AntiCheat/Movement/Allowances")
+local AntiCheatTypes = require("@Features/AntiCheat/Server/AntiCheat/Types")
+local Characters = require("./Characters")
+local Delivery = require("./Delivery")
+local Disguise = require("@Shared/Disguise")
+local Flight = require("@Shared/Flight")
+local Network = require("./Network")
+local Signal = require("@Shared/Signal")
+local Types = require("@Shared/Types")
 
 type Cleanup = () -> ()
 --- Applies the effect to a freshly spawned or current character. May return a cleanup function.
@@ -227,9 +227,9 @@ function Effects.Start(
 	)
 end
 
---- Starts an effect that runs on the player's device, implemented in Client/Effects/<name>.luau.
---- The client keeps it through respawns until it is told to stop. Nobody else is told of a hidden one. Allows is
---- for those that move people.
+--- Starts an effect that runs on the player's device, which is a module with that name in Client/Effects of a feature.
+--- The client keeps it through respawns until it is told to stop. Nobody else is told of a hidden one. Allows is for
+--- those that move people.
 function Effects.StartOnClient(
 	player: Player,
 	name: string,

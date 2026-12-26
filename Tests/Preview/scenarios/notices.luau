@@ -28,7 +28,9 @@ local function play(harness, capture, theme: string?)
 	})
 	local Client = world.game.ReplicatedStorage.Keystone.Client
 	local Toasts = client:require(Client.Stores.Toasts)
-	local Announcements = client:require(Client.Stores.Announcements)
+	local Announcements = client:require(
+		world.game.ReplicatedStorage.Keystone.Features.Announcements.Client.Stores.Announcements
+	)
 	local Windows = client:require(Client.Stores.Windows)
 	local request = world.game.ReplicatedStorage.Keystone.Request
 

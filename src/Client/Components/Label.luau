@@ -8,11 +8,10 @@
 	as high as it needs to be at the full width of its parent.
 ]]
 
-local Client = script.Parent.Parent
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	Text: State.Can<string>,

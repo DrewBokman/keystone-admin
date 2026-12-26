@@ -7,24 +7,23 @@
 	one, which stays marked while one of them is open.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Avatar = require(Client.Components.Avatar)
-local Context = require(script.Parent.Context)
-local GameSettings = require(Client.Stores.GameSettings)
-local Icon = require(Client.Components.Icon)
-local Interaction = require(Client.Components.Interaction)
-local Label = require(Client.Components.Label)
-local Marker = require(Client.Components.Marker)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Pages = require(script.Parent.Pages)
-local People = require(Client.Stores.People)
-local Scope = require(Client.Core.Scope)
-local Session = require(Client.Stores.Session)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Avatar = require("@Client/Components/Avatar")
+local Context = require("./Context")
+local GameSettings = require("@Features/Settings/Client/Stores/GameSettings")
+local Icon = require("@Client/Components/Icon")
+local Interaction = require("@Client/Components/Interaction")
+local Label = require("@Client/Components/Label")
+local Marker = require("@Client/Components/Marker")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Pages = require("./Pages")
+local People = require("@Client/Stores/People")
+local Scope = require("@Client/Core/Scope")
+local Session = require("@Client/Stores/Session")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
 
 export type Style = "side" | "rail" | "bottom"
 

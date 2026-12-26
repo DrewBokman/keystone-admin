@@ -1,6 +1,7 @@
 --!nocheck
 --[[
-	Writes assets/Cape.glb, the mesh to upload for Config.CapeMesh, from the numbers in src/Shared/CapeShape.luau.
+	Writes assets/Cape.glb, the mesh to upload for Config.CapeMesh, from the numbers in
+	src/Features/Capes/Shared/CapeShape.luau.
 
 		lune run scripts/cape-mesh.luau          writes the file
 		lune run scripts/cape-mesh.luau check    fails when it isn't what the numbers say
@@ -11,7 +12,7 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 
-local Shape = require("../src/Shared/CapeShape")
+local Shape = require("../src/Features/Capes/Shared/CapeShape")
 
 local PATH = "assets/Cape.glb"
 

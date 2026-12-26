@@ -27,11 +27,7 @@ local function start(options)
 
 	--- A client module by its path, such as "Stores/Runner".
 	function screen.get(path)
-		local module = world.game.ReplicatedStorage.Keystone.Client
-		for name in string.gmatch(path, "[^/]+") do
-			module = module[name]
-		end
-		return client:require(module)
+		return client:require(Harness.find(world.game.ReplicatedStorage.Keystone, "Client", path))
 	end
 	--- Runs a line as the command bar does.
 	function screen.run(line)

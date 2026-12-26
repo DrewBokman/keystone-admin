@@ -4,17 +4,16 @@
 	for rows. Scrolls with a finger.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Autocomplete = require(Client.Parent.Shared.Autocomplete)
-local Avatar = require(Client.Components.Avatar)
-local Interaction = require(Client.Components.Interaction)
-local Label = require(Client.Components.Label)
-local New = require(Client.Core.New)
-local Rich = require(script.Parent.Rich)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Autocomplete = require("@Shared/Autocomplete")
+local Avatar = require("@Client/Components/Avatar")
+local Interaction = require("@Client/Components/Interaction")
+local Label = require("@Client/Components/Label")
+local New = require("@Client/Core/New")
+local Rich = require("./Rich")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
 
 type Suggestion = Autocomplete.Suggestion
 

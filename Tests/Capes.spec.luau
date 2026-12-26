@@ -540,7 +540,7 @@ test("a cape that stops moving hangs down in the end, all of it", function()
 	-- Bob runs, and stops while nobody looks. When he is seen again, someone else's cape counts more.
 	for name, isStill in { ["one too many"] = false, ["reduced motion out of sight"] = true } do
 		local world, owner, client = start({ resetsPoses = false })
-		client:require(world.game.ReplicatedStorage.Keystone.Client.Capes.Levels).Computer[3].Most =
+		client:require(world.game.ReplicatedStorage.Keystone.Features.Capes.Client.Capes.Levels).Computer[3].Most =
 			{ 1, 1, 1 }
 		local bob = world:addPlayer({ Name = "Bob", UserId = 30 })
 		world:run(1)
@@ -846,7 +846,9 @@ local function countConnections(world, client): number
 end
 
 local function getStyle(world, client): string
-	return client:require(world.game.ReplicatedStorage.Keystone.Client.Stores.CapeStyle).Current:get()
+	return client
+		:require(world.game.ReplicatedStorage.Keystone.Features.Capes.Client.Stores.CapeStyle).Current
+		:get()
 end
 
 --- Where the middle of the hem is in the space of the torso, as drawn.
@@ -1152,7 +1154,7 @@ local setQuality = CapeWorld.setQuality
 local STEPS = { 1, 2, 2, 3, 3, 3, 4, 4, 5, 5 }
 
 local function getStep(world, client): number
-	return client:require(world.game.ReplicatedStorage.Keystone.Client.Capes.Detail).GetStep()
+	return client:require(world.game.ReplicatedStorage.Keystone.Features.Capes.Client.Capes.Detail).GetStep()
 end
 
 local TOUCH = { platform = "touch", viewport = Vector2.new(844, 390) }
@@ -1204,7 +1206,7 @@ end
 
 --- Counts updates of cloth, and bones and joints that are written, from now on.
 local function countWork(world, client)
-	local modules = world.game.ReplicatedStorage.Keystone.Client.Capes
+	local modules = world.game.ReplicatedStorage.Keystone.Features.Capes.Client.Capes
 	local work = { Updates = 0, Written = 0, Legs = 0 }
 	local solver, cloths = client:require(modules.Solver), client:require(modules.Cloth)
 	local advance, write = solver.Advance, cloths.Write
@@ -1533,7 +1535,7 @@ end)
 test("capes that take too long become fewer at every quality, and the own one stays as it is", function()
 	for _, style in { "smooth", "simple" } do
 		local world, client, players = startCrowd(12, style)
-		local modules = world.game.ReplicatedStorage.Keystone.Client.Capes
+		local modules = world.game.ReplicatedStorage.Keystone.Features.Capes.Client.Capes
 		-- The clock of the harness stands still within a frame, so every update moves it.
 		local cost, spent, own = 3e-4, 0, 0
 		local module, name = client:require(modules.Cloth), "Write"
@@ -1641,7 +1643,7 @@ end)
 test("changes of the detail while it is automatic can't be seen either", function()
 	local world, client, players = startCrowd(12)
 	walkCrowd(world, client, players, 14, 120)
-	local levels = client:require(world.game.ReplicatedStorage.Keystone.Client.Capes.Pace)
+	local levels = client:require(world.game.ReplicatedStorage.Keystone.Features.Capes.Client.Capes.Pace)
 	local original, target = levels.Note, 3
 	levels.Note = function(pace)
 		pace.Step = target

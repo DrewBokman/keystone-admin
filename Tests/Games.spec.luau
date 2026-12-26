@@ -1,7 +1,7 @@
 --[[
-	Hide and seek, tag and races: Services/Games and Commands/Games. What the server decides, whom it spares, that nobody gets
-	in or out in a way that they shouldn't, and that everybody is as before in the end. See GamesWorld for how people move
-	here. How a game feels and looks has to be seen in Studio.
+	Hide and seek, tag and races: Features/Games/Server/Games and Features/Games/Server/Commands. What the server
+	decides, whom it spares, that nobody gets in or out in a way that they shouldn't, and that everybody is as before in
+	the end. See GamesWorld for how people move here. How a game feels and looks has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -235,7 +235,7 @@ end)
 
 test("a game can start without a person, for events", function()
 	local world, people = start({ count = 3 })
-	local Games = server(world, "Services.Games")
+	local Games = server(world, "Games")
 	local asked = world:await(function()
 		return Games.Invite({
 			Kind = "tag",
@@ -917,7 +917,7 @@ test("staff set a course by walking along it, and mistakes are answered", functi
 	expect(has(world, people.owner, "Course"), true, "whether the owner sees it")
 	expect(has(world, people.admin, "Course"), false, "whether somebody else sees it")
 	run(world, people.owner, "racepoint undo")
-	expect(#server(world, "Services.Games.Course").Get(), 3, "points after undoing one")
+	expect(#server(world, "Games.Course").Get(), 3, "points after undoing one")
 	world:run(62)
 	expect(has(world, people.owner, "Course"), false, "whether the owner sees it a minute later")
 	run(world, people.owner, "racepoint clear")
@@ -932,7 +932,7 @@ test("the course is there again in the next server", function()
 	world:run(3)
 	local other = start({ count = 2, datastores = datastores })
 	other:run(2)
-	local points = server(other, "Services.Games.Course").Get()
+	local points = server(other, "Games.Course").Get()
 	expect(#points, 4, "points in the next server")
 	near(points[3], COURSE[3], 0.02, "the third point")
 end)
@@ -943,7 +943,7 @@ test("the course reaches the other servers, also when a message gets lost", func
 	local other = start(table.clone(shared))
 	setCourse(world, people.owner)
 	other:run(1)
-	local course = server(other, "Services.Games.Course")
+	local course = server(other, "Games.Course")
 	expect(#course.Get(), 4, "points in the other server")
 	other.loseMessages = true
 	run(world, people.owner, "racepoint undo")
@@ -965,8 +965,8 @@ test("a server that knows an older course doesn't overwrite it", function()
 		run(world, people.owner, "racepoint undo")
 		others.owner.Character:PivotTo(CFrame.new(300, 3, 0))
 		says(try(other, others.owner, line), "changed in another server", line)
-		local course = server(other, "Services.Games.Course")
-		local count = #server(world, "Services.Games.Course").Get()
+		local course = server(other, "Games.Course")
+		local count = #server(world, "Games.Course").Get()
 		expect(#course.Get(), count, `points after {line}, which was refused`)
 		expect(
 			#datastores["Keystone_v1/global"][`course_{world.game.PlaceId}`].value,
@@ -983,7 +983,7 @@ end)
 test("a course that can't be saved isn't changed, and the answer says so", function()
 	local world, people = start({ count = 1 })
 	setCourse(world, people.owner)
-	local course = server(world, "Services.Games.Course")
+	local course = server(world, "Games.Course")
 	world.failDataStores = true
 	people.owner.Character:PivotTo(CFrame.new(300, 3, 0))
 	for _, line in { "racepoint", "racepoint undo", "racepoint clear" } do
@@ -1011,7 +1011,7 @@ test("two who set points at the same time both get theirs, and leaving meanwhile
 	world:waitFor(function()
 		return answered == 2
 	end)
-	expect(#server(world, "Services.Games.Course").Get(), 2, "points")
+	expect(#server(world, "Games.Course").Get(), 2, "points")
 
 	world.scheduler:spawn(world:clientOf(world.players[2]), function()
 		remote:InvokeServer("run", "racepoint undo")
@@ -1019,7 +1019,7 @@ test("two who set points at the same time both get theirs, and leaving meanwhile
 	world:step()
 	world:removePlayer(people.admin)
 	world:run(2)
-	expect(#server(world, "Services.Games.Course").Get(), 1, "points after somebody took one and left")
+	expect(#server(world, "Games.Course").Get(), 1, "points after somebody took one and left")
 	world:run(65, 0.5)
 	world:assertNoErrors()
 end)
@@ -1235,7 +1235,7 @@ test("a game that was stopped while it was starting doesn't end the next one", f
 	-- With Bob in the air there are too few for the first one, which must not matter to the second.
 	run(world, people.owner, "startgame && stopgame && fly bob && tag me,admin 3 infection")
 	world:run(1)
-	expect(server(world, "Services.Games").IsOn(), true, "whether people are still asked")
+	expect(server(world, "Games").IsOn(), true, "whether people are still asked")
 	run(world, people.admin, "joingame")
 	world:run(1)
 	expect(viewOf(world, people.admin).Mode, "infection", "the game after it")
@@ -1252,7 +1252,7 @@ test("a game that everybody leaves while its place loads is over, and there can 
 		world:removePlayer(people.bob)
 		world:removePlayer(people.eve)
 		world:run(4)
-		expect(server(world, "Services.Games").IsOn(), false, `whether "{line}" is still on`)
+		expect(server(world, "Games").IsOn(), false, `whether "{line}" is still on`)
 		local isTold = false
 		for _, entry in world.traffic do
 			isTold = isTold
@@ -1271,7 +1271,7 @@ end)
 
 test("a mistake while a game begins ends it, and there can be a next one", function()
 	local world, people = start({ count = 4 })
-	local Tag = server(world, "Services.Games.Tag")
+	local Tag = server(world, "Games.Tag")
 	local prepare = Tag.Prepare
 	Tag.Prepare = function()
 		error("a mistake")
@@ -1280,7 +1280,7 @@ test("a mistake while a game begins ends it, and there can be a next one", funct
 	world:run(3)
 	local errors = world:clearErrors()
 	assert(#errors == 1, `{#errors} errors`)
-	expect(server(world, "Services.Games").IsOn(), false, "whether it is still on")
+	expect(server(world, "Games").IsOn(), false, "whether it is still on")
 	Tag.Prepare = prepare
 	run(world, people.owner, "tag bob,eve 3 classic now")
 	world:run(3)

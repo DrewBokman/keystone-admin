@@ -4,10 +4,78 @@
 
 Only the server. A client can send anything at any time, so nothing it says is taken as true.
 
-Modules in `Shared`, `Themes` and `Client` may be sent to players. `Config`, `Server` and `API` never are, so clients can't
-read them. Someone without a role is told their own role and how the interface should look, and staff the commands and
-lists that their role can use. For any other command people get the same answer as for one that doesn't exist, and for
-any request that isn't for them the answer "Not available."
+Modules in `Shared`, `Themes` and `Client` may be sent to players, also those in a folder `Shared` or `Client` of a
+feature. `Config`, `API` and what is in any `Server` never are, so clients can't read them. Someone without a role is
+told their own role and how the interface should look, and staff the commands and lists that their role can use. For any
+other command people get the same answer as for one that doesn't exist, and for any request that isn't for them the
+answer "Not available."
+
+## Where things are
+
+Look in `src/Features` first. **Everything of one feature is in one folder there**, named after it, such as `Tsunami`, `Bots`,
+`Reports`, `Films`, `Capes` or `Undo`. In it are up to three folders:
+
+| In `src/Features/<Name>` | |
+| --- | --- |
+| `Server` | What decides. `Commands` in it has the commands: a list of definitions, which `Server/Main` loads by itself. |
+| `Client` | What a device does. `Effects`, `Stores`, `Shell` and `Capes` in it have the same meaning and the same rules as in `src/Client`. `Panel` has its page of the panel. |
+| `Shared` | What both sides use, such as the timeline of a show. |
+
+Only `Client` and `Shared` may ever be sent to a device. A feature that has neither, such as `Teleport`, isn't even named
+there, and with `Config.Hidden` neither is one that this player gets nothing of.
+
+| Features | |
+| --- | --- |
+| Staff | `Moderation`, `Notes` (about players), `StaffStats` (who does how much), `Reports`, `AntiCheat`, `Replays`, `Logs`, `Roles`, `Data`, `Discord` (alerts), `Watch` (esp, tracks, watching somebody) |
+| Set up and automate | `Settings` (changing them in the game), `Automation` (custom commands and events), `Shortcuts`, `Code`, `Dex` (only its commands) |
+| For everyone | `General`, `Announcements` (messages, countdown, shutdown), `Polls`, `Undo` |
+| People | `Character`, `Looks`, `Capes`, `Movement` (flying, noclip), `Teleport`, `Camera`, `Films` (and photos) |
+| Copies of people | `Clones`, `Bots` (and armies) |
+| Things to do | `Games`, `Boss` (a giant to fight together), `Party`, `Fun`, `Tools` (giving those of the game), `Gadgets` (freeze ray, gravity gun, rocket launcher) |
+| Shows | `Fireworks`, `Lightning`, `Meteors`, `Nuke`, `Tornado`, `Blackhole`, `Earthquake`, `Volcano`, `Flood`, `Tsunami`, `Avalanche`, `Sandstorm`, `Skies` (eclipse and aurora), `Weather` (rain, snow and storms), `World` (time, fog and light) |
+
+What several features are made of isn't in any of them:
+
+| | |
+| --- | --- |
+| `src/Config.luau` | Settings of the experience. |
+| `src/API.luau` | For other server scripts. |
+| `src/Server` | What every command goes through (`Main`, `Dispatcher`, `Registry`, `Arguments`, `Targets`, `Permissions`, `Settings`), what players are (`Characters`, `Effects`, `Hold`), what is sent (`Network`, `Delivery`, `Queries`), and what is saved (`Store`, `Mirror`, `Saved`, `Bus`, `Log`). |
+| `src/Server/Services` | What several features use on the server: `Harm`, `Blast` and `Lift` for hurting and throwing people, `Ground` and `Viewer` for finding a place, `Copies` for clones and bots, `States` for what can be undone, `Surge` for water and snow that rolls over the map. |
+| `src/Server/Dex` | The explorer, kept apart from everything else. |
+| `src/Client` | The interface, see [UI.md](UI.md). `Main` starts it, `Staff` and `Report` start what only some people have. |
+| `src/Client/Effects` | What effects are made of: `Disaster`, `Lens` (the camera), `Lightning`, `Overlay`, `Surge` and `Wield`, and two effects that no feature owns, `Stagger` and `Trip`. |
+| `src/Shared` | Used by both sides: the parser, autocomplete, wording, flight, and `Surge`, which says how water runs. |
+| `src/Themes` | See [THEMES.md](THEMES.md). |
+| `src/Fragments` | The four scripts of the anti-cheat for players' devices. Nothing else runs there without `src/Client`. |
+| `src/Licences.luau` | The licences, which have to be in every copy. |
+| `assets` | Files to upload to Roblox. Not part of Keystone's model. |
+| `scripts` | What writes the generated files. `modules.luau` finds what a `require` leads to. |
+| `Tests` | Specs, a simulated Roblox (`Harness`) and a painter for the interface (`Preview`). |
+
+### Requires
+
+Every `require` is a path that says where to look, and never a way through `script.Parent`:
+
+```lua
+local Characters = require("@Server/Characters")
+local Theme = require("@Client/Theme")
+local Types = require("@Shared/Types")
+local Timeline = require("@Features/Tsunami/Shared/TsunamiTimeline")
+local Stage = require("./Stage") -- next to this module
+local Look = require("@self/Look") -- inside of this module
+```
+
+- `src/.config.luau` says what the names after `@` mean. In Roblox it is a ModuleScript called `.config`, and the nearest one
+  on the way up counts, alone. So there is **only this one**. It goes to devices with the modules, and into the copies that
+  `Delivery.Copy` makes for Dex.
+- **Such a require doesn't wait** for something that is still on its way to a device. `Client/Main.client.luau` waits for
+  everything before it requires anything, and `Client/Stores/Parts.luau` for each container.
+- What is only known while the game runs is still found as an instance: effects by their name, themes, and the commands of
+  each feature.
+- `src/Fragments`, `src/Server/Dex/Dex_Client` and `src/Server/Lumen` have their own ways and stay as they are.
+- `Tests/Layers.spec.luau` checks all of it, and which feature may use which others: its table `USES` has to say so. When a
+  third one needs something, it belongs into `Server`, `Client` or `Shared`.
 
 ## What a player is sent
 
@@ -19,10 +87,10 @@ any request that isn't for them the answer "Not available."
 | The command bar, the panel and all behind them, which is what `Client/Staff.luau` leads to | a role above level 0 | a container in their own PlayerGui, when they join or get the role |
 | The button and the form for reporting players, which is what `Client/Report.luau` leads to | whoever may use `;report`, which is everyone | the same, when they join. Staff's part leaves out what is in it |
 | An effect and what it needs | whoever has it | the same, when it starts for the first time |
-| The four scripts of the anti-cheat | everyone | a container each in their own PlayerGui, with a channel of its own. On the device they leave it at once. See `Server/AntiCheat/Beat` |
+| The four scripts of the anti-cheat | everyone | a container each in their own PlayerGui, with a channel of its own. On the device they leave it at once. See `Features/AntiCheat/Server/AntiCheat/Beat` |
 
-- `Server/Parts.luau` lists what every module requires. **Run `lune run scripts/parts.luau` after adding a module or a
-  require.** The server warns about modules that aren't in it, and `check.sh` fails when it is out of date.
+- `Server/Parts.luau` lists what every module requires, and where each effect is. **Run `lune run scripts/parts.luau`
+  after adding a module or a require.** The server warns about modules that aren't in it, and `check.sh` fails when it is out of date.
 - Roblox may start a client script before what is next to it has arrived, and containers arrive piece by piece too. So the
   server writes on each copy how many descendants it has, as the attribute `Size`. `Client/Main.client.luau` requires
   nothing until all are there, and `Client/Stores/Parts.luau` waits for containers.
@@ -82,7 +150,7 @@ get a newer version. `Dex.Open` clones it into one player's PlayerGui, with the 
   and `dexclose` (the id of a session that ended).
 - **Extensions** are modules in `main_NewDex/Extensions`, which get what `Boot/Extensions.luau` lists. The Remote Spy is
   one, and removed from copies for people without `developer.remotes`. The script editor is another, which
-  `Server/Code/DexEditor` adds through `Dex.Extenders` and `Dex.Actions` for people who may run code.
+  `Features/Code/Server/Code/DexEditor` adds through `Dex.Extenders` and `Dex.Actions` for people who may run code.
 - `Server/Dex/RemoteSpy.luau` listens to the experience's remotes while somebody watches, never to Keystone's. One player
   who calls all the time can't hide the others: everyone's calls have a small share of the limit for themselves.
 - What goes through Keystone's remotes is reported by `Network` and `Beat` themselves, through `Server/Tap.luau`, while
@@ -109,9 +177,9 @@ get a newer version. `Dex.Open` clones it into one player's PlayerGui, with the 
 
 ### Undoing it
 
-`Services/Undo` puts back what a line did. No command has any code for that. It only names what it changes, in its
-definition: `Undo = { "Effects" }`. Each of those names is a *state*, and `States.Define` says how it is read and put
-back, next to whatever keeps it. `Services/Warps.luau` has a short one.
+`Features/Undo/Server/Undo` puts back what a line did. No command has any code for that. It only names what it changes,
+in its definition: `Undo = { "Effects" }`. Each of those names is a *state*, and `States.Define` says how it is read and
+put back, next to whatever keeps it. `Features/Teleport/Server/Warps.luau` has a short one.
 
 - The dispatcher has the states of everybody in the arguments read before and after `Run`, and keeps what is different.
   So what comes back is what was there before, and a command that changed nothing has no button.
@@ -184,11 +252,13 @@ fires after all of those.
 Custom commands, events and shortcuts, for the page that [AUTOMATION.md](AUTOMATION.md) explains.
 
 ```text
-Shared/Automation  Steps (what a step is, placeholders), When (times), Hotkey (keys), Alone (words for events)
-Server/Automation  Shelf (one saved list for a place) -> CustomCommands -> Registry.SetCustom
+Shared/Automation  Steps (what a step is, placeholders), Hotkey (keys)
+Features/Automation/Shared  When (times), Alone (words for events)
+Features/Automation/Server
+                   Shelf (one saved list for a place) -> CustomCommands -> Registry.SetCustom
                                                       -> Events, with a StandIn
                    Checks (may this person save these steps), Sequence (runs them one by one)
-                   Shortcuts (one saved table for each person)
+Features/Shortcuts/Server/Shortcuts  one saved table for each person
 ```
 
 - A line stays text until it runs. `Steps.Fill` puts a value in place of a placeholder after the step was split into words,
@@ -211,7 +281,7 @@ takes the person's ID out of the others.
 
 ## The anti-cheat
 
-Everything is in `Server/AntiCheat`. [ANTICHEAT.md](ANTICHEAT.md) is about using it.
+Everything is in `Features/AntiCheat/Server/AntiCheat`. [ANTICHEAT.md](ANTICHEAT.md) is about using it.
 
 ```text
 Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
@@ -259,57 +329,49 @@ Movement  Guard  Traffic  Decoys  Tools  API.AntiCheat.Report
 - `Characters.Teleport` announces where somebody is put. Use it instead of `PivotTo`.
 - What changes WalkSpeed, JumpPower, HipHeight or gravity on the server needs neither. The checks read those.
 
-## Files
-
-| | |
-| --- | --- |
-| `src/Config.luau` | Settings of the experience. |
-| `src/Server/Settings`, `Saved`, `Creators`, `Configure` | What counts for each setting, and changing it in the game. See above. |
-| `src/API.luau` | For other server scripts. |
-| `src/Licences.luau` | The licences, which have to be in every copy. |
-| `src/Server` | The parts above, `Store` (saved data), `Bus` (messages between servers), `Mirror` (one saved key that all servers follow), `Effects`, `Filter` (typed text), `Names`, `Chat`, `Log`. |
-| `src/Server/Commands` | One file per category. Each returns a list of definitions. |
-| `src/Server/Services` | What several commands share, such as moderation, teleporting and warps. |
-| `src/Server/Automation` | Custom commands, scheduled events and shortcuts. See above. |
-| `src/Server/AntiCheat` | See above. |
-| `src/Fragments` | The four scripts of the anti-cheat for players' devices. Nothing else runs there without `src/Client`. |
-| `src/Server/Dex` | The explorer, kept apart from everything else. |
-| `src/Server/Code` | Runs code that people type, when it is turned on. See [CODE.md](CODE.md). `Lumen` is what runs it. |
-| `src/Shared` | Used by both sides: the parser, autocomplete, wording, flight. |
-| `src/Client` | The interface, see [UI.md](UI.md), `Effects`, and `Capes`, see [CAPES.md](CAPES.md). |
-| `src/Themes` | See [THEMES.md](THEMES.md). |
-| `assets` | Files to upload to Roblox. Not part of Keystone's model. |
-| `Tests` | Specs, a simulated Roblox (`Harness`) and a painter for the interface (`Preview`). |
-
 ## Adding things
 
-**A command.** Add a definition to a file in `Server/Commands`; the header of `Server/Registry.luau` shows one. Leave
-`Scope` alone for anything that acts on someone. Text that people type for others goes through `Filter.Submit`, which
+**A feature.** Make a folder in `src/Features` with what it needs of these. Nothing has to be told about the folder itself:
+
+```text
+src/Features/Hail
+  Server/Commands.luau          returns a list of definitions, such as ;hail. Loaded by itself
+  Server/Hail.luau              what decides: where, how long, whom it hits
+  Client/Effects/Hail.luau      what devices show, started with Effects.StartOnClient(player, "Hail", ...)
+  Shared/HailTimeline.luau      when what happens, for both sides
+```
+
+Then run `lune run scripts/parts.luau` and `lune run scripts/commands.luau`, and add it to the table above. If it uses
+another feature, say so in `USES` in `Tests/Layers.spec.luau`. Ask first whether what you need of the other one should be
+shared. A store in `Client/Stores` or a page in `Client/Panel` still has to be started by `Client/Staff` or `Client/Apps/Panel`.
+
+**A command.** Add a definition to `Server/Commands` of the feature it belongs to; the header of `Server/Registry.luau`
+shows one. Leave `Scope` alone for anything that acts on someone. Text that people type for others goes through `Filter.Submit`, which
 allows one a minute for each person. Do every other check first, so that a mistake doesn't cost the minute. Mark
 commands that are hard to undo as `Dangerous`, or as `AsksForGroups` if they are only risky for many players at once.
 Mark those that also work without anybody there as `Unattended`, so that events can run them, and those that send text to
 others as `WritesText`. Say in `Undo` what it changes, or with `Never` why it can't be put back; the header of
-`Services/Undo` has all the forms. `Tests/Undo.spec.luau` fails for a command without it, and when something that a
-command changes doesn't come back.
-Then add a line to `Tests/Commands.spec.luau` and run `lune run scripts/commands.luau`. `Tests/Clean.spec.luau` runs
-every command and what undoes it, which is `un<name>` unless you tell it otherwise there, and fails when anything stays
-behind.
+`Features/Undo/Server/Undo` has all the forms. `Tests/Undo.spec.luau` fails for a command without it, and when something
+that a command changes doesn't come back. Then add a line to `Tests/Commands.spec.luau` and run `lune run
+scripts/commands.luau`. `Tests/Clean.spec.luau` runs every command and what undoes it, which is `un<name>` unless you
+tell it otherwise there, and fails when anything stays behind.
 
 **A setting.** Add it to `Config.luau` with a comment and to `Server/Settings/Schema.luau`, whose header shows an entry.
 That is all: it is checked, `Settings.Section.Name` has it, and the page shows it. `Tests/Settings.spec.luau` fails when
 one of the two is missing or the defaults differ, and `Tests/SettingsLive.spec.luau` changes each of them once. A new
-kind of value also needs a control in `Client/Apps/Panel/GameSettings/Controls.luau`, or `Tests/SettingsPage.spec.luau`
-fails. Use the field `Risk` when a change can hurt, `Caution` for something to know about a value, `IsPublic` for text
-that others read, `Keywords` for what else people call it, and `Renamed` in that file when a setting gets another name.
-When it does nothing as long as something else is set, `Server/Configure/Hints.luau` can say so next to it.
+kind of value also needs a control in `Features/Settings/Client/Panel/GameSettings/Controls.luau`, or
+`Tests/SettingsPage.spec.luau` fails. Use the field `Risk` when a change can hurt, `Caution` for something to know about
+a value, `IsPublic` for text that others read, `Keywords` for what else people call it, and `Renamed` in that file when
+a setting gets another name. When it does nothing as long as something else is set,
+`Features/Settings/Server/Configure/Hints.luau` can say so next to it.
 
 **Something that lasts.** Use `Effects.Start(player, name, apply)`. It is applied again after a respawn, cleaned up when
 the player leaves. Other server scripts ask `API.HasEffect`, and effects on the player's own device read the attribute
 `Keystone_<name>`, which only that device has. If it moves people, add it to `MOVING` in `Effects.luau`
 and pass what it allows, or the anti-cheat puts them back. `Tests/AntiCheat.spec.luau` runs every command with all checks on.
 
-**Something on the player's own device**, such as movement or the camera. Add `Client/Effects/<Name>.luau` and run
-`scripts/parts.luau`. It returns
+**Something on the player's own device**, such as movement or the camera. Add `Client/Effects/<Name>.luau` to the feature and
+run `scripts/parts.luau`. It returns
 `function(params)` that starts it and returns a function that stops it, and start it with `Effects.StartOnClient`. There
 is no request for a client to start one.
 
@@ -322,21 +384,24 @@ be turned off, replaced, or taken out of the Creator Store. `Tests/Sounds.spec.l
 they sound has to be heard in Studio.
 
 **A show for everyone**, such as `;nuke`, `;tornado`, `;meteors`, `;volcano`, `;earthquake`, `;flood`, `;tsunami`, `;avalanche`, `;blackhole` or `;boss`. The server decides everything that matters and sends one
-message with a place, a server time and a seed. `Client/Effects/<Name>` works out every frame from the shared clock, so
+message with a place, a server time and a seed. The effect works out every frame from the shared clock, so
 all devices show the same and whoever joins late sees the right moment. What both sides have to know, such as when a
 tornado is where, is in `Shared/<Name>Timeline.luau`. Tell late players from `Players.PlayerAdded`. `Services/Ground`
 finds ground and says whether someone can be thrown somewhere, and `Services/Harm` who may be hurt. `Services/Blast`
-pushes people away from an explosion, and `Services/Whirl` is what a tornado does to them. `Client/Effects/Disaster` has
-textures, fire by its heat, parts that nothing can feel, and `Vanish`, which lets a whole show fade when it is stopped. Leave the
-light, haze and clouds of the game alone, as the tornado does, or go through `Disaster/Daylight` as the next ones do.
+pushes people away from an explosion, and `Features/Tornado/Server/Whirl` is what a tornado does to them.
+`Client/Effects/Disaster` has textures, fire by its heat, parts that nothing can feel, and `Vanish`, which lets a whole
+show fade when it is stopped. Leave the light, haze and clouds of the game alone, as the tornado does, or go through
+`Disaster/Daylight` as the next ones do.
 
 **The giant of `;boss`** does one thing after another, and only which one is sent: an act with a kind, a place, a direction and a time.
-`Shared/BossTimeline` says where it stands during that, where the marks are and whom they hit, `Shared/BossPoses` how it holds
-its limbs, and `Shared/BossBody` what of its body a ray hits. The server and every device work out the same from these. The server only
-has boxes that nobody sees, for tools of the experience, and draws nothing.
+`Features/Boss/Shared/BossTimeline` says where it stands during that, where the marks are and whom they hit,
+`Features/Boss/Shared/BossPoses` how it holds its limbs, and `Features/Boss/Shared/BossBody` what of its body a ray
+hits. The server and every device work out the same from these. The server only has boxes that nobody sees, for tools of
+the experience, and draws nothing.
 
-- `Services/Boss` runs a fight. `Mind` decides what it does next, `Field` finds places where it fits and whether a way is free, `Blows`
-  hits people, `Fighters` has their health, tries and who kneels, `Minions` its small bots, and `Blaster` the tool of everybody in it.
+- `Features/Boss/Server/Boss` runs a fight. `Mind` decides what it does next, `Field` finds places where it fits and
+  whether a way is free, `Blows` hits people, `Fighters` has their health, tries and who kneels, `Minions` its small
+  bots, and `Blaster` the tool of everybody in it.
 - An attack is a kind in the timeline with its marks, its poses, an idea in `Mind` with what has to be so for it, and what it looks like in
   `Effects/Boss/Blows`. `FairPace` keeps every warning long enough to walk out of it at the speed that people have in the
   experience, whatever the difficulty is.
@@ -365,30 +430,31 @@ painted, and back right after it. So tools, clicks and camera scripts never find
 nothing shakes. Reduced motion, VR, the free camera, replays and the setting of the player turn it off. Test it with
 `Tests/ShakeWatch.luau`, since a test that looks at the camera between two frames sees nothing of it.
 
-**The mountain of `;volcano`** follows from `Shared/VolcanoShape.luau` and a seed. No part of it is on the server. Its slope
-is solid only on each player's own device, which simulates their character, so everyone stands on what they see and nothing
-has to be sent while it grows. `Services/Mountain` works out from the same shape where people are on it, tells Keystone's
-anti-cheat that they may be up there, puts whoever got inside on top, and lets lava burn. NPCs and things that the server
-simulates don't notice the mountain. It looks for level ground without spawns and houses, and takes a smaller volcano when
-there is no room.
+**The mountain of `;volcano`** follows from `Features/Volcano/Shared/VolcanoShape.luau` and a seed. No part of it is on
+the server. Its slope is solid only on each player's own device, which simulates their character, so everyone stands on
+what they see and nothing has to be sent while it grows. `Features/Volcano/Server/Mountain` works out from the same
+shape where people are on it, tells Keystone's anti-cheat that they may be up there, puts whoever got inside on top, and
+lets lava burn. NPCs and things that the server simulates don't notice the mountain. It looks for level ground without
+spawns and houses, and takes a smaller volcano when there is no room.
 
-**The jolts of `;earthquake`** are planned in `Shared/QuakeTimeline.luau` from the strength and the seed. Each runs over the
-map from the middle like a ring, so the camera shakes, dust rises and people stumble when it gets to them, on every device and
-on the server. `Services/Tremor` lets loose things hop and puts back what ended up elsewhere, and never touches anything that
-is anchored, so an owner can use it on any map. It remembers more things than it lets hop, since those can knock over others,
-and gives up what somebody picks up or a script puts elsewhere. Nobody is pushed towards an edge. The ground can't be cut
-open. Its cracks lie on top of it, between slabs in its own color that stand up, and are found by rays on each device, see
-`Effects/Earthquake/Crack`. `Services/Stumble` makes somebody fall over or stagger, for this and for `;trip`.
+**The jolts of `;earthquake`** are planned in `Features/Earthquake/Shared/QuakeTimeline.luau` from the strength and the
+seed. Each runs over the map from the middle like a ring, so the camera shakes, dust rises and people stumble when it
+gets to them, on every device and on the server. `Features/Earthquake/Server/Tremor` lets loose things hop and puts back
+what ended up elsewhere, and never touches anything that is anchored, so an owner can use it on any map. It remembers
+more things than it lets hop, since those can knock over others, and gives up what somebody picks up or a script puts
+elsewhere. Nobody is pushed towards an edge. The ground can't be cut open. Its cracks lie on top of it, between slabs in
+its own color that stand up, and are found by rays on each device, see `Effects/Earthquake/Crack`. `Services/Stumble`
+makes somebody fall over or stagger, for this and for `;trip`.
 
 **The black hole of `;blackhole`** bends light by calculation, not by refraction, which Roblox has only for glass and which
 phones leave out. `Effects/Blackhole/Lens` says where the camera sees a place that is behind it. The disk is made of
 ribbons whose joints are put there, in one part that always faces the camera, so nothing has to be worked out again while
 somebody walks around it, and the gas runs by moving textures. The disk is always seen from a little above, also from below,
-as nobody would know it otherwise. `Services/Maw` decides who is pulled in: only people below the role of whoever started it,
-and nobody who is protected, sits, is held or has a wall or roof over them. It says when somebody gets to the edge, and each
-device draws how they are stretched while the server takes them to a spawn. Loose things fly by their velocity without
-colliding, wait in the black, and are put back during the flash. `Services/Loose` finds those and notices what others have
-taken, for this and for `;earthquake`.
+as nobody would know it otherwise. `Features/Blackhole/Server/Maw` decides who is pulled in: only people below the role
+of whoever started it, and nobody who is protected, sits, is held or has a wall or roof over them. It says when somebody
+gets to the edge, and each device draws how they are stretched while the server takes them to a spawn. Loose things fly
+by their velocity without colliding, wait in the black, and are put back during the flash. `Services/Loose` finds those
+and notices what others have taken, for this and for `;earthquake`.
 
 **Shows in the sky**, `;eclipse`, `;aurora` and `;sandstorm`, change the light, which is where shows can break a game.
 
@@ -410,57 +476,60 @@ taken, for this and for `;earthquake`.
   all opaque.
 - `Services/Spectacle` runs one on the server: who sees it, late joiners, a soft end. `Disaster/Play` does the same on a device.
   `Spectacle.ClockSet` tells when a command sets the time of day: `;day` ends an aurora and `;night` an eclipse.
-- `Services/Wonders` says where there is something to see. Bots look there.
+- `Features/Skies/Server/Wonders` says where there is something to see. Bots look there.
 - The time of day is only held on devices. The server works out which one from its own `Lighting` and sends it, so that all see
   the same.
 
-The wind of a sandstorm is `Services/Sand`. It and the tornado push with `Services/Gust`, as the effects `Gale` and `Wind`, which
-the anti-cheat knows. Whoever stands still in a gale isn't pushed: their device turns the push off, so nobody drifts off an edge
-while they are away.
-`Effects/Sandstorm/Bend` turns joints of people near the camera after the animations of a frame, and gives them back.
+The wind of a sandstorm is `Features/Sandstorm/Server/Sand`. It and the tornado push with `Services/Gust`, as the
+effects `Gale` and `Wind`, which the anti-cheat knows. Whoever stands still in a gale isn't pushed: their device turns
+the push off, so nobody drifts off an edge while they are away. `Effects/Sandstorm/Bend` turns joints of people near the
+camera after the animations of a frame, and gives them back.
 
-**The water of `;flood`** is no terrain and is on no server: `Shared/FloodTimeline.luau` says for any place and time how high it
-stands, how it slopes and how fast it runs, and each device lays pieces of water on that around its camera. So the size of
-the map doesn't matter.
+**The water of `;flood`** is no terrain and is on no server: `Shared/Surge/FloodTimeline.luau` says for any place and
+time how high it stands, how it slopes and how fast it runs, and each device lays pieces of water on that around its
+camera. So the size of the map doesn't matter.
 
 **What rolls over a map and takes people along**, which `;tsunami`, `;avalanche` and `;flood` do, is a `Shared/Surge`: a table of
 functions that say when the front is where, how high and fast everything is there, and whether it is snow. Each has a
 timeline that makes one from the few numbers that the server chose, and all that carries people, draws water or helps bots only
 asks that. So a new one needs a timeline, a look, and no code for people. Something new that swims or floats should ask it too.
 
-- `Shared/FrontRun` lets a front come at one speed and stop evenly, and says when it was anywhere.
-- `Services/Surges` runs one at a time, since two of them would pull at the same people. It tells everyone, also who joins
-  late, and ends it. `Services/Land` finds where the sea is and where a slope is, by rays, once when the command is used.
-- `Effects/Flood/Show` plays one from parts, such as `Wave`, `Swim` or `Debris`, that take what they need from the surge.
+- `Shared/Surge/FrontRun` lets a front come at one speed and stop evenly, and says when it was anywhere.
+- `Services/Surge/Surges` runs one at a time, since two of them would pull at the same people. It tells everyone, also
+  who joins late, and ends it. `Services/Surge/Land` finds where the sea is and where a slope is, by rays, once when the
+  command is used.
+- `Effects/Surge/Show` plays one from parts, such as `Wave`, `Swim` or `Debris`, that take what they need from the surge.
   `Effects/Tsunami` and `Effects/Avalanche` reuse those and add their own.
 - The avalanche runs on the ground of the map. The server looks how high that is along its way and sends the list, so every
   device lays the snow and moves people on the same ground. It has two sides, and whoever is beside it isn't touched. Nobody
   below a roof that it runs over is in it either, which `Surge.over` and `FloodCourse.isCovered` say. Snow only holds somebody
   who has ground below them, so nobody hangs in the air where the map ends.
-- `Effects/Flood/Buried` counts how far somebody has dug themselves out of the snow. The device alone decides that, and nothing is
-  gained by cheating there: whoever is out just stands in the snow.
+- `Effects/Surge/Buried` counts how far somebody has dug themselves out of the snow. The device alone decides that, and
+  nothing is gained by cheating there: whoever is out just stands in the snow.
 
 **What the water does to people** is decided by modules that devices and the server share, so that what somebody feels and
-what it costs them fit together. `Shared/FloodBody` has the rules: running water takes the feet away by depth times speed, the
-wave hits like a car at its foot and only splashes half way up, and air lasts for 15 seconds. `Shared/FloodCourse` lets water
-run around whatever stands in it, with rays, and says how calm it is behind something. `Shared/FloodTumble` turns a body over. `Shared/FloodHolders` says who is left alone,
-because something else holds or moves them. Whoever isn't moved by the water must not be hurt for staying where they are, so
+what it costs them fit together. `Shared/Surge/FloodBody` has the rules: running water takes the feet away by depth
+times speed, the wave hits like a car at its foot and only splashes half way up, and air lasts for 15 seconds.
+`Shared/Surge/FloodCourse` lets water run around whatever stands in it, with rays, and says how calm it is behind
+something. `Shared/Surge/FloodTumble` turns a body over. `Shared/Surge/FloodHolders` says who is left alone, because
+something else holds or moves them. Whoever isn't moved by the water must not be hurt for staying where they are, so
 both sides ask it. A new effect that holds or moves a character belongs into its list.
 
-- On devices `Effects/Flood/Swim` moves the player's own character: they wade, are tumbled, swim, or lie there. `Carry` holds the
-  constraints and humanoid states for that and gives everything back, also in the middle of it when something of `FloodHolders`
-  begins. Whole bodies are turned, and joints are left alone, so it is the same for every kind of avatar. On touch screens
-  jumping is never switched off, since Roblox takes the button away then and nobody could swim up.
-- `Services/WaterPeople` decides what that costs. It believes nothing that a device says: it looks at where people are and get
-  to, and casts its own rays. Whoever doesn't let the water take them is hit by what drifts in it, so a changed device gains
-  nothing. It tells the anti-cheat how fast the water is right there and who is in it, and puts whoever has no ground below
-  them, or no way out, back to where they last stood. Below a ceiling there is always some air left, so nobody drowns only
-  because they were indoors.
-- `Services/WaterCopies` does the same to clones and bots, a few of them in every step.
+- On devices `Effects/Surge/Swim` moves the player's own character: they wade, are tumbled, swim, or lie there. `Carry`
+  holds the constraints and humanoid states for that and gives everything back, also in the middle of it when something
+  of `FloodHolders` begins. Whole bodies are turned, and joints are left alone, so it is the same for every kind of
+  avatar. On touch screens jumping is never switched off, since Roblox takes the button away then and nobody could swim
+  up.
+- `Services/Surge/WaterPeople` decides what that costs. It believes nothing that a device says: it looks at where people
+  are and get to, and casts its own rays. Whoever doesn't let the water take them is hit by what drifts in it, so a
+  changed device gains nothing. It tells the anti-cheat how fast the water is right there and who is in it, and puts
+  whoever has no ground below them, or no way out, back to where they last stood. Below a ceiling there is always some
+  air left, so nobody drowns only because they were indoors.
+- `Services/Surge/WaterCopies` does the same to clones and bots, a few of them in every step.
 
-`Effects/Flood/Reel` tilts the view while somebody is tumbled. It is the one thing in a flood that turns the camera itself,
-since that is far more than shaking may do, and it is still wherever `Client/Shake` is. `Breath` shows the air. `Tests/FloodMap`
-moves bodies by the constraints on them, as far as that can be told without Roblox.
+`Effects/Surge/Reel` tilts the view while somebody is tumbled. It is the one thing in a flood that turns the camera
+itself, since that is far more than shaking may do, and it is still wherever `Client/Shake` is. `Breath` shows the air.
+`Tests/FloodMap` moves bodies by the constraints on them, as far as that can be told without Roblox.
 
 **Smoke behind something that flies** must not look like a row of balls. An emitter on the thing itself leaves its puffs at even
 distances. Those of meteors and lava bombs come out of a long, unseen part behind it instead, called `Wake`, at random places
@@ -478,15 +547,16 @@ of their own, each within the same limit but not all together. So lightning does
 turn while there are fireworks or a nuke, see `Effects/Disco.luau`. Devices find out by
 themselves what a bolt strikes, away from every character, so a place can differ where the map is still streaming in.
 
-**Bolts that somebody calls**, with `;smite` or the staff of `;lightningtool`. Both go through `Services/Strikes`, and
-`Client/Effects/Strike` draws them with the modules of the storm. There the server says where each one strikes, because
-people can be hurt.
+**Bolts that somebody calls**, with `;smite` or the staff of `;lightningtool`. Both go through
+`Features/Lightning/Server/Strikes`, and `Features/Lightning/Client/Effects/Strike` draws them with the modules of the
+storm. There the server says where each one strikes, because people can be hurt.
 
 - Bolts fall in volleys of up to 8 that share every stroke, so a volley is one flash. All volleys of the server are
-  in one line with a gap between them, see `Shared/StrikeTimeline.luau`. That allows three rises of light in a second,
-  however many people have a staff. On each device `Flashes` counts what is seen of the storm and of these bolts
-  together: the storm stays dark around them, and a stroke that would be one too many is left out. **Anything new that
-  flashes at any moment asks `Flashes.Claim` first**, and `Tests/LightningTool.spec.luau` measures it.
+  in one line with a gap between them, see `Features/Lightning/Shared/StrikeTimeline.luau`. That allows three rises of
+  light in a second, however many people have a staff. On each device `Flashes` counts what is seen of the storm and of
+  these bolts together: the storm stays dark around them, and a stroke that would be one too many is left out.
+  **Anything new that flashes at any moment asks `Flashes.Claim` first**, and `Tests/LightningTool.spec.luau` measures
+  it.
 - Every device hears of a bolt 0.45 seconds before it strikes. One that is meant for somebody follows them on the way
   down as each device sees them, and the server hurts whoever it was meant for. A bolt joins a volley until 0.6 seconds
   before that strikes. A device that hears of one while its volley is on the way down already draws it too, more simply.
@@ -502,8 +572,9 @@ in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of 
   command any more. After they have left it is only a show, until they are back and their role is known. `;refresh` puts
   tools nowhere for a moment, so a tool only ends after half a minute there, or when it is destroyed.
 - What everyone sees of them goes on for as long as somebody holds one, and half a minute longer. `Services/Audience`
-  tells devices of it, and those of late players too. `Shared/ToolShows.luau` has what is sent and the times that both
-  sides need. Lists in there are arrays: a table whose keys are numbers with gaps doesn't get through a remote.
+  tells devices of it, and those of late players too. `Features/Gadgets/Shared/ToolShows.luau` has what is sent and the
+  times that both sides need. Lists in there are arrays: a table whose keys are numbers with gaps doesn't get through a
+  remote.
 - Two of them hold people. Whoever gets free of one can't be held by any for half of the time that it took, 3 to 10
   seconds, so several holders can't take turns (`PowerTools.NoteFreed`).
 - **The gravity gun** pulls with an `AlignPosition`. Before that it looks at everything that hangs on a part, by welds and
@@ -526,22 +597,23 @@ in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of 
   maker ranked above whoever gave the tool. **The game's own NPCs are never touched**, because they can be shops,
   bosses or part of a quest. A new command that hurts or throws whoever is near goes through `Copies.GetAll` as well,
   with `Copies.Hurt` or `Copies.Push`.
-- **Clones stay**, so they belong to the server and to nobody in it: `Services/Clones` makes them, counts them against
-  `Config.Limits.Clones` and ends them, whether whoever was copied is still here or not. They are no effect of a player,
-  and `;refresh` or `;clearfx` leaves them alone. `Services/Formation` finds their places on the ground, each one
-  reached from another without a wall or a gap between them, and `Services/Crowd` has what is the same for anything that
-  puts several bodies into the world: dividing few places, who may clear what somebody above them made, and an argument
-  for people who may have left. They come a few hundredths of a second after each other. That keeps a frame short, and
-  so they don't all dance in the same step.
+- **Clones stay**, so they belong to the server and to nobody in it: `Features/Clones/Server/Clones` makes them, counts
+  them against `Config.Limits.Clones` and ends them, whether whoever was copied is still here or not. They are no effect
+  of a player, and `;refresh` or `;clearfx` leaves them alone. `Features/Clones/Server/Formation` finds their places on
+  the ground, each one reached from another without a wall or a gap between them, and `Services/Crowd` has what is the
+  same for anything that puts several bodies into the world: dividing few places, who may clear what somebody above them
+  made, and an argument for people who may have left. They come a few hundredths of a second after each other. That
+  keeps a frame short, and so they don't all dance in the same step.
 - `Tests/PowerTools.spec.luau` tests all three. The harness has no physics, so how a carried thing swings and how far
   somebody flies has to be tried in Roblox.
 
-**Games**: hide and seek, tag, races and zombies. `Services/Games` is what they share: the invitation, the start, the clock, the
-rows of the scoreboard, the field, the end and going back. A game is a table of `Rules`, see `Games/Round.luau`, and only
-says who is what and what happens at each step. There is one round at a time in a server.
+**Games**: hide and seek, tag, races and zombies. `Features/Games/Server/Games` is what they share: the invitation, the
+start, the clock, the rows of the scoreboard, the field, the end and going back. A game is a table of `Rules`, see
+`Games/Round.luau`, and only says who is what and what happens at each step. There is one round at a time in a server.
 
-- The state of a round is a `View`, see `Shared/GameTypes.luau`. It is the params of the effect `Game`, so whoever comes
-  late gets all of it, and everybody else only what changed. Who hides where is never in it, but for hints.
+- The state of a round is a `View`, see `Features/Games/Shared/GameTypes.luau`. It is the params of the effect `Game`,
+  so whoever comes late gets all of it, and everybody else only what changed. Who hides where is never in it, but for
+  hints.
 - Nothing is asked of devices but `find`, the ray of a seeker's click. `Games/Track.luau` keeps where each player was for
   the last half second, so a tag counts by what the one who chases saw. That goes back by their ping and never by more than
   `MOST_LAG`. Walls count, and whoever was suddenly somewhere else can't tag for a moment.
@@ -561,8 +633,9 @@ says who is what and what happens at each step. There is one round at a time in 
   up there, and who gets past all of that is told to move, and turned if they don't.
 - The time of a touch goes down slowly between two touches, and somebody who jumps counts as standing below. Otherwise
   jumping on the spot or flickering away would be enough.
-- `Services/Undead` gives somebody who was caught the look, as a layer of `Looks`, and `Client/Effects/Shamble` the walk.
-  Nothing of it is in their character for good, so whatever else changes their look meanwhile is still right afterwards.
+- `Features/Games/Server/Undead` gives somebody who was caught the look, as a layer of `Looks`, and
+  `Features/Games/Client/Effects/Shamble` the walk. Nothing of it is in their character for good, so whatever else
+  changes their look meanwhile is still right afterwards.
 - Seekers are blind only on their own screen while the others hide. Somebody who changes their client can look, as they
   could see through walls in any game.
 
@@ -579,10 +652,10 @@ is made of the parts in `Client/Effects/Lens`:
   nothing tells the device, so whatever holds names, signs or lights of people gives `Keep` a function from there.
 - `Careful` starts an effect in a scope, so that one that fails halfway leaves nothing behind.
 
-`Shared/FilmPath` is the flight as plain numbers. The curve goes through all points, and each part of it is measured, so the
-speed is even or changes without jerks. Directions are turned along with their neighbors and take the short way. Where the
-way itself has a sharp corner, such as there and back, the camera slows down for it, also with an even speed. The server
-uses it to check what is saved and how long a film takes.
+`Features/Films/Shared/FilmPath` is the flight as plain numbers. The curve goes through all points, and each part of it
+is measured, so the speed is even or changes without jerks. Directions are turned along with their neighbors and take
+the short way. Where the way itself has a sharp corner, such as there and back, the camera slows down for it, also with
+an even speed. The server uses it to check what is saved and how long a film takes.
 
 - A device sends points when a film is saved, whom it wants to follow, and which areas it is about to see. The last is
   limited to a dozen areas at a time, and only for whoever has `;film` open.
@@ -595,20 +668,20 @@ uses it to check what is saved and how long a film takes.
   their client can fly the camera anywhere, as in any game, and gets nothing from here that they didn't have.
 - With `Photo.Safe`, `Photos` refuses whoever was just hurt or is falling, since it would be a way out of a fight.
 
-**Bots that walk around**, with `;bot`. `Services/Bots` owns them, up to `Limits.Bots` in a server, which is 1000 unless
-a server says something else and can be 3000. They touch and block nobody, use nothing of the game, and stay until
-`;clearbots` or for a time, also when their maker leaves. No effect belongs to them, so `;refresh` leaves them alone.
-Staff can't take away what a higher role made.
+**Bots that walk around**, with `;bot`. `Features/Bots/Server/Bots` owns them, up to `Limits.Bots` in a server, which is
+1000 unless a server says something else and can be 3000. They touch and block nobody, use nothing of the game, and stay
+until `;clearbots` or for a time, also when their maker leaves. No effect belongs to them, so `;refresh` leaves them
+alone. Staff can't take away what a higher role made.
 
 A bot is no model on the server, only numbers. Ten times a second `Sender` packs where they are into buffers for
-`Client/Effects/Horde`, which draws them: each player gets those nearby often and those far away seldom, and all within
-500 studs. From about the 1000th on they are told of every few seconds, with a share of the bytes of their own. That is around the
-character, or around the camera while that is somewhere else: `Horde/Focus` says where. A device stops
-a walker soon after the last word about it, so whoever comes into another tile is told of at once, also far away.
-`Shared/HordeWire` says what is in there. To every tool and disaster a bot is a copy like those of `;clone`, but a light
-one: `Services/Copies` moves, throws and breaks it without parts. Only what holds one, such as the gravity gun or ice,
-asks `Copies.Hold` for a real body, and that is gone when nobody needs it any more. So don't look for bots in Workspace,
-and take where they are from `Copies.PlaceOf`.
+`Features/Bots/Client/Effects/Horde`, which draws them: each player gets those nearby often and those far away seldom,
+and all within 500 studs. From about the 1000th on they are told of every few seconds, with a share of the bytes of
+their own. That is around the character, or around the camera while that is somewhere else: `Horde/Focus` says where. A
+device stops a walker soon after the last word about it, so whoever comes into another tile is told of at once, also far
+away. `Features/Bots/Shared/HordeWire` says what is in there. To every tool and disaster a bot is a copy like those of
+`;clone`, but a light one: `Services/Copies` moves, throws and breaks it without parts. Only what holds one, such as the
+gravity gun or ice, asks `Copies.Hold` for a real body, and that is gone when nobody needs it any more. So don't look
+for bots in Workspace, and take where they are from `Copies.PlaceOf`.
 
 On a device every bot is its own avatar at every distance, with its shape, clothes, hair and hats. Only how much of it moves
 and how it is made differs. `Rig` and `Figure` make the simpler bodies from the avatar's model, and `Levels` says who gets which:
@@ -680,20 +753,21 @@ and how it is made differs. `Rig` and `Figure` make the simpler bodies from the 
   one is gone. They aren't in the list of people that bots look like, have no tag, and don't come back by themselves. Everything
   else is the same: tools, disasters, `Limits.Bots` and `;clearbots`, after which `IsOver` says that there must be no new ones.
   Finding places needs `Bots.LendRays`. After it said no, bots leave some rays in the next frame.
-  A look can have a gait, "undead" or "soldier". `Client/Effects/Horde/Gaits` draws those on every level of detail, and
-  adds no traffic: the same poses only look different.
-- **`Services/Army`** is the other troop, for `;army`. `Field` looks at the ground once, as a grid of heights, and after that
-  soldiers need no rays. Those who fight stand still and swing until something changes, so nothing is sent about where they
-  are. They keep room for their swords with `Bots/Apart`, which everybody who walks uses. The beaten who sit there aren't in it.
-  A sword takes part of the 100 health that `Services/Copies` has for each bot, as every tool does. `Herald` tells
-  people near the field how many are standing, for the banner of `Client/Effects/Battle`. That goes below the bar of a game, which
-  `Client/Effects/Overlay/Top` knows of.
-- **`Services/Blows`** shows how hurt the bots of a troop are. Whoever leads one opens a feed, says which looks have bars in
-  which color, and passes on what `Troop.Hurt` tells: every tool and every script that takes health ends up there. Each blow is
-  four bytes on the stream of `Shared/HordeWire`, see `Shared/BlowsWire`. Only those near a player are told to them, and packets
-  may get lost, because everybody who is hurt is told again every two seconds. `Client/Effects/Blows` has a fixed number of bars
-  and labels and makes none in a fight. It learns where a bot is drawn from `Client/Effects/Horde/Sight`, and nothing else
-  outside of `Horde` should look into that.
+  A look can have a gait, "undead" or "soldier". `Features/Bots/Client/Effects/Horde/Gaits` draws those on every level
+  of detail, and adds no traffic: the same poses only look different.
+- **`Features/Bots/Server/Army`** is the other troop, for `;army`. `Field` looks at the ground once, as a grid of
+  heights, and after that soldiers need no rays. Those who fight stand still and swing until something changes, so
+  nothing is sent about where they are. They keep room for their swords with `Bots/Apart`, which everybody who walks
+  uses. The beaten who sit there aren't in it. A sword takes part of the 100 health that `Services/Copies` has for each
+  bot, as every tool does. `Herald` tells people near the field how many are standing, for the banner of
+  `Features/Bots/Client/Effects/Battle`. That goes below the bar of a game, which `Client/Effects/Overlay/Top` knows of.
+- **`Features/Bots/Server/Blows`** shows how hurt the bots of a troop are. Whoever leads one opens a feed, says which
+  looks have bars in which color, and passes on what `Troop.Hurt` tells: every tool and every script that takes health
+  ends up there. Each blow is four bytes on the stream of `Features/Bots/Shared/HordeWire`, see
+  `Features/Bots/Shared/BlowsWire`. Only those near a player are told to them, and packets may get lost, because
+  everybody who is hurt is told again every two seconds. `Features/Bots/Client/Effects/Blows` has a fixed number of bars
+  and labels and makes none in a fight. It learns where a bot is drawn from `Features/Bots/Client/Effects/Horde/Sight`,
+  and nothing else outside of `Horde` should look into that.
 - **`Looks`** has one model for each avatar, which devices draw their bots with. **`Poses`** knows Roblox's own
   animations and those of the avatar, and holds the tag of a real body.
 
@@ -712,31 +786,33 @@ tools and a real client loose on hundreds. `BOT_MINUTES=10 lune run Tests/Bots.s
 around for longer than the usual test, and `BOT_CROWD=300 lune run Tests/BotCrowd.spec.luau` takes that many instead of
 1000.
 
-**Reports.** `Services/Reports` keeps them, limits who can send how many, and decides who sees which: staff with a higher role
-than whom it is about. The button sends the request `report` and the command calls the same function, so both have the
-same limits and answers. An answer is the same for every reported player, or it would tell who is staff, and doesn't count
-invisible staff. Nothing else may tell staff that they were reported: `IsDiscreet` in the definition of a command keeps
-it out of the command log, the chat log and the Remote Spy, news about a report only go to those who may see it, and
-numbers of reports and replays skip some, so that a missing one says nothing. A report belongs to whoever took it, but a
-higher role can take it over. `Reports.Added` fires with every report for others that want to pass it on, with text that is
-filtered already.
+**Reports.** `Features/Reports/Server/Reports` keeps them, limits who can send how many, and decides who sees which:
+staff with a higher role than whom it is about. The button sends the request `report` and the command calls the same
+function, so both have the same limits and answers. An answer is the same for every reported player, or it would tell
+who is staff, and doesn't count invisible staff. Nothing else may tell staff that they were reported: `IsDiscreet` in
+the definition of a command keeps it out of the command log, the chat log and the Remote Spy, news about a report only
+go to those who may see it, and numbers of reports and replays skip some, so that a missing one says nothing. A report
+belongs to whoever took it, but a higher role can take it over. `Reports.Added` fires with every report for others that
+want to pass it on, with text that is filtered already.
 
-**Notes about players.** `Services/Notes` decides who sees them: never the person, and only roles above both the one that the
-person has now and the one that they had when it was written. Whoever may not have notes about somebody gets the same answer
-whether there are any or not. All commands about them are `IsDiscreet`, and undoing one isn't named in the log either. What is
-pinned about those who are here is kept in the server, and each member of staff is told of what they may see. The text goes
-through the filter before it is saved and again once in each server that shows it.
+**Notes about players.** `Features/Notes/Server/Notes` decides who sees them: never the person, and only roles above
+both the one that the person has now and the one that they had when it was written. Whoever may not have notes about
+somebody gets the same answer whether there are any or not. All commands about them are `IsDiscreet`, and undoing one
+isn't named in the log either. What is pinned about those who are here is kept in the server, and each member of staff
+is told of what they may see. The text goes through the filter before it is saved and again once in each server that
+shows it.
 
-**Numbers of staff.** `Services/StaffStats` is told by the commands what somebody did, which only changes a table. What came
-together is added to one key of the person every few minutes, when they leave and when the server closes, under a name that
-is saved with it: a data store can fail after it has saved something, and then the same batch comes again. A median can't be
-added up over servers. So `StaffStats/Numbers` counts times by ranges and takes the median from the sum. The key `staffstats`
-says whom there are numbers of, and somebody is in it before they have any, so that no key is lost. Days are those of UTC and
-fall away after 30, and the key of somebody without any goes too. `;eraseuser` has the other servers forget somebody as well,
-and `Undo.Forget` keeps ;undo from bringing back what was deleted.
+**Numbers of staff.** `Features/StaffStats/Server/StaffStats` is told by the commands what somebody did, which only
+changes a table. What came together is added to one key of the person every few minutes, when they leave and when the
+server closes, under a name that is saved with it: a data store can fail after it has saved something, and then the same
+batch comes again. A median can't be added up over servers. So `StaffStats/Numbers` counts times by ranges and takes the
+median from the sum. The key `staffstats` says whom there are numbers of, and somebody is in it before they have any, so
+that no key is lost. Days are those of UTC and fall away after 30, and the key of somebody without any goes too.
+`;eraseuser` has the other servers forget somebody as well, and `Undo.Forget` keeps ;undo from bringing back what was
+deleted.
 
-**Alerts in Discord.** `Alerts.Post(kind, data)` in `Services/Alerts` is all that others call, and it never yields or raises.
-[DISCORD.md](DISCORD.md) is about using it.
+**Alerts in Discord.** `Alerts.Post(kind, data)` in `Features/Discord/Server/Alerts` is all that others call, and it
+never yields or raises. [DISCORD.md](DISCORD.md) is about using it.
 
 - `Kinds` has what can be posted, with its switch in `Config.Discord`. What commands do is posted by them, since they know who
   did it and have the filtered reason. `Sources` posts the rest, such as `Reports.Added` and `Score.Noted`. It leaves out
@@ -758,12 +834,13 @@ and `Undo.Forget` keeps ;undo from bringing back what was deleted.
 - The page asks with the action `discord` of the request `settings`, which only exists for creators. It gets a state and
   sentences. With `Test` it posts one message, at most every 5 seconds and not while Discord wants a pause.
 
-**Reports in other servers.** `Services/Calls` decides when a report calls staff of other servers and brings them there.
-`Calls/Board` is the one list that all servers share, under a single key of a MemoryStore, so that taking a report is one
-`UpdateAsync` that only one can win. `Bus` only says that the list changed: messages can get lost, so servers with staff also
-look every two minutes. What is on the list is put into `Services/Reports` with a number of its own in each server, and the
-same rules decide there who sees it, by the roles of that server. Nothing on the list is trusted: counts, lengths and
-ranges are checked, the text goes through `Filter.Saved` again, and a place has to belong to the experience (`Server/Places`).
+**Reports in other servers.** `Features/Reports/Server/Calls` decides when a report calls staff of other servers and
+brings them there. `Calls/Board` is the one list that all servers share, under a single key of a MemoryStore, so that
+taking a report is one `UpdateAsync` that only one can win. `Bus` only says that the list changed: messages can get
+lost, so servers with staff also look every two minutes. What is on the list is put into
+`Features/Reports/Server/Reports` with a number of its own in each server, and the same rules decide there who sees it,
+by the roles of that server. Nothing on the list is trusted: counts, lengths and ranges are checked, the text goes
+through `Filter.Saved` again, and a place has to belong to the experience (`Server/Places`).
 
 - **Joining.** The claim says that somebody comes, for 60 seconds. `Guests` on the same list says for 5 minutes to which
   server, for which report, and where they come from, also after `;joinplayer`. The server that they arrive in reads it by
@@ -798,22 +875,23 @@ take in a minute. A shared replay takes about 6 requests, up to 12 more to make 
 that would be 1.8 million in 6 hours, about 10 GB, and there is room for 7,000. So a server that finds the memory full doesn't
 try again for 5 minutes with what was only found.
 
-**Replays.** `AntiCheat/Replay/Recorder` looks at everyone 12 times a second and writes 34 bytes each time into a ring of 27 seconds
-for each player. It takes samples of its own, because `Movement` looks only six times a second and leaves out who isn't checked.
-`AntiCheat/Replay` copies those seconds when `Score.Noted` says that somebody got points, when a report comes in and when
-staff ask, and keeps a few of each in memory. Who may see one is decided when it is sent and every 2 seconds while it plays,
-and people whom the viewer may not find are left out of it. On the device `Shared/ReplayTrack` works out what can be
-told from the samples, without drawing anything: a sample says whether anything new came since the one before, so a pause
-followed by a leap ("gap") is something else than a leap without one ("jump"). Standing still looks like a pause too, so
-a leap after it is only a "jump" when it is further than they could walk. `Client/Effects/Replay` draws it.
+**Replays.** `Features/Replays/Server/Replay/Recorder` looks at everyone 12 times a second and writes 34 bytes each time
+into a ring of 27 seconds for each player. It takes samples of its own, because `Movement` looks only six times a second
+and leaves out who isn't checked. `Features/Replays/Server/Replay` copies those seconds when `Score.Noted` says that
+somebody got points, when a report comes in and when staff ask, and keeps a few of each in memory. Who may see one is
+decided when it is sent and every 2 seconds while it plays, and people whom the viewer may not find are left out of it.
+On the device `Features/Replays/Shared/ReplayTrack` works out what can be told from the samples, without drawing
+anything: a sample says whether anything new came since the one before, so a pause followed by a leap ("gap") is
+something else than a leap without one ("jump"). Standing still looks like a pause too, so a leap after it is only a
+"jump" when it is further than they could walk. `Features/Replays/Client/Effects/Replay` draws it.
 
 **An option with other spellings.** `Also` in an argument of type `option` maps what people may type as well to one of the
 options, and `Words` says a few words about each, which completion and the panel show.
 
 **Something that is saved about people.** Save the user ID of staff and never the name. Give `Store.Update` the user ID
 when the key belongs to one person. Text that was saved goes through `Filter.Saved` before it is shown again. Then teach
-`eraseuser` in `Server/Commands/Data.luau` to delete it. For a setting that is a list of people, that is `isPeople` in
-`Server/Settings/Document.luau`.
+`eraseuser` in `Features/Data/Server/Commands.luau` to delete it. For a setting that is a list of people, that is
+`isPeople` in `Server/Settings/Document.luau`.
 
 **Something that all servers share.** Keep this server's copy with `Mirror`: it reads again after a message and every few
 minutes, since messages can get lost, and knows which of two answers is newer when they overtake each other. Save with its

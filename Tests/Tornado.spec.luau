@@ -1,8 +1,8 @@
 --[[
-	Commands/Tornado, Services/Whirl and Client/Effects/Tornado. The harness has no physics and draws nothing, so these
-	check who is told what, where it goes, what is put on characters, that the client stays within its limits, and that
-	nothing is left over. Where people are carried is worked out here in a very simple way. What it looks like has to be
-	seen in Studio.
+	Features/Tornado/Server/Commands, Features/Tornado/Server/Whirl and Features/Tornado/Client/Effects/Tornado. The
+	harness has no physics and draws nothing, so these check who is told what, where it goes, what is put on characters,
+	that the client stays within its limits, and that nothing is left over. Where people are carried is worked out here
+	in a very simple way. What it looks like has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -228,8 +228,9 @@ end
 local function standing(world, strength, options)
 	options = options or {}
 	local Keystone = world.game.ServerScriptService.Keystone
-	local Whirl = world:require(Keystone.Server.Services.Whirl)
-	local Timeline = world:require(world.game.ReplicatedStorage.Keystone.Shared.TornadoTimeline)
+	local Whirl = world:require(Keystone.Features.Tornado.Server.Whirl)
+	local Timeline =
+		world:require(world.game.ReplicatedStorage.Keystone.Features.Tornado.Shared.TornadoTimeline)
 	local kind, force = Timeline.KINDS[strength], Whirl.FORCES[strength]
 	local count = Timeline.steps(kind)
 	local points = table.create(count, options.at or Vector3.zero)
@@ -307,7 +308,8 @@ end
 
 --- Plays one on a client alone, without the server. Returns what ends it.
 local function play(world, client, params)
-	local effect = client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Tornado)
+	local effect =
+		client:require(world.game.ReplicatedStorage.Keystone.Features.Tornado.Client.Effects.Tornado)
 	local all = {
 		Points = table.create(9, Vector3.zero),
 		At = world.game.Workspace:GetServerTimeNow(),
@@ -327,7 +329,8 @@ end
 
 test("everyone is told the same in one message, for every strength and spelling", function()
 	local world, people = start()
-	local Timeline = world:require(world.game.ReplicatedStorage.Keystone.Shared.TornadoTimeline)
+	local Timeline =
+		world:require(world.game.ReplicatedStorage.Keystone.Features.Tornado.Shared.TornadoTimeline)
 	local before = #world.game.Workspace:GetDescendants()
 	local lines = { [""] = 3 }
 	for index, name in STRENGTHS do
@@ -377,7 +380,8 @@ end)
 
 test("with a target it comes from somewhere and gets to where they were", function()
 	local world, people = start()
-	local Timeline = world:require(world.game.ReplicatedStorage.Keystone.Shared.TornadoTimeline)
+	local Timeline =
+		world:require(world.game.ReplicatedStorage.Keystone.Features.Tornado.Shared.TornadoTimeline)
 	for strength = 1, 5 do
 		succeed(
 			world,
@@ -409,7 +413,8 @@ end)
 
 test("its way stays on the map, and isn't thrown up by houses", function()
 	local world, people = start({ floor = 500 })
-	local Timeline = world:require(world.game.ReplicatedStorage.Keystone.Shared.TornadoTimeline)
+	local Timeline =
+		world:require(world.game.ReplicatedStorage.Keystone.Features.Tornado.Shared.TornadoTimeline)
 	for index = 0, 24 do
 		create(world, "Part", {
 			Anchored = true,
@@ -477,8 +482,9 @@ end)
 
 test("near the end of the map it touches down where there is room, and says when there is none", function()
 	local world, people = start({ floor = 700 })
-	local Timeline = world:require(world.game.ReplicatedStorage.Keystone.Shared.TornadoTimeline)
-	local forces = world:require(world.game.ServerScriptService.Keystone.Server.Services.Whirl).FORCES
+	local Timeline =
+		world:require(world.game.ReplicatedStorage.Keystone.Features.Tornado.Shared.TornadoTimeline)
+	local forces = world:require(world.game.ServerScriptService.Keystone.Features.Tornado.Server.Whirl).FORCES
 	local function distance(strength)
 		local updates = told(world, people.bob)
 		local foot = Timeline.foot(updates[#updates].Params.Points, Timeline.KINDS[strength], TOUCH)
@@ -520,7 +526,8 @@ test("an error ends it for everyone, and there can be another one", function()
 		end
 	end
 	assert(pusher(people.bob, "KeystoneWhirl"), "Bob wasn't held")
-	local Timeline = world:require(world.game.ServerScriptService.Keystone.Shared.TornadoTimeline)
+	local Timeline =
+		world:require(world.game.ServerScriptService.Keystone.Features.Tornado.Shared.TornadoTimeline)
 	local power = Timeline.power
 	Timeline.power = function()
 		error("made up")
@@ -544,7 +551,7 @@ end)
 
 test("an error in its very first step leaves nobody watching it", function()
 	local world, people = start()
-	local Whirl = world:require(world.game.ServerScriptService.Keystone.Server.Services.Whirl)
+	local Whirl = world:require(world.game.ServerScriptService.Keystone.Features.Tornado.Server.Whirl)
 	local make = Whirl.new
 	Whirl.new = function(options)
 		local whirl = make(options)

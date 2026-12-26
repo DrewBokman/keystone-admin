@@ -437,7 +437,9 @@ test("every command works for the owner, with everyone's client running", functi
 	world.game.ServerStorage.Sword:Clone().Parent = world.game.Workspace
 	-- For "acanswer", which needs a question. The "acmode" before it reads what is saved.
 	local server = world.game.ServerScriptService.Keystone.Server
-	local Learning, Store = world:require(server.AntiCheat.Learning), world:require(server.Store)
+	local Learning, Store =
+		world:require(world.game.ServerScriptService.Keystone.Features.AntiCheat.Server.AntiCheat.Learning),
+		world:require(server.Store)
 	world:await(Store.Update, "anticheat/4999", function()
 		local document = Learning.new()
 		local lesson = { Teachers = 40, Seconds = 0, Counts = { all = 30 }, Shared = { all = 3 } }

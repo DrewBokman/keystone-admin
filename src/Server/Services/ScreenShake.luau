@@ -9,11 +9,10 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
-local Server = script.Parent.Parent
-local Choice = require(script.Parent.Choice)
-local Network = require(Server.Network)
-local Settings = require(Server.Settings)
-local Types = require(Server.Parent.Shared.Types)
+local Choice = require("./Choice")
+local Network = require("../Network")
+local Settings = require("../Settings")
+local Types = require("@Shared/Types")
 
 local ScreenShake = {}
 

@@ -15,10 +15,10 @@ logs. `src/Server/Dex/SOURCE.md` has the commit and the changes. Both are distri
 
 ## Flight
 
-`src/Shared/Flight.luau` and `src/Client/Effects/Fly.luau` are based on the flight of Adonis as reworked by
-Drew Bokman in [pull request 2236](https://github.com/Epix-Incorporated/Adonis/pull/2236): how it moves,
-sweeps and leans, its input actions and how it works with server authority. They were changed to fit
-Keystone's effects, commands and settings. Adonis is distributed under the licence below.
+`src/Shared/Flight.luau` and `src/Features/Movement/Client/Effects/Fly.luau` are based on the flight of Adonis as
+reworked by Drew Bokman in [pull request 2236](https://github.com/Epix-Incorporated/Adonis/pull/2236): how it moves,
+sweeps and leans, its input actions and how it works with server authority. They were changed to fit Keystone's effects,
+commands and settings. Adonis is distributed under the licence below.
 
 ## Licence of Adonis and New Dex
 
@@ -78,13 +78,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-The editor for code, in `src/Shared/CodeEditor`, `src/Shared/Luau` and `src/Server/Code/DexEditor`, comes from the
-code execution plugin that DrewBokman made for Dex, and was changed to work in Keystone's interface as well.
+The editor for code, in `src/Shared/CodeEditor`, `src/Shared/Luau` and `src/Features/Code/Server/Code/DexEditor`, comes
+from the code execution plugin that DrewBokman made for Dex, and was changed to work in Keystone's interface as well.
 
 ## Ideas, without code
 
 - How the command bar completes what you type follows Drew Bokman's
   [pull request 2234](https://github.com/Epix-Incorporated/Adonis/pull/2234) for Adonis.
-- That a skeleton can move like cloth, as the capes in `src/Client/Capes` do, comes from
+- That a skeleton can move like cloth, as the capes in `src/Features/Capes/Client/Capes` do, comes from
   [SmartBone](https://github.com/CelnakRBLX/SmartBone) and
   [SmartBone 2](https://github.com/smartbone-org/SmartBone-2) (both MIT). The solver there is Keystone's own.

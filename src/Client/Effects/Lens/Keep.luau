@@ -26,8 +26,7 @@
 	is held here for what was there before.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Scope = require(Client.Core.Scope)
+local Scope = require("@Client/Core/Scope")
 
 export type Keep = {
 	--- Settle gets what the property was or has been set to since, and returns what it is to be in the end.

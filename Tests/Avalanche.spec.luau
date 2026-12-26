@@ -1,8 +1,8 @@
 --[[
-	Commands/Avalanche, Services/Land, Shared/AvalancheTimeline and Client/Effects/Avalanche with Effects/Flood/Buried. These check
-	that it finds the slope and stays on the ground of it, that it has two sides, that people are pushed by its air, swept along,
-	buried to the chest and get out again, who may do what, and that nothing is left over. What it looks like has to be seen in
-	Studio.
+	Features/Avalanche/Server/Commands, Services/Surge/Land, Features/Avalanche/Shared/AvalancheTimeline and
+	Features/Avalanche/Client/Effects/Avalanche with Effects/Surge/Buried. These check that it finds the slope and stays
+	on the ground of it, that it has two sides, that people are pushed by its air, swept along, buried to the chest and
+	get out again, who may do what, and that nothing is left over. What it looks like has to be seen in Studio.
 ]]
 
 local BotMap = require("./BotMap")
@@ -26,7 +26,7 @@ local function start(options)
 end
 
 local function timelineOf(world)
-	return world:require(world.root.proxy.Shared.AvalancheTimeline)
+	return world:require(world.root.proxy.Features.Avalanche.Shared.AvalancheTimeline)
 end
 
 --- A hill to the east: its foot is at x = 120, its top 160 studs higher at x = 440.
@@ -561,7 +561,9 @@ test("a weak device draws much less of it, and nothing of it can be touched", fu
 		local own = table.clone(params)
 		own.At, own.Ends, own.Tier = world.game.Workspace:GetServerTimeNow(), nil, tier
 		local stop = client:run(function()
-			return client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Avalanche)(own)
+			return client:require(
+				world.game.ReplicatedStorage.Keystone.Features.Avalanche.Client.Effects.Avalanche
+			)(own)
 		end)
 		local rates, seen = 0, 0
 		for _ = 1, 60 do

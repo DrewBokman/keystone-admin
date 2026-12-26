@@ -10,13 +10,12 @@
 	selection underneath stays recognisable.
 ]]
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Device = require("@Client/Core/Device")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Name = "rest" | "hover" | "pressed"
 

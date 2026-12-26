@@ -10,10 +10,9 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent
-local EffectRunner = require(Client.EffectRunner)
-local Scope = require(Client.Core.Scope)
-local Shake = require(script.Parent)
+local EffectRunner = require("../EffectRunner")
+local Scope = require("@Client/Core/Scope")
+local Shake = require("../Shake")
 
 --- Effects of players after which they fall.
 local THROWN = { "Blast", "Whirl", "Devour", "Carry" }

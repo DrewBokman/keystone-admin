@@ -600,7 +600,7 @@ test("fullbright only touches the caller's screen", function()
 	local lighting = game.Lighting
 	local view = world:clientOf(Instances.record(mod))
 	local effect = world:awaitAs(view, function()
-		return Sandbox.require(view, game.ReplicatedStorage.Keystone.Client.Effects.Fullbright)
+		return Sandbox.require(view, game.ReplicatedStorage.Keystone.Features.World.Client.Effects.Fullbright)
 	end)
 	local function seen(property)
 		return Instances.read(Instances.record(lighting), property, view)

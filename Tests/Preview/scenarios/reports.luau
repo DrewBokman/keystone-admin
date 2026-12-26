@@ -89,12 +89,16 @@ local function page(name, viewport, platform)
 			capture(client, "notice")
 			local keystone = world.game.ReplicatedStorage.Keystone.Client.Stores
 			client:run(function()
-				client:require(keystone.Reports).Open(nil)
+				client
+					:require(world.game.ReplicatedStorage.Keystone.Features.Reports.Client.Stores.Reports)
+					.Open(nil)
 			end)
 			world:run(2)
 			capture(client, "list")
 			client:run(function()
-				local store = client:require(keystone.Reports)
+				local store = client:require(
+					world.game.ReplicatedStorage.Keystone.Features.Reports.Client.Stores.Reports
+				)
 				local oldest = math.huge
 				for _, report in store.List.Data:get().Reports do
 					oldest = math.min(oldest, report.Id)

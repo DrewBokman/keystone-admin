@@ -89,6 +89,7 @@ A note tells the rest of your team what they should know about somebody. It is s
 
 - **The player never sees them** and isn't told that there are any. They are in no log.
 - Only staff with a **higher role** than the player see notes about them. Notes about your staff stay with those above them, also after that person has lost the role.
+- Write notes in the command bar or the panel. In chat, a typo such as `;nte` makes it an ordinary message that everybody reads.
 - `;pinnote` shows a note to your staff when that player joins. Turn these notices off with `Config.Moderation.NotesOnJoin = false`.
 - `;unnote`, `;pinnote` and `;unpinnote` mean the newest note unless you give a number. You can change your own notes and those of lower roles.
 - There is room for 20 notes with 300 letters each about one player, and three of them can be pinned.

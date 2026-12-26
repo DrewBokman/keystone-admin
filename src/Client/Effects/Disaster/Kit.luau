@@ -6,10 +6,9 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent.Parent
-local Disguise = require(Client.Parent.Shared.Disguise)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
+local Disguise = require("@Shared/Disguise")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
 
 local rgb = Color3.fromRGB
 local point = NumberSequenceKeypoint.new

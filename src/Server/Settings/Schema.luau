@@ -19,7 +19,7 @@
 	follows it with Settings.Follow.
 
 	Config.Discord.Webhook has no entry on purpose. It is a password, and what has one is sent to the page. Only
-	Services/Alerts/Webhook reads it, and takes it out of the configuration.
+	Features/Discord/Server/Alerts/Webhook reads it, and takes it out of the configuration.
 
 	A table whose keys are names, such as AntiCheat.Checks, has one entry for each name and is listed in Maps.
 	Tests/Settings.spec.luau fails when Config.luau and this file don't have the same settings.
@@ -28,14 +28,14 @@
 local RunService = game:GetService("RunService")
 
 local Keystone = script.Parent.Parent.Parent
-local Checks = require(Keystone.Server.AntiCheat.Checks)
-local CodeLimits = require(Keystone.Shared.CodeLimits)
-local Folders = require(Keystone.Server.Folders)
-local Keys = require(Keystone.Shared.Keys)
-local Kinds = require(Keystone.Server.AntiCheat.Kinds)
-local OptionRules = require(Keystone.Shared.OptionRules)
-local SettingsTypes = require(Keystone.Shared.SettingsTypes)
-local SoundList = require(Keystone.Shared.SoundList)
+local Checks = require("@Features/AntiCheat/Server/AntiCheat/Checks")
+local CodeLimits = require("@Shared/CodeLimits")
+local Folders = require("../Folders")
+local Keys = require("@Shared/Keys")
+local Kinds = require("@Features/AntiCheat/Server/AntiCheat/Kinds")
+local OptionRules = require("@Shared/OptionRules")
+local SettingsTypes = require("@Shared/SettingsTypes")
+local SoundList = require("@Shared/SoundList")
 
 type Rule = OptionRules.Rule
 

@@ -6,15 +6,14 @@
 		Edges(scope, { Root = window, Visible = isResizable, OnPress = function(side, input) ... end })
 ]]
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local Input = require(Client.Core.Input)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Device = require("@Client/Core/Device")
+local Input = require("@Client/Core/Input")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	Root: GuiObject,

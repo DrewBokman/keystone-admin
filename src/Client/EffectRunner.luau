@@ -2,9 +2,9 @@
 --[[
 	Runs effects the server has started for this player, such as flying.
 
-	Each module in Client/Effects is named after its effect and returns a function that starts
-	it with the server's parameters and returns another that stops it. It can return a second one for
-	what the server sends while the effect runs.
+	An effect is a module in Client/Effects or in Client/Effects of a feature, and has its name. It returns a function that
+	starts it with the server's parameters and returns another that stops it. That can return a second one for what the
+	server sends while the effect runs.
 
 	With Config.Hidden the server doesn't show anyone which effects a player has. Effects still have to know of each
 	other, so each one that is active is an attribute of the player here, such as "Keystone_Stun" under the name that
@@ -13,10 +13,10 @@
 
 local Players = game:GetService("Players")
 
-local Disguise = require(script.Parent.Parent.Shared.Disguise)
-local Signal = require(script.Parent.Parent.Shared.Signal)
-local Types = require(script.Parent.Parent.Shared.Types)
-local Warn = require(script.Parent.Core.Warn)
+local Disguise = require("@Shared/Disguise")
+local Signal = require("@Shared/Signal")
+local Types = require("@Shared/Types")
+local Warn = require("@Client/Core/Warn")
 
 export type Effect = (params: { [string]: any }) -> (() -> (), ((data: any) -> ())?)
 
@@ -28,6 +28,24 @@ EffectRunner.Changing = Signal.new() :: Signal.Signal<string>
 
 local running: { [string]: () -> () } = {}
 local receivers: { [string]: (data: any) -> () } = {}
+
+--- The module of an effect. Nil while the server hasn't sent it. What several effects are made of lies next to them in
+--- folders, which can have the same name.
+local function find(name: string): ModuleScript?
+	local Keystone = script.Parent.Parent
+	local places = { Keystone:FindFirstChild("Client") :: Instance? }
+	for index, feature in Keystone.Features:GetChildren() do
+		places[index + 1] = feature:FindFirstChild("Client")
+	end
+	for _, place in places do
+		local effects = place and place:FindFirstChild("Effects")
+		local module = effects and effects:FindFirstChild(name)
+		if module and module:IsA("ModuleScript") then
+			return module
+		end
+	end
+	return nil
+end
 
 local function stop(name: string)
 	local cleanup = running[name]
@@ -64,8 +82,7 @@ function EffectRunner.Apply(update: Types.EffectUpdate)
 	if not update.Enabled or not update.Params then
 		return
 	end
-	local effects = script.Parent:FindFirstChild("Effects")
-	local module = effects and effects:FindFirstChild(update.Name)
+	local module = find(update.Name)
 	if not module then
 		Warn(`There is no client effect called "{update.Name}"`)
 		return

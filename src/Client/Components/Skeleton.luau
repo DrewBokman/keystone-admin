@@ -7,12 +7,11 @@
 
 local TweenService = game:GetService("TweenService")
 
-local Client = script.Parent.Parent
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local Theme = require(Client.Theme)
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local Theme = require("../Theme")
 
 export type Options = { Props: New.Properties? }
 

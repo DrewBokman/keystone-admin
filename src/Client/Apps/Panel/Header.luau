@@ -8,16 +8,15 @@
 	Whichever column is at the right leaves room for the close button of the window.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Context = require(script.Parent.Context)
-local Counter = require(Client.Components.Counter)
-local IconButton = require(Client.Components.IconButton)
-local Label = require(Client.Components.Label)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Context = require("./Context")
+local Counter = require("@Client/Components/Counter")
+local IconButton = require("@Client/Components/IconButton")
+local Label = require("@Client/Components/Label")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
 
 export type Options = {
 	Title: State.Can<string>,

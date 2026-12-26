@@ -5,15 +5,14 @@
 		IconButton(scope, { Icon = "Close", Label = "Close", OnActivated = close })
 ]]
 
-local Client = script.Parent.Parent
-local Icon = require(script.Parent.Icon)
-local Interaction = require(script.Parent.Interaction)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Icon = require("./Icon")
+local Interaction = require("./Interaction")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	Icon: Icon.Name,

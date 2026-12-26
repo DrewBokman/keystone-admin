@@ -10,16 +10,15 @@
 	Doesn't wrap. As wide as its chips unless Props gives it a Size.
 ]]
 
-local Client = script.Parent.Parent
-local Chip = require(script.Parent.Chip)
-local Each = require(Client.Core.Each)
-local Fade = require(script.Parent.Fade)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Chip = require("./Chip")
+local Each = require("@Client/Core/Each")
+local Fade = require("./Fade")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Item = {
 	--- Tells it apart from the others.

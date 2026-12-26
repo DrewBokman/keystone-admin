@@ -6,24 +6,23 @@
 	and copied. Another list takes the place of the one that is open.
 ]]
 
-local Client = script.Parent.Parent
-local Counter = require(Client.Components.Counter)
-local Each = require(Client.Core.Each)
-local EmptyState = require(Client.Components.EmptyState)
-local Floating = require(script.Parent.Floating)
-local IconButton = require(Client.Components.IconButton)
-local Label = require(Client.Components.Label)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Scroller = require(Client.Components.Scroller)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local TextField = require(Client.Components.TextField)
-local Theme = require(Client.Theme)
-local Types = require(Client.Parent.Shared.Types)
-local VirtualList = require(Client.Components.VirtualList)
-local Windows = require(Client.Stores.Windows)
+local Counter = require("@Client/Components/Counter")
+local Each = require("@Client/Core/Each")
+local EmptyState = require("@Client/Components/EmptyState")
+local Floating = require("./Floating")
+local IconButton = require("@Client/Components/IconButton")
+local Label = require("@Client/Components/Label")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Scroller = require("@Client/Components/Scroller")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local TextField = require("@Client/Components/TextField")
+local Theme = require("../Theme")
+local Types = require("@Shared/Types")
+local VirtualList = require("@Client/Components/VirtualList")
+local Windows = require("@Client/Stores/Windows")
 
 export type Options = { Layer: ScreenGui }
 

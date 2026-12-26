@@ -11,17 +11,16 @@
 	Anything that is typed is passed on, for the caller to say what is wrong with it.
 ]]
 
-local Client = script.Parent.Parent
-local Button = require(script.Parent.Button)
-local Input = require(Client.Core.Input)
-local Interaction = require(script.Parent.Interaction)
-local New = require(Client.Core.New)
-local Reveal = require(script.Parent.Reveal)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local TextField = require(script.Parent.TextField)
-local Theme = require(Client.Theme)
+local Button = require("./Button")
+local Input = require("@Client/Core/Input")
+local Interaction = require("./Interaction")
+local New = require("@Client/Core/New")
+local Reveal = require("./Reveal")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local TextField = require("./TextField")
+local Theme = require("../Theme")
 
 type Scope = Scope.Scope
 

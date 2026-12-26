@@ -13,11 +13,7 @@ local join, run, done, make = DexServer.join, DexServer.run, DexServer.done, Dex
 local REQUEST, PUSH = "Keystone: Request", "Keystone: Push"
 
 local function module(world, path)
-	local at = world:service("ServerScriptService").Keystone.Server
-	for _, name in string.split(path, ".") do
-		at = at[name]
-	end
-	return world:require(at)
+	return world:require(Harness.find(world:service("ServerScriptService").Keystone, "Server", path))
 end
 
 --- A server with somebody of a role who watches Keystone's traffic, and a guest. "builder" may use the spy here.

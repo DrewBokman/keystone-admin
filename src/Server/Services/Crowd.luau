@@ -6,12 +6,11 @@
 
 local Players = game:GetService("Players")
 
-local Server = script.Parent.Parent
-local Arguments = require(Server.Arguments)
-local Format = require(Server.Format)
-local Groups = require(Server.Parent.Shared.Groups)
-local Permissions = require(Server.Permissions)
-local Targets = require(Server.Targets)
+local Arguments = require("../Arguments")
+local Format = require("../Format")
+local Groups = require("@Shared/Groups")
+local Permissions = require("../Permissions")
+local Targets = require("../Targets")
 
 --- Somebody whom bodies look like. They may not be here any more.
 export type Person = { UserId: number, Name: string, DisplayName: string }

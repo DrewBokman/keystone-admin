@@ -30,11 +30,7 @@ local function start(lines, options)
 
 	--- A client module by its path, such as "Stores/Runner".
 	function screen.get(path)
-		local module = world.game.ReplicatedStorage.Keystone.Client
-		for name in string.gmatch(path, "[^/]+") do
-			module = module[name]
-		end
-		return client:require(module)
+		return client:require(Harness.find(world.game.ReplicatedStorage.Keystone, "Client", path))
 	end
 	--- The first visible object with a name or a text.
 	function screen.find(name, text, class)
@@ -488,7 +484,8 @@ end)
 test("a time on the player's clock is saved in UTC and comes back the same", function()
 	local screen = start({ 'saveevent new 0 Party "at 18:00 fri" no night' })
 	local Automation = screen.get("Stores/Automation")
-	local When = screen.client:require(screen.world.game.ReplicatedStorage.Keystone.Shared.Automation.When)
+	local When =
+		screen.client:require(screen.world.game.ReplicatedStorage.Keystone.Features.Automation.Shared.When)
 	local timing = { Kind = "at", Every = 60, After = 10, Time = "01:30", Days = {} }
 	for index = 1, 7 do
 		timing.Days[index] = When.DAYS[index] == "mon"

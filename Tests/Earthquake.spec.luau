@@ -1,8 +1,8 @@
 --[[
-	Commands/Earthquake, Services/Tremor, Services/Stumble and Client/Effects/Earthquake. The harness has no physics and draws
-	nothing, so these check who is told what and when, who loses their balance and who can't, which things hop and that they
-	are put back, that devices stay within their limits, and that nothing is left over. What it looks and feels like has to be
-	seen in Studio.
+	Features/Earthquake/Server/Commands, Features/Earthquake/Server/Tremor, Services/Stumble and
+	Features/Earthquake/Client/Effects/Earthquake. The harness has no physics and draws nothing, so these check who is
+	told what and when, who loses their balance and who can't, which things hop and that they are put back, that devices
+	stay within their limits, and that nothing is left over. What it looks and feels like has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -24,7 +24,7 @@ local function start(options)
 end
 
 local function timeline(world)
-	return world:require(world.root.proxy.Shared.QuakeTimeline)
+	return world:require(world.root.proxy.Features.Earthquake.Shared.QuakeTimeline)
 end
 
 local function now(world)
@@ -408,7 +408,8 @@ end)
 --- push }.
 local function pushesOf(world, player, position)
 	local services = world.root.proxy.Server.Services
-	local Tremor, Stumble = world:require(services.Tremor), world:require(services.Stumble)
+	local Tremor, Stumble =
+		world:require(world.root.proxy.Features.Earthquake.Server.Tremor), world:require(services.Stumble)
 	local pushes = {}
 	local t, seed = 0, 0
 	for _, kind in { "Fall", "Stagger" } do
@@ -483,7 +484,7 @@ test("the anti-cheat leaves room for a fall while somebody runs fast", function(
 	local world, people = start()
 	succeed(world, people.owner, "speed bob 60")
 	local params = shake(world, people, "earthquake 9")
-	local Allowances = world:require(world.root.proxy.Server.AntiCheat.Movement.Allowances)
+	local Allowances = world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat.Movement.Allowances)
 	local seen = 0
 	while now(world) < params.At + 34 do
 		world:run(0.1)
@@ -503,7 +504,7 @@ end)
 test("when something goes wrong the rest goes on, and there can be another one", function()
 	local world, people = start()
 	local crate = thing(world, "Crate", 14, 30)
-	local Tremor = world:require(world.root.proxy.Server.Services.Tremor)
+	local Tremor = world:require(world.root.proxy.Features.Earthquake.Server.Tremor)
 	local step = Tremor.Step
 	Tremor.Step = function(self, t)
 		if t > 5 then
@@ -611,7 +612,9 @@ end)
 local function play(world, client, params, options, look)
 	local at = now(world) - (options.began or 0)
 	local stop, receive = client:run(function()
-		return client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Earthquake)({
+		return client:require(
+			world.game.ReplicatedStorage.Keystone.Features.Earthquake.Client.Effects.Earthquake
+		)({
 			Position = params.Position or Vector3.zero,
 			At = at,
 			Strength = params.Strength,

@@ -6,11 +6,11 @@
 	same rules as far as a client can, and says so in words where it can't.
 ]]
 
-local Collector = require(script.Parent.Collector)
-local CompletionTypes = require(script.Parent.Types)
-local Fuzzy = require(script.Parent.Parent.Fuzzy)
-local Selectors = require(script.Parent.Parent.Selectors)
-local Types = require(script.Parent.Parent.Types)
+local Collector = require("./Collector")
+local CompletionTypes = require("./Types")
+local Fuzzy = require("../Fuzzy")
+local Selectors = require("../Selectors")
+local Types = require("../Types")
 
 type ArgSpec = Types.ArgSpec
 type Check = CompletionTypes.Check

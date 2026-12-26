@@ -305,7 +305,7 @@ test("limits, rules, warnings and tools count from the next time on", function()
 		folder.Parent = game:GetService("ReplicatedFirst")
 		return folder
 	]])
-	local Tools = module(world, "Services.Tools")
+	local Tools = module(world, "Tools")
 	local function hasHammer()
 		return table.find(Tools.GetNames(), "Hammer") ~= nil
 	end

@@ -1,6 +1,6 @@
 --[[
-	;army: two armies of bots in Services/Army, the field they fight on and what they wear. What devices draw of bots is in Horde.spec,
-	and how it looks and feels has to be seen in Studio.
+	;army: two armies of bots in Features/Bots/Server/Army, the field they fight on and what they wear. What devices
+	draw of bots is in Horde.spec, and how it looks and feels has to be seen in Studio.
 ]]
 
 local G = require("./GamesWorld")
@@ -29,7 +29,7 @@ end
 
 --- What the service calls the battle, for looking into it.
 local function battleOf(world)
-	return server(world, "Services.Army").Look()
+	return server(world, "Army").Look()
 end
 
 --- Lets time pass until something is so. Returns the seconds that it took, or nil.
@@ -71,7 +71,7 @@ end
 
 test("two armies stand in ranks, charge at the horn, fight until one wins, and are gone", function()
 	local world, people = start()
-	local Bots = server(world, "Services.Bots")
+	local Bots = server(world, "Bots")
 	local heard, told = hear(world), listen(world, "toast")
 	put(people.bob, 30, -500)
 	local health = people.bob.Character.Humanoid.Health
@@ -144,7 +144,7 @@ test("two armies stand in ranks, charge at the horn, fight until one wins, and a
 	expect(said.Text, `{#battle.Up[battle.Winner]} of 30 are still standing.`, "how many are left")
 	world:run(8.5)
 	expect(Bots.Count(), 0, "how many soldiers are left")
-	expect(server(world, "Services.Army").IsOn(), false, "whether there still is a battle")
+	expect(server(world, "Army").IsOn(), false, "whether there still is a battle")
 	expect(people.bob.Character.Humanoid.Health, health, "Bob's health")
 	-- And again.
 	run(world, people.owner, "army green #112233 5")
@@ -155,11 +155,11 @@ test(
 	"nothing is sent about those who stand or fight on the spot, and a thousand fit into the budget",
 	function()
 		local world, people = start()
-		local Bots = server(world, "Services.Bots")
+		local Bots = server(world, "Bots")
 		run(world, people.owner, "army red blue 500")
 		local battle = battleOf(world)
 		expect(Bots.Count(), 1000, "how many soldiers there are")
-		local Sender = server(world, "Services.Bots.Sender")
+		local Sender = server(world, "Bots.Sender")
 		local sent = 0
 		local before = Sender.Put
 		Sender.Put = function(entry)
@@ -173,7 +173,7 @@ test(
 		server(world, "Network").Push = function()
 			pushes += 1
 		end
-		local rays = server(world, "Services.Bots.Rays")
+		local rays = server(world, "Bots.Rays")
 		local total = rays.Total
 		local worst, steps = 0, 0
 		local began = os.clock()
@@ -302,12 +302,12 @@ test(
 		wall(world, Vector3.new(0, 159, -502), Vector3.new(190, 2, 90))
 		put(people.owner, 0, -463, 163)
 		run(world, people.owner, "army red blue 90")
-		expect(server(world, "Services.Bots").Count(), 180, "how many are on a long roof")
+		expect(server(world, "Bots").Count(), 180, "how many are on a long roof")
 		run(world, people.owner, "stoparmy")
 		put(people.owner, 5000, 5000, 63)
 		says(try(world, people.owner, "army red blue 50"), "There is no ground below", "a battle in the air")
-		expect(server(world, "Services.Army").IsOn(), false, "whether there is a battle")
-		expect(server(world, "Services.Bots").Count(), 0, "how many soldiers there are")
+		expect(server(world, "Army").IsOn(), false, "whether there is a battle")
+		expect(server(world, "Bots").Count(), 0, "how many soldiers there are")
 		world:assertNoErrors()
 	end
 )
@@ -346,7 +346,7 @@ test(
 	function()
 		local world, people = start()
 		run(world, people.owner, "invisible bob")
-		local Bots = server(world, "Services.Bots")
+		local Bots = server(world, "Bots")
 		local seen, make = {}, Bots.MakeLook
 		Bots.MakeLook = function(player, gait, dress)
 			seen[player or "nobody"] = true
@@ -397,7 +397,7 @@ test(
 
 test("they are stopped by stoparmy, by clearbots and in every phase, and leave nothing", function()
 	local world, people = start()
-	local Bots = server(world, "Services.Bots")
+	local Bots = server(world, "Bots")
 	says(try(world, people.owner, "stoparmy"), "No armies are fighting", "stopping nothing")
 	for _, seconds in { 0, 3, 7, 12 } do
 		run(world, people.owner, "army red blue 15")
@@ -412,11 +412,11 @@ test("they are stopped by stoparmy, by clearbots and in every phase, and leave n
 		world:run(seconds)
 		run(world, people.owner, "clearbots")
 		world:run(0.3)
-		expect(server(world, "Services.Army").IsOn(), false, "whether there is a battle after clearbots")
+		expect(server(world, "Army").IsOn(), false, "whether there is a battle after clearbots")
 		expect(Bots.Count(), 0, "how many are left after clearbots")
 	end
 	-- While they get their looks, and while they line up.
-	local Army = server(world, "Services.Army")
+	local Army = server(world, "Army")
 	for name, after in { MakeLook = 3, Enlist = 40 } do
 		local before, calls = Bots[name], 0
 		Bots[name] = function(...)
@@ -430,7 +430,7 @@ test("they are stopped by stoparmy, by clearbots and in every phase, and leave n
 		Bots[name] = before
 		world:run(1)
 	end
-	expect(server(world, "Services.Army").IsOn(), false, "whether there is a battle that was stopped early")
+	expect(server(world, "Army").IsOn(), false, "whether there is a battle that was stopped early")
 	expect(Bots.Count(), 0, "how many came although it was stopped")
 	world:assertNoErrors()
 end)
@@ -454,11 +454,11 @@ test("who may do it, how many there can be, and nonsense", function()
 		"Red and Blue fight next to Owner, 10 soldiers on each side.",
 		"with bots who are here already"
 	)
-	expect(server(world, "Services.Bots").Count(), 60, "how many bots there are")
+	expect(server(world, "Bots").Count(), 60, "how many bots there are")
 	-- Whoever ranks lower can't stop them.
 	says(try(world, people.admin, "stoparmy"), "ranks above you", "an admin who stops those of the owner")
 	run(world, people.owner, "stoparmy")
-	expect(server(world, "Services.Bots").Count(), 40, "whether the other bots stay")
+	expect(server(world, "Bots").Count(), 40, "whether the other bots stay")
 	run(world, people.owner, "bot me 19")
 	world:run(0.5)
 	says(try(world, people.owner, "army red blue 5"), "too many bots", "without room")
@@ -474,15 +474,15 @@ test(
 		local world, people = start()
 		run(world, people.owner, "army red blue 20 bob")
 		local battle = battleOf(world)
-		local Bots, Copies = server(world, "Services.Bots"), server(world, "Services.Copies")
+		local Bots, Copies = server(world, "Bots"), server(world, "Services.Copies")
 		local bot = battle.Up[1][1]
 		world:run(1)
 		-- As something would that carries it away.
 		local field = battle.Field
 		local away = field.Middle + field.Across * (field.Wide / 2 + 25) + Vector3.new(0, bot.Legs.Foot, 0)
-		server(world, "Services.Bots.Legs").Reset(bot.Legs, away, 0)
+		server(world, "Bots.Legs").Reset(bot.Legs, away, 0)
 		-- Or it could fall, or all be over, before it is back.
-		server(world, "Services.Army").Blow = function()
+		server(world, "Army").Blow = function()
 			return 0, false
 		end
 		people.bob:Kick()

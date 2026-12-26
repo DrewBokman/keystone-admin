@@ -13,19 +13,18 @@
 
 local RunService = game:GetService("RunService")
 
-local Client = script.Parent.Parent.Parent
-local Autocomplete = require(Client.Parent.Shared.Autocomplete)
-local Blink = require(Client.Parent.Shared.CodeEditor.Blink)
-local Ink = require(script.Parent.Ink)
-local Label = require(Client.Components.Label)
-local Line = require(script.Parent.Line)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Autocomplete = require("@Shared/Autocomplete")
+local Blink = require("@Shared/CodeEditor/Blink")
+local Ink = require("./Ink")
+local Label = require("@Client/Components/Label")
+local Line = require("./Line")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
 
 export type Options = {
 	Content: State.State<Line.Content>,

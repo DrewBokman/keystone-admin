@@ -4,7 +4,7 @@
 	part is the name of an Enum.KeyCode.
 ]]
 
-local Keys = require(script.Parent.Parent.Keys)
+local Keys = require("../Keys")
 
 export type Hotkey = { Key: string, Ctrl: boolean, Alt: boolean, Shift: boolean }
 

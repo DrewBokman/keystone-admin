@@ -10,12 +10,11 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent
-local Device = require(Client.Core.Device)
-local Disguise = require(Client.Parent.Shared.Disguise)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Device = require("@Client/Core/Device")
+local Disguise = require("@Shared/Disguise")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 local amounts: { State.State<number> } = {}
 local effect: BlurEffect? = nil

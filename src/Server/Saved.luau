@@ -6,14 +6,14 @@
 	changed, and every few minutes in case that message was lost. Whatever goes wrong, Config.luau counts until it has
 	been read.
 
-	Only Server/Configure.luau changes settings through this, after checking who asks and for what.
+	Only Features/Settings/Server/Configure.luau changes settings through this, after checking who asks and for what.
 ]]
 
-local Bus = require(script.Parent.Bus)
-local Document = require(script.Parent.Settings.Document)
-local Settings = require(script.Parent.Settings)
-local Signal = require(script.Parent.Parent.Shared.Signal)
-local Store = require(script.Parent.Store)
+local Bus = require("./Bus")
+local Document = require("@Server/Settings/Document")
+local Settings = require("./Settings")
+local Signal = require("@Shared/Signal")
+local Store = require("./Store")
 
 local KEY = "settings"
 local MESSAGE = "settings"

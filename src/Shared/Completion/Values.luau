@@ -6,14 +6,14 @@
 	other scripts, are accepted as typed and left for the server to judge.
 ]]
 
-local Collector = require(script.Parent.Collector)
-local Commands = require(script.Parent.Commands)
-local CompletionTypes = require(script.Parent.Types)
-local Duration = require(script.Parent.Parent.Duration)
-local Fuzzy = require(script.Parent.Parent.Fuzzy)
-local People = require(script.Parent.People)
-local Pieces = require(script.Parent.Parent.Pieces)
-local Types = require(script.Parent.Parent.Types)
+local Collector = require("./Collector")
+local Commands = require("./Commands")
+local CompletionTypes = require("./Types")
+local Duration = require("../Duration")
+local Fuzzy = require("../Fuzzy")
+local People = require("./People")
+local Pieces = require("../Pieces")
+local Types = require("../Types")
 
 type ArgSpec = Types.ArgSpec
 type Check = CompletionTypes.Check

@@ -2,16 +2,15 @@
 --- The keys that work in the command bar, in a quiet row at the bottom. Only those that do
 --- something at the moment. Which key accepts or runs is said where that happens.
 
-local Client = script.Parent.Parent.Parent
-local Device = require(Client.Core.Device)
-local KeyHint = require(Client.Components.KeyHint)
-local Line = require(script.Parent.Line)
-local New = require(Client.Core.New)
-local Runner = require(Client.Stores.Runner)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Device = require("@Client/Core/Device")
+local KeyHint = require("@Client/Components/KeyHint")
+local Line = require("./Line")
+local New = require("@Client/Core/New")
+local Runner = require("@Client/Stores/Runner")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local State = require("@Client/Core/State")
+local Theme = require("@Client/Theme")
 
 export type Options = { Line: Line.Line, HasRows: State.State<boolean>, Props: New.Properties? }
 

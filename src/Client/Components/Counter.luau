@@ -5,14 +5,13 @@
 		Counter(scope, { Text = count, Size = "Small", Color = "Secondary" })
 ]]
 
-local Client = script.Parent.Parent
-local Each = require(Client.Core.Each)
-local Label = require(script.Parent.Label)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Each = require("@Client/Core/Each")
+local Label = require("./Label")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	Text: State.State<string>,

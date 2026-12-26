@@ -199,7 +199,8 @@ local function zombies(harness, capture, film)
 	wait(world, view)
 	-- What the server would say, one step after another. Nobody is really there.
 	local Server = world.game.ServerScriptService.Keystone.Server
-	local Hunt = world:require(Server.Services.Games.Zombies.Hunt)
+	local Hunt =
+		world:require(world.game.ServerScriptService.Keystone.Features.Games.Server.Games.Zombies.Hunt)
 	Hunt.Think = function() end
 	Hunt.Step = function() end
 	local Network = world:require(Server.Network)

@@ -1152,7 +1152,7 @@ test("the second K-10 in 30 days bans when Config says so, and nothing else does
 			end,
 		})
 		local bans = 0
-		local Moderation = place:module("Services.Moderation")
+		local Moderation = place:module("Moderation")
 		local ban = Moderation.Ban
 		Moderation.Ban = function(executor, user, reason, seconds)
 			bans += 1
@@ -1171,7 +1171,7 @@ end)
 
 test("a kick is forgotten after 30 days", function()
 	local place = newPlace()
-	local Moderation = place:module("Services.Moderation")
+	local Moderation = place:module("Moderation")
 	local record = place.world:await(function()
 		place:module("Store").Update("user/60", function()
 			return { AntiCheat = { Code = "K-10", At = 5, Until = 10 }, Warnings = {} }
@@ -1185,7 +1185,7 @@ test(
 	"what is saved of a kick stays when something else about them changes, and is erased with the rest",
 	function()
 		local place = newPlace()
-		local Moderation, Names = place:module("Services.Moderation"), place:module("Names")
+		local Moderation, Names = place:module("Moderation"), place:module("Names")
 		local world = place.world
 		local ann = place:join("Ann", { UserId = 61 })
 		world:await(Moderation.SaveAntiCheatKick, 60, "K-10", 1000)

@@ -6,7 +6,7 @@
 	single path where permissions are enforced.
 ]]
 
-local Permissions = require(script.Parent.Permissions)
+local Permissions = require("./Permissions")
 
 export type Query = {
 	--- Permission needed to read it. A function when settings can change that. It returns nil when nobody may.

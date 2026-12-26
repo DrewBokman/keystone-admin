@@ -52,7 +52,7 @@ end)
 test("a tick says what a role can use, whatever the reason is", function()
 	local world, client, get, _, store = start()
 	open(world, client, get)
-	local Rights = get("Apps/Panel/GameSettings/Rights")
+	local Rights = get("Panel/GameSettings/Rights")
 	client:run(function()
 		-- Helpers inherit this from players.
 		Rights.Set(store.View:get(), "helper", { "general.help" }, false)
@@ -80,9 +80,9 @@ test("a tick says what a role can use, whatever the reason is", function()
 end)
 
 test("changing ticks never changes what isn't asked for", function()
-	local _, _, get = start()
-	local Ticks = get("Apps/Panel/GameSettings/Ticks")
-	local Grants = get("Parent/Shared/Grants")
+	local world, client, get = start()
+	local Ticks = get("Panel/GameSettings/Ticks")
+	local Grants = client:require(world.game.ReplicatedStorage.Keystone.Shared.Grants)
 	local random = Harness.types.Random.new(7)
 	local everything = { "roles", "code.server", "code.client" }
 	for _, category in { "a", "b", "c" } do
@@ -140,7 +140,7 @@ end)
 test("a search finds settings, roles and commands, and leads to them", function()
 	local world, client, get, _, store = start()
 	open(world, client, get)
-	local List = get("Apps/Panel/GameSettings/List")
+	local List = get("Panel/GameSettings/List")
 	local function first(text)
 		local result = List.Find(store.View:get(), text)[1]
 		return if result then result.Path or result.Page else nil
@@ -173,7 +173,7 @@ end)
 test("a search goes by what people call things, and has settings before commands", function()
 	local world, client, get, _, store = start()
 	open(world, client, get)
-	local List = get("Apps/Panel/GameSettings/List")
+	local List = get("Panel/GameSettings/List")
 	local view = store.View:get()
 	for text, path in
 		{
@@ -228,7 +228,7 @@ test("the history lists changes and undoes them, and the export has the values",
 	show(world, client, store, "history")
 	assert(says(client, "2 settings saved for this place."), "the place is not counted")
 	assert(says(client, "1 setting saved for all places."), "all places are not counted")
-	local ConfigText = get("Apps/Panel/GameSettings/ConfigText")
+	local ConfigText = get("Panel/GameSettings/ConfigText")
 	local text = ConfigText.Write(store.View:get(), true)
 	for _, line in
 		{
@@ -259,7 +259,7 @@ test("the export of everything says the same as what counts", function()
 		{ "Commands.kick.Disabled", true },
 	}, "place")
 	open(world, client, get)
-	local text = get("Apps/Panel/GameSettings/ConfigText").Write(store.View:get(), false)
+	local text = get("Panel/GameSettings/ConfigText").Write(store.View:get(), false)
 	local source, times = string.gsub(fs.readFile("src/Config.luau"), "return Config%s*$", function()
 		return `{text}\nreturn Config\n`
 	end)
@@ -290,7 +290,7 @@ test("the export keeps long IDs, and a text can't add code to it", function()
 		{ "Roles.helper.Name", 'He"lper\\' },
 	}, "all")
 	open(world, client, get)
-	local text = get("Apps/Panel/GameSettings/ConfigText").Write(store.View:get(), true)
+	local text = get("Panel/GameSettings/ConfigText").Write(store.View:get(), true)
 	expect(string.match(text, "Config%.NukeSiren = (%S+)"), "117023139832275", "the ID")
 	local config = client:execute(`local Config = \{\}\n{text}\nreturn Config`)
 	expect(config.Rules[1], nasty, "the text")

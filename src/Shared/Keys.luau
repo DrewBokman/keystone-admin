@@ -1,7 +1,7 @@
 --!strict
 --- Which keys of a keyboard can be given something to do, by the names of Enum.KeyCode.
 
-local Flight = require(script.Parent.Flight)
+local Flight = require("./Flight")
 
 local Keys = {}
 

@@ -7,20 +7,19 @@
 	time starts again, and the mark turns into an arrow that swings back.
 ]]
 
-local Client = script.Parent.Parent
-local Button = require(script.Parent.Button)
-local Each = require(Client.Core.Each)
-local Icon = require(script.Parent.Icon)
-local Label = require(script.Parent.Label)
-local Measure = require(Client.Core.Measure)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Surface = require(script.Parent.Surface)
-local TextHeight = require(Client.Core.TextHeight)
-local Theme = require(Client.Theme)
+local Button = require("./Button")
+local Each = require("@Client/Core/Each")
+local Icon = require("./Icon")
+local Label = require("./Label")
+local Measure = require("@Client/Core/Measure")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Surface = require("./Surface")
+local TextHeight = require("@Client/Core/TextHeight")
+local Theme = require("../Theme")
 
 export type Options = {
 	--- In pixels, so that the height of the text can be told.

@@ -1,8 +1,8 @@
 --!strict
 --- Wording shared by command replies.
 
-local Describe = require(script.Parent.Parent.Shared.Describe)
-local Settings = require(script.Parent.Settings)
+local Describe = require("@Shared/Describe")
+local Settings = require("./Settings")
 
 local Format = {}
 

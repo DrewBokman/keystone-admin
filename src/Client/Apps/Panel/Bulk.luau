@@ -1,22 +1,21 @@
 --!strict
 --- What can be done with everyone who is picked in the list of players.
 
-local Client = script.Parent.Parent.Parent
-local Actions = require(script.Parent.Actions)
-local ActionGroup = require(script.Parent.ActionGroup)
-local Button = require(Client.Components.Button)
-local ChipRow = require(Client.Components.ChipRow)
-local Context = require(script.Parent.Context)
-local Header = require(script.Parent.Header)
-local Label = require(Client.Components.Label)
-local MoreActions = require(script.Parent.MoreActions)
-local Panel = require(Client.Stores.Panel)
-local Parts = require(script.Parent.Parts)
-local People = require(Client.Stores.People)
-local Scope = require(Client.Core.Scope)
-local Session = require(Client.Stores.Session)
-local State = require(Client.Core.State)
-local Words = require(script.Parent.Words)
+local Actions = require("./Actions")
+local ActionGroup = require("./ActionGroup")
+local Button = require("@Client/Components/Button")
+local ChipRow = require("@Client/Components/ChipRow")
+local Context = require("./Context")
+local Header = require("./Header")
+local Label = require("@Client/Components/Label")
+local MoreActions = require("./MoreActions")
+local Panel = require("@Client/Stores/Panel")
+local Parts = require("./Parts")
+local People = require("@Client/Stores/People")
+local Scope = require("@Client/Core/Scope")
+local Session = require("@Client/Stores/Session")
+local State = require("@Client/Core/State")
+local Words = require("./Words")
 
 return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 	--- Those who are still here, in the order of the server's list.

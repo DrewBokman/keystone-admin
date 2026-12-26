@@ -14,13 +14,12 @@
 	have left. Coming back before that turns them around. The first one is just there.
 ]]
 
-local Client = script.Parent.Parent
-local Each = require(Client.Core.Each)
-local Fade = require(script.Parent.Fade)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
+local Each = require("@Client/Core/Each")
+local Fade = require("./Fade")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
 
 export type Options = {
 	--- Tells the contents apart. Never nil.

@@ -418,7 +418,7 @@ local function timeXray(parts: number): { number }
 		},
 	}
 	local looks = 0
-	local start = luau.load(luau.compile(fs.readFile("src/Client/Effects/Xray.luau")), {
+	local start = luau.load(luau.compile(fs.readFile("src/Features/Watch/Client/Effects/Xray.luau")), {
 		environment = {
 			os = {
 				-- It looks once as a frame begins, and then after every 50 parts.

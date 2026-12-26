@@ -11,14 +11,13 @@
 	It is as high as other controls, so that a finger finds it. The track itself is smaller.
 ]]
 
-local Client = script.Parent.Parent
-local Interaction = require(script.Parent.Interaction)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Interaction = require("./Interaction")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	On: State.State<boolean>,

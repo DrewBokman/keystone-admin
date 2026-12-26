@@ -6,8 +6,7 @@
 		Ban   (Bob)        Still needs duration.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Autocomplete = require(Client.Parent.Shared.Autocomplete)
+local Autocomplete = require("@Shared/Autocomplete")
 
 export type Meaning = {
 	--- "none" has nothing to say. "note" is calm: the player is probably still typing.

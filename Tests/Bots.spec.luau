@@ -1,7 +1,8 @@
 --!nocheck
 --[[
-	Services/Bots, on the small map of BotMap: that bots get everywhere people get and nowhere else, that nothing stops them for
-	long, that they are in nobody's way, and that nothing is left of them. How they look when they walk has to be seen in Studio.
+	Features/Bots/Server/Bots, on the small map of BotMap: that bots get everywhere people get and nowhere else, that
+	nothing stops them for long, that they are in nobody's way, and that nothing is left of them. How they look when
+	they walk has to be seen in Studio.
 ]]
 
 local process = require("@lune/process")
@@ -60,7 +61,7 @@ local function copies(map)
 end
 
 local function poses(map)
-	return map.world:require(map.world.root.proxy.Shared.HordeWire).Pose
+	return map.world:require(map.world.root.proxy.Features.Bots.Shared.HordeWire).Pose
 end
 
 --- The real body of the only bot that something holds.
@@ -378,7 +379,7 @@ end)
 test("no body goes through the corner of a crate, however it is sent past it or over it", function()
 	local map = BotMap.new({ furniture = false })
 	BotMap.part(map.world, "Crate", Vector3.new(12, 1.5, -45), Vector3.new(6, 3, 6))
-	local parts = map.world.root.proxy.Server.Services.Bots
+	local parts = map.world.root.proxy.Features.Bots.Server.Bots
 	local legs, mind = map.world:require(parts.Legs), map.world:require(parts.Mind)
 	local all, make = {}, legs.new
 	legs.new = function(...)
@@ -427,7 +428,7 @@ test("nobody hops through the end of a tall wall", function()
 	BotMap.part(map.world, "Tall", Vector3.new(27, 5, -45), Vector3.new(30, 10, 1))
 	-- Which they can hop over, if they stay clear of the wall.
 	BotMap.part(map.world, "Low", Vector3.new(8, 1.25, -44.5), Vector3.new(8, 2.5, 2))
-	local parts = map.world.root.proxy.Server.Services.Bots
+	local parts = map.world.root.proxy.Features.Bots.Server.Bots
 	local legs, mind = map.world:require(parts.Legs), map.world:require(parts.Mind)
 	local all, make = {}, legs.new
 	legs.new = function(...)
@@ -469,7 +470,7 @@ end)
 test("nobody is pushed into a crate that they walk past, however others press", function()
 	local map = BotMap.new({ furniture = false })
 	BotMap.part(map.world, "Crate", Vector3.new(12, 1.5, -45), Vector3.new(6, 3, 6))
-	local parts = map.world.root.proxy.Server.Services.Bots
+	local parts = map.world.root.proxy.Features.Bots.Server.Bots
 	local legs, mind, apart =
 		map.world:require(parts.Legs), map.world:require(parts.Mind), map.world:require(parts.Apart)
 	local all, make = {}, legs.new
@@ -785,7 +786,7 @@ test("nobody finds out from a bot where somebody invisible is", function()
 		"it doesn't make room for somebody who can be seen"
 	)
 	-- Its head doesn't follow him any more either, once he can't be seen.
-	local Mind = map.world:require(map.world.root.proxy.Server.Services.Bots.Mind)
+	local Mind = map.world:require(map.world.root.proxy.Features.Bots.Server.Bots.Mind)
 	local mind = nil
 	local gaze = Mind.Gaze
 	Mind.Gaze = function(bot, sight)
@@ -834,7 +835,7 @@ test("its head follows whoever goes around it, and it only turns when head and w
 		turned += math.abs((shown.Facing - before + math.pi) % (2 * math.pi) - math.pi)
 		before = shown.Facing
 	end
-	-- The neck does 1.1 of that and the waist the rest, see Client/Effects/Horde.
+	-- The neck does 1.1 of that and the waist the rest, see Features/Bots/Client/Effects/Horde.
 	assert(widest > 1.15 and widest <= 1.65, `it looked {widest} to the side`)
 	assert(bent < 0.42, `it looked up or down by {bent}`)
 	assert(off < 100, `it looked elsewhere for {off} of 500 steps`)
@@ -849,7 +850,7 @@ test("nobody disappears by turning their head, and an error costs nobody their b
 	expect(#map.bodies(), 8, "the number of bodies after a while")
 	map.world:assertNoErrors()
 	local before = map.bodies()
-	local bots = map.world.root.proxy.Server.Services.Bots
+	local bots = map.world.root.proxy.Features.Bots.Server.Bots
 	local mind, legs = map.world:require(bots.Mind), map.world:require(bots.Legs)
 	mind.Gaze = function()
 		error("no such neck")
@@ -1034,7 +1035,7 @@ end)
 
 test("what looks deadly is only taken for safe when somebody stands on it unhurt", function()
 	local map = BotMap.new()
-	local places = map.world:require(map.world.root.proxy.Server.Services.Bots.Places)
+	local places = map.world:require(map.world.root.proxy.Features.Bots.Server.Bots.Places)
 	local function isBad(x, z)
 		return places.IsBad(places.Below(Vector3.new(x, 1, z), 4))
 	end
@@ -1177,7 +1178,7 @@ test("bots for many at once take turns, and none come to somebody who hides mean
 		join(map, `Guest{index}`, 100 + index, index * 120 - 360, 100)
 	end
 	local bob = join(map, "Bob", BOB, 0, -200)
-	local Rays = world:require(world.root.proxy.Server.Services.Bots.Rays)
+	local Rays = world:require(world.root.proxy.Features.Bots.Server.Bots.Rays)
 	local request = Harness.remotes(world).Request
 	-- Bob is the last one, so his have to wait for the others.
 	world:startRemote({}, map.owner, request, "run", "bot all 100 stay")
@@ -1199,7 +1200,7 @@ end)
 
 test("bots forget who has left, so that hours of people coming and going leave nothing in them", function()
 	local map = BotMap.new({ furniture = false })
-	local Mind = map.world:require(map.world.root.proxy.Server.Services.Bots.Mind)
+	local Mind = map.world:require(map.world.root.proxy.Features.Bots.Server.Bots.Mind)
 	local think, bots = Mind.Think, {}
 	Mind.Think = function(bot, ...)
 		bots[bot] = true
@@ -1229,7 +1230,7 @@ end)
 
 test("an error while they are made is told once, and costs nobody the room for others", function()
 	local map = BotMap.new({ furniture = false })
-	local Mind = map.world:require(map.world.root.proxy.Server.Services.Bots.Mind)
+	local Mind = map.world:require(map.world.root.proxy.Features.Bots.Server.Bots.Mind)
 	local make, count = Mind.NewNature, 0
 	Mind.NewNature = function(index)
 		count += 1

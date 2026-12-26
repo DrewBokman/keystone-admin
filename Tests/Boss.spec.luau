@@ -1,6 +1,7 @@
 --[[
-	;boss: Services/Boss with its people, its blows and its end, the numbers of Shared/BossTimeline, and what devices show of it. The
-	harness has no physics and draws nothing. What it looks, sounds and feels like has to be seen in Studio.
+	;boss: Features/Boss/Server/Boss with its people, its blows and its end, the numbers of
+	Features/Boss/Shared/BossTimeline, and what devices show of it. The harness has no physics and draws nothing. What
+	it looks, sounds and feels like has to be seen in Studio.
 ]]
 
 local BossWorld = require("./BossWorld")
@@ -179,7 +180,7 @@ end)
 test("every attack is announced long enough to get away from it", function()
 	local world = start()
 	local Timeline = BossWorld.shared(world, "BossTimeline")
-	local Mind = BossWorld.server(world, "Services.Boss.Mind")
+	local Mind = BossWorld.server(world, "Boss.Mind")
 	local seen = {}
 	for difficulty = 1, 5 do
 		for phase = 1, 3 do
@@ -253,7 +254,7 @@ end
 test("whoever walks gets away from everything in time, also where people are slow", function()
 	local world = start()
 	local Timeline = BossWorld.shared(world, "BossTimeline")
-	local Mind = BossWorld.server(world, "Services.Boss.Mind")
+	local Mind = BossWorld.server(world, "Boss.Mind")
 	local size = 34 / 30
 	for _, speed in { 16, 9 } do
 		for _, difficulty in { 1, 3, 5 } do
@@ -782,7 +783,7 @@ test("whoever is down kneels, is held, gets up with help or alone, and is out af
 	spread(people)
 	put(people.bob, 100, 120)
 	local bob = fighter(fight, people.bob)
-	local Fighters = BossWorld.server(world, "Services.Boss.Fighters")
+	local Fighters = BossWorld.server(world, "Boss.Fighters")
 	local function down()
 		bob.SafeUntil = 0
 		Fighters.Hit(bob, 500, nil, BossWorld.now(world))
@@ -826,7 +827,7 @@ test("dying, respawning and leaving while down leave nothing behind and are no w
 	local world, people = start()
 	local fight = arrive(world, people)
 	spread(people)
-	local Fighters = BossWorld.server(world, "Services.Boss.Fighters")
+	local Fighters = BossWorld.server(world, "Boss.Fighters")
 	local bob, mod = fighter(fight, people.bob), fighter(fight, people.mod)
 	for _, one in { bob, mod } do
 		one.SafeUntil = 0
@@ -861,7 +862,7 @@ test("when nobody is left it has won, and leaves", function()
 	succeed(world, people.owner, "boss bob 3 mod")
 	local fight = BossWorld.fight(world)
 	world:run(9)
-	local Fighters = BossWorld.server(world, "Services.Boss.Fighters")
+	local Fighters = BossWorld.server(world, "Boss.Fighters")
 	local mod = fighter(fight, people.mod)
 	mod.Tries, mod.SafeUntil = 0, 0
 	Fighters.Hit(mod, 500, nil, BossWorld.now(world))
@@ -1020,7 +1021,7 @@ test("getting in and out of it again and again doesn't keep somebody from being 
 	local world, people = start()
 	local fight = arrive(world, people)
 	spread(people)
-	local Fighters = BossWorld.server(world, "Services.Boss.Fighters")
+	local Fighters = BossWorld.server(world, "Boss.Fighters")
 	local bob = fighter(fight, people.bob)
 	world:run(3)
 	local open, looks = 0, 0
@@ -1139,7 +1140,7 @@ test("where nobody can jump or people are slow, it does nothing that they can't 
 	world:run(1)
 	expect(seen.Walk, 10, "how fast it thinks that people are")
 	expect(seen.CanJump, false, "whether it thinks that people can jump")
-	local Mind = BossWorld.server(world, "Services.Boss.Mind")
+	local Mind = BossWorld.server(world, "Boss.Mind")
 	for _, target in seen.Targets do
 		target.Feet = seen.Place + Vector3.new(0, 0, 35)
 	end
@@ -1166,7 +1167,7 @@ test("somebody who leaves while the avatar loads still starts it for everybody b
 		return buildFrom(...)
 	end
 	world:env().task.spawn(function()
-		BossWorld.server(world, "Services.Boss").Start({
+		BossWorld.server(world, "Boss").Start({
 			Owner = people.owner,
 			UserId = 30,
 			Name = "Bob",
@@ -1192,7 +1193,7 @@ test("whatever it does when it ends, it falls or leaves from the ground", functi
 	for _, isWon in { true, false } do
 		for _, kind in { "leap", "drop", "climb" } do
 			local world, people = start()
-			local Boss = BossWorld.server(world, "Services.Boss")
+			local Boss = BossWorld.server(world, "Boss")
 			local fight
 			if kind == "leap" then
 				local order
@@ -1592,7 +1593,7 @@ end)
 test("many hits on the weak spot don't make it flash more than three times in a second", function()
 	local world, _, fight, _, client = watch()
 	world:run(1)
-	local Link = client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Boss.Link)
+	local Link = client:require(world.game.ReplicatedStorage.Keystone.Features.Boss.Client.Effects.Boss.Link)
 	local flashes, isBright = 0, false
 	for step = 1, 180 do
 		client:run(function()
@@ -1703,7 +1704,7 @@ test("whoever goes down on a low screen reads what to do", function()
 			watch({ device = { platform = "touch", viewport = Types.Vector2.new(844, 390) } })
 		local mine = fighter(fight, people.owner)
 		mine.Tries, mine.SafeUntil = tries, 0
-		BossWorld.server(world, "Services.Boss.Fighters").Hit(mine, 500, nil, BossWorld.now(world))
+		BossWorld.server(world, "Boss.Fighters").Hit(mine, 500, nil, BossWorld.now(world))
 		world:run(0.5)
 		expect(mine.State, "down", "their state")
 		local told = client:run(function()

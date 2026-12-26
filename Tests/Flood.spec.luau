@@ -1,8 +1,8 @@
 --[[
-	Commands/Flood, Services/Water and Client/Effects/Flood. The harness has no physics and draws nothing, so these check who
-	is told what and when, what the water does to people, clones and bots, that swimming leaves a humanoid as it was, that
-	devices stay within their limits, and that nothing is left over. What it looks like, and how swimming feels, has to be
-	seen in Studio.
+	Features/Flood/Server/Commands, Services/Surge/Water and Features/Flood/Client/Effects/Flood. The harness has no
+	physics and draws nothing, so these check who is told what and when, what the water does to people, clones and bots,
+	that swimming leaves a humanoid as it was, that devices stay within their limits, and that nothing is left over.
+	What it looks like, and how swimming feels, has to be seen in Studio.
 ]]
 
 local Harness = require("./Harness")
@@ -25,7 +25,7 @@ local function start(options)
 end
 
 local function timelineOf(world)
-	return world:require(world.root.proxy.Shared.FloodTimeline)
+	return world:require(world.root.proxy.Shared.Surge.FloodTimeline)
 end
 
 local function now(world)
@@ -246,7 +246,7 @@ end)
 
 test("a mistake in the middle of one ends it, and there can be a next one", function()
 	local world, people = start()
-	local Water = world:require(world.root.proxy.Server.Services.Water)
+	local Water = world:require(world.root.proxy.Server.Services.Surge.Water)
 	local make = Water.new
 	Water.new = function(...)
 		local water = make(...)
@@ -326,7 +326,7 @@ end)
 
 test("the anti-cheat allows swimming where the water is, and nothing more", function()
 	local world, people = start()
-	local Allowances = world:require(world.root.proxy.Server.AntiCheat.Movement.Allowances)
+	local Allowances = world:require(world.root.proxy.Features.AntiCheat.Server.AntiCheat.Movement.Allowances)
 	local function allowed(player)
 		return Allowances.Get(player, world:env().os.clock())
 	end
@@ -479,7 +479,7 @@ end)
 local function play(world, client, params, options, look)
 	local at = now(world) - (options.began or 0)
 	local stop, receive = client:run(function()
-		return client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Flood)({
+		return client:require(world.game.ReplicatedStorage.Keystone.Features.Flood.Client.Effects.Flood)({
 			Position = params.Position or Vector3.zero,
 			Heading = params.Heading or 1,
 			Height = params.Height or 18,
@@ -607,7 +607,7 @@ local function watch(world, client, options)
 			camera.CFrame = CFrame.lookAt(place, place + Vector3.new(1, 0, 0.4))
 		end)
 		return (
-			client:require(world.game.ReplicatedStorage.Keystone.Client.Effects.Flood)({
+			client:require(world.game.ReplicatedStorage.Keystone.Features.Flood.Client.Effects.Flood)({
 				Position = Vector3.zero,
 				Heading = 0,
 				Height = 18,

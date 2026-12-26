@@ -4,7 +4,7 @@
 
 	They come in containers in PlayerGui, or in Keystone's own folder when that didn't work. Their instances arrive one by
 	one and in any order. Once one is complete,
-	copies of its modules go to where they belong in Keystone's tree, so that script.Parent and the like lead to the
+	copies of its modules go to where they belong in Keystone's tree, so that "@Client" and the like lead to the
 	same modules as anywhere else. Being copies, they stay when the server or the experience removes the container.
 
 		Parts.Expect({ "PanelNode4821" })
@@ -18,8 +18,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent
-local Warn = require(Client.Core.Warn)
-local Signal = require(Client.Parent.Shared.Signal)
+local Warn = require("@Client/Core/Warn")
+local Signal = require("@Shared/Signal")
 
 --- Seconds to wait for a container that nothing was seen of, which can be behind a lot of other things while joining, and
 --- for the next piece of one that is arriving. A slow connection may take as long as it needs: asking for it again

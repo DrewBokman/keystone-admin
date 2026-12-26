@@ -8,10 +8,9 @@
 	direction. Two ribbons that share a joint therefore go over into each other without a seam or a corner.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Look = require(script.Parent.Look)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
+local Look = require("./Look")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
 
 --- How a ribbon gets its light. All times are in seconds since the flash began.
 export type Ribbon = {

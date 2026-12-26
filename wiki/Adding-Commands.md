@@ -3,7 +3,7 @@
 This page shows how to add a command of your own with a short script, so that it is completed, checked and logged like Keystone's.
 
 > [!TIP]
-> If your command only runs others, such as night, a storm and music, you don't need a script. Make it on the panel's [Automation](Automation.md) page.
+> If your command only runs others, such as night, a storm and music, you don't need a script. Make it on the panel's [Automation](Automation.md) page. To build something into Keystone itself, see [Add a feature](Contributing.md#add-a-feature).
 
 ## Your first command
 

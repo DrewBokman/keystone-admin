@@ -11,11 +11,11 @@ local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local Workspace = game:GetService("Workspace")
 
-local Characters = require(script.Parent.Parent.Characters)
-local Network = require(script.Parent.Parent.Network)
-local Places = require(script.Parent.Parent.Places)
-local Readings = require(script.Parent.Readings)
-local Signal = require(script.Parent.Parent.Parent.Shared.Signal)
+local Characters = require("../Characters")
+local Network = require("../Network")
+local Places = require("../Places")
+local Readings = require("./Readings")
+local Signal = require("@Shared/Signal")
 
 --- Earlier positions remembered for each player.
 local HISTORY_LENGTH = 10

@@ -6,10 +6,9 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent.Parent
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Warn = require(Client.Core.Warn)
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Warn = require("@Client/Core/Warn")
 
 --- Strength from which on there is one, its strongest, and seconds until there can be another.
 local FROM, MOST, BREAK = 0.3, 0.5, 0.5

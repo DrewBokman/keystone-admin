@@ -8,14 +8,13 @@
 	Components/ChipRow.luau shows a changing number of them.
 ]]
 
-local Client = script.Parent.Parent
-local Avatar = require(script.Parent.Avatar)
-local Label = require(script.Parent.Label)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Avatar = require("./Avatar")
+local Label = require("./Label")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	Label: State.Can<string>,

@@ -414,7 +414,7 @@ test(
 
 		-- The second asks while Roblox still checks the name of the first.
 		succeed(world, owner, "film")
-		local Films = world:require(world.game.ServerScriptService.Keystone.Server.Services.Films)
+		local Films = world:require(world.game.ServerScriptService.Keystone.Features.Films.Server.Films)
 		local original, calls = Films.Save, 0
 		Films.Save = function(...)
 			calls += 1

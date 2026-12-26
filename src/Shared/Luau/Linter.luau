@@ -1,8 +1,8 @@
 --!nonstrict
 -- Works on tokens instead of a syntax tree so it can keep going after a mistake
 
-local Globals = require(script.Parent.Globals)
-local Lexer = require(script.Parent.Lexer)
+local Globals = require("./Globals")
+local Lexer = require("./Lexer")
 
 local Linter = {}
 

@@ -13,10 +13,9 @@
 
 local Lighting = game:GetService("Lighting")
 
-local Client = script.Parent.Parent.Parent
-local Keep = require(Client.Effects.Lens.Keep)
-local Kit = require(script.Parent.Kit)
-local Scope = require(Client.Core.Scope)
+local Keep = require("@Client/Effects/Lens/Keep")
+local Kit = require("./Kit")
+local Scope = require("@Client/Core/Scope")
 
 export type Air = {
 	--- How much of it there is, from 0 to 1.

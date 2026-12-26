@@ -2,7 +2,7 @@
 --[[
 	Every command, looked up by name or alias.
 
-	A command file in Server/Commands returns a list of definitions:
+	The module Server/Commands of a feature returns a list of definitions:
 
 		{
 			Name = "heal",
@@ -21,20 +21,20 @@
 
 	Run receives parsed, validated arguments. It returns the message to show on success, and
 	calls context:Fail("reason") when it can't do what was asked. Every command has to say something for Undo, also when
-	nothing can be undone, see Services/Undo.
+	nothing can be undone, see Features/Undo/Server/Undo.
 
 	Settings can turn a command off, or change its permission and cooldown, while the server runs. One that is off is
 	as unknown as one that doesn't exist.
 ]]
 
-local Keystone = script.Parent.Parent
-local Arguments = require(script.Parent.Arguments)
-local Log = require(script.Parent.Log)
-local Parser = require(Keystone.Shared.Parser)
-local Permissions = require(script.Parent.Permissions)
-local Settings = require(script.Parent.Settings)
-local Signal = require(Keystone.Shared.Signal)
-local Types = require(Keystone.Shared.Types)
+local Arguments = require("./Arguments")
+local Completion = require("@Shared/Completion/Commands")
+local Log = require("./Log")
+local Parser = require("@Shared/Parser")
+local Permissions = require("./Permissions")
+local Settings = require("./Settings")
+local Signal = require("@Shared/Signal")
+local Types = require("@Shared/Types")
 
 export type Context = {
 	--- Who is running the command.
@@ -53,7 +53,7 @@ export type Context = {
 	Runs: { number }?,
 	--- What the command log has about this command, if it takes or runs code.
 	Entry: Log.Entry?,
-	--- What everything that it does is undone with, see Services/Undo. Only to be passed on.
+	--- What everything that it does is undone with, see Features/Undo/Server/Undo. Only to be passed on.
 	Step: any?,
 	--- What the log should say about it, set by the command.
 	Note: string?,
@@ -61,7 +61,7 @@ export type Context = {
 	Reply: (self: Context, text: string, kind: Types.MessageKind?) -> (),
 }
 
---- What undoing a command puts back. Services/Undo explains it.
+--- What undoing a command puts back. Features/Undo/Server/Undo explains it.
 export type Undo = "nothing" | "steps" | { string } | {
 	--- The names of the states that it changes, when that isn't all there is to say.
 	States: { string }?,
@@ -95,7 +95,7 @@ export type Definition = {
 	Unattended: boolean?,
 	--- Takes text that others read and that Roblox wants a minute between, see Filter.Submit.
 	WritesText: boolean?,
-	--- Made in the game out of other commands, see Automation/CustomCommands.
+	--- Made in the game out of other commands, see Features/Automation/Server/CustomCommands.
 	IsCustom: boolean?,
 	--- For those, the names of all commands that it runs.
 	Runs: { string }?,
@@ -382,11 +382,30 @@ function Registry.IsDiscreet(name: string): boolean
 	return false
 end
 
---- Whether any command in a line is one that no log mentions.
+--- Whether a name that is no command was probably meant to be one that no log mentions: with one mistake in it, or without
+--- the space behind it. What follows it is as private.
+function Registry.IsDiscreetTypo(name: string): boolean
+	local lowered = string.lower(name)
+	if Registry.Find(lowered) then
+		return false
+	end
+	local discreet: { Command } = {}
+	for _, command in registered do
+		if command.Definition.IsDiscreet then
+			table.insert(discreet, command)
+			if string.sub(lowered, 1, #command.Name) == command.Name then
+				return true
+			end
+		end
+	end
+	return Completion.Closest(discreet, lowered) ~= nil
+end
+
+--- Whether any command in a line is one that no log mentions, or was probably meant to be.
 function Registry.HasDiscreet(line: string): boolean
 	for _, segment in Parser.Parse(line, Settings.Interface.Prefix, Registry.FindArgs) do
 		local first = segment.Tokens[1]
-		if first and Registry.IsDiscreet(first.Value) then
+		if first and (Registry.IsDiscreet(first.Value) or Registry.IsDiscreetTypo(first.Value)) then
 			return true
 		end
 	end

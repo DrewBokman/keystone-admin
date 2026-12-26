@@ -10,16 +10,15 @@
 		})
 ]]
 
-local Client = script.Parent.Parent.Parent
-local EmptyState = require(Client.Components.EmptyState)
-local Icon = require(Client.Components.Icon)
-local New = require(Client.Core.New)
-local Query = require(Client.Stores.Query)
-local Scope = require(Client.Core.Scope)
-local Shape = require(Client.Components.Shape)
-local Skeleton = require(Client.Components.Skeleton)
-local State = require(Client.Core.State)
-local Swap = require(Client.Components.Swap)
+local EmptyState = require("@Client/Components/EmptyState")
+local Icon = require("@Client/Components/Icon")
+local New = require("@Client/Core/New")
+local Query = require("@Client/Stores/Query")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("@Client/Components/Shape")
+local Skeleton = require("@Client/Components/Skeleton")
+local State = require("@Client/Core/State")
+local Swap = require("@Client/Components/Swap")
 
 export type Info = {
 	--- Shows rows that are being filled instead of the rest.

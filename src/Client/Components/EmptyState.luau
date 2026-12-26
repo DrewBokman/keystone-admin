@@ -14,16 +14,15 @@
 	Centred in the space it is given. Fills its parent unless Props has a Size.
 ]]
 
-local Client = script.Parent.Parent
-local Button = require(script.Parent.Button)
-local Icon = require(script.Parent.Icon)
-local Label = require(script.Parent.Label)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local Shape = require(script.Parent.Shape)
-local Spinner = require(script.Parent.Spinner)
-local State = require(Client.Core.State)
-local Theme = require(Client.Theme)
+local Button = require("./Button")
+local Icon = require("./Icon")
+local Label = require("./Label")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local Shape = require("./Shape")
+local Spinner = require("./Spinner")
+local State = require("@Client/Core/State")
+local Theme = require("../Theme")
 
 export type Options = {
 	Title: State.Can<string>,

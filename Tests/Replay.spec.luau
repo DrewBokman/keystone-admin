@@ -87,8 +87,8 @@ local function lastSent(world, player)
 end
 
 local function trackOf(world, replay)
-	return world:require(world.root.proxy.Shared.ReplayTrack),
-		world:require(world.root.proxy.Shared.ReplayFormat),
+	return world:require(world.root.proxy.Features.Replays.Shared.ReplayTrack),
+		world:require(world.root.proxy.Features.Replays.Shared.ReplayFormat),
 		replay
 end
 
@@ -207,7 +207,7 @@ test("a finding is kept with what was found, what was done about it, and who was
 	})
 	place:module("AntiCheat.Score").NoteOutcome(people.Bob, "back")
 	walk.go(3, 16, 0)
-	local Replay = place:module("AntiCheat.Replay")
+	local Replay = place:module("Replay")
 	expect(#Replay.List(people.Mona, BOB), 0, "how many there are before the seconds after it are over")
 	walk.go(2, 16, 0)
 	local list = Replay.List(people.Mona, BOB)
@@ -232,7 +232,7 @@ end)
 
 test("only a few are kept, and nobody's findings push out everybody else's", function()
 	local place, world, people = start()
-	local Replay = place:module("AntiCheat.Replay")
+	local Replay = place:module("Replay")
 	for _ = 1, 12 do
 		assert(Replay.Ask(people.Olga, people.Bob))
 	end
@@ -263,7 +263,7 @@ test("a replay is only for staff with the permission, and of lower roles", funct
 	assert(not run(world, people.Helga, "replay Bob"), "a helper saw one without the permission")
 	assert(not run(world, people.Mona, "replay Adam"), "a moderator saw an admin")
 	assert(not run(world, people.Mona, "replay Olga"), "a moderator saw the owner")
-	local Replay = place:module("AntiCheat.Replay")
+	local Replay = place:module("Replay")
 	local id = Replay.Ask(people.Olga, people.Adam)
 	assert(not run(world, people.Mona, `rewatch {id}`), "a moderator saw one by its number")
 	expect(#Replay.List(people.Mona, ADMIN), 0, "how many of an admin a moderator can find")
@@ -306,7 +306,7 @@ test("one who left can still be seen, and losing the role ends it", function()
 	assert(run(world, people.Olga, "setrole Cleo moderator"))
 	local client = world:bootClient(cleo)
 	world:run(1)
-	place:module("AntiCheat.Replay").Keep(people.Bob, "found")
+	place:module("Replay").Keep(people.Bob, "found")
 	world:removePlayer(people.Bob)
 	world:run(1)
 	assert(run(world, cleo, "replay Bob"))
@@ -328,15 +328,15 @@ test("the setting turns the recording off and forgets it all", function()
 			config.AntiCheat.Replays = false
 		end,
 	})
-	expect(place:module("AntiCheat.Replay.Recorder").IsOn(), false, "whether anybody is recorded")
+	expect(place:module("Replay.Recorder").IsOn(), false, "whether anybody is recorded")
 	assert(not run(world, people.Olga, "replay bob"), "there is one")
-	expect(place:module("AntiCheat.Replay").Keep(people.Bob, "found"), nil, "what is kept")
+	expect(place:module("Replay").Keep(people.Bob, "found"), nil, "what is kept")
 end)
 
 test("every finding is on a replay, also one that comes when the last has just ended", function()
 	local place, world, people = start()
 	place:arm()
-	local Score, Replay = place:module("AntiCheat.Score"), place:module("AntiCheat.Replay")
+	local Score, Replay = place:module("AntiCheat.Score"), place:module("Replay")
 	local walk = Walk.new(world, people.Bob, Vector3.new(0, 3, 0))
 	local function find(speed)
 		Score.Add({
@@ -370,7 +370,7 @@ end)
 test("somebody who goes on for a minute gets a few replays that follow each other", function()
 	local place, world, people = start()
 	place:arm()
-	local Score, Replay = place:module("AntiCheat.Score"), place:module("AntiCheat.Replay")
+	local Score, Replay = place:module("AntiCheat.Score"), place:module("Replay")
 	local kept = {}
 	Replay.Changed:Connect(function()
 		table.insert(kept, world:env().os.clock())
@@ -434,7 +434,7 @@ test("those who were near are shown as they were, with half of the samples", fun
 	end
 	cleo.Character.Humanoid.Health = 0
 	world:run(0.15)
-	local Recorder = place:module("AntiCheat.Replay.Recorder")
+	local Recorder = place:module("Replay.Recorder")
 	local ReplayTrack, Format = trackOf(world)
 	local now = world:env().os.clock()
 	local function read(step)
@@ -572,7 +572,7 @@ test("remembering fifty players costs next to nothing", function()
 		players[index] = world:addPlayer({ Name = `P{index}`, UserId = 300 + index })
 	end
 	world:run(2)
-	local Recorder = place:module("AntiCheat.Replay.Recorder")
+	local Recorder = place:module("Replay.Recorder")
 	local from = world:env().os.clock()
 	world:run(20)
 	local least, most = math.huge, 0

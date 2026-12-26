@@ -7,12 +7,11 @@
 	Wide is 2.39 to 1, as in the cinema. The layer has to cover the whole screen.
 ]]
 
-local Client = script.Parent.Parent.Parent
-local Look = require(script.Parent.Look)
-local Motion = require(Client.Theme.Motion)
-local New = require(Client.Core.New)
-local Scope = require(Client.Core.Scope)
-local State = require(Client.Core.State)
+local Look = require("./Look")
+local Motion = require("@Client/Theme/Motion")
+local New = require("@Client/Core/New")
+local Scope = require("@Client/Core/Scope")
+local State = require("@Client/Core/State")
 
 export type Kind = "none" | "wide" | "square" | "print"
 

@@ -29,11 +29,10 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
-local Client = script.Parent
-local Disguise = require(Client.Parent.Shared.Disguise)
-local Session = require(Client.Stores.Session)
-local SoundList = require(Client.Parent.Shared.SoundList)
-local Types = require(Client.Parent.Shared.Types)
+local Disguise = require("@Shared/Disguise")
+local Session = require("@Client/Stores/Session")
+local SoundList = require("@Shared/SoundList")
+local Types = require("@Shared/Types")
 
 --- Where a sound comes from. One with a part or an attachment follows it, and ends when that leaves the game.
 export type Place = Vector3 | BasePart | Attachment

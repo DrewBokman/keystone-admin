@@ -1,7 +1,8 @@
 --!nocheck
 --[[
-	Stands in for the server of ;bot in the tests of Client/Effects/Horde: says where bots are and what they do, through the real
-	Shared/HordeWire and over a real remote, and can lose packets or bring them out of order.
+	Stands in for the server of ;bot in the tests of Features/Bots/Client/Effects/Horde: says where bots are and what
+	they do, through the real Features/Bots/Shared/HordeWire and over a real remote, and can lose packets or bring them
+	out of order.
 
 		local sender = HordeSender.new(world, { Loss = 0.2, Shuffles = true })
 		local look = sender.Look(player)
@@ -291,7 +292,7 @@ end
 function HordeSender.new(world, options)
 	options = options or {}
 	local server = world.root.proxy
-	local Wire = world:require(server.Shared.HordeWire)
+	local Wire = world:require(server.Features.Bots.Shared.HordeWire)
 	local Disguise = world:require(server.Shared.Disguise)
 	local Network = world:require(server.Server.Network)
 	local Effects = world:require(server.Server.Effects)
@@ -608,11 +609,12 @@ end
 function HordeSender.watch(world, client)
 	local bodies = {}
 	-- When Keystone hides, the modules have other names.
-	local effects = Harness.tree(world).Client:FindFirstChild("Effects")
-	local horde = effects and effects.Horde
-	if not horde then
+	local bots = Harness.tree(world).Features:FindFirstChild("Bots")
+	local effects = bots and bots:FindFirstChild("Client") and bots.Client:FindFirstChild("Effects")
+	if not effects then
 		return bodies
 	end
+	local horde = effects.Horde
 	for _, name in { "Puppet", "Full" } do
 		if not horde:FindFirstChild(name) then
 			continue

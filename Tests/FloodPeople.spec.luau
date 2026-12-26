@@ -1,7 +1,7 @@
 --[[
-	What a flood does to people: Shared/FloodBody, FloodCourse and FloodTumble, Services/WaterPeople and WaterCopies, and
-	Client/Effects/Flood/Swim, Carry, Reel and Breath. Tests/FloodMap has the houses and moves bodies by what pulls them.
-	Tests/Flood.spec has the flood itself. How any of it feels has to be tried in Studio.
+	What a flood does to people: Shared/Surge/FloodBody, FloodCourse and FloodTumble, Services/Surge/WaterPeople and
+	WaterCopies, and Client/Effects/Surge/Swim, Carry, Reel and Breath. Tests/FloodMap has the houses and moves bodies
+	by what pulls them. Tests/Flood.spec has the flood itself. How any of it feels has to be tried in Studio.
 ]]
 
 local FloodMap = require("./FloodMap")
@@ -19,7 +19,7 @@ local LEVEL = Vector3.new(1, 0, 1)
 local LAND = { "FallingDown", "Freefall", "GettingUp", "Jumping", "Landed", "Running" }
 
 local function shared(world, name)
-	return world:require(world.root.proxy.Shared[name])
+	return world:require(Harness.find(world.root.proxy, "Shared", name))
 end
 
 local function near(actual, wanted, most, what)
@@ -46,7 +46,7 @@ end
 
 test("what takes the feet away is how fast and how deep the water is, not one of them", function()
 	local world = ShowWorld.start()
-	local Body = shared(world, "FloodBody")
+	local Body = shared(world, "Surge/FloodBody")
 	local still, runs = Vector3.zero, Vector3.new(12, 0, 0)
 	assert(Body.load(1.6, runs, still) > Body.TOPPLES, "knee-deep water that runs doesn't knock anybody over")
 	assert(
@@ -54,7 +54,7 @@ test("what takes the feet away is how fast and how deep the water is, not one of
 		"standing water knocks over whoever walks in it"
 	)
 	-- It still drifts when it is high and calm, and people walk in all directions there.
-	local Timeline = shared(world, "FloodTimeline")
+	local Timeline = shared(world, "Surge/FloodTimeline")
 	local flood = { Position = still, Heading = 0, Height = 18, Seconds = 30, Reach = 450, Seed = 7 }
 	local calm = Vector3.new(Timeline.current(flood, 20, Timeline.WARN + 30), 0, 0)
 	assert(calm.X > 3, "it doesn't drift")
@@ -85,7 +85,7 @@ test(
 	"the wave is strongest at its foot, does nothing on a roof, and is deadly only when it is high",
 	function()
 		local world = ShowWorld.start()
-		local Body, Timeline = shared(world, "FloodBody"), shared(world, "FloodTimeline")
+		local Body, Timeline = shared(world, "Surge/FloodBody"), shared(world, "Surge/FloodTimeline")
 		local usual = plan(18)
 		local crest = Timeline.crest(usual)
 		local before = 1.01
@@ -121,7 +121,7 @@ test(
 
 test("a breath lasts, comes back in some seconds, and slower for the weak", function()
 	local world = ShowWorld.start()
-	local Body = shared(world, "FloodBody")
+	local Body = shared(world, "Surge/FloodBody")
 	local function recover(health)
 		local air, seconds = 0, 0
 		while air < Body.AIR do
@@ -144,7 +144,7 @@ end)
 
 test("nobody is turned over with less motion, and everybody is upright in the end", function()
 	local world = ShowWorld.start()
-	local Tumble = shared(world, "FloodTumble")
+	local Tumble = shared(world, "Surge/FloodTumble")
 	for _, isCalm in { false, true } do
 		for seed = 1, 12 do
 			local way = Vector3.new(math.cos(seed), 0, math.sin(seed))
@@ -184,7 +184,7 @@ end)
 test("water runs around whatever stands in it, and nobody is pressed against a wall or into it", function()
 	local map = FloodMap.new()
 	local world = map.world
-	local Course = shared(world, "FloodCourse")
+	local Course = shared(world, "Surge/FloodCourse")
 	local Readings = world:require(world.root.proxy.Server.Services.Readings)
 	local workspace = world.game.Workspace
 	local function cast(from, way)
@@ -1183,7 +1183,7 @@ end)
 test("a crowd is moved in turns, so a step never does more than so much", function()
 	local map = FloodMap.new({ town = false, floor = 2200 })
 	local world, people = map.world, map.people
-	local WaterCopies = world:require(world.root.proxy.Server.Services.WaterCopies)
+	local WaterCopies = world:require(world.root.proxy.Server.Services.Surge.WaterCopies)
 	WaterCopies.MOST, WaterCopies.MOVES, WaterCopies.LOOKS = 14, 4, 6
 	local copies = {}
 	for index = 1, 20 do

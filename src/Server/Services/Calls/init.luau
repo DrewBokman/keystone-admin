@@ -33,6 +33,7 @@ local Replay = require(Server.AntiCheat.Replay)
 local Reports = require(script.Parent.Reports)
 local Settings = require(Server.Settings)
 local Travel = require(script.Parent.Travel)
+local Undo = require(script.Parent.Undo)
 
 type Report = Reports.Report
 type Entry = Board.Entry
@@ -1361,6 +1362,7 @@ function Calls.Start()
 		if type(payload) == "table" and type(payload.UserId) == "number" then
 			Reports.Forget(payload.UserId)
 			Replay.Forget(payload.UserId)
+			Undo.Forget(payload.UserId)
 		end
 	end)
 	Bus.On(Board.MESSAGE, lookSoon)

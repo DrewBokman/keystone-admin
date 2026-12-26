@@ -46,6 +46,7 @@ Pages.All = {
 	},
 	{ Id = "bans", Label = "Bans", Icon = "Ban", About = "Who is banned, and for how long" },
 	{ Id = "logs", Label = "Logs", Icon = "List", About = "What was run and said, and who came and went" },
+	{ Id = "staff", Label = "Staff", Icon = "Chart", About = "What staff did, and how fast" },
 	{ Id = "roles", Label = "Roles", Icon = "Key", About = "Who has which role" },
 	{ Id = "settings", Label = "Settings", Icon = "Gear", About = "How Keystone looks for you" },
 } :: { Page }
@@ -63,6 +64,7 @@ local TABS_FIRST = {
 	"logs",
 	"code",
 	"automation",
+	"staff",
 	"roles",
 	"settings",
 }
@@ -74,6 +76,7 @@ local FROM_QUERY = {
 	code = "code",
 	bans = "bans",
 	logs = "logs",
+	staff = "staffstats",
 	roles = "roles",
 }
 

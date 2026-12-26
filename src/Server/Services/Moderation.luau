@@ -32,6 +32,7 @@ local Network = require(Server.Network)
 local Permissions = require(Server.Permissions)
 local Settings = require(Server.Settings)
 local Sounds = require(script.Parent.Sounds)
+local StaffStats = require(script.Parent.StaffStats)
 local States = require(script.Parent.Undo.States)
 local Store = require(Server.Store)
 
@@ -369,6 +370,9 @@ States.Define("Warnings", {
 		if not setWarning(userId, warning, before ~= nil) then
 			return false, "A warning could not be changed, because saving failed. Use warnings to look at it."
 		end
+		if not before then
+			StaffStats.TakeBack(warning.By, "Warnings", userId)
+		end
 		local player = Players:GetPlayerByUserId(userId)
 		if player and not before then
 			Network.Toast(player, "Your last warning has been taken back.", "info")
@@ -528,7 +532,10 @@ States.Define("Mute", {
 			and first.Expires == second.Expires
 			and first.Reason == second.Reason
 	end,
-	Put = function(userId: number, _, before: Mute?)
+	Put = function(userId: number, _, before: Mute?, after: Mute?)
+		if after then
+			StaffStats.TakeBack(after.By, "Mutes", userId)
+		end
 		if not before or not isActive(before) then
 			local _, saved = Moderation.Unmute(userId)
 			return saved,

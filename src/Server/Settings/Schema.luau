@@ -486,6 +486,24 @@ add("moderation", "Reports", {
 	Keywords = "report summon cross server vanish hide",
 })
 add("moderation", "Staff", {
+	Path = "Moderation.NotesOnJoin",
+	Label = "Show pinned notes when somebody joins",
+	Explain = "Staff see what is pinned about a player who comes to their server. The player never does.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	When = "Counts for whoever joins from now on.",
+	Keywords = "note notes pinned private remember",
+})
+add("moderation", "Staff", {
+	Path = "Moderation.StaffStats",
+	Label = "Count what staff do",
+	Explain = "Reports that they take and close and how fast, warnings, mutes, kicks, bans and active days, for 30 days. "
+		.. "Staff who handle reports see their own.",
+	Rule = { Kind = "boolean" },
+	Default = true,
+	Keywords = "stats statistics activity numbers staff performance",
+})
+add("moderation", "Staff", {
 	Path = "Moderation.HideInvisibleStaff",
 	Label = "Invisible staff can't be found",
 	Explain = "Commands such as goto, view and track don't show staff who are invisible to people with a lower role.",

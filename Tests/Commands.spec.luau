@@ -306,6 +306,12 @@ local LINES = {
 	"dropreport {report}",
 	"closereport {report} nothing",
 	"reopenreport {report}",
+	"note bob Said sorry",
+	"notes bob",
+	"pinnote bob 1",
+	"unpinnote bob 1",
+	"unnote bob 1",
+	"staffstats",
 	-- Roles
 	"role bob",
 	"roles",

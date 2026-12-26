@@ -73,7 +73,7 @@ Commands only work on people with a **lower role** than yours.
 
 ## People who aren't here
 
-These also take the full username or the user ID of somebody who isn't in the server: `;ban`, `;unban`, `;baninfo`, `;warnings`, `;unwarn`, `;unmute`, `;setrole`, `;temprole`, `;removerole`, `;replay` and `;joinplayer`. `;eraseuser` takes only the user ID.
+These also take the full username or the user ID of somebody who isn't in the server: `;ban`, `;unban`, `;baninfo`, `;warnings`, `;unwarn`, `;unmute`, `;note`, `;notes`, `;unnote`, `;pinnote`, `;unpinnote`, `;setrole`, `;temprole`, `;removerole`, `;replay` and `;joinplayer`. `;eraseuser` takes only the user ID.
 
 ```text
 ;unban bob

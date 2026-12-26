@@ -52,6 +52,7 @@ Config.Roles = {
 			"moderation.*",
 			"logs.*",
 			"anticheat.*",
+			"staff.*",
 			-- Making custom commands. Scheduled events need "automation.events", which only the owner has.
 			"automation.commands",
 		},
@@ -91,6 +92,7 @@ Config.Roles = {
 			"moderation.unmute",
 			"moderation.kick",
 			"moderation.reports",
+			"moderation.notes",
 			"teleport.goto",
 			"teleport.return",
 			"shortcuts.*",
@@ -254,6 +256,11 @@ Config.Moderation = {
 	--- Make staff invisible who come to a server for a report or with ;joinplayer, if they may use ;invisible, so that
 	--- nobody is warned.
 	ArriveInvisible = true,
+	--- Show staff the pinned notes about a player when that player joins their server. Only those who may read them.
+	NotesOnJoin = true,
+	--- Count what staff do, such as reports they close and how fast, for you to see in the panel. Staff who handle reports
+	--- see their own numbers. Only numbers of the last 30 days are kept.
+	StaffStats = true,
 	--- Also ban accounts Roblox believes belong to the same person.
 	BanAltAccounts = true,
 	--- Keep staff who used ;invisible hidden from lower ranks as well: esp, track, inspect, trace,

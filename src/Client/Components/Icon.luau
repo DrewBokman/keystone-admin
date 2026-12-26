@@ -60,7 +60,7 @@ export type Name =
 	| "Film"
 	| "Orbit"
 	| "Trash"
-	| "Undo"
+	| "Chart"
 
 export type Options = {
 	Name: Name,
@@ -416,6 +416,11 @@ local DRAW: { [string]: (pen: Pen) -> () } = {
 		pen.Line(7.5, 13.75, 11, 12.75)
 		pen.Line(11, 12.75, 11, 10.25)
 		pen.Line(11, 12.75, 8.75, 11.75)
+	end,
+	Chart = function(pen)
+		pen.Fill(2, 8.5, 3, 5.5, 1)
+		pen.Fill(6.5, 2, 3, 12, 1)
+		pen.Fill(11, 5.5, 3, 8.5, 1)
 	end,
 	Trash = function(pen)
 		pen.Line(2.5, 4, 13.5, 4)

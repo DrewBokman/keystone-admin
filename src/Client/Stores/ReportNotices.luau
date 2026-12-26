@@ -7,6 +7,7 @@
 
 local Client = script.Parent.Parent
 local AntiCheatNotices = require(script.Parent.AntiCheatNotices)
+local NoteNotices = require(script.Parent.NoteNotices)
 local People = require(script.Parent.People)
 local Reports = require(script.Parent.Reports)
 local Runner = require(script.Parent.Runner)
@@ -24,7 +25,10 @@ local ARRIVAL = "arrival"
 
 --- Shows a notice of the server that is about a player, whatever it comes from.
 function ReportNotices.Show(notice: any)
-	if type(notice.Report) ~= "number" then
+	if notice.IsNote then
+		NoteNotices.Show(notice)
+		return
+	elseif type(notice.Report) ~= "number" then
 		AntiCheatNotices.Show(notice)
 		return
 	end

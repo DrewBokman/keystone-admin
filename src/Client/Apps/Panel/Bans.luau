@@ -13,6 +13,7 @@ local ListPage = require(script.Parent.ListPage)
 local ListSearch = require(script.Parent.ListSearch)
 local Measure = require(Client.Core.Measure)
 local New = require(Client.Core.New)
+local NotesSection = require(script.Parent.NotesSection)
 local Pages = require(script.Parent.Pages)
 local Panel = require(Client.Stores.Panel)
 local Parts = require(script.Parent.Parts)
@@ -119,7 +120,9 @@ local function details(
 		})
 	end
 
-	local facts = Parts.Section(scope, column, 2, "About")
+	NotesSection(scope, context, ban.UserId, column, 2)
+
+	local facts = Parts.Section(scope, column, 3, "About")
 	Parts.Fact(scope, facts, 1, "Banned by", ban.ByName)
 	Parts.Fact(scope, facts, 2, "Banned", Words.exact(ban.At))
 	Parts.Fact(scope, facts, 3, "Ends", if ban.Expires then Words.exact(ban.Expires) else "Never")

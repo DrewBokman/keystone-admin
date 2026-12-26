@@ -54,6 +54,8 @@ In your game's own data store, until you delete it:
 
 - the user IDs, names and roles of your staff
 - warnings, mutes and bans, with the reason, the time and the user ID of who gave them. A ban also has the username. Warnings are forgotten after a year, unless you change `Config.Moderation.WarningDays`. What has ended is deleted with the next change to the same person
+- private notes of your staff about players, with the user ID of who wrote them, until somebody removes them
+- for each person of your staff how many reports, warnings, mutes, kicks and bans they had on each of the last 30 days, how long reports took, and on which days they were there. It never says whom something was about
 - the code and date of a kick by the anti-cheat, for 30 days
 - what a person chose for themselves: theme, capes, sounds, screen shake, and pinned lines and keys
 - warps, race courses, custom commands, events and saved scripts, some with the user ID of who changed them last
@@ -87,6 +89,8 @@ capes_{UserId}
 sounds_{UserId}
 shake_{UserId}
 shortcuts_{UserId}
+notes/{UserId}
+staffstats/{UserId}
 ```
 
 Write `{UserId}` exactly like this, with both capital letters.
@@ -100,13 +104,13 @@ When a request comes:
    ;eraseuser 123456
    ```
 
-3. Confirm. This also takes the person out of the roles, the ban list, the warps, the settings you saved in the game, the saved scripts, the custom commands and events, the reports and the replays, also those of others that they are only seen in.
+3. Confirm. This also takes the person out of the roles, the ban list, the warps, the settings you saved in the game, the saved scripts, the custom commands and events, the notes about them, the numbers of staff, the reports and the replays, also those of others that they are only seen in.
 4. Read the answer. It lists what is left for you to do.
 
 > [!WARNING]
 > `;eraseuser` can't be undone. It also ends a mute and takes away a role. A ban stays with Roblox until you lift it, and so does its note with the name of who banned.
 
-It can't reach names that you wrote into `Config` yourself, or messages in Discord. Delete those by hand. If the person was staff, warnings and mutes that they gave keep their user ID.
+It can't reach names that you wrote into `Config` yourself, or messages in Discord. Delete those by hand. If the person was staff, warnings and mutes that they gave and notes that they wrote keep their user ID. Look also through notes about others in which they are mentioned.
 
 ## See also
 

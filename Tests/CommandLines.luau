@@ -87,6 +87,9 @@ local LINES = {
 	bindkey = "bindkey K night",
 	unbindkey = "unbindkey K",
 	bot = "bot bob 2",
+	unnote = "unnote bob",
+	pinnote = "pinnote bob",
+	unpinnote = "unpinnote bob",
 }
 
 --- What takes a command back, where that isn't "un" and its name.
@@ -159,6 +162,9 @@ local UNDO = {
 --- A short course for a race.
 local COURSE = "position 5 3 5 && racepoint && position 45 3 5 && racepoint"
 
+--- What staff wrote about Bob.
+local NOTE = "note bob Said sorry"
+
 --- What has to be going on before a command does anything: a line, or a list of them.
 local BEFORE = {
 	undo = "night",
@@ -204,6 +210,9 @@ local BEFORE = {
 	resumeevent = { EVENT, "pauseevent tester" },
 	runevent = EVENT,
 	movepin = { "pin night", "pin day" },
+	unnote = NOTE,
+	pinnote = NOTE,
+	unpinnote = { NOTE, "pinnote bob" },
 }
 
 --- Takes back what BEFORE did, for commands that don't.
@@ -220,6 +229,8 @@ CommandLines.AFTER = {
 	resumeevent = "deleteevent tester",
 	runevent = "deleteevent tester && restorelighting",
 	movepin = "unpin 1 && unpin 1",
+	pinnote = "unnote bob",
+	unpinnote = "unnote bob",
 }
 
 --- Bodies of the older kind can't be stretched.

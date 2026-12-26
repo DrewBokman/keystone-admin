@@ -721,6 +721,20 @@ numbers of reports and replays skip some, so that a missing one says nothing. A 
 higher role can take it over. `Reports.Added` fires with every report for others that want to pass it on, with text that is
 filtered already.
 
+**Notes about players.** `Services/Notes` decides who sees them: never the person, and only roles above both the one that the
+person has now and the one that they had when it was written. Whoever may not have notes about somebody gets the same answer
+whether there are any or not. All commands about them are `IsDiscreet`, and undoing one isn't named in the log either. What is
+pinned about those who are here is kept in the server, and each member of staff is told of what they may see. The text goes
+through the filter before it is saved and again once in each server that shows it.
+
+**Numbers of staff.** `Services/StaffStats` is told by the commands what somebody did, which only changes a table. What came
+together is added to one key of the person every few minutes, when they leave and when the server closes, under a name that
+is saved with it: a data store can fail after it has saved something, and then the same batch comes again. A median can't be
+added up over servers. So `StaffStats/Numbers` counts times by ranges and takes the median from the sum. The key `staffstats`
+says whom there are numbers of, and somebody is in it before they have any, so that no key is lost. Days are those of UTC and
+fall away after 30, and the key of somebody without any goes too. `;eraseuser` has the other servers forget somebody as well,
+and `Undo.Forget` keeps ;undo from bringing back what was deleted.
+
 **Alerts in Discord.** `Alerts.Post(kind, data)` in `Services/Alerts` is all that others call, and it never yields or raises.
 [DISCORD.md](DISCORD.md) is about using it.
 

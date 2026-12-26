@@ -892,6 +892,21 @@ function Undo.FindEntry(reader: Player, entryId: number): (number | boolean)?
 	return nil
 end
 
+--- Forgets what is kept about the saved data of somebody, because that is deleted. Undoing would bring it back.
+function Undo.Forget(userId: number)
+	for _, step in steps do
+		for index = #step.Changes, 1, -1 do
+			local change = step.Changes[index]
+			local isSaved = change.State.Of == "user" or change.State.Of == "self"
+			if isSaved and change.Key == userId then
+				table.remove(step.Changes, index)
+				step.Known[change.State][userId] = nil
+				drop(change)
+			end
+		end
+	end
+end
+
 --- How many steps and changes are kept, for tests.
 function Undo.Count(): (number, number)
 	local changes = 0

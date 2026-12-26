@@ -26,6 +26,8 @@ export type Options = {
 
 --- Part of its room that a column takes.
 local WIDTH = 0.6
+--- The widest that one gets, in pixels. A few in a wide row would only be blobs.
+local WIDEST = 14
 --- Height of a column without a value, in pixels.
 local LEAST = 2
 local GLIDE: Motion.Preset = { Speed = 12, Bounce = 0 }
@@ -63,7 +65,10 @@ return Theme.component("Sparkline", function(scope: Scope.Scope, options: Option
 			),
 			BackgroundTransparency = 0,
 			Parent = root,
-		}, { Shape.corner(scope, "Round") })
+		}, {
+			Shape.corner(scope, "Round"),
+			New(scope, "UISizeConstraint", { MaxSize = Vector2.new(WIDEST, math.huge) }),
+		})
 	end
 	return root
 end)

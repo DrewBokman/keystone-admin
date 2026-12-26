@@ -47,8 +47,15 @@ return {
 			local result = if which.Id
 				then Undo.Run(context.Executor, which.Id)
 				else Undo.RunLatest(context.Executor, which.Count or 1)
-			if #result.Commands > 0 then
-				context.Note = `Undid {table.concat(result.Commands, ", ")}`
+			local named = {}
+			for _, name in result.Commands do
+				-- What no log mentions isn't mentioned by undoing it, either.
+				if not Registry.IsDiscreet(name) then
+					table.insert(named, name)
+				end
+			end
+			if #named > 0 then
+				context.Note = `Undid {table.concat(named, ", ")}`
 			end
 			if result.Ids then
 				Network.Push(context.Executor, PUSH, result.Ids)

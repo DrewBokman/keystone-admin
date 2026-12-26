@@ -76,6 +76,46 @@ Jail holds somebody while you talk or look into something. It also holds when th
 > [!WARNING]
 > Always give a reason. And think twice before you ban for more than 14 days: that ends the player's subscriptions to your game, without a refund. Keystone says so before such a ban.
 
+## Notes about a player
+
+```text
+;note bob said sorry, gave the sword back
+;notes bob
+;pinnote bob 2
+;unnote bob 2
+```
+
+A note tells the rest of your team what they should know about somebody. It is saved, so your staff see it in every server of your game, together with who wrote it and when. The panel shows the notes at each player, each ban and each report, with a field to write a new one.
+
+- **The player never sees them** and isn't told that there are any. They are in no log.
+- Only staff with a **higher role** than the player see notes about them. Notes about your staff stay with those above them, also after that person has lost the role.
+- `;pinnote` shows a note to your staff when that player joins. Turn these notices off with `Config.Moderation.NotesOnJoin = false`.
+- `;unnote`, `;pinnote` and `;unpinnote` mean the newest note unless you give a number. You can change your own notes and those of lower roles.
+- There is room for 20 notes with 300 letters each about one player, and three of them can be pinned.
+
+Notes work for somebody who isn't here, with their full username or user ID. From Helper up staff can use them. For a role that shouldn't, add `"-moderation.notes"` to its permissions.
+
+> [!WARNING]
+> Don't write down private details, such as a real name, an age or a place. Roblox doesn't allow it, and nobody needs them to decide fairly.
+
+## What your staff did
+
+`;staffstats` opens the page **Staff** in the panel. For the last 7 or 30 days it shows how many reports each person took and closed, how long that usually took, what came of them, and their warnings, mutes, kicks, bans and active days. Sort the list by any of these.
+
+<p align="center"><img src="images/ui-staff.gif" width="480" alt="The Staff page: everybody in a list, and the reports, times and punishments of one of them (preview)"></p>
+
+The owner and Admins see everybody below them, which is the permission `staff.stats`. All other staff who handle reports see only their own numbers there.
+
+Be careful with what you conclude. The numbers say how much somebody did, not how well, and who is on at a quiet time has less to do. To keep them fair:
+
+- Times begin with the first report about a player, or when the person of your staff joined the server if that was later. When somebody else opens a report again, a new time begins.
+- "Usually" is the time in the middle: half were faster and half slower. It is a little rough.
+- In one server, the same thing to the same player counts once a day, and so do reports about the same player by the same people. A command for many players counts once. What they undid doesn't count.
+- A day is active after five minutes in a server, or when they did something of the above. Days change at midnight UTC.
+- **Opened again** counts reports that they closed and somebody else opened again.
+
+`Config.Moderation.StaffStats = false` turns all of it off.
+
 ## Closing the server for a while
 
 ```text

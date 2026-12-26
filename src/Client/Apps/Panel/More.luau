@@ -64,12 +64,10 @@ return function(scope: Scope.Scope, context: Context.Context, parent: Frame)
 	Header(scope, context, { Title = "More", Props = { Parent = parent } })
 	local list: Frame = New(scope, "Frame", {
 		Name = "Pages",
-		Position = State.computed(scope, { context.Top }, function(top)
-			return UDim2.fromOffset(0, top)
-		end),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Size = UDim2.fromScale(1, 0),
-		Parent = parent,
+		-- They don't all fit on a phone held sideways.
+		Parent = Parts.Column(scope, context, parent, 0),
 	}, { Shape.padding(scope, 0, 1), Shape.column(scope, 0) })
 	local own = scope:Child()
 	scope:Add(State.computed(scope, { Session.Catalog, context.Tabs }, function(catalog, fits): { Pages.Page }

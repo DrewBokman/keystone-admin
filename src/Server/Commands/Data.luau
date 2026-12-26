@@ -9,6 +9,7 @@ local CustomCommands = require(Server.Automation.CustomCommands)
 local Events = require(Server.Automation.Events)
 local Moderation = require(Server.Services.Moderation)
 local Network = require(Server.Network)
+local Notes = require(Server.Services.Notes)
 local Permissions = require(Server.Permissions)
 local Registry = require(Server.Registry)
 local Replay = require(Server.AntiCheat.Replay)
@@ -18,7 +19,9 @@ local ScreenShake = require(Server.Services.ScreenShake)
 local Scripts = require(Server.Code.Scripts)
 local Shortcuts = require(Server.Automation.Shortcuts)
 local Sounds = require(Server.Services.Sounds)
+local StaffStats = require(Server.Services.StaffStats)
 local Themes = require(Server.Services.Themes)
+local Undo = require(Server.Services.Undo)
 local Warps = require(Server.Services.Warps)
 
 type Context = Registry.Context
@@ -56,10 +59,13 @@ return {
 				failed = failed or not isDone
 				return { Label = label, Detail = if isDone then "Deleted" else "Failed, run it again" }
 			end
+			Undo.Forget(userId)
 			local record, bans = Moderation.Erase(userId)
 			local rows: { { Label: string, Detail: string? } } = {
 				describe("Warnings, mute, ban", record),
 				describe("Ban list", bans),
+				describe("Notes about them", Notes.Erase(userId)),
+				describe("Staff stats", StaffStats.Erase(userId)),
 				describe("Roles", Permissions.Erase(userId)),
 				describe("Theme", Themes.Erase(userId)),
 				describe("Capes", CapeStyles.Choice.Erase(userId)),
@@ -75,6 +81,7 @@ return {
 				describe("Reports in other servers", Calls.Erase(userId) and ReportBudgets.Erase(userId)),
 				-- What this can't do.
 				{ Label = "Punishments they gave", Detail = "Keep their ID, older ones their name" },
+				{ Label = "Notes they wrote", Detail = "Keep their ID" },
 				{ Label = "Bans at Roblox", Detail = "Stay until you use unban" },
 				{ Label = "Old versions", Detail = "Gone from Roblox in 30 days" },
 				{ Label = "Config.luau", Detail = "Only you can change it" },

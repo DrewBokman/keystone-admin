@@ -17,6 +17,7 @@ local ReportReasons = require(Server.Parent.Shared.ReportReasons)
 local Reports = require(Server.Services.Reports)
 local Score = require(Server.AntiCheat.Score)
 local Settings = require(Server.Settings)
+local StaffStats = require(Server.Services.StaffStats)
 
 type Context = Registry.Context
 
@@ -269,9 +270,14 @@ return {
 			if report.Closed then
 				context:Fail("That report is closed already.")
 			end
+			local claim = report.Claim
+			local isMine = claim ~= nil and claim.UserId == context.Executor.UserId
 			local ok, problem = Calls.Claim(report, context.Executor, true)
 			if not ok then
 				context:Fail(problem :: string)
+			end
+			if not isMine then
+				StaffStats.Taken(context.Executor, report)
 			end
 			return `You are looking at the report about {report.DisplayName}.`
 		end,
@@ -323,6 +329,7 @@ return {
 			if not ok then
 				context:Fail(problem :: string)
 			end
+			StaffStats.Closed(context.Executor, report, outcome :: any)
 			return if Calls.GetBack(context.Executor)
 				then `{OUTCOMES[outcome]} Use lastserver to go back to where you came from.`
 				else OUTCOMES[outcome]
@@ -338,11 +345,13 @@ return {
 		Undo = { Never = "Use closereport to close it again." },
 		Run = function(context: Context, id: number): string?
 			local report = find(context, id)
-			if not report.Closed then
+			local closed = report.Closed
+			if not closed then
 				context:Fail("That report is open.")
 			elseif not Calls.Reopen(report) then
 				context:Fail(`There is a newer open report about {report.DisplayName} already.`)
 			end
+			StaffStats.Reopened(context.Executor, report, (closed :: any).By.UserId)
 			return `The report about {report.DisplayName} is open again.`
 		end,
 	},
@@ -371,6 +380,8 @@ return {
 			if not ok then
 				context:Fail(message)
 			end
+			-- It is theirs from here on. They only do the rest over there.
+			StaffStats.Taken(context.Executor, report)
 			return message
 		end,
 	},
@@ -396,6 +407,9 @@ return {
 			local ok, message
 			if report then
 				ok, message = Calls.Join(context.Executor, report)
+				if ok then
+					StaffStats.Taken(context.Executor, report)
+				end
 			else
 				ok, message = Calls.JoinPlayer(context.Executor, user.UserId, user.Name)
 			end

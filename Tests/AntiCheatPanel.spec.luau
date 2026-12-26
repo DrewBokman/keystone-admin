@@ -728,6 +728,10 @@ for name, viewport in { ["upright"] = PORTRAIT, ["sideways"] = LANDSCAPE } do
 		expect(cutLabels(client), "", "cut labels")
 		assert(rowOf(client, "Bob"), "there is no room for the list")
 		press(place, client, "More")
+		-- The last one can be further down.
+		local list = find(client, "Pages"):FindFirstAncestorWhichIsA("ScrollingFrame")
+		list.CanvasPosition = Vector2.new(0, 1000)
+		place.world:run(0.2)
 		press(place, client, "Settings")
 		client:run(function()
 			expect(store(place, client, "Panel").Page:get(), "settings", "page")

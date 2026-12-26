@@ -59,13 +59,19 @@ people only learn their own, and `staff`, `nonstaff` and `role:` stand for nobod
 | `;lock [role]` | Lets only people with a role, or a higher one, join this server. | `serverlock` | `moderation.lock` | Moderator |
 | `;mute <players> [duration] [reason]` | Stops players from using text and voice chat, also after they rejoin. Asks first for a group. |  | `moderation.mute` | Helper |
 | `;mutes` | Lists muted players in this server. | `muted` | `moderation.mute` | Helper |
+| `;note <user> <text>` | Saves a private note about someone, which only staff above them can read. | `addnote` | `moderation.notes` | Helper |
+| `;notes <user>` | Shows the private notes of your team about someone. |  | `moderation.notes` | Helper |
+| `;pinnote <user> [number]` | Shows a note to staff when that player joins, the newest one unless you give a number. |  | `moderation.notes` | Helper |
 | `;reopenreport <number>` | Opens a closed report again. |  | `moderation.reports` | Helper |
 | `;reports [search]` | Opens the list of players who were reported. |  | `moderation.reports` | Helper |
+| `;staffstats` | Opens what staff did in the last weeks. Without the permission for all of it, that is what you did. | `mystats` | `moderation.reports` | Helper |
 | `;takereport <number>` | Shows other staff that you are looking at a report. Takes over from lower roles. |  | `moderation.reports` | Helper |
 | `;unban <user>` | Lifts a ban. | `pardon` | `moderation.unban` | Moderator |
 | `;unjail <players>` | Releases players from jail and puts them back where they were. | `release` | `moderation.unjail` | Moderator |
 | `;unlock` | Lets everyone join this server again. | `unserverlock` | `moderation.unlock` | Moderator |
 | `;unmute <user>` | Lets someone use chat again, even if they are offline. |  | `moderation.unmute` | Helper |
+| `;unnote <user> [number]` | Removes a note of yours or a lower role, the newest one unless you give a number. | `removenote`, `deletenote` | `moderation.notes` | Helper |
+| `;unpinnote <user> [number]` | Unpins a note, the newest one unless you give a number. It stays in the list. |  | `moderation.notes` | Helper |
 | `;unwarn <user> [number]` | Removes a warning, the latest one unless you give a number. |  | `moderation.unwarn` | Moderator |
 | `;warn <players> <reason>` | Shows players a warning and keeps a record of it. Asks first for a group. |  | `moderation.warn` | Helper |
 | `;warnings <user>` | Shows someone's warnings. | `warns` | `moderation.warnings` | Helper |

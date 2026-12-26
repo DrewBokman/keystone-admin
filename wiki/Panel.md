@@ -26,6 +26,7 @@ You only see the pages that your role may use.
 | Automation | Pins, keys, your own commands and events. See [Automation](Automation.md) |
 | Bans | People who are banned, why, and a button to unban them |
 | Logs | Commands, with a button to undo your own latest ones, chat, who joined, and the anti-cheat |
+| Staff | How many reports your staff handled and how fast. See [What your staff did](Moderation.md#what-your-staff-did) |
 | Roles | Who has which role, and giving roles |
 | Settings | How Keystone looks for you. The owner of the game can also change the [settings of the game](Settings.md) here |
 
@@ -34,7 +35,7 @@ You only see the pages that your role may use.
 <p align="center"><img src="images/panel.png" width="720" alt="The Players page with one player selected (preview)"></p>
 
 1. Open **Players**.
-2. Choose somebody in the list. You see their role, their team, whether they are muted or jailed, and their warnings.
+2. Choose somebody in the list. You see their role, their team, whether they are muted or jailed, their warnings, and [notes](Moderation.md#notes-about-a-player) from your staff.
 3. Press a button: Go to, Bring, View, Replay, Warn, Mute, Jail, Kick or Ban. The other commands for players are below them.
 
 People with your role or a higher one are in the list too, but you can't act on them. The panel says why.

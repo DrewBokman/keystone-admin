@@ -16,6 +16,7 @@ local Label = require(Client.Components.Label)
 local Measure = require(Client.Core.Measure)
 local MoreActions = require(script.Parent.MoreActions)
 local New = require(Client.Core.New)
+local NotesSection = require(script.Parent.NotesSection)
 local Panel = require(Client.Stores.Panel)
 local Parts = require(script.Parent.Parts)
 local People = require(Client.Stores.People)
@@ -355,17 +356,18 @@ return function(scope: Scope, context: Context.Context, userId: number, parent: 
 	end
 
 	warnings(scope, column, 2, context, profile, target, reload)
-	AntiCheatSection(scope, context, userId, column, 3)
+	NotesSection(scope, context, userId, column, 3)
+	AntiCheatSection(scope, context, userId, column, 4)
 	MoreActions(scope, {
 		Name = tostring(userId),
 		Offer = offer,
 		Target = target,
 		OnRan = reload,
 		Parent = column,
-		Order = 4,
+		Order = 5,
 	})
 
-	local facts = Parts.Section(scope, column, 5, "About")
+	local facts = Parts.Section(scope, column, 6, "About")
 	local isKnown = State.computed(scope, { profile }, function(data)
 		return data ~= nil
 	end)

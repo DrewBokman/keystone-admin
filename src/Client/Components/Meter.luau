@@ -144,7 +144,9 @@ return Theme.component("Meter", function(scope: Scope.Scope, options: Options): 
 				return UDim2.fromScale(place.X, 0)
 			end),
 			Size = State.computed(own, { value }, function(place)
-				return UDim2.new(place.Y, if place.Y > 0 then -GAP else 0, 1, 0)
+				-- What reaches the end has nothing behind it to stay away from.
+				local hasGap = place.Y > 0 and place.X + place.Y < 0.999
+				return UDim2.new(place.Y, if hasGap then -GAP else 0, 1, 0)
 			end),
 			BackgroundColor3 = State.computed(own, { entry.Item }, function(place: Place)
 				return place.Color

@@ -100,6 +100,10 @@ local NEEDS: { [string]: { Field: string, Value: boolean } } = {
 	unwarn = { Field = "Warned", Value = true },
 }
 
+--- What a section of its own is for, see NotesSection.
+local ELSEWHERE: { [string]: boolean } =
+	{ note = true, notes = true, unnote = true, pinnote = true, unpinnote = true }
+
 local PEOPLE_TYPES: { [string]: boolean } = { players = true, player = true, user = true }
 
 --- Whether a command starts with who it is about.
@@ -162,7 +166,7 @@ function Actions.Offer(commands: { Command }, target: Target): Offer
 	local names: { [string]: boolean } = {}
 	for _, command in commands do
 		names[command.Name] = true
-		if Actions.Applies(command, target) then
+		if Actions.Applies(command, target) and not ELSEWHERE[command.Name] then
 			byName[command.Name] = command
 		end
 	end

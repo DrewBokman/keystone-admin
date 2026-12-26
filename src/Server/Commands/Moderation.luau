@@ -17,6 +17,7 @@ local Permissions = require(Server.Permissions)
 local Queries = require(Server.Queries)
 local Registry = require(Server.Registry)
 local Settings = require(Server.Settings)
+local StaffStats = require(Server.Services.StaffStats)
 local States = require(Server.Services.Undo.States)
 local Undo = require(Server.Services.Undo)
 
@@ -271,6 +272,15 @@ local function targetsOf(context: Context, players: { Player }): { Player }
 	return targets
 end
 
+--- The user IDs of players.
+local function idsOf(players: { Player }): { number }
+	local userIds = {}
+	for _, player in players do
+		table.insert(userIds, player.UserId)
+	end
+	return userIds
+end
+
 --- Runs a function that yields for several players at once and waits for all of them.
 local function forEach(players: { Player }, action: (player: Player) -> ())
 	local running = #players
@@ -405,10 +415,12 @@ States.Define("Ban", {
 			if not Moderation.RestoreBan(before) then
 				return false, "Roblox didn't accept that, so the ban stays as it is. Use ban to change it."
 			end
+			StaffStats.TakeBack(after.By, "Bans", userId)
 			return true, "They were banned already, and are again as they were before."
 		elseif not Moderation.Unban(userId) then
 			return false, "Roblox didn't accept that, so the ban stays. Use unban in a moment."
 		end
+		StaffStats.TakeBack(after.By, "Bans", userId)
 		Alerts.Post("Unban", { People = { { UserId = userId, Name = after.Name } }, By = by })
 		return true, "They have to join again by themselves."
 	end,
@@ -432,6 +444,7 @@ return {
 					filtered
 				)
 			end
+			StaffStats.Count(context.Executor, "Kicks", idsOf(targets))
 			Alerts.Post("Kick", { People = targets, By = context.Executor, Reason = filtered })
 			return `Kicked {Format.Players(targets)}.`
 		end,
@@ -478,6 +491,13 @@ return {
 				)
 			end
 			Undo.Note(context.Step, "ban", "Ban", user.UserId, "Ban", previous, ban)
+			local isAgain = previous ~= nil
+				and previous.By == context.Executor.UserId
+				and previous.At // 86400 == os.time() // 86400
+			if not isAgain then
+				-- Whoever changes their ban did it only once, also when they gave it in another server.
+				StaffStats.Count(context.Executor, "Bans", { user.UserId })
+			end
 			Alerts.Post("Ban", {
 				People = { player or user },
 				By = context.Executor,
@@ -616,6 +636,7 @@ return {
 			if #warned == 0 then
 				context:Fail("The warning could not be saved, so nobody was warned. Try again in a moment.")
 			end
+			StaffStats.Count(context.Executor, "Warnings", idsOf(warned))
 			local fields = {}
 			if #warned == 1 then
 				local most = if limit > 0 then ` of {limit}` else ""
@@ -741,6 +762,7 @@ return {
 					unsaved += 1
 				end
 			end)
+			StaffStats.Count(context.Executor, "Mutes", idsOf(targets))
 			local message = `Muted {Format.Players(targets)} {describeLength(seconds)}.`
 			if unsaved > 0 then
 				message ..= " This could not be saved, so it only applies in this server."

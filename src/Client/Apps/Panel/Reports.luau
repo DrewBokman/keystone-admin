@@ -25,6 +25,7 @@ local ListPage = require(script.Parent.ListPage)
 local ListSearch = require(script.Parent.ListSearch)
 local Measure = require(Client.Core.Measure)
 local New = require(Client.Core.New)
+local NotesSection = require(script.Parent.NotesSection)
 local Pages = require(script.Parent.Pages)
 local Panel = require(Client.Stores.Panel)
 local Parts = require(script.Parent.Parts)
@@ -378,6 +379,9 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 		Props = { Name = "Count", LayoutOrder = 1000, Parent = said },
 	})
 
+	-- What others know about them already comes before looking for oneself.
+	NotesSection(scope, context, first.UserId, column, 4)
+
 	-- The server only tells of players whose role is below that of the viewer.
 	local target = State.computed(scope, { report, People.World }, function(current: Report): Actions.Target
 		local here = People.Find(current.UserId)
@@ -443,19 +447,19 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 		end
 		return section
 	end
-	group(4, "Look for yourself", { { Commands = offer(LOOKING) } })
+	group(5, "Look for yourself", { { Commands = offer(LOOKING) } })
 
 	local replays = read(function(current): { Views.Replay }
 		return current.Replays or {}
 	end)
-	local kept = Parts.Section(scope, column, 5, "Replays", {
+	local kept = Parts.Section(scope, column, 6, "Replays", {
 		Visible = State.computed(scope, { replays }, function(list: { any })
 			return #list > 0
 		end),
 	})
 	Replays(scope, { List = replays, Now = context.Now, Parent = kept, Order = 1 })
 
-	local findings = Parts.Section(scope, column, 6, "What the anti-cheat found", {
+	local findings = Parts.Section(scope, column, 7, "What the anti-cheat found", {
 		Visible = read(function(current): boolean
 			return current.Points ~= nil
 		end),
@@ -531,12 +535,12 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 		},
 	})
 
-	group(7, "Do something about it", {
+	group(8, "Do something about it", {
 		{ Commands = offer(ACTING) },
 		{ Commands = offer(REMOVING), Danger = true },
 	})
 
-	local closing = Parts.Section(scope, column, 8, "Close this report", { Visible = isOpen })
+	local closing = Parts.Section(scope, column, 9, "Close this report", { Visible = isOpen })
 	Choices(scope, {
 		Items = RESULTS,
 		Selected = State.value(""),
@@ -553,7 +557,7 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 		Props = { Name = "Note", LayoutOrder = 2, Parent = closing },
 	})
 
-	local about = Parts.Section(scope, column, 9, "About")
+	local about = Parts.Section(scope, column, 10, "About")
 	Parts.Fact(scope, about, 1, "Report", `Number {id}`)
 	Parts.Fact(scope, about, 2, "First sent", Words.exact(first.From))
 	Parts.Fact(scope, about, 3, "User ID", tostring(first.UserId), { Copy = true })
@@ -578,7 +582,7 @@ local function details(scope: Scope.Scope, context: Context.Context, id: number,
 			}) :: Instance,
 		})
 	end
-	New(scope, "Frame", { Name = "End", LayoutOrder = 10, Size = UDim2.new(1, 0, 0, 1), Parent = column })
+	New(scope, "Frame", { Name = "End", LayoutOrder = 11, Size = UDim2.new(1, 0, 0, 1), Parent = column })
 end
 
 return function(scope: Scope.Scope, context: Context.Context, parent: Frame)

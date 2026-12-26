@@ -109,10 +109,13 @@ local function newPerson(character: Model): Person?
 		Humanoid = humanoid,
 		Root = root,
 		Waist = findJoint(character, "UpperTorso", "Waist")
-			or findJoint(character, "HumanoidRootPart", "RootJoint"),
+			or findJoint(character, "HumanoidRootPart", "RootJoint")
+			-- Newer joints of older bodies are made by scripts, often in the part that they move.
+			or findJoint(character, "Torso", "RootJoint"),
 		Neck = findJoint(character, "Head", "Neck") or findJoint(character, "Torso", "Neck"),
 		Shoulder = findJoint(character, "RightUpperArm", "RightShoulder")
-			or findJoint(character, "Torso", "Right Shoulder"),
+			or findJoint(character, "Torso", "Right Shoulder")
+			or findJoint(character, "Right Arm", "Right Shoulder"),
 		Elbow = findJoint(character, "RightLowerArm", "RightElbow"),
 		Goal = 0,
 		Now = 0,

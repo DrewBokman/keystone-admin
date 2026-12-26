@@ -31,6 +31,8 @@ local SKIN, CLOTHES, DARK = 0.86, 0.5, 0.72
 local PAINTED = 0.3
 --- What dirt looks like, which clothes turn into.
 local DIRT = rgb(112, 112, 88)
+--- How much taller than its part the head of an older body is drawn.
+local OLD_HEAD = 1.25
 local EYES = rgb(226, 255, 150)
 local BODY_COLORS =
 	{ "HeadColor3", "TorsoColor3", "LeftArmColor3", "RightArmColor3", "LeftLegColor3", "RightLegColor3" }
@@ -139,9 +141,14 @@ function Undead.AddEyes(parts: Characters.Parts): { Instance }
 	if not head or not head:IsA("BasePart") then
 		return {}
 	end
-	-- The head of an older body is a block that is drawn smaller to the sides and larger upwards.
+	-- The head of an older body is a block that is wider than what is drawn, which is a mesh and somewhat taller.
 	local mesh = head:FindFirstChildOfClass("SpecialMesh")
-	local tall = head.Size.Y * if mesh and mesh.MeshType == Enum.MeshType.Head then mesh.Scale.Y else 1
+	local stretch = if not mesh
+		then 1
+		elseif mesh.MeshType == Enum.MeshType.Head then mesh.Scale.Y
+		elseif head.Size.X > head.Size.Z * 1.5 then OLD_HEAD
+		else 1
+	local tall = head.Size.Y * stretch
 	local front = head:FindFirstChild("FaceFrontAttachment")
 	local deep = if front and front:IsA("Attachment") then math.abs(front.Position.Z) else tall / 2
 	local added: { Instance } = {}

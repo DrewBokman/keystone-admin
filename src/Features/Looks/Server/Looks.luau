@@ -11,6 +11,7 @@
 
 local Players = game:GetService("Players")
 
+local Bodies = require("@Server/Services/Bodies")
 local Characters = require("@Server/Characters")
 local Effects = require("@Server/Effects")
 
@@ -45,6 +46,9 @@ local Looks = {}
 --- Every changed property of every instance.
 local slots: { [Instance]: { [string]: Slot } } = {}
 
+--- Every layer that hasn't ended.
+local layers: { [Layer]: boolean } = {}
+
 --- Work on transparency that waits until a player is visible again.
 local waiting: { [Player]: { () -> () } } = {}
 
@@ -61,6 +65,11 @@ local function getScale(instance: Instance): number
 	return if character then character:GetScale() else 1
 end
 
+--- A value that has grown with the character that it belongs to: a size, or a place on a part.
+local function grow(value: any, growth: number): any
+	return if typeof(value) == "CFrame" then value.Rotation + value.Position * growth else value * growth
+end
+
 --- Notices a value that another script has set, or that the engine has changed together with the
 --- size of the character, as it does for meshes.
 local function notice(instance: Instance, property: string, slot: Slot)
@@ -68,13 +77,13 @@ local function notice(instance: Instance, property: string, slot: Slot)
 	if current == slot.Shown then
 		return
 	end
-	if typeof(current) == "Vector3" then
+	if typeof(current) == "Vector3" or typeof(current) == "CFrame" then
 		local scale = getScale(instance)
 		local growth = scale / slot.Scale
-		if growth ~= 1 and (current :: Vector3):FuzzyEq(slot.Shown * growth, 1e-3) then
-			slot.Original *= growth
+		if growth ~= 1 and (current :: any):FuzzyEq(grow(slot.Shown, growth), 1e-3) then
+			slot.Original = grow(slot.Original, growth)
 			for _, wish in slot.Wishes do
-				wish.Value *= growth
+				wish.Value = grow(wish.Value, growth)
 			end
 			slot.Shown, slot.Scale = current, scale
 			return
@@ -99,6 +108,18 @@ local function show(instance: Instance, property: string, slot: Slot)
 		properties[property] = nil
 		if next(properties) == nil then
 			slots[instance] = nil
+		end
+	end
+end
+
+--- Shows all that a layer has changed. BodyColors come first: Roblox colors the parts of the body after them at once, which have
+--- colors of their own when a script of the experience or an effect has given them any.
+local function showAll(changes: { Change })
+	for _, isColors in { true, false } do
+		for _, change in changes do
+			if change.Instance:IsA("BodyColors") == isColors then
+				show(change.Instance, change.Property, getSlot(change.Instance, change.Property) :: Slot)
+			end
 		end
 	end
 end
@@ -135,14 +156,13 @@ function Looks.Change(layer: Layer, changes: { Change })
 		table.insert(wishes, place, { Layer = layer, Value = change.Value })
 		table.insert(layer.Changes, change)
 	end
-	for _, change in changes do
-		show(change.Instance, change.Property, getSlot(change.Instance, change.Property) :: Slot)
-	end
+	showAll(changes)
 end
 
 --- Takes back every change of a layer and removes what it added.
 function Looks.End(layer: Layer)
 	layer.Ended = true
+	layers[layer] = nil
 	local changes = layer.Changes
 	layer.Changes = {}
 	for _, change in changes do
@@ -155,9 +175,7 @@ function Looks.End(layer: Layer)
 			end
 		end
 	end
-	for _, change in changes do
-		show(change.Instance, change.Property, getSlot(change.Instance, change.Property) :: Slot)
-	end
+	showAll(changes)
 	for _, instance in layer.Added do
 		instance:Destroy()
 	end
@@ -169,7 +187,9 @@ function Looks.End(layer: Layer)
 end
 
 local function newLayer(order: number): Layer
-	return { Order = order, Changes = {}, Added = {}, Cleanups = {}, Ended = false }
+	local layer: Layer = { Order = order, Changes = {}, Added = {}, Cleanups = {}, Ended = false }
+	layers[layer] = true
+	return layer
 end
 
 local function runWaiting(player: Player)
@@ -284,8 +304,14 @@ function Looks.Start(
 		end
 		begin()
 		local dressed = parts.Humanoid.ApplyDescriptionFinished:Connect(refresh)
+		local dressedByUs = Bodies.Dressed:Connect(function(humanoid)
+			if humanoid == parts.Humanoid and not layer.Ended then
+				refresh()
+			end
+		end)
 		return function()
 			dressed:Disconnect()
+			dressedByUs:Disconnect()
 			Looks.End(layer)
 		end
 	end)
@@ -302,6 +328,36 @@ function Looks.TakenFrom(character: Model): { Instance }
 	end
 	return taken
 end
+
+-- So that copies of somebody look like them, and not like what they are turned into.
+Bodies.Explain(function(character, worn)
+	for layer in layers do
+		for _, instance in layer.Added do
+			worn.Added[instance] = true
+		end
+	end
+	for instance, properties in slots do
+		for property, slot in properties do
+			local isHere = instance:IsDescendantOf(character)
+			if not isHere then
+				local parent = properties.Parent and properties.Parent.Original
+				isHere = parent ~= nil and parent:IsDescendantOf(character)
+			end
+			if not isHere then
+				break
+			end
+			local values = worn.Originals[instance] or {}
+			worn.Originals[instance] = values
+			-- Something that covers everything, such as being invisible, has seen what was shown here.
+			local current = if values[property] ~= nil then values[property] else (instance :: any)[property]
+			if current == slot.Shown then
+				values[property] = slot.Original
+			elseif values[property] == nil then
+				values[property] = Looks.Original(instance, property)
+			end
+		end
+	end
+end)
 
 Players.PlayerRemoving:Connect(function(player)
 	-- Deferred, so that effects have ended by then.

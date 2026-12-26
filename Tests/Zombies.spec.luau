@@ -329,6 +329,7 @@ end)
 
 test("dying turns somebody too, but a new body doesn't", function()
 	local world, people = start({ count = 4 })
+	spare(world, people.owner, people.admin, people.bob)
 	begin(world, people, "zombies all 5 3 now")
 	put(people.bob, 150, -500)
 	put(people.eve, -150, -500)

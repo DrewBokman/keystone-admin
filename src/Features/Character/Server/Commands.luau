@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local Allowances = require("@Features/AntiCheat/Server/AntiCheat/Movement/Allowances")
 local Arguments = require("@Server/Arguments")
 local CharacterActions = require("@Server/Services/CharacterActions")
+local Bodies = require("@Server/Services/Bodies")
 local Characters = require("@Server/Characters")
 local Disguise = require("@Shared/Disguise")
 local Effects = require("@Server/Effects")
@@ -124,7 +125,7 @@ local function scaleTo(player: Player, parts: Parts, scale: number)
 	-- The root of a standard character is one and a half times its own height above the ground.
 	local rise = parts.Root.Size.Y * 1.5 * (growth - 1)
 	Allowances.Moved(player, parts.Root.Position + Vector3.new(0, rise, 0), "size")
-	parts.Character:ScaleTo(scale)
+	Bodies.ScaleTo(parts.Character, scale)
 	if rise > 0 then
 		parts.Character:PivotTo(parts.Character:GetPivot() + Vector3.new(0, rise, 0))
 	end
@@ -143,7 +144,13 @@ end
 
 --- Avatars being borrowed or given back. Applying one yields, so a change that comes in
 --- meanwhile waits here instead of mixing with it.
-type Look = { Own: HumanoidDescription, Wanted: HumanoidDescription, Busy: boolean }
+type Look = {
+	Own: HumanoidDescription,
+	Wanted: HumanoidDescription,
+	Busy: boolean,
+	--- How somebody with an older body looked before, at the usual size. Roblox often doesn't know, see Services/Bodies.
+	Body: Parts?,
+}
 local looks: { [Humanoid]: Look } = {}
 
 --- Tells the anti-cheat that a body changes, which moves it a little without anyone walking.
@@ -158,36 +165,64 @@ local function noteMoved(humanoid: Humanoid)
 	end
 end
 
+--- Copies an older body before it gets another avatar. Yields while Roblox still dresses it.
+local function keepBody(humanoid: Humanoid): Parts?
+	local character, root = humanoid.Parent, humanoid.RootPart
+	if not Bodies.IsOld(humanoid) or not root or not character or not character:IsA("Model") then
+		return nil
+	end
+	Bodies.Await(character)
+	local body = Bodies.CopyOld({ Character = character, Humanoid = humanoid, Root = root })
+	if body and body.Character:GetScale() ~= 1 then
+		body.Character:ScaleTo(1)
+	end
+	return body
+end
+
 --- Puts another avatar on a character, or its own when none is given. The latest call wins.
 local function wear(humanoid: Humanoid, borrowed: HumanoidDescription?)
-	local look = looks[humanoid]
-	if not look then
-		local own = humanoid:GetAppliedDescription()
-		look = { Own = own, Wanted = own, Busy = false }
-		looks[humanoid] = look
-	end
+	local known = looks[humanoid]
+	local own = if known then known.Own else humanoid:GetAppliedDescription()
+	local look: Look = known or { Own = own, Wanted = own, Busy = false, Body = nil }
+	looks[humanoid] = look
 	look.Wanted = borrowed or look.Own
 	if look.Busy then
 		return
 	end
 	look.Busy = true
 	task.spawn(function()
+		if not look.Body then
+			look.Body = keepBody(humanoid)
+		end
 		local current: HumanoidDescription? = nil
 		while look.Wanted ~= current and humanoid:IsDescendantOf(game) do
 			local target = look.Wanted
 			current = target
-			-- Avatars are built at normal size, so a scaled character shrinks for a moment.
 			local character = humanoid.Parent
-			local scale = if character and character:IsA("Model") then character:GetScale() else 1
+			local ok, problem = true, nil :: any
 			noteMoved(humanoid)
-			local ok, problem = pcall(function()
-				if scale ~= 1 then
-					(character :: Model):ScaleTo(1)
+			local function change()
+				ok, problem = pcall(function()
+					humanoid:ApplyDescriptionResetAsync(target)
+				end)
+				local root, body = humanoid.RootPart, look.Body
+				if body and root and target == look.Own and humanoid:IsDescendantOf(game) then
+					-- Also when Roblox didn't answer.
+					Bodies.Dress({ Character = character :: Model, Humanoid = humanoid, Root = root }, body)
 				end
-				humanoid:ApplyDescriptionResetAsync(target)
-			end)
-			if scale ~= 1 and (character :: Model):GetScale() == 1 then
-				(character :: Model):ScaleTo(scale)
+			end
+			if character and character:IsA("Model") then
+				Bodies.Unstretched(character, function()
+					-- Avatars are built at normal size, so a scaled character shrinks for a moment.
+					local scale = character:GetScale()
+					if scale ~= 1 then
+						character:ScaleTo(1)
+					end
+					change()
+					if scale ~= 1 and character:GetScale() == 1 then
+						character:ScaleTo(scale)
+					end
+				end)
 			end
 			noteMoved(humanoid)
 			if not ok and humanoid:IsDescendantOf(game) then
@@ -197,9 +232,25 @@ local function wear(humanoid: Humanoid, borrowed: HumanoidDescription?)
 		look.Busy = false
 		if look.Wanted == look.Own or not humanoid:IsDescendantOf(game) then
 			looks[humanoid] = nil
+			local body = look.Body
+			if body then
+				body.Character:Destroy()
+			end
 		end
 	end)
 end
+
+--- Characters that hipheight has lifted off the ground, and how high they were at which scale.
+type Lift = { Height: number, Scale: number }
+local lifted: { [Model]: Lift } = {}
+
+-- So that a copy of one of them stands on the ground.
+Bodies.Explain(function(character, worn)
+	local lift, humanoid = lifted[character], character:FindFirstChildOfClass("Humanoid")
+	if lift and humanoid then
+		worn.Originals[humanoid] = { HipHeight = lift.Height * character:GetScale() / lift.Scale }
+	end
+end)
 
 --- A number argument with limits.
 local function numberArg(name: string, min: number, max: number): Types.ArgSpec
@@ -445,7 +496,9 @@ local definitions: { Registry.Definition } = {
 					local humanoid, character = parts.Humanoid, parts.Character
 					local original, scale = humanoid.HipHeight, character:GetScale()
 					humanoid.HipHeight = height
+					lifted[character] = { Height = original, Scale = scale }
 					return function()
+						lifted[character] = nil
 						-- The size may have changed since, and usually the height with it.
 						local growth = character:GetScale() / scale
 						if isStill(humanoid.HipHeight, height * growth) then

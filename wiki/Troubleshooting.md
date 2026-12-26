@@ -139,6 +139,10 @@ Then tell Keystone about it for good. [Anti-cheat](Anti-Cheat.md) shows how.
 
 The server couldn't get the shape of the cape. The output says why, and [Capes](https://github.com/DrewBokman/keystone-admin/blob/main/docs/CAPES.md) what to do.
 
+### Soldiers, zombies or bots have another kind of body than my players
+
+They have the kind that most people in the server have. In a game with both, that can change from one minute to the next, but those who are there already stay as they are. [If your game uses R6](Getting-Started.md#if-your-game-uses-r6) says what else to know.
+
 ### Windows aren't see-through like in Studio
 
 The glass effect uses something that Roblox still has in beta, so it is only on in Studio at first. Without it, windows are solid. Try `Config.Interface.Blur = true`, and look whether it works in your game.

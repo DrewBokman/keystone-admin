@@ -128,6 +128,17 @@ Roles that you give in the game, warnings, mutes and bans are only remembered in
 > [!WARNING]
 > With that turned on, Studio uses the real saved data. A role or warning that you give in Studio then counts in the live game.
 
+## If your game uses R6
+
+There is nothing to set up. Keystone looks at the characters of the people who are there, and makes everything it adds of the same kind: soldiers, zombies, bots and clones have six parts in an R6 game and fifteen in an R15 game.
+
+<p align="center"><img src="images/r6.png" width="640" alt="An R6 army in red uniforms with swords and flags in the preview"></p>
+
+- **A character that is changed stays R6.** That goes for `;become`, `;size`, `;giant`, `;tiny`, `;width`, `;paper` and `;hat`. Afterwards they get back exactly what they had on, also what your scripts have dressed them in.
+- **In a game where players choose,** copies have the kind of whoever they look like. Soldiers and zombies that look like nobody have the kind that most people have right now.
+- **The giant of `;boss` always has fifteen parts.** It kneels, grabs and stomps, and R6 bodies have no elbows and knees for that. The small ones that it calls are R6.
+- **Animations of people larger than normal can look wrong.** That is a bug in Roblox that some games have. If you see it, set `Retargeting` of Workspace to `Disabled` in Studio.
+
 ## What to do next
 
 1. Write the rules of your game into `Config.Rules`, and into the game's description. Roblox asks everyone who bans to do that. See [Your responsibilities](Your-Responsibilities.md).

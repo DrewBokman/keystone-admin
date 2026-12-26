@@ -233,9 +233,6 @@ CommandLines.AFTER = {
 	unpinnote = "unnote bob",
 }
 
---- Bodies of the older kind can't be stretched.
-CommandLines.ONLY_R15 = { width = true, unwidth = true, paper = true, unpaper = true }
-
 --- These send people or the whole server away, or are about a question, a report, a replay or a film that first has to
 --- come up. Commands.spec.luau, Film.spec.luau, AntiCheatStaff.spec.luau, Reports.spec.luau, Replay.spec.luau and Summon.spec.luau run them.
 CommandLines.AWAY = {

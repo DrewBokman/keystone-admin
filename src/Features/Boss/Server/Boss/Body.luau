@@ -104,9 +104,17 @@ end
 function BossAvatar.Load(player: Player?, userId: number): Avatar?
 	local own = if player then Characters.Get(player) else nil
 	local parts = Copies.BuildFrom(function()
-		return if own
-			then own.Humanoid:GetAppliedDescription()
-			else Players:GetHumanoidDescriptionFromUserIdAsync(userId)
+		if own and own.Humanoid.RigType == Enum.HumanoidRigType.R15 then
+			return own.Humanoid:GetAppliedDescription()
+		end
+		-- What Roblox says about a body with six parts is often blank, but it knows the avatar of the user.
+		local ok, description = pcall(Players.GetHumanoidDescriptionFromUserIdAsync, Players, userId)
+		if ok then
+			return description
+		elseif own then
+			return own.Humanoid:GetAppliedDescription()
+		end
+		error(description, 0)
 	end, Enum.HumanoidRigType.R15, 1)
 	if not parts then
 		return nil

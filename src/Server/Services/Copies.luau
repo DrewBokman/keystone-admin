@@ -26,6 +26,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Blast = require("./Blast")
+local Bodies = require("./Bodies")
 local Characters = require("../Characters")
 local Disguise = require("@Shared/Disguise")
 local Rays = require("@Features/Bots/Server/Bots/Rays")
@@ -596,6 +597,28 @@ local function describeNobody(): HumanoidDescription
 	return description
 end
 
+--- Makes a body into one that nothing of the experience can touch or mistake for somebody.
+local function quiet(parts: Characters.Parts): Characters.Parts
+	local model, humanoid = parts.Character, parts.Humanoid
+	model.Name = Disguise.Get("KeystoneCopy")
+	for _, instance in model:GetDescendants() do
+		if instance:IsA("LuaSourceContainer") then
+			instance:Destroy()
+		elseif instance:IsA("BasePart") then
+			instance.CanCollide = false
+			instance.CanTouch = false
+			instance.CanQuery = false
+		end
+	end
+	parts.Root.Anchored = true
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.BreakJointsOnDeath = false
+	-- It never walks by itself, and must not try to stand up while something of Keystone moves it.
+	humanoid.EvaluateStateMachine = false
+	return parts
+end
+
 --- Makes a body that looks as a description says, and that nothing of the experience can touch or mistake for somebody. It isn't
 --- in the world yet, and its root is anchored. Read gets every script of it before that is destroyed, for what is in there. Yields.
 function Copies.BuildFrom(
@@ -619,38 +642,39 @@ function Copies.BuildFrom(
 		return nil
 	end
 
-	model.Name = Disguise.Get("KeystoneCopy")
-	for _, instance in model:GetDescendants() do
+	for _, instance in if read then model:GetDescendants() else {} do
 		if instance:IsA("LuaSourceContainer") then
-			if read then
-				read(instance)
-			end
-			instance:Destroy()
-		elseif instance:IsA("BasePart") then
-			instance.CanCollide = false
-			instance.CanTouch = false
-			instance.CanQuery = false
+			(read :: (container: Instance) -> ())(instance)
 		end
 	end
-	root.Anchored = true
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-	humanoid.BreakJointsOnDeath = false
-	-- It never walks by itself, and must not try to stand up while something of Keystone moves it.
-	humanoid.EvaluateStateMachine = false
+	local parts = quiet({ Character = model, Humanoid = humanoid, Root = root })
 	if scale ~= 1 then
 		model:ScaleTo(scale)
 	end
-	return { Character = model, Humanoid = humanoid, Root = root }
+	return parts
 end
 
---- The same for a body that looks like somebody, or like nobody. Yields.
+--- The same for a body that looks like somebody, with as many parts as they have, or like nobody, with as many as people have here.
+--- Yields.
 function Copies.Build(parts: Characters.Parts?, read: ((container: Instance) -> ())?): Characters.Parts?
+	-- What Roblox knows about the looks of an older body is often nothing, because the experience has dressed it.
+	if parts and Bodies.IsOld(parts.Humanoid) then
+		Bodies.Await(parts.Character)
+	end
+	local copy = if parts and Bodies.IsOld(parts.Humanoid) then Bodies.CopyOld(parts) else nil
+	if parts and copy then
+		for _, child in if read then parts.Character:GetChildren() else {} do
+			if child:IsA("LuaSourceContainer") then
+				(read :: (container: Instance) -> ())(child)
+			end
+		end
+		return quiet(copy)
+	end
 	return Copies.BuildFrom(
 		function()
 			return if parts then parts.Humanoid:GetAppliedDescription() else describeNobody()
 		end,
-		if parts then parts.Humanoid.RigType else Enum.HumanoidRigType.R15,
+		if parts then parts.Humanoid.RigType else Bodies.Kind(),
 		if parts then parts.Character:GetScale() else 1,
 		read
 	)

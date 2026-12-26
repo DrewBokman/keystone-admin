@@ -6,6 +6,7 @@
 		Soldier.Dress(body, Color3.fromRGB(226, 72, 72), false)
 ]]
 
+local Bodies = require("@Server/Services/Bodies")
 local Characters = require("@Server/Characters")
 local Disguise = require("@Shared/Disguise")
 
@@ -106,8 +107,13 @@ function Soldier.Dress(body: Characters.Parts, color: Color3, isBanner: boolean)
 			child:IsA("Clothing")
 			or child:IsA("ShirtGraphic")
 			or child:IsA("Accessory") and not KEEPS[child.AccessoryType]
+			-- Armor and the like of the experience, see Services/Bodies.
+			or child.Name == Bodies.PIECE
 		then
 			child:Destroy()
+		elseif child:IsA("CharacterMesh") then
+			-- The shape stays, without what is painted on it.
+			child.BaseTextureId, child.OverlayTextureId = 0, 0
 		elseif child:IsA("BodyColors") then
 			child.TorsoColor3 = color
 			child.LeftLegColor3, child.RightLegColor3 = legs, legs

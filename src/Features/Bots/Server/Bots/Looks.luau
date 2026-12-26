@@ -86,6 +86,8 @@ local function printOf(parts: Characters.Parts, tag: string, gait: string?): str
 			table.insert(pieces, `{instance.Name} {instance.Texture}`)
 		elseif instance:IsA("SpecialMesh") then
 			table.insert(pieces, `{instance.MeshId} {instance.TextureId}`)
+		elseif instance:IsA("CharacterMesh") then
+			table.insert(pieces, `{instance.BodyPart.Name} {instance.MeshId} {instance.OverlayTextureId}`)
 		end
 	end
 	table.sort(pieces)

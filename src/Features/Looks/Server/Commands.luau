@@ -5,6 +5,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
+local Bodies = require("@Server/Services/Bodies")
 local CapeMesh = require("@Features/Capes/Server/CapeMesh")
 local CharacterActions = require("@Server/Services/CharacterActions")
 local Characters = require("@Server/Characters")
@@ -15,6 +16,7 @@ local Filter = require("@Server/Filter")
 local Format = require("@Server/Format")
 local Looks = require("./Looks")
 local Registry = require("@Server/Registry")
+local Stretch = require("./Stretch")
 local Types = require("@Shared/Types")
 
 type Context = Registry.Context
@@ -268,6 +270,16 @@ local function getScaleValue(parts: Parts, name: string): NumberValue?
 		else nil
 end
 
+--- What the values do on older bodies with six parts, which have none: by name the axis that they are along.
+local AXES: { [string]: (factor: number) -> Vector3 } = {
+	BodyWidthScale = function(factor)
+		return Vector3.new(factor, 1, 1)
+	end,
+	BodyDepthScale = function(factor)
+		return Vector3.new(1, 1, factor)
+	end,
+}
+
 local function getHeadMesh(parts: Parts): SpecialMesh?
 	local head = parts.Character:FindFirstChild("Head")
 	return head and head:FindFirstChildOfClass("SpecialMesh")
@@ -286,15 +298,21 @@ local function stretch(
 		return parts ~= nil
 			and not getScaleValue(parts, valueName)
 			and not (valueName == "HeadScale" and getHeadMesh(parts))
+			and not (AXES[valueName] and Stretch.Can(parts))
 	end)
 	if #unable > 0 then
 		explain(context, able, `The avatar of {Format.Players(unable)} has a fixed shape.`)
 	end
 	return CharacterActions.Each(context, able, function(player)
 		Looks.Start(player, effect, function(parts, layer)
-			-- Heads of R6 avatars have no value, but a mesh that can be scaled.
 			local target: Instance? = getScaleValue(parts, valueName)
 			local property = "Value"
+			local axis = AXES[valueName]
+			if not target and axis and Stretch.Can(parts) then
+				Stretch.Apply(parts, layer, effect, axis(factor))
+				return
+			end
+			-- Heads of R6 avatars have no value, but a mesh that can be scaled.
 			if not target and valueName == "HeadScale" then
 				target, property = getHeadMesh(parts), "Scale"
 			end
@@ -714,8 +732,11 @@ local function removeFace(parts: Parts, layer: Layer)
 	local head = getHead(parts)
 	local changes: { Looks.Change } = {}
 	local face = head:FindFirstChildOfClass("Decal")
+	local mesh = head:FindFirstChildOfClass("SpecialMesh")
 	if face then
 		table.insert(changes, { Instance = face, Property = "Texture", Value = "" })
+	elseif mesh then
+		table.insert(changes, { Instance = mesh, Property = "TextureId", Value = "" })
 	elseif head:IsA("MeshPart") then
 		table.insert(changes, { Instance = head, Property = "TextureID", Value = "" })
 		local surface = head:FindFirstChildOfClass("SurfaceAppearance")
@@ -733,8 +754,9 @@ end
 
 ---------------------------------------------------------------------------------------------- hats
 
---- Gets an accessory from the catalogue, or nil and the reason why not. Yields.
-local function fetchAccessory(id: number): (Accessory?, string)
+--- Gets an accessory from the catalogue for one kind of body, or nil and the reason why not. The two kinds wear the same item in
+--- different ways. Yields.
+local function fetchAccessory(id: number, rigType: Enum.HumanoidRigType): (Accessory?, string)
 	local found, info = pcall(function()
 		return MarketplaceService:GetProductInfoAsync(id, Enum.InfoType.Asset)
 	end)
@@ -751,7 +773,7 @@ local function fetchAccessory(id: number): (Accessory?, string)
 	local description = Instance.new("HumanoidDescription");
 	(description :: any)[property] = string.format("%d", id)
 	local built, model = pcall(function()
-		return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
+		return Players:CreateHumanoidModelFromDescriptionAsync(description, rigType)
 	end)
 	description:Destroy()
 	local accessory = if built then model:FindFirstChildWhichIsA("Accessory") else nil
@@ -1073,13 +1095,24 @@ add("hat", "Puts a hat or another accessory from the Roblox catalogue on players
 		Max = 1e15,
 	},
 }, function(context, players, id)
-	local accessory, text = fetchAccessory(id)
-	if not accessory then
-		context:Fail(text)
+	local templates: { [Enum.HumanoidRigType]: Accessory } = {}
+	local text = ""
+	local kinds: { [Enum.HumanoidRigType]: boolean } = {}
+	for _, player in players do
+		local parts = Characters.Get(player)
+		kinds[if parts then parts.Humanoid.RigType else Bodies.Kind()] = true
 	end
+	for kind in kinds do
+		local accessory, answer = fetchAccessory(id, kind)
+		if not accessory then
+			context:Fail(answer)
+		end
+		templates[kind], text = accessory :: Accessory, answer
+	end
+	local _, any = next(templates)
 	local names = CharacterActions.Each(context, players, function(player)
 		Looks.Start(player, "Hat", function(parts, layer)
-			wearHat(parts, layer, accessory :: Accessory)
+			wearHat(parts, layer, templates[parts.Humanoid.RigType] or any :: Accessory)
 		end)
 	end)
 	return `Put {text} on {names}.`

@@ -10,6 +10,7 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
+local Bodies = require("@Server/Services/Bodies")
 local Characters = require("@Server/Characters")
 local Disguise = require("@Shared/Disguise")
 local Effects = require("@Server/Effects")
@@ -249,6 +250,7 @@ function Party.DressRocket(parts: Parts): Instance
 	-- Flames go up unless told otherwise.
 	fire.Heat = -15
 	fire.Parent = engine
+	Bodies.Skip(rocket)
 	rocket.Parent = parts.Character
 	return rocket
 end

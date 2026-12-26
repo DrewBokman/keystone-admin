@@ -25,6 +25,9 @@ local HIDDEN: { [string]: { Property: string, Value: any } } = {
 
 local Invisible = {}
 
+--- What everything was that is hidden right now, by character.
+local hiding: { [Model]: { [Instance]: { Property: string, Value: any, Hidden: any } } } = {}
+
 --- Hides everything in the character, including what is added later, such as equipped tools.
 local function apply(parts: Characters.Parts): () -> ()
 	local character, humanoid = parts.Character, parts.Humanoid
@@ -52,6 +55,7 @@ local function apply(parts: Characters.Parts): () -> ()
 		end
 	end
 
+	hiding[character] = originals
 	local nameDisplay = humanoid.DisplayDistanceType
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	for _, instance in character:GetDescendants() do
@@ -64,6 +68,7 @@ local function apply(parts: Characters.Parts): () -> ()
 	return function()
 		added:Disconnect()
 		removing:Disconnect()
+		hiding[character] = nil
 		for instance in table.clone(originals) do
 			show(instance)
 		end
@@ -71,6 +76,15 @@ local function apply(parts: Characters.Parts): () -> ()
 			humanoid.DisplayDistanceType = nameDisplay
 		end
 	end
+end
+
+--- What properties in a character are without this, by instance. Nothing for those who aren't hidden.
+function Invisible.Originals(character: Model): { [Instance]: { [string]: any } }
+	local values: { [Instance]: { [string]: any } } = {}
+	for instance, original in hiding[character] or {} do
+		values[instance] = { [original.Property] = original.Value }
+	end
+	return values
 end
 
 --- Whether somebody may make themselves invisible.

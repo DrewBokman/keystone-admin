@@ -41,7 +41,7 @@ What several features are made of isn't in any of them:
 | `src/Config.luau` | Settings of the experience. |
 | `src/API.luau` | For other server scripts. |
 | `src/Server` | What every command goes through (`Main`, `Dispatcher`, `Registry`, `Arguments`, `Targets`, `Permissions`, `Settings`), what players are (`Characters`, `Effects`, `Hold`), what is sent (`Network`, `Delivery`, `Queries`), and what is saved (`Store`, `Mirror`, `Saved`, `Bus`, `Log`). |
-| `src/Server/Services` | What several features use on the server: `Harm`, `Blast` and `Lift` for hurting and throwing people, `Ground` and `Viewer` for finding a place, `Copies` for clones and bots, `States` for what can be undone, `Surge` for water and snow that rolls over the map. |
+| `src/Server/Services` | What several features use on the server: `Harm`, `Blast` and `Lift` for hurting and throwing people, `Ground` and `Viewer` for finding a place, `Copies` for clones and bots, `Bodies` for R6 and R15, `States` for what can be undone, `Surge` for water and snow that rolls over the map. |
 | `src/Server/Dex` | The explorer, kept apart from everything else. |
 | `src/Client` | The interface, see [UI.md](UI.md). `Main` starts it, `Staff` and `Report` start what only some people have. |
 | `src/Client/Effects` | What effects are made of: `Disaster`, `Lens` (the camera), `Lightning`, `Overlay`, `Surge` and `Wield`, and two effects that no feature owns, `Stagger` and `Trip`. |
@@ -597,6 +597,16 @@ in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of 
   maker ranked above whoever gave the tool. **The game's own NPCs are never touched**, because they can be shops,
   bosses or part of a quest. A new command that hurts or throws whoever is near goes through `Copies.GetAll` as well,
   with `Copies.Hurt` or `Copies.Push`.
+- **R6 and R15.** `Services/Bodies` says which kind of body belongs into an experience, for whatever looks like nobody in
+  particular: that of most people who are there, then that of a `StarterCharacter`, then the last one seen. Scripts can't
+  read the setting itself. Whoever makes a body goes through `Copies.Build` or asks `Bodies.Kind`, and never names a kind.
+  Roblox knows how an R15 body looks and gives it out as a `HumanoidDescription`. For R6 that is often blank, as soon as
+  a script has dressed somebody, so `Bodies.CopyOld` copies them part by part. It leaves out what effects have changed:
+  `Looks` tells it with `Bodies.Explain`, and something else that puts parts on people for a while calls `Bodies.Skip`.
+  `;become` keeps such a copy, and `Bodies.Dress` puts everything back. R6 bodies have no values to stretch them by, so
+  `Features/Looks/Server/Stretch` changes the parts and their joints. Roblox remembers the first size of a body when it
+  scales it, so whoever scales a player calls `Bodies.ScaleTo`, which takes the stretch off meanwhile. The giant of
+  `;boss` is R15 everywhere, because its poses need elbows and knees.
 - **Clones stay**, so they belong to the server and to nobody in it: `Features/Clones/Server/Clones` makes them, counts
   them against `Config.Limits.Clones` and ends them, whether whoever was copied is still here or not. They are no effect
   of a player, and `;refresh` or `;clearfx` leaves them alone. `Features/Clones/Server/Formation` finds their places on

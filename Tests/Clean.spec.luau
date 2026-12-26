@@ -10,6 +10,7 @@ local Api = require("./Harness/Api")
 local CommandLines = require("./CommandLines")
 local Harness = require("./Harness")
 local Instances = require("./Harness/Instances")
+local OldBody = require("./OldBody")
 
 local CFrame, Color3, Enum = Harness.types.CFrame, Harness.types.Color3, Harness.types.Enum
 local Vector3 = Harness.types.Vector3
@@ -214,83 +215,6 @@ end
 
 ----------------------------------------------------------------------------------------------- bodies
 
-local LIMBS = {
-	{ "Torso", Vector3.new(2, 2, 1), Vector3.zero },
-	{ "Head", Vector3.new(2, 1, 1), Vector3.new(0, 1.5, 0) },
-	{ "Left Arm", Vector3.new(1, 2, 1), Vector3.new(-1.5, 0, 0) },
-	{ "Right Arm", Vector3.new(1, 2, 1), Vector3.new(1.5, 0, 0) },
-	{ "Left Leg", Vector3.new(1, 2, 1), Vector3.new(-0.5, -2, 0) },
-	{ "Right Leg", Vector3.new(1, 2, 1), Vector3.new(0.5, -2, 0) },
-}
-
---- Gives everyone in a world the older kind of body, with six parts and a mesh for the head.
-local function useR6(world)
-	world.buildCharacter = function(self, name, cframe, description)
-		local model = Instances.build(self, "Model", { Name = name })
-		local root = Instances.build(self, "Part", {
-			Name = "HumanoidRootPart",
-			Size = Vector3.new(2, 2, 1),
-			Transparency = 1,
-			CanCollide = false,
-			CFrame = cframe,
-		}, model)
-		Instances.build(self, "Attachment", { Name = "RootAttachment" }, root)
-		local parts = {}
-		for _, limb in LIMBS do
-			parts[limb[1]] = Instances.build(self, "Part", {
-				Name = limb[1],
-				Size = limb[2],
-				CFrame = cframe * CFrame.new(limb[3]),
-			}, model)
-		end
-		for _, limb in LIMBS do
-			local isTorso = limb[1] == "Torso"
-			Instances.build(self, "Motor6D", {
-				Name = if limb[1] == "Head" then "Neck" elseif isTorso then "RootJoint" else limb[1],
-				Part0 = if isTorso then root.proxy else parts.Torso.proxy,
-				Part1 = parts[limb[1]].proxy,
-			}, if isTorso then root else parts.Torso)
-		end
-		Instances.build(self, "SpecialMesh", {
-			Name = "Mesh",
-			MeshType = Enum.MeshType.Head,
-			Scale = Vector3.new(1.25, 1.25, 1.25),
-		}, parts.Head)
-		Instances.build(
-			self,
-			"Decal",
-			{ Name = "face", Texture = "rbxasset://textures/face.png" },
-			parts.Head
-		)
-		model.props.PrimaryPart = root.proxy
-
-		local humanoid = Instances.build(self, "Humanoid", {
-			RigType = Enum.HumanoidRigType.R6,
-			DisplayName = "",
-			HipHeight = 0,
-		}, model)
-		humanoid.state = Enum.HumanoidStateType.Running
-		Instances.build(self, "Animator", {}, humanoid)
-		Instances.setParent(
-			if description
-				then Instances.clone(description, nil)
-				else Instances.create(self, "HumanoidDescription"),
-			humanoid
-		)
-		Instances.build(self, "BodyColors", { Name = "Body Colors" }, model)
-		Instances.build(self, "Shirt", { ShirtTemplate = "rbxassetid://11" }, model)
-		Instances.build(self, "Pants", { PantsTemplate = "rbxassetid://12" }, model)
-		local hat = Instances.build(self, "Accessory", { Name = "Hair" }, model)
-		Instances.build(self, "Part", {
-			Name = "Handle",
-			Size = Vector3.new(1.2, 1, 1.2),
-			CFrame = cframe * CFrame.new(0, 2.2, 0),
-			CanCollide = false,
-		}, hat)
-		return model
-	end
-end
-
 local function create(world, className, properties)
 	local instance = Instances.new(world, className).proxy
 	for name, value in properties do
@@ -312,7 +236,7 @@ local function start(body: string)
 		products = { [HAT] = { Name = "Fedora", AssetTypeId = Enum.AssetType.Hat.Value } },
 	})
 	if body == "R6" then
-		useR6(world)
+		OldBody.use(world)
 	end
 	create(world, "Part", {
 		Name = "Floor",
@@ -443,7 +367,7 @@ for _, body in { "R15", "R6" } do
 		local baseline = nil
 		local threads = 0
 		for _, command in catalog.Commands do
-			if CommandLines.AWAY[command.Name] or (body == "R6" and CommandLines.ONLY_R15[command.Name]) then
+			if CommandLines.AWAY[command.Name] then
 				continue
 			end
 			place(people)

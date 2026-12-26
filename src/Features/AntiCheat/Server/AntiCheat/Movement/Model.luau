@@ -89,6 +89,8 @@ local GROUND = 1.5
 
 --- Studs around a destination that count as arrived.
 local ARRIVED = 12
+--- Seconds by which the time to follow is longer at most while nothing arrives from the device.
+local FOLLOW_LATER = 2
 --- Seconds that the speed of a floor stays with those who step off, and that of a vehicle.
 local FLOOR_MEMORY = 2
 local SEAT_MEMORY = 5
@@ -199,6 +201,8 @@ type Arrival = {
 	ToZ: number,
 	Since: number,
 	Until: number,
+	--- Seconds that Until was put off by, since nothing arrived.
+	Later: number,
 	MustArrive: boolean,
 }
 
@@ -413,6 +417,7 @@ function Model.Arrive(state: State, x: number, y: number, z: number, seconds: nu
 		ToZ = z,
 		Since = state.At,
 		Until = state.At + seconds,
+		Later = 0,
 		MustArrive = mustArrive,
 	}
 	if state.At < state.SpawnUntil then
@@ -576,8 +581,27 @@ local function isArriving(state: State, sample: Sample): boolean
 	local reach = ARRIVED + state.Limit * (sample.At - arrival.Since)
 	local toNew = distance(sample.X - arrival.ToX, sample.Z - arrival.ToZ)
 	local toOld = distance(sample.X - arrival.FromX, sample.Z - arrival.FromZ)
-	local isNew = toNew <= reach and math.abs(sample.Y - arrival.ToY) <= reach + 0.5 * sample.Gravity
-	local isOld = toOld <= reach and math.abs(sample.Y - arrival.FromY) <= reach + 0.5 * sample.Gravity
+	-- And fall from there for all of that time.
+	local highest = reach + 0.5 * sample.Gravity
+	local lowest = -reach - 0.5 * sample.Gravity * math.max(1, sample.At - arrival.Since) ^ 2
+	local upNew, upOld = sample.Y - arrival.ToY, sample.Y - arrival.FromY
+	local isNew = toNew <= reach and upNew <= highest and upNew >= lowest
+	local isOld = toOld <= reach and upOld <= highest and upOld >= lowest
+	if
+		not arrival.MustArrive
+		and sample.X == state.X
+		and sample.Y == state.Y
+		and sample.Z == state.Z
+		and arrival.Later < FOLLOW_LATER
+	then
+		-- That is where the server has put them until their device is heard again, which then can tell of the old place first. How
+		-- long that takes says nothing about how long it needs to follow. It is a pause like any other as well, after which they
+		-- have gone as far as they could meanwhile.
+		local later = math.min(sample.At - state.At, FOLLOW_LATER - arrival.Later)
+		arrival.Later += later
+		arrival.Until += later
+		return false
+	end
 	if sample.At < arrival.Until and (isNew or isOld) then
 		accept(state, sample)
 		return true

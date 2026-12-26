@@ -828,6 +828,53 @@ test("nobody is blamed for being carried, thrown, frozen or hit by a rocket", fu
 	needClean(place, "after rocket jumps")
 end)
 
+test("nobody is blamed when their connection pauses while they are put somewhere", function()
+	local place = open()
+	local Characters = place:module("Characters")
+	local people = {}
+	for index = 1, 12 do
+		local player, device = join(place, `Late{index}`, 60 + index, { delay = 0.08, jitter = 0.05 })
+		people[index] = { Player = player, Device = device }
+	end
+	live(place, 6)
+	place.incidents = {}
+	for round = 1, 6 do
+		local side = if round % 2 == 1 then 1 else -1
+		for index, one in people do
+			Characters.Teleport(one.Player, CFrame.new(300 * side, 3, 300 + 10 * index))
+			-- From nothing to 1.65 seconds, from the same moment on or a little later.
+			one.Device.pausedUntil = place.world.scheduler.now + 0.15 * (index - 1)
+		end
+		live(place, 5)
+		needClean(place, `round {round}`)
+	end
+end)
+
+test("whoever goes back to where they were taken from is found, also when they pretend to be late", function()
+	local place = open()
+	local Characters = place:module("Characters")
+	local player, device = join(place, "Back", 90, { delay = 0.05 })
+	live(place, 6)
+	-- At once, and after a pause that takes as much time as anybody gets for one.
+	for _, pause in { 0, 2.5 } do
+		local before = device.position
+		Characters.Teleport(player, CFrame.new(300, 3, 300))
+		device.pausedUntil = place.world.scheduler.now + pause
+		device.way = Vector3.xAxis
+		live(place, pause + 2)
+		assert((device.position - Vector3.new(300, 3, 300)).Magnitude < 60, "they aren't there")
+		place.incidents = {}
+		device.position = before
+		live(place, 1)
+		local isFound = false
+		for _, incident in place.incidents do
+			isFound = isFound or incident.Check == "Teleport"
+		end
+		assert(isFound, `nobody noticed that they went back after a pause of {pause} seconds`)
+		live(place, 8)
+	end
+end)
+
 test("nobody is blamed for what is carried into them, or for standing on it", function()
 	local place = open()
 	local world = place.world
@@ -920,8 +967,12 @@ test("nobody is blamed for what is carried into them, or for standing on it", fu
 
 		block = newBlock(Vector3.new(12, 1, 12), Vector3.new(0, 1, 372))
 		use("move", Vector3.new(0, 1, 372), 28)
-		device.position = Vector3.new(0, 4.5, 372)
 		Characters.Teleport(player, CFrame.new(0, 4.5, 372))
+		-- With the slowest connection they hear of that late, and have to be on it before it leaves.
+		pull(block, 1.5, function()
+			device.position, device.rise, device.push =
+				block.Position + Vector3.new(0, 3.5, 0), 0, Vector3.zero
+		end)
 		for index = 1, 12 do
 			use("move", Vector3.new(30 * math.sin(index / 2), 12 + 10 * math.sin(index / 3), 365), 40)
 			local before = block.Position

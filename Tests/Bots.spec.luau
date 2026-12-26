@@ -422,6 +422,50 @@ test("no body goes through the corner of a crate, however it is sent past it or 
 	map.world:assertNoErrors()
 end)
 
+test("nobody hops through the end of a tall wall", function()
+	local map = BotMap.new({ furniture = false })
+	BotMap.part(map.world, "Tall", Vector3.new(27, 5, -45), Vector3.new(30, 10, 1))
+	-- Which they can hop over, if they stay clear of the wall.
+	BotMap.part(map.world, "Low", Vector3.new(8, 1.25, -44.5), Vector3.new(8, 2.5, 2))
+	local parts = map.world.root.proxy.Server.Services.Bots
+	local legs, mind = map.world:require(parts.Legs), map.world:require(parts.Mind)
+	local all, make = {}, legs.new
+	legs.new = function(...)
+		local made = make(...)
+		table.insert(all, made)
+		return made
+	end
+	-- They only go where this test sends them.
+	mind.Think = function() end
+	mind.IsTrapped = function()
+		return false
+	end
+	run(map, "bot me 15")
+	map.live(0.5)
+	math.randomseed(7)
+	local nearest = math.huge
+	for _ = 1, 10 do
+		for _, one in all do
+			one.Mode, one.Leap = "stands", nil
+			local x = 10 + math.random() * 1.8
+			one.Place = Vector3.new(x, 3, -48)
+			legs.Stop(one)
+			local place = Vector3.new(x + math.random() - 0.5, 0, -38)
+			legs.Go(one, { { Place = place, How = "walk" } }, 8)
+		end
+		map.live(2, function()
+			for _, one in all do
+				one.Others = {}
+				local x, z = math.max(12 - one.Place.X, 0), math.max(math.abs(one.Place.Z + 45) - 0.5, 0)
+				local studs = math.sqrt(x * x + z * z)
+				nearest = if one.Mode == "jumps" then math.min(nearest, studs) else nearest
+			end
+		end)
+	end
+	assert(nearest > 0.7 and nearest < math.huge, `one jumps {nearest} studs from the wall`)
+	map.world:assertNoErrors()
+end)
+
 test("nobody is pushed into a crate that they walk past, however others press", function()
 	local map = BotMap.new({ furniture = false })
 	BotMap.part(map.world, "Crate", Vector3.new(12, 1.5, -45), Vector3.new(6, 3, 6))

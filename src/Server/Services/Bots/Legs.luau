@@ -588,6 +588,12 @@ local function hop(legs: Legs, way: Vector3): boolean
 		if Rays.Cast(legs.Place + over, to - legs.Place) then
 			return false
 		end
+		-- That ray goes past the end of a wall which the body would go through.
+		for _, along in { 0.5, 1.5 } do
+			if Places.IsInside(legs.Place + over + way * along * legs.Scale, legs.Scale) then
+				return false
+			end
+		end
 		local ground = Places.Below(to + over, JUMP * legs.Scale + legs.Foot + Places.STEP)
 		if ground and ground.Normal.Y > 0.8 and not Places.IsBad(ground) then
 			local middle = ground.Position + Vector3.new(0, legs.Foot, 0)

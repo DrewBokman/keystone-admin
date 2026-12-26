@@ -29,6 +29,7 @@
 local AntiCheat = require("@Features/AntiCheat/Server/AntiCheat/ForScripts")
 local Arguments = require("@Server/Arguments")
 local Characters = require("@Server/Characters")
+local Copies = require("@Server/Services/Copies")
 local Dex = require("@Server/Dex")
 local Dispatcher = require("@Server/Dispatcher")
 local Effects = require("@Server/Effects")
@@ -75,6 +76,14 @@ end
 --- another anti-cheat from acting on staff; Keystone's own knows. It can't be faked by the client.
 function API.HasEffect(player: Player, name: string): boolean
 	return Effects.Has(player, name)
+end
+
+--- Runs handler(player, body) for each body that ;clone, ;bot and others make to look like somebody, before anybody sees it. It isn't
+--- in the world yet. Change its looks, or tag it so your scripts know what it is. Player is nil for one that looks like nobody. A body
+--- with six parts is copied as it stands, with what your game has dressed it in, but without tags and attributes. Others are
+--- made from the HumanoidDescription. The handler must not wait, and must leave the Humanoid and the HumanoidRootPart in there.
+function API.OnCopy(handler: (player: Player?, body: Model) -> ())
+	Copies.OnBuilt(handler)
 end
 
 --- Moves a player's character, for example through a portal. Takes them out of their seat and cancels their

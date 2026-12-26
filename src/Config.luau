@@ -179,6 +179,15 @@ Config.Gadgets = {
 	PortalsForEveryone = true,
 }
 
+--- Rain, snow and storms, which ;rain, ;snow and ;storm bring.
+Config.Weather = {
+	--- How far the wind tilts what comes down, in percent of the usual, from 0 to 100. With 0 it falls straight down. Choose that for
+	--- a map with walls higher than about 100 studs, where wind would leave a dry strip next to each of them.
+	Wind = 100,
+	--- Studs from the camera up to the clouds, from 50 to 3000. More than your highest walls keeps those in sight.
+	CloudHeight = 180,
+}
+
 --- The mesh of capes: the number in the MeshId of the MeshPart that Studio makes when you import assets/Cape.glb.
 --- The ID of the imported model is another one and doesn't work. With 0 the server makes the mesh itself, which
 --- needs "Allow Mesh / Image APIs" in Experience Settings, Security, and an ID-verified owner. docs/CAPES.md has the

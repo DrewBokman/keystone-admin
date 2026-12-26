@@ -152,7 +152,7 @@ Schema.Groups = {
 		Id = "games",
 		Label = "Games and photos",
 		Icon = "People",
-		Explain = "Hide and seek, tag and races, which staff start for everyone, photo mode, and gadgets.",
+		Explain = "Hide and seek, tag and races, which staff start for everyone, photo mode, gadgets, and weather.",
 	},
 	{ Id = "dex", Label = "Dex", Icon = "List", Explain = "The explorer that the dex command opens." },
 	{
@@ -1155,6 +1155,27 @@ add("games", "Gadgets", {
 	Rule = { Kind = "boolean" },
 	Default = true,
 	Keywords = "portal gun teleport walk through",
+})
+
+add("games", "Weather", {
+	Path = "Weather.Wind",
+	Label = "Wind in rain and snow",
+	Explain = "How far it tilts what comes down. Without wind it falls straight, which looks better between high walls.",
+	Rule = { Kind = "number", Min = 0, Max = 100, Unit = "%", Zero = "Straight down" },
+	Default = 100,
+	Step = 10,
+	When = "Counts from the next rain, snow or storm on.",
+	Keywords = "weather storm slant tilt lean roof wall",
+})
+add("games", "Weather", {
+	Path = "Weather.CloudHeight",
+	Label = "Height of the clouds",
+	Explain = "From the camera up. Set more than the height of your highest walls, or the clouds hide the top of them.",
+	Rule = { Kind = "number", Min = 50, Max = 3000, Unit = "studs" },
+	Default = 180,
+	Step = 50,
+	When = "Counts from the next rain, snow or storm on.",
+	Keywords = "weather storm rain snow sky cloud wall high",
 })
 
 ---------------------------------------------------------------------------------------------------- dex

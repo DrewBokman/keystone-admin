@@ -239,6 +239,15 @@ Styles are `green`, `violet`, `red`, `blue`, `rainbow`, `storm`, which is bright
 | `;fog 200` | Hides everything farther away than 200 studs. `;nofog` ends it |
 | `;restorelighting` | Puts back the light that your game had |
 
+If your map has very high walls, wind leaves a dry strip next to them and the clouds hide their upper part. Press `F4`, open **Settings** and **Games and photos**, and look for **Weather**. In Studio it is this in `Config`:
+
+```lua
+Config.Weather = {
+	Wind = 0,           -- percent of the usual, 0 falls straight down
+	CloudHeight = 1200, -- studs above the camera
+}
+```
+
 ## Fireworks
 
 <p align="center"><img src="images/fireworks.gif" width="560" alt="Fireworks at night in the preview"></p>

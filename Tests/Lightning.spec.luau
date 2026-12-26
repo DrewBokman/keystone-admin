@@ -40,6 +40,9 @@ local function start(options)
 		creatorId = OWNER,
 		configure = function(config)
 			config.Limits.CommandBurst = 1000
+			if options.configure then
+				options.configure(config)
+			end
 		end,
 	})
 	world.game.Workspace.Baseplate:Destroy()
@@ -1003,6 +1006,44 @@ test("a bolt takes the grey away for a moment, which comes back exactly", functi
 	stop()
 	world:run(4)
 	expect(world.game.Lighting:FindFirstChild("KeystoneWeather"), nil, "what is left of the storm")
+	world:assertNoErrors()
+end)
+
+test("the settings say how much wind there is and how high the clouds are", function()
+	local world, people = start({
+		configure = function(config)
+			config.Weather = { Wind = 0, CloudHeight = 1200 }
+		end,
+	})
+	local client = world:bootClient(people.bob)
+	world:run(1)
+	look(world, client, Vector3.new(0, 10, 0))
+	local function measure()
+		return client:run(function()
+			local camera = world.game.Workspace.CurrentCamera
+			local folder = world.game.Workspace.KeystoneWeather
+			return folder.Air.CFrame.UpVector.Y, folder.Sky.Position.Y - camera.CFrame.Y
+		end)
+	end
+	run(world, people.owner, "snow")
+	world:run(3)
+	local up, height = measure()
+	assert(math.abs(up - 1) < 1e-6, `it leans, {up}`)
+	assert(math.abs(height - 1200) < 2, `the clouds are {height} studs up`)
+	run(world, people.owner, "clearweather")
+	world:run(5)
+
+	-- What scripts start without them is as it always was.
+	local stop = client:run(
+		client:require(world.game.ReplicatedStorage.Keystone.Features.Weather.Client.Effects.Weather),
+		{ Kind = "Snow" }
+	)
+	world:run(1)
+	up, height = measure()
+	assert(up < 0.99, "there is no wind")
+	assert(math.abs(height - 180) < 2, `the clouds are {height} studs up`)
+	client:run(stop)
+	world:run(4)
 	world:assertNoErrors()
 end)
 

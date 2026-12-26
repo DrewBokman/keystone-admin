@@ -4,7 +4,7 @@ This page has every function that your own server scripts can call, with an exam
 
 - [Start here](#start-here)
 - [Commands](#commands): [AddCommand](#addcommand), [AddArgumentType](#addargumenttype), [Run](#run)
-- [Players](#players): [GetRole](#getrole), [HasPermission](#haspermission), [HasEffect](#haseffect), [EffectChanged](#effectchanged), [Teleport](#teleport), [SubmitText](#submittext)
+- [Players](#players): [GetRole](#getrole), [HasPermission](#haspermission), [HasEffect](#haseffect), [EffectChanged](#effectchanged), [OnCopy](#oncopy), [Teleport](#teleport), [SubmitText](#submittext)
 - [Guard](#guard): [Remote](#guardremote), [Hit](#guardhit), [Prompt](#guardprompt), [Click](#guardclick), [Touch](#guardtouch), [Hazard](#guardhazard), [Once](#guardonce), [Own](#guardown), [and two more](#guardisguarded-and-guardgetfindings)
 - [The anti-cheat](#the-anti-cheat): [Teleport](#anticheatteleport), [Expect](#anticheatexpect), [Pause](#anticheatpause), [SetNormal](#anticheatsetnormal), [Report](#anticheatreport), [GetScore](#anticheatgetscore), [Detected](#anticheatdetected), [SetDecider](#anticheatsetdecider)
 - [Dex's Remote Spy](#dexs-remote-spy): [WrapInvoke](#wrapinvoke), [LogRemote](#logremote)
@@ -179,6 +179,28 @@ end)
 ```
 
 `EffectChanged` and `AntiCheat.Detected` have `Connect` and nothing else. There is no `Once` or `Wait`.
+
+### OnCopy
+
+`Keystone.OnCopy(handler)`
+
+Calls your function for each body that `;clone`, `;bot` and other commands make to look like somebody, with the player it looks like and the body. That happens before the body is in the world, so nobody sees it without your changes.
+
+```lua
+local Keystone = require(game.ServerScriptService.Keystone.API)
+
+Keystone.OnCopy(function(player, body)
+	body:AddTag("Copy")
+	if player and player:GetAttribute("Team") == "Red" then
+		body.Head.Color = Color3.fromRGB(200, 60, 60)
+	end
+end)
+```
+
+- `player` is `nil` for a body that looks like nobody.
+- **An R6 body** is copied as it stands, with everything your game has dressed it in, but without its tags and attributes. **An R15 body** is made from the player's `HumanoidDescription`, so put on it again what your game adds.
+- Don't wait in there, and leave the Humanoid and the HumanoidRootPart in the body. Without them it is thrown away.
+- Scripts in it are removed, and nothing of it collides, whatever you add.
 
 ### Teleport
 

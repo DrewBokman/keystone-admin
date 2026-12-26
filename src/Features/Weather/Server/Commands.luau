@@ -19,6 +19,7 @@ local Effects = require("@Server/Effects")
 local LightningTimeline = require("@Shared/LightningTimeline")
 local Network = require("@Server/Network")
 local Registry = require("@Server/Registry")
+local Settings = require("@Server/Settings")
 local States = require("@Server/Services/States")
 
 type Context = Registry.Context
@@ -96,7 +97,11 @@ end
 
 local function show(player: Player, weather: Weather)
 	-- Without attributes, since it is nothing that a player has.
-	Effects.StartOnClient(player, EFFECT, { Kind = weather.Kind }, true)
+	Effects.StartOnClient(player, EFFECT, {
+		Kind = weather.Kind,
+		Wind = Settings.Weather.Wind,
+		CloudHeight = Settings.Weather.CloudHeight,
+	}, true)
 	if weather.Storm then
 		Effects.StartOnClient(player, LIGHTNING, weather.Storm :: any, true)
 	else

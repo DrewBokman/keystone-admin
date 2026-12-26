@@ -654,9 +654,33 @@ function Copies.BuildFrom(
 	return parts
 end
 
+--- Scripts of the experience that want to know of each body that Build makes, before it is in the world.
+local handlers: { (player: Player?, body: Model) -> () } = {}
+
+--- Runs handler(player, body) for each body that Build makes. API.OnCopy has what it may do.
+function Copies.OnBuilt(handler: (player: Player?, body: Model) -> ())
+	table.insert(handlers, handler)
+end
+
+--- Lets handlers change a body. One that fails or waits doesn't hold up the others.
+local function finish(copy: Characters.Parts, player: Player?): Characters.Parts?
+	for _, handler in handlers do
+		task.spawn(handler, player, copy.Character)
+	end
+	local isWhole = copy.Root:IsDescendantOf(copy.Character) and copy.Humanoid.Parent == copy.Character
+	if not isWhole then
+		copy.Character:Destroy()
+		return nil
+	end
+	-- What they put on it could collide.
+	return if #handlers > 0 then quiet(copy) else copy
+end
+
 --- The same for a body that looks like somebody, with as many parts as they have, or like nobody, with as many as people have here.
 --- Yields.
 function Copies.Build(parts: Characters.Parts?, read: ((container: Instance) -> ())?): Characters.Parts?
+	-- Now, since they can have another body once Roblox has answered.
+	local player = if parts then Players:GetPlayerFromCharacter(parts.Character) else nil
 	-- What Roblox knows about the looks of an older body is often nothing, because the experience has dressed it.
 	if parts and Bodies.IsOld(parts.Humanoid) then
 		Bodies.Await(parts.Character)
@@ -668,9 +692,9 @@ function Copies.Build(parts: Characters.Parts?, read: ((container: Instance) -> 
 				(read :: (container: Instance) -> ())(child)
 			end
 		end
-		return quiet(copy)
+		return finish(quiet(copy), player)
 	end
-	return Copies.BuildFrom(
+	local built = Copies.BuildFrom(
 		function()
 			return if parts then parts.Humanoid:GetAppliedDescription() else describeNobody()
 		end,
@@ -678,6 +702,7 @@ function Copies.Build(parts: Characters.Parts?, read: ((container: Instance) -> 
 		if parts then parts.Character:GetScale() else 1,
 		read
 	)
+	return if built then finish(built, player) else nil
 end
 
 local function enlist(copy: Copy)

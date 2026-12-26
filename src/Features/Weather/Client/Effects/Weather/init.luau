@@ -2,7 +2,9 @@
 --[[
 	Draws rain or snow around the camera, for this device only. The server says which of Kinds.luau.
 
-		Kind    string, "Rain", "Snow" or "Storm"
+		Kind         string, "Rain", "Snow" or "Storm"
+		Wind         number?, how much of the wind of that kind there is, in percent. All of it without one
+		CloudHeight  number?, studs from the camera up to the clouds
 
 	There are three layers of tiles, see Layer.luau: small drops nearby, larger ones further off, and what lies
 	or splashes on the ground. All of them are where the camera looks, which includes the air between it and
@@ -62,7 +64,7 @@ local WAIT_AHEAD = 16
 local SMALLEST = 0.5
 --- Flakes that fill a tile at once begin with at least as many seconds.
 local SHORTEST = 0.05
---- The clouds: studs above the camera, and across.
+--- The clouds: studs above the camera, unless the server says how many, and across.
 local CLOUD_HEIGHT = 180
 local CLOUD_SIZE = 10000
 local CLOUD_TEXTURE = "rbxasset://textures/particles/explosion01_implosion_main.dds"
@@ -278,7 +280,8 @@ return function(params: { [string]: any }): () -> ()
 	remains:Connect(cover.Changed, coverSky)
 	fade(cover, FADE_SECONDS, { Value = 1 })
 
-	local lean = CFrame.Angles(0, 0, math.rad(kind.Wind))
+	local lean = CFrame.Angles(0, 0, math.rad(kind.Wind * (params.Wind or 100) / 100))
+	local cloudHeight: number = params.CloudHeight or CLOUD_HEIGHT
 	local roofs = Roofs.new(lean)
 	local isIndoors = false
 	local hasEnded = false
@@ -574,7 +577,7 @@ return function(params: { [string]: any }): () -> ()
 					isUnfinished = isUnfinished or isWaiting
 				end
 				isUnfinished = isUnfinished or roofs.IsShort
-				sky.CFrame = CFrame.new(frame.Position + Vector3.yAxis * CLOUD_HEIGHT)
+				sky.CFrame = CFrame.new(frame.Position + Vector3.yAxis * cloudHeight)
 				lastFrame, lastZoom = frame, zoom
 			end
 		end

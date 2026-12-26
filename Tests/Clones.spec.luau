@@ -485,6 +485,46 @@ test("a failed avatar is said and takes no room, and one is asked for once", fun
 	world:assertNoErrors()
 end)
 
+test("scripts of the experience can change each clone and bot before it is in the world", function()
+	local world, people = start()
+	local api = world:require(world.game.ServerScriptService.Keystone.API)
+	local told = {}
+	api.OnCopy(function()
+		error("a script that is broken")
+	end)
+	api.OnCopy(function(player, body)
+		table.insert(told, { Player = player, InWorld = body.Parent ~= nil })
+		local hat = create(world, "Part", { Name = "Hat", CanCollide = true, CanQuery = true, Parent = body })
+		hat:SetAttribute("Mine", true)
+		body:AddTag("Walker")
+	end)
+	run(world, people.owner, "clone bob 2")
+	run(world, people.owner, "bot bob 1")
+	world:run(2)
+	assert(#told >= 2, `it was told of {#told}`)
+	for _, one in told do
+		expect(one.Player, people.bob, "whom it looks like")
+		expect(one.InWorld, false, "whether it was in the world already")
+	end
+	local clones = 0
+	for _, body in world:service("CollectionService"):GetTagged("Walker") do
+		if body:IsDescendantOf(world.game.Workspace) then
+			clones += 1
+		end
+		assert(not body.Hat.CanCollide and not body.Hat.CanQuery, "what a script put on it gets in the way")
+	end
+	expect(clones, 2, "how many clones have the tag")
+
+	-- One that takes the body apart, so nothing can be made of it.
+	api.OnCopy(function(_, body)
+		body.HumanoidRootPart:Destroy()
+	end)
+	assert(not try(world, people.owner, "clone bob").Ok, "a clone was made of nothing")
+	for _, entry in world:clearErrors() do
+		assert(string.find(entry.message, "a script that is broken", 1, true), entry.message)
+	end
+end)
+
 test("clones for people in one place at the same time never stand in each other", function()
 	local world, people = start()
 	local names = { "owner", "admin", "second", "ann", "bob" }

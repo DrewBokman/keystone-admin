@@ -607,8 +607,11 @@ in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of 
   twelve places of the edge, and moves the oval by up to 5 studs until all of it lies on something flat, firm and
   anchored. A body has to be able to get there in a straight line, it needs room and ground on the other side, and
   nothing on the way may look like a door that a script watches. A pair closes when its owner goes through such a door
-  or a wall, is moved elsewhere, or loses the gun. Who goes through moves on their own device at once, says so with
-  `portal`, and the server allows exactly that jump. Bots, copies, rockets and loose things are moved by the server.
+  or a wall, is moved elsewhere, or loses the gun. Who goes through moves on their own device at once. The server sees
+  who is on the way into one, and allows exactly that jump and the speed that they really have. The device doesn't let
+  its player in while something stands in the way on the other side, or when they are too large for it. Whoever a portal
+  throws off the map is put back to where they last stood. Bots, copies, rockets and loose things are moved by the
+  server, and wait longer each time that they go through.
 - **What is seen in a portal** isn't a `ViewportFrame`: that would need a second copy of all that is on the other side,
   and it has no terrain, sky or shadows. `Features/Gadgets/Client/Effects/Portals/Through` casts 24 to 96 rays, by tier,
   up to 12 times per second for each portal that is near and in view, never for two in one frame. They go the way that

@@ -140,10 +140,11 @@ return function(scope: Scope.Scope, parent: Instance, frame: CFrame, which: numb
 		local above = now[first + tier.Across]:Lerp(now[first + tier.Across + 1], x - left)
 		return below:Lerp(above, y - low):Lerp(colors.Main, TINTS)
 	end
-	--- Rows, each as wide as the oval is there, which makes its edge.
+	--- Rows, each nearly as wide as the oval is at its outer side, so that no corner lies over the rim.
 	local rows: { { Frame: Frame, Gradient: UIGradient, Up: number, Half: number } } = {}
 	for index = 1, tier.Rows do
 		local up = (index - 0.5) / tier.Rows
+		local off = math.abs(up * 2 - 1) + 0.6 / tier.Rows
 		local row: Frame = New(scope, "Frame", {
 			BorderSizePixel = 0,
 			BackgroundColor3 = Look.WHITE,
@@ -154,9 +155,11 @@ return function(scope: Scope.Scope, parent: Instance, frame: CFrame, which: numb
 			Frame = row,
 			Gradient = New(scope, "UIGradient", { Transparency = SOFT, Parent = row }) :: UIGradient,
 			Up = up,
-			Half = math.sqrt(1 - (up * 2 - 1) ^ 2) / 2 * FILLS,
+			Half = math.sqrt(1 - off * off) / 2 * FILLS,
 		}
 	end
+	--- How much of the picture isn't seen, 0 to 1.
+	local clear = 1
 	local function paint()
 		for _, row in rows do
 			local stops = {}
@@ -168,6 +171,8 @@ return function(scope: Scope.Scope, parent: Instance, frame: CFrame, which: numb
 			end
 			row.Gradient.Color = Look.Stops(stops)
 		end
+		-- What is behind the rows has the colour of the picture as well, so that their steps don't show against the rim.
+		dark.Color = Look.DARK:Lerp(Look.Mean(now), 1 - clear)
 	end
 
 	-- The arms of the swirl, each a soft band that bends towards the middle.
@@ -236,7 +241,7 @@ return function(scope: Scope.Scope, parent: Instance, frame: CFrame, which: numb
 	}, nil, Look.Specks(colors))
 
 	local phase = math.random() * 10
-	local ripple, clear, wasOpen, wasClear = 0, 1, -1, -1
+	local ripple, wasOpen, wasClear = 0, -1, -1
 	--- Whether the rows of the picture aren't where they belong, and seconds since its colours changed.
 	local isWavy, sinceChange = false, 0
 	--- Seconds in which its colours go on changing.

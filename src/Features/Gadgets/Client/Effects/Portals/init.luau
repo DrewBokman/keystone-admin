@@ -35,6 +35,8 @@ type Shown = {
 	IsClosing: boolean,
 	HasOpened: boolean,
 	LookedAt: number,
+	--- Seconds since its rim was moved.
+	Waited: number,
 }
 type Gun = { Core: { Held.Piece }, Prongs: { Held.Piece }, Turned: number, Which: number, Holder: Player }
 
@@ -42,8 +44,10 @@ type Gun = { Core: { Held.Piece }, Prongs: { Held.Piece }, Turned: number, Which
 local STIFF, DAMPED, CLOSES = 170, 17, 5
 --- Studs from the camera in which the other side is looked at, and seconds between looks.
 local NEAR, LOOKS = 90, 0.08
---- Studs from the camera beyond which nothing of it moves.
-local SEEN = 400
+--- Studs from the camera beyond which nothing of it moves, and beyond which it moves only so many seconds apart.
+local SEEN, FAR, RESTS = 400, 120, 1 / 15
+--- Studs behind the camera at which nobody sees any of it.
+local BEHIND = 7
 --- Seconds after which it is too late for the sound of a shot.
 local LATE = 0.6
 --- Studs that a shot is long.
@@ -158,13 +162,23 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 				one.Speed += ((1 - one.Open) * STIFF - one.Speed * DAMPED) * math.min(dt, 1 / 30)
 				one.Open = math.clamp(one.Open + one.Speed * math.min(dt, 1 / 30), 0, 1.15)
 			end
+			one.Waited += dt
 			local distance = (portal.Frame.Position - eyes).Magnitude
-			if distance > SEEN and one.Open > 0.99 and not one.IsClosing then
+			local isStill = one.Open > 0.99 and one.Open < 1.01 and not one.IsClosing
+			if
+				isStill
+				and (
+					distance > SEEN
+					or (distance > FAR and one.Waited < RESTS)
+					or (portal.Frame.Position - eyes):Dot(facing) < -BEHIND
+				)
+			then
 				continue
 			end
 			local other = partnerOf(portal)
 			local leads = other ~= nil and other.Portal.At <= now
-			one.Hole.Step(one.Open, leads, dt)
+			one.Hole.Step(one.Open, leads, math.min(one.Waited, 0.1))
+			one.Waited = 0
 			if
 				leads
 				and distance < NEAR
@@ -232,6 +246,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 			IsClosing = false,
 			HasOpened = false,
 			LookedAt = 0,
+			Waited = 0,
 		}
 		if isNew then
 			local gun = guns.Get(portal.Holder)

@@ -78,6 +78,7 @@ return function(_: { [string]: any }): () -> ()
 		local look = root.CFrame.LookVector
 		local ride = Riding.new(Riding.headingOf(look))
 		local wasPressed, wasOver, fell = false, true, 0
+		local passedAt = Own.PassedAt
 
 		held:Connect(RunService.PreSimulation, function(delta: number)
 			local dt = math.min(delta, 0.1)
@@ -90,6 +91,13 @@ return function(_: { [string]: any }): () -> ()
 				return
 			end
 			local velocity = root.AssemblyLinearVelocity
+			if Own.PassedAt ~= passedAt then
+				passedAt = Own.PassedAt
+				Riding.Throw(ride, Own.PassedWith)
+				ride.Heading = if (velocity * Vector3.new(1, 0, 1)).Magnitude > 1
+					then Riding.headingOf(velocity)
+					else ride.Heading
+			end
 			local isPressed = not MoveInput.IsTaken() and (humanoid.Jump or MoveInput.IsDown(UP))
 			local did: Riding.Trick? = nil
 			local ground = feel(body, own, velocity)

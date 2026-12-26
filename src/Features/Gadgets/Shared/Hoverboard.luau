@@ -14,6 +14,8 @@ export type Ride = {
 	Pitch: number,
 	--- How far it still has to turn around itself, in radians.
 	Spin: number,
+	--- How fast it can be now. More than usual after something else made it faster, for a moment.
+	Most: number,
 	--- Seconds since it jumped, and since something was below it.
 	Jumped: number,
 	Airborne: number,
@@ -43,8 +45,8 @@ local Hoverboard = {
 }
 
 local LEVEL = Vector3.new(1, 0, 1)
---- Studs per second squared: how fast it gets faster, and slower when somebody steers back.
-local PUSH, BRAKES = 46, 70
+--- Studs per second squared: how fast it gets faster, slower when somebody steers back, and back to its own speed.
+local PUSH, BRAKES, EASES = 46, 70, 80
 --- What it loses of its speed per second when nobody steers.
 local DRAG = 0.7
 --- Radians per second that it turns by when it is slow and when it is fast, and speeds between which that changes.
@@ -71,7 +73,20 @@ function Hoverboard.wayOf(heading: number): Vector3
 end
 
 function Hoverboard.new(heading: number): Ride
-	return { Heading = heading, Lean = 0, Pitch = 0, Spin = 0, Jumped = math.huge, Airborne = 0 }
+	return {
+		Heading = heading,
+		Lean = 0,
+		Pitch = 0,
+		Spin = 0,
+		Most = Hoverboard.SPEED,
+		Jumped = math.huge,
+		Airborne = 0,
+	}
+end
+
+--- Lets it keep a speed that something else gave it, such as a portal, which it then loses softly.
+function Hoverboard.Throw(ride: Ride, speed: number)
+	ride.Most = math.max(ride.Most, speed)
 end
 
 --- Whether it floats over something, so that it can jump.
@@ -103,6 +118,7 @@ function Hoverboard.Step(
 ): Vector3
 	ride.Jumped += dt
 	ride.Airborne = if ground then 0 else ride.Airborne + dt
+	ride.Most = math.max(ride.Most - EASES * dt, Hoverboard.SPEED)
 	ride.Spin = math.max(ride.Spin - 2 * math.pi / Hoverboard.SPINS * dt, 0)
 
 	-- To the side.
@@ -130,7 +146,7 @@ function Hoverboard.Step(
 		speed *= math.exp(-DRAG * dt)
 		speed = if speed < 0.5 then 0 else speed
 	end
-	speed = math.min(speed, Hoverboard.SPEED)
+	speed = math.min(speed, ride.Most)
 	flat = way * speed
 	ride.Heading += turnTo(ride.Heading, Hoverboard.headingOf(way)) * math.min(12 * dt, 1)
 

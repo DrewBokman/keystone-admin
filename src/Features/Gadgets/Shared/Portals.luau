@@ -20,6 +20,8 @@ local Portals = {
 	FASTEST = 160,
 	--- Studs per second with which it leaves a floor at least, so that it doesn't fall right back in.
 	LEAVES = 40,
+	--- Studs from the middle of a usual body to its feet.
+	STANDING = 3,
 }
 
 local TURN = CFrame.Angles(0, math.pi, 0)
@@ -33,7 +35,9 @@ local AROUND = 0.35
 --- Studs per second towards a wall that mean that somebody wants to go in.
 local TOWARDS = 1.5
 --- Studs per second to the side at least of what comes out of a floor.
-local ASIDE = 13
+local ASIDE = 17
+--- The room that a usual body takes, and studs that its middle is over that of the body.
+local ROOM, OVER = Vector3.new(2, 4.4, 2), 0.3
 --- Something steeper than that is a floor or a ceiling.
 local FLAT = 0.6
 
@@ -102,6 +106,45 @@ function Portals.Spot(portal: CFrame, standing: number): Vector3
 	return place
 end
 
+--- The room that somebody takes who stands somewhere: a frame and a size. Whoever is much larger than usual has none at a wall.
+function Portals.Room(place: Vector3, standing: number): (CFrame, Vector3)
+	local scale = standing / Portals.STANDING
+	return CFrame.new(place + Vector3.new(0, OVER * scale, 0)), ROOM * scale
+end
+
+--- Studs from the middle of an oval to its edge along a way in its plane.
+local function edgeOf(portal: CFrame, way: Vector3): number
+	local x, y = way:Dot(portal.RightVector), way:Dot(portal.UpVector)
+	local long = math.sqrt(x * x + y * y)
+	if long < 1e-3 then
+		return 0
+	end
+	return 1 / math.sqrt((x / long / (Portals.WIDE / 2)) ^ 2 + (y / long / (Portals.TALL / 2)) ^ 2)
+end
+
+--- Whether two that look the same way have less than so many studs between their edges.
+function Portals.Overlap(first: CFrame, second: CFrame, apart: number): boolean
+	local way = second.Position - first.Position
+	return first.LookVector:Dot(second.LookVector) > 0.5
+		and way.Magnitude < edgeOf(first, way) + edgeOf(second, way) + apart
+end
+
+--- A velocity out of a floor, to the side of the hole as well, or whatever has it would come down in that again. Any other stays as
+--- it is.
+function Portals.Aside(to: CFrame, velocity: Vector3): Vector3
+	local out = to.LookVector
+	if out.Y <= FLAT then
+		return velocity
+	end
+	local up = out * velocity:Dot(out)
+	local aside = velocity - up
+	if aside.Magnitude >= ASIDE then
+		return velocity
+	end
+	-- Over the near edge, when they have no way of their own.
+	return up + (if aside.Magnitude > 2 then aside.Unit else to.RightVector) * ASIDE
+end
+
 --- Somebody who went in, on the other side.
 function Portals.Exit(from: CFrame, to: CFrame, walker: Walker): Walker
 	local through = Portals.Through(from, to)
@@ -112,12 +155,7 @@ function Portals.Exit(from: CFrame, to: CFrame, walker: Walker): Walker
 	local velocity = through:VectorToWorldSpace(walker.Velocity)
 	local along = velocity:Dot(out)
 	local least = if out.Y > FLAT then Portals.LEAVES elseif isFlat then 6 else 9
-	local aside = velocity - out * along
-	if out.Y > FLAT and aside.Magnitude < ASIDE then
-		-- To the side of the hole, or they would come down in it.
-		aside = (if aside.Magnitude > 2 then aside.Unit else to.UpVector) * ASIDE
-	end
-	velocity = aside + out * math.max(along, least)
+	velocity = Portals.Aside(to, velocity + out * (math.max(along, least) - along))
 	if velocity.Magnitude > Portals.FASTEST then
 		velocity = velocity.Unit * Portals.FASTEST
 	end

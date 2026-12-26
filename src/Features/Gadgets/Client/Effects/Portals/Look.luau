@@ -43,6 +43,15 @@ function Look.Lit(color: Color3, light: number): Color3
 	return Color3.new(color.R * light, color.G * light, color.B * light)
 end
 
+--- What some colors are together, seen from far away.
+function Look.Mean(colors: { Color3 }): Color3
+	local red, green, blue = 0, 0, 0
+	for _, color in colors do
+		red, green, blue = red + color.R, green + color.G, blue + color.B
+	end
+	return Color3.new(red / #colors, green / #colors, blue / #colors)
+end
+
 --- Specks that come off the rim, and what bursts out when something goes through.
 function Look.Specks(colors: Colors): { [string]: any }
 	return {

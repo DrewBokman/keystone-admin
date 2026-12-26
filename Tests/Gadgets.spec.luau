@@ -236,7 +236,7 @@ test("a grapple hook holds on to a wall, swings and reels, and a jump lets go", 
 end)
 
 test("a rope is no way to fly: who stays above the hook or gets too far away is cut off", function()
-	for name, goal in { above = Vector3.new(0, 90, -30), far = Vector3.new(400, 3, 0) } do
+	for name, goal in { above = Vector3.new(0, 90, -30), far = Vector3.new(1000, 3, 0) } do
 		local map, bob = start()
 		map.arm(bob, "grapple")
 		local answer = map.use(bob, "hook", Vector3.new(0, 20, -40), { Do = "shoot" })
@@ -859,6 +859,190 @@ test("whoever leaves while they use one leaves nothing behind", function()
 		expect(#left, 0, `what others still have of {command} ({table.concat(left, ", ")})`)
 		map.world:assertNoErrors()
 	end
+end)
+
+--- How often something went through a portal.
+local function countPasses(map)
+	local count = 0
+	for _, news in map.news(map.owner.Player, "Portals") do
+		count += if news.Passed then 1 else 0
+	end
+	return count
+end
+
+test("whoever comes out of a floor lands beside it, and a loose thing doesn't bounce for ever", function()
+	local map, bob = start(nil, CFrame.new(0, 3, -20))
+	map.arm(bob, "portalgun")
+	openPair(map, bob, Vector3.new(15, 0, -10), Vector3.new(-15, 0, -10))
+	for _, off in { Vector3.zero, Vector3.new(0, 0, 3.5), Vector3.new(-1, 0, 2) } do
+		local before = countPasses(map)
+		map.server("Characters").Teleport(bob.Player, CFrame.new(Vector3.new(15, 12, -10) + off))
+		map.live(4)
+		local passed = countPasses(map) - before
+		assert(passed >= 1 and passed <= 3, `they went through {passed} times from {off}`)
+	end
+	map.needClean("floors")
+
+	local crate = map.part("Crate", Vector3.new(15, 6, -10), Vector3.new(2, 2, 2), { Anchored = false })
+	local before = countPasses(map)
+	for _ = 1, 20 / GadgetWorld.STEP do
+		local velocity = crate.AssemblyLinearVelocity - Vector3.new(0, 196 * GadgetWorld.STEP, 0)
+		local place = crate.Position + velocity * GadgetWorld.STEP
+		if place.Y < 1 then
+			place, velocity = Vector3.new(place.X, 1, place.Z), Vector3.zero
+		end
+		crate.CFrame, crate.AssemblyLinearVelocity = CFrame.new(place), velocity
+		map.live(GadgetWorld.STEP)
+	end
+	local passed = countPasses(map) - before
+	assert(passed >= 1 and passed <= 4, `the crate went through {passed} times`)
+end)
+
+test("nobody comes out inside of something, nor who is too large for the other side", function()
+	local map, bob = start(nil, CFrame.new(0, 3, -20))
+	map.arm(bob, "portalgun")
+	openPair(map, bob, Vector3.new(0, 5, -40), Vector3.new(25, 5, -40))
+	local block = map.part("Block", Vector3.new(25, 5, -36), Vector3.new(10, 10, 7.8))
+	map.live(1)
+	bob.Walk(-Vector3.zAxis)
+	map.live(1.5)
+	assert(math.abs(bob.Root().Position.X) < 3, `they are inside of the block, at {bob.Root().Position}`)
+	block:Destroy()
+	map.live(1)
+	assert(bob.Root().Position.X > 20, "they can't go through once it is gone")
+	bob.Walk(nil)
+
+	map.server("Characters").Teleport(bob.Player, CFrame.new(0, 3, -20))
+	bob.Player.Character:ScaleTo(3)
+	map.live(1)
+	bob.Walk(-Vector3.zAxis)
+	map.live(2)
+	bob.Walk(nil)
+	assert(math.abs(bob.Root().Position.X) < 3, `a giant is in the wall, at {bob.Root().Position}`)
+	map.needClean("a blocked portal")
+end)
+
+test("whoever is thrown off the map by a portal is put back to where they stood", function()
+	local map, bob = start(nil, CFrame.new(0, 3, -20))
+	map.floor.Size = Vector3.new(300, 2, 300)
+	map.part("EdgeWall", Vector3.new(100, 20, 120), Vector3.new(60, 40, 2))
+	map.owner.Player.Character:PivotTo(CFrame.new(60, 3, 145))
+	bob.Player.Character:PivotTo(CFrame.new(100, 3, 140))
+	map.live(1)
+	map.arm(map.owner, "portalgun")
+	openPair(map, map.owner, Vector3.new(60, 0, 135), Vector3.new(100, 20, 121))
+	map.server("Characters").Teleport(bob.Player, CFrame.new(60, 90, 135))
+	local furthest = 0
+	map.live(6, function()
+		furthest = math.max(furthest, bob.Root().Position.Z)
+	end)
+	assert(furthest > 155, `the portal only got them to {furthest}`)
+	local place = bob.Root().Position
+	assert(bob.Health() == 100 and place.Y > 2 and place.Z < 150, `they are at {place}`)
+	expect(bob.Has("Portal"), false, "whether the portal still counts")
+	map.needClean("off the map")
+end)
+
+test("portals are no place for a speed cheat", function()
+	for _, other in { Vector3.new(25, 5, -40), Vector3.new(25, 0, 0) } do
+		local map, bob = start(nil, CFrame.new(0, 3, -36))
+		map.owner.Player.Character:PivotTo(CFrame.new(0, 3, 0))
+		map.live(1)
+		map.arm(map.owner, "portalgun")
+		openPair(map, map.owner, Vector3.new(0, 5, -40), other)
+		table.remove(map.bodies)
+		local place, way = bob.Root().Position, 1
+		for _ = 1, 8 / GadgetWorld.STEP do
+			way = if place.X > 12 then -1 elseif place.X < -12 then 1 else way
+			place = Vector3.new(place.X + 70 * way * GadgetWorld.STEP, 3, -36)
+			map.world:moveCharacter(bob.Player, place)
+			map.world:step(GadgetWorld.STEP)
+			expect(bob.Has("Portal"), false, "whether they may go faster")
+		end
+		assert(#map.incidents() > 0, "nobody noticed them")
+	end
+end)
+
+test("a bot that is put next to a portal goes through as fast as it was, and lands in front of it", function()
+	local map, bob = start(nil, CFrame.new(0, 3, -10))
+	map.arm(bob, "portalgun")
+	openPair(map, bob, Vector3.new(0, 5, -40), Vector3.new(35, 5, -40))
+	map.run(map.owner.Player, "bot me 2 stay")
+	map.live(1)
+	local Copies = map.server("Services.Copies")
+	for _, copy in Copies.GetAll() do
+		assert(copy.Parts == nil, "it isn't a light one")
+		assert(Copies.Emerge(copy, Vector3.new(0, 4, -32), 0, Vector3.new(0, 12, -34)))
+	end
+	map.live(3)
+	for _, copy in Copies.GetAll() do
+		local place = Copies.PlaceOf(copy)
+		assert(place.X > 30 and place.Z < -5, `it is at {place}`)
+	end
+	map.needClean("bots")
+end)
+
+test("a hoverboard keeps the speed that a portal gives it for a moment", function()
+	local map, bob = start(nil, CFrame.new(-70, 3, 30))
+	map.owner.Player.Character:PivotTo(CFrame.new(-60, 3, 0))
+	map.live(1)
+	map.arm(map.owner, "portalgun")
+	openPair(map, map.owner, Vector3.new(-50, 0, 14), Vector3.new(-30, 16, -40))
+	map.arm(bob, "hoverboard")
+	map.server("Characters").Teleport(bob.Player, CFrame.new(-50, 80, 14))
+	local fast, last = 0, 0
+	map.live(4, function()
+		if bob.Root().Position.X > -35 then
+			last = (bob.Velocity * Vector3.new(1, 0, 1)).Magnitude
+			fast += if last > 80 then GadgetWorld.STEP else 0
+		end
+	end)
+	between(fast, 0.4, 1.5, "how long it is fast")
+	assert(last < 53, `it still goes {last}`)
+	map.needClean("a board out of a portal")
+end)
+
+test("two portals on one floor don't lie over each other", function()
+	local map, bob = start(nil, CFrame.new(20, 3, 45))
+	map.arm(bob, "portalgun")
+	-- One behind the other, along their long side.
+	openPair(map, bob, Vector3.new(20, 0, 20), Vector3.new(20, 0, 13.5))
+	local at = {}
+	for _, news in map.news(map.owner.Player, "Portals") do
+		if news.Portal then
+			at[news.Portal.Which] = news.Portal.Frame.Position
+		end
+	end
+	local apart = (at[1] - at[2]).Magnitude
+	-- As long as one is.
+	assert(apart >= 8.4 or math.abs(at[1].X - at[2].X) > 3, `they are {apart} studs apart: {at[1]}, {at[2]}`)
+end)
+
+test("a jetpack takes over from a rope that let go", function()
+	local map, bob = start(nil, CFrame.new(84, 3, 0))
+	map.run(map.owner.Player, "jetpack bob")
+	map.arm(bob, "grapple")
+	map.aim(bob, Vector3.new(100, 40, 0))
+	map.trigger(bob, true)
+	map.live(0.1)
+	map.trigger(bob, false)
+	map.live(0.5)
+	bob.Client:pressKey(Enum.KeyCode.E)
+	map.live(0.7)
+	bob.Client:releaseKey(Enum.KeyCode.E)
+	map.jump(bob, true)
+	map.live(0.1)
+	map.jump(bob, false)
+	map.live(0.3)
+	assert(bob.Velocity.Y < 0, "they don't fall yet")
+	map.jump(bob, true)
+	map.live(1.6)
+	assert(bob.Velocity.Y > 25, `they go up at {bob.Velocity.Y}`)
+	map.jump(bob, false)
+	map.live(6)
+	expect(bob.Taken(), 0, "what moves them after they landed")
+	expect(bob.Has("Swing"), false, "whether the rope still counts")
+	map.needClean("a jetpack after a rope")
 end)
 
 test("on a phone everything can be reached by touch, and buttons are large enough", function()

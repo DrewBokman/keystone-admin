@@ -12,10 +12,11 @@ local Own = {
 	--- How far the board leans to the side and up, whether it is in the air, and whether it has just jumped, landed or spun. Nil
 	--- while they don't ride.
 	Ride = nil :: { Lean: number, IsUp: boolean, Did: Hoverboard.Trick? }?,
-	--- Ends a flight out of a portal, while there is one.
+	--- Ends a flight out of a portal or off a rope, while there is one, for what flies on from there.
 	EndFling = nil :: (() -> ())?,
-	--- When they last went through a portal.
+	--- When they last went through a portal, and how fast they came out.
 	PassedAt = 0,
+	PassedWith = 0,
 }
 
 return Own

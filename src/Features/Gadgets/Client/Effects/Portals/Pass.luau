@@ -5,9 +5,10 @@
 	through one that they may not.
 
 	They keep their speed and direction, and the camera turns along within a moment. The portal that they came out of lets them in again
-	only after they have left it.
+	only after they have left it. One whose other side is blocked, or where a body that large doesn't fit, is a wall like any other.
 ]]
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -76,9 +77,39 @@ local function turnCamera(scope: Scope.Scope, angle: number)
 	end)
 end
 
+--- Where somebody comes out who goes in, or nil when something that stays there is in the way.
+local function exitOf(way: Way, walker: Holes.Walker): Holes.Walker?
+	local overlap = OverlapParams.new()
+	overlap.RespectCanCollide = true
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	local bodies: { Instance } = {}
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(bodies, player.Character)
+		end
+	end
+	overlap.FilterDescendantsInstances = bodies
+	local function isFree(place: Vector3): boolean
+		local frame, size = Holes.Room(place, walker.Standing)
+		for _, part in Workspace:GetPartBoundsInBox(frame, size, overlap) do
+			if part.Anchored then
+				return false
+			end
+		end
+		return true
+	end
+	local exit = Holes.Exit(way.From, way.To, walker)
+	if isFree(exit.Place) then
+		return exit
+	end
+	-- There may be something at one side only.
+	exit.Place = Holes.Spot(way.To, walker.Standing)
+	return if isFree(exit.Place) then exit else nil
+end
+
 --- How fast somebody goes to the side who falls to a hole in the floor, so that a long fall through it doesn't end beside it. Nil
---- when there is none below them.
-local function guide(ways: { Way }, place: Vector3, velocity: Vector3): Vector3?
+--- when there is none below them. Not to the one that they came out of, or they would never get away from that.
+local function guide(ways: { Way }, from: CFrame?, place: Vector3, velocity: Vector3): Vector3?
 	if velocity.Y > -5 then
 		return nil
 	end
@@ -86,7 +117,8 @@ local function guide(ways: { Way }, place: Vector3, velocity: Vector3): Vector3?
 		local offset = way.From.Position - place
 		local level = offset * Vector3.new(1, 0, 1)
 		if
-			way.From.LookVector.Y > 0.9
+			way.From ~= from
+			and way.From.LookVector.Y > 0.9
 			and offset.Y < 0
 			and offset.Y / velocity.Y < SOON
 			and level.Magnitude < GUIDED
@@ -105,16 +137,15 @@ return function(scope: Scope.Scope, getWays: () -> { Way }, onPass: (from: numbe
 		local mine = Scope.new()
 		local humanoid, root = own.Humanoid, own.Root
 		local body = Body(mine, own, "KeystonePortalWalk", FREE)
+		--- The one that they came out of last, and the same until they have left it.
+		local out: CFrame?, left: CFrame? = nil, nil
 		local fling = Fling(mine, own, FREE, function(velocity)
-			return guide(getWays(), root.Position, velocity)
+			return guide(getWays(), out, root.Position, velocity)
 		end)
-		--- The one that they came out of, until they have left it.
-		local left: CFrame? = nil
 		local last = root.Position
 
-		local function pass(way: Way, walker: Holes.Walker)
-			local exit = Holes.Exit(way.From, way.To, walker)
-			left = way.To
+		local function pass(way: Way, walker: Holes.Walker, exit: Holes.Walker)
+			left, out = way.To, way.To
 			last = exit.Place
 			-- Only around Y, whatever they lean.
 			local turned = Holes.Turn(walker.Look, exit.Look)
@@ -123,7 +154,7 @@ return function(scope: Scope.Scope, getWays: () -> { Way }, onPass: (from: numbe
 			root.AssemblyAngularVelocity = Vector3.zero
 			onPass(way.Id, way.ToId)
 			turnCamera(scope, turned)
-			Own.PassedAt = os.clock()
+			Own.PassedAt, Own.PassedWith = os.clock(), exit.Velocity.Magnitude
 			if EffectRunner.Has("Ride") or EffectRunner.Has("Swing") or (Own.Burn or 0) > 0 then
 				-- That goes on with this speed by itself.
 				return
@@ -161,8 +192,11 @@ return function(scope: Scope.Scope, getWays: () -> { Way }, onPass: (from: numbe
 			end
 			for _, way in ways do
 				if Holes.Enters(way.From, walker, math.min(delta, 0.05) * 1.5) then
-					pass(way, walker)
-					return
+					local exit = exitOf(way, walker)
+					if exit then
+						pass(way, walker, exit)
+						return
+					end
 				end
 			end
 		end)

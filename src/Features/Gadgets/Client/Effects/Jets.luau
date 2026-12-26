@@ -21,7 +21,8 @@ local Sounds = require("@Client/Sounds")
 local Tiers = require("@Client/Effects/Lightning/Tiers")
 local Wearers = require("@Features/Gadgets/Client/Effects/Ride/Wearers")
 
-type Flame = { Nozzle: BasePart, Core: Make.Ribbon, Around: Make.Ribbon, Fire: ParticleEmitter }
+--- Clear is how much shone through it when that was last set.
+type Flame = { Nozzle: BasePart, Core: Make.Ribbon, Around: Make.Ribbon, Fire: ParticleEmitter, Clear: number }
 type Jets = {
 	Flames: { Flame },
 	Smoke: Band.Band,
@@ -48,8 +49,8 @@ local LONG, WIDE, THIN, TREMBLES = 3.4, 0.95, 0.4, 0.16
 local BLOWS, LOOKS = 14, 0.12
 --- Studs over the ground at which somebody stands on it.
 local STANDS = 1
---- Below that they are off.
-local OFF = 0.04
+--- Below that they are off, and steps in which they get brighter.
+local OFF, STEPS = 0.04, 16
 
 return function(_: { [string]: any }): () -> ()
 	local scope = Scope.new()
@@ -92,15 +93,19 @@ return function(_: { [string]: any }): () -> ()
 			local long = LONG * burn * (1 + TREMBLES * wave)
 			-- The air bends it back.
 			local tip = mouth + down * long - wearer.Velocity * 0.012 * burn
-			local clear = 1 - math.min(burn * 1.4, 1) * 0.92
+			-- In steps, since a new sequence in every frame would cost more than anybody sees.
+			local clear = 1 - math.ceil(math.min(burn * 1.4, 1) * STEPS) / STEPS * 0.92
 			for _, ribbon in { flame.Around, flame.Core } do
 				ribbon.Beam.Enabled = isOn
 			end
 			if isOn then
 				flame.Around.Set(mouth - down * 0.2, down, tip, down, long / 3)
 				flame.Core.Set(mouth - down * 0.1, down, mouth:Lerp(tip, 0.62), down, long / 5)
-				flame.Around.Beam.Transparency = NumberSequence.new(clear, 1)
-				flame.Core.Beam.Transparency = NumberSequence.new(clear * 0.8, 1)
+				if clear ~= flame.Clear then
+					flame.Clear = clear
+					flame.Around.Beam.Transparency = NumberSequence.new(clear, 1)
+					flame.Core.Beam.Transparency = NumberSequence.new(clear * 0.8, 1)
+				end
 			end
 			flame.Fire.Enabled = isOn
 		end
@@ -142,6 +147,7 @@ return function(_: { [string]: any }): () -> ()
 			})
 			table.insert(flames, {
 				Nozzle = part,
+				Clear = -1,
 				Around = Make.Ribbon(own, root, {
 					Color = Look.FLAME,
 					Width = WIDE,

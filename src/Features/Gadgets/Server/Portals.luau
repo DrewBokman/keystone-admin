@@ -23,6 +23,7 @@ local Audience = require("@Server/Services/Audience")
 local Characters = require("@Server/Characters")
 local Copies = require("@Server/Services/Copies")
 local Effects = require("@Server/Effects")
+local Footing = require("./Footing")
 local Games = require("@Features/Games/Server/Games")
 local Guard = require("@Server/Dex/Guard")
 local Holes = require("@Features/Gadgets/Shared/Portals")
@@ -36,9 +37,15 @@ local ToolShows = require("@Features/Gadgets/Shared/ToolShows")
 type Open = { Portal: ToolShows.Portal, Part: BasePart, At: CFrame }
 --- The two of somebody, and where they were a moment ago.
 type Pair = { First: Open?, Second: Open?, Last: Vector3? }
---- Somebody near a portal, or on their way from one.
+--- Somebody while portals are open, whom one could take somewhere else.
 type Passer = {
 	Place: Vector3,
+	--- The height that they would come up to with all of the speed that they can have, and what of it a portal turned to the side
+	--- since they last stood. Whatever their device says on top of that isn't believed.
+	Top: number,
+	Carried: number,
+	--- Seconds that they have been in the same place.
+	Still: number,
 	--- The fastest that they were lately, and how long ago that is.
 	Speed: number,
 	Since: number,
@@ -47,11 +54,18 @@ type Passer = {
 	To: Open?,
 	Told: Vector3?,
 	ToldAt: number,
-	--- What the anti-cheat lets them do, and since when they stand again.
+	--- What the anti-cheat lets them do, whether that is upwards too, and since when they stand again.
 	Allowed: number,
+	IsUp: boolean,
 	Stands: number,
 	AllowedAt: number,
+	--- When they were last on their way into one.
+	HeadsAt: number,
+	--- Where they are put back to, from when they came out of one until they stand again.
+	Home: CFrame?,
 }
+--- One of a pair, and where it leads to.
+type Way = { From: Open, To: Open }
 
 local Portals = {
 	--- How many there can be in the server.
@@ -70,8 +84,8 @@ local UNEVEN, SAME_WAY, EDGE = 0.32, 0.985, 12
 local BODY, DEEP = 1.1, 1500
 --- Studs of a step off an edge.
 local OFF = 3
---- Studs between two portals next to each other.
-local APART = 6
+--- Studs between the edges of two portals next to each other.
+local APART = 0.6
 --- How a door looks that a script watches: how thick it is at most, and from how wide to how large.
 local THICK, SMALLEST, LARGEST = 3, 3, 60
 --- Studs that somebody can go between two looks without having been put there, on top of what they are fast.
@@ -96,13 +110,32 @@ local function bodies(): { Instance }
 	return found
 end
 
+local LEVEL = Vector3.new(1, 0, 1)
+--- Studs per second of a jump, and gravity at least that a fall is worked out with.
+local JUMP, LEAST_GRAVITY = 50, 20
+--- How much faster than somebody walks they can be, and studs over the ground that count as standing, also on a hoverboard.
+local FASTER, STANDING = 1.15, 2.2
+--- Studs around a portal in which somebody has to arrive who is on their way into it, and seconds after which they aren't any more.
+local AIMS, GIVES_UP = 8, 1.5
+--- Seconds of a pause in the connection in which somebody may still be falling.
+local UNKNOWN = 1
+--- Studs below where they stood at which somebody is lost who has nothing below them.
+local LOST = 10
+--- Studs per second at which somebody falls rather than flies down with something.
+local FALLS = 40
+--- Studs per second that no copy walks.
+local RUNS = 60
+--- How much longer something waits each time that it goes through again, seconds of that at most, and after which it is new.
+local SLOWER, SLOWEST, NEW = 1.5, 30, 60
+
 local list: { ToolShows.Portal } = {}
 local params: { [string]: any } = { Portals = list, ForEveryone = true }
 local audience = Audience.new("Portals", params)
 local pairsOf: { [Player]: Pair } = {}
 local passers: { [Player]: Passer } = {}
---- Until when a copy or a thing doesn't go in again.
+--- Until when a copy or a thing doesn't go in again, and how often it has gone through lately.
 local rested: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
+local rounds: { [any]: { Count: number, At: number } } = setmetatable({}, { __mode = "k" }) :: any
 local copiesAt: { [Copies.Copy]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any
 local lastId = 0
 local stepping: RBXScriptConnection? = nil
@@ -201,22 +234,25 @@ local function fits(frame: CFrame): number?
 	return highest
 end
 
---- Whether somebody has room there, and ground below them.
-local function hasRoom(place: Vector3): boolean
+--- Whether nothing that stays where it is is in the place of a body that is so many studs from its middle to its feet.
+local function isFree(place: Vector3, standing: number): boolean
 	local overlap = OverlapParams.new()
 	overlap.RespectCanCollide = true
 	overlap.FilterType = Enum.RaycastFilterType.Exclude
 	overlap.FilterDescendantsInstances = bodies()
-	if
-		#Workspace:GetPartBoundsInBox(
-			CFrame.new(place + Vector3.new(0, 0.3, 0)),
-			Vector3.new(2, 4.4, 2),
-			overlap
-		) > 0
-	then
-		return false
+	local frame, size = Holes.Room(place, standing)
+	for _, part in Workspace:GetPartBoundsInBox(frame, size, overlap) do
+		if part.Anchored then
+			return false
+		end
 	end
-	return place.Y > Workspace.FallenPartsDestroyHeight + 20
+	return true
+end
+
+--- Whether somebody has room there, and ground below them.
+local function hasRoom(place: Vector3, standing: number): boolean
+	return isFree(place, standing)
+		and place.Y > Workspace.FallenPartsDestroyHeight + 20
 		and Workspace:Raycast(place, Vector3.new(0, -DEEP, 0), Readings.SolidParams()) ~= nil
 end
 
@@ -225,8 +261,7 @@ local function isTaken(frame: CFrame, holder: Player, which: number): boolean
 	for _, portal in list do
 		if
 			not (portal.Holder == holder and portal.Which == which)
-			and (portal.Frame.Position - frame.Position).Magnitude < APART
-			and portal.Frame.LookVector:Dot(frame.LookVector) > 0.5
+			and Holes.Overlap(portal.Frame, frame, APART)
 		then
 			return true
 		end
@@ -313,8 +348,9 @@ function Portals.Place(
 			why = "Another portal is too close. Aim a little further away from it."
 			continue
 		end
-		local spot = Holes.Spot(frame, Readings.StandingHeight(parts))
-		if not hasRoom(spot) then
+		-- For somebody of a usual size, however large whoever shoots is.
+		local spot = Holes.Spot(frame, Holes.STANDING)
+		if not hasRoom(spot, Holes.STANDING) then
 			why = "Nobody could stand in front of a portal there. Aim somewhere with more room."
 			continue
 		end
@@ -337,7 +373,7 @@ end
 ------------------------------------------------------------------------------------- opening and closing
 
 --- Every one that leads somewhere by now, and where to.
-local function eachOpen(): { { From: Open, To: Open } }
+local function eachOpen(): { Way }
 	local now = Workspace:GetServerTimeNow()
 	local all = {}
 	for _, pair in pairsOf do
@@ -434,40 +470,137 @@ local function mayPass(player: Player, open: Open): boolean
 		and not Games.IsPlaying(player)
 end
 
---- Which one somebody is near, and how near they are.
-local function nearest(
+--- The one that somebody may use and gets to first who goes on like this, or is at, and which one is near otherwise, so that where
+--- that leads to can be told in time.
+local function findWay(
+	player: Player,
 	place: Vector3,
+	velocity: Vector3,
 	speed: number,
-	all: { { From: Open, To: Open } }
-): { From: Open, To: Open }?
-	local found, least = nil, NEAR + speed * SOON
+	standing: number,
+	all: { Way }
+): (Way?, boolean)
+	local ahead: Way?, soonest = nil :: Way?, math.huge
+	local near: Way?, least = nil :: Way?, NEAR + speed * SOON
 	for _, way in all do
-		local distance = (way.From.Portal.Frame.Position - place).Magnitude
+		local frame = way.From.Portal.Frame
+		local offset = place - frame.Position
+		local distance = offset.Magnitude
+		if
+			distance >= NEAR + speed * SOON or not (params.ForEveryone or way.From.Portal.Holder == player)
+		then
+			continue
+		end
 		if distance < least then
-			found, least = way, distance
+			near, least = way, distance
+		end
+		local out = frame.LookVector
+		local into = -velocity:Dot(out)
+		local seconds = if Holes.IsAt(frame, place, standing)
+			then 0
+			elseif into > 0.5 then math.max(offset:Dot(out), 0) / into
+			else math.huge
+		if seconds < soonest and (seconds == 0 or (offset + velocity * seconds).Magnitude < AIMS) then
+			ahead, soonest = way, seconds
 		end
 	end
-	return found
+	return ahead or near, ahead ~= nil
 end
 
---- Tells the anti-cheat about somebody who can go through a moment from now, and notices when they have.
-local function lookAtPerson(player: Player, all: { { From: Open, To: Open } }, now: number, dt: number)
-	local parts = Characters.Get(player)
-	local known = passers[player]
-	if not parts or parts.Root.Anchored or parts.Humanoid.SeatPart then
-		if known then
-			passers[player] = nil
-			Effects.Stop(player, EFFECT)
+--- How fast somebody really is: as fast as the server sees them, but not faster than they can walk, fall from where they were, or are
+--- allowed to be by something else. Of whoever falls their device knows it more exactly.
+local function measure(
+	player: Player,
+	passer: Passer,
+	parts: Characters.Parts,
+	went: Vector3,
+	dt: number,
+	now: number
+): Vector3
+	local said = parts.Root.AssemblyLinearVelocity
+	local seen = went / dt
+	local isFalling = went.Y < -0.05
+	local isAlike = (said - seen).Magnitude < 22 + 0.35 * seen.Magnitude
+	local velocity = if isFalling and isAlike then said else seen
+	local gravity = math.max(Workspace.Gravity, LEAST_GRAVITY)
+	local own = math.max(parts.Humanoid.WalkSpeed * FASTER, Allowances.SpeedBesides(player, now, EFFECT))
+	local least = parts.Root.Position.Y + math.max(JUMP, own) ^ 2 / (2 * gravity)
+	-- What they gain by a fall comes from having been up there. Somebody who isn't falling has lost it.
+	-- While nothing of them arrives it isn't known.
+	passer.Still = if went.Magnitude < 0.01 then passer.Still + dt else 0
+	local isUnknown = passer.Still > 0 and passer.Still < UNKNOWN
+	passer.Top = if isFalling or isUnknown or passer.Home then math.max(passer.Top, least) else least
+	local flat = velocity * LEVEL
+	local wide = math.max(own, passer.Carried)
+	if flat.Magnitude > wide then
+		flat = flat.Unit * wide
+	end
+	local whole = flat + Vector3.new(0, velocity.Y, 0)
+	local most = math.sqrt(2 * gravity * math.max(passer.Top - parts.Root.Position.Y, 0))
+	return if whole.Magnitude > most then whole.Unit * most else whole
+end
+
+--- How fast somebody is when they get to a portal, who falls the rest of the way to it.
+local function speedAt(speed: number, place: Vector3, open: Open): number
+	local gravity = math.max(Workspace.Gravity, LEAST_GRAVITY)
+	return math.sqrt(speed * speed + 2 * gravity * math.max(place.Y - open.Portal.Frame.Position.Y, 0))
+end
+
+local function stopAllowing(player: Player, passer: Passer)
+	passer.Allowed, passer.IsUp, passer.Stands = 0, false, 0
+	Effects.Stop(player, EFFECT)
+end
+
+local function forget(player: Player)
+	local passer = passers[player]
+	if passer then
+		passers[player] = nil
+		Footing.Forget(player, EFFECT)
+		if passer.Allowed > 0 then
+			stopAllowing(player, passer)
 		end
+	end
+end
+
+--- Tells the anti-cheat about somebody who can go through a moment from now, notices when they have, and looks after them until they
+--- stand again.
+local function lookAtPerson(player: Player, all: { Way }, now: number, dt: number)
+	local parts = Characters.Get(player)
+	if not parts or parts.Root.Anchored or parts.Humanoid.SeatPart then
+		forget(player)
 		return
 	end
 	local place = parts.Root.Position
+	if place ~= place then
+		return
+	end
+	local known = passers[player]
+	if not known then
+		if #all == 0 then
+			return
+		end
+		Footing.Watch(player, EFFECT)
+	end
 	local passer: Passer = known
-		or { Place = place, Speed = 0, Since = now, ToldAt = 0, Allowed = 0, Stands = 0, AllowedAt = 0 }
+		or {
+			Place = place,
+			Top = place.Y,
+			Carried = 0,
+			Still = 0,
+			Speed = 0,
+			Since = now,
+			ToldAt = 0,
+			Allowed = 0,
+			IsUp = false,
+			Stands = 0,
+			AllowedAt = 0,
+			HeadsAt = 0,
+		}
 	passers[player] = passer
 	local went = place - passer.Place
 	local before = passer.Place
 	passer.Place = place
+	local gravity = math.max(Workspace.Gravity, LEAST_GRAVITY)
 
 	-- Whether they have come out of the one that they were told about.
 	local from, to = passer.From, passer.To
@@ -484,56 +617,83 @@ local function lookAtPerson(player: Player, all: { { From: Open, To: Open } }, n
 				own.Last = place
 			end
 			went = Vector3.zero
+			-- Their speed is another way now, and still theirs.
+			local speed = math.max(
+				speedAt(passer.Speed, before, from),
+				if to.Portal.Frame.LookVector.Y > 0.5 then Holes.LEAVES else 0
+			)
+			passer.Carried = speed
+			passer.Top = place.Y + speed * speed / (2 * gravity)
+			passer.Home = Footing.Last(player) or CFrame.new(Holes.Spot(to.Portal.Frame, Holes.STANDING))
+			passer.Stands = 0
 		end
 	end
 
-	local speed = went.Magnitude / dt
-	-- Only what they really were, from where the server saw them, or it would believe any speed.
-	if speed < Holes.FASTEST * 1.2 and (speed >= passer.Speed or now - passer.Since > 0.7) then
-		passer.Speed, passer.Since = speed, now
+	local velocity = measure(player, passer, parts, went, dt, now)
+	if velocity.Magnitude >= passer.Speed or now - passer.Since > 0.7 then
+		passer.Speed, passer.Since = velocity.Magnitude, now
 	end
-	local way = nearest(place, passer.Speed, all)
+	local standing = Readings.StandingHeight(parts)
+	local way, isAhead = findWay(player, place, velocity, passer.Speed, standing, all)
 	if way and mayPass(player, way.From) then
-		local fast = passer.Speed * 1.1 + (if went.Y < -2 then 26 else 2)
+		local frame = way.From.Portal.Frame
 		local walker = {
 			Place = place,
-			Velocity = went / dt,
+			Velocity = velocity,
 			Look = parts.Root.CFrame.LookVector,
-			Standing = Readings.StandingHeight(parts),
+			Standing = standing,
 		}
-		local exit = Holes.Exit(way.From.Portal.Frame, way.To.Portal.Frame, walker).Place
+		local exit = Holes.Exit(frame, way.To.Portal.Frame, walker).Place
 		local told = passer.Told
 		if way.From ~= passer.From or not told or (told - exit).Magnitude > 3 or now - passer.ToldAt > 4 then
 			passer.From, passer.To, passer.Told, passer.ToldAt = way.From, way.To, exit, now
-			Allowances.Moved(player, exit, "portal")
+			Allowances.MayGo(player, frame.Position, exit)
 		end
-		local isUp = way.To.Portal.Frame.LookVector.Y > 0.5
-		if (isUp or fast > 24) and fast > passer.Allowed then
-			passer.Allowed, passer.AllowedAt = fast, now
-			local allows: Effects.Allows = {
-				Limits = Holes.Limits(fast, isUp, Workspace.Gravity) :: any,
-			}
-			if not Effects.SetAllows(player, EFFECT, allows) then
-				Effects.Start(player, EFFECT, function(): () -> ()
-					return function() end
-				end, false, allows)
+		if isAhead then
+			passer.HeadsAt = now
+			-- By then they have fallen the rest of the way as well.
+			local fast = math.min(speedAt(passer.Speed, place, way.From) * 1.08 + 4, Holes.FASTEST)
+			local isUp = way.To.Portal.Frame.LookVector.Y > 0.5
+			if (isUp or fast > 24) and (fast > passer.Allowed + 0.5 or (isUp and not passer.IsUp)) then
+				passer.Allowed, passer.AllowedAt = math.max(fast, passer.Allowed), now
+				passer.IsUp = passer.IsUp or isUp
+				local allows: Effects.Allows = {
+					Limits = Holes.Limits(passer.Allowed, passer.IsUp, Workspace.Gravity) :: any,
+				}
+				if not Effects.SetAllows(player, EFFECT, allows) then
+					Effects.Start(player, EFFECT, function(): () -> ()
+						return function() end
+					end, false, allows)
+				end
 			end
 		end
-		passer.Stands = 0
+	end
+
+	if passer.Allowed == 0 and not passer.Home then
+		if #all == 0 then
+			forget(player)
+		end
 		return
 	end
-	if passer.Allowed > 0 then
-		local height = Readings.HeightOverGround(parts, Readings.SolidParams())
-		passer.Stands = if height and height < 1 then passer.Stands + dt else 0
-		if passer.Stands < STANDS and now - passer.AllowedAt < LONGEST and Lift.IsFree(player, EFFECT) then
-			return
+	local height = Readings.HeightOverGround(parts, Readings.SolidParams())
+	local isOver = passer.Allowed > 0 and now - passer.AllowedAt > LONGEST
+	passer.Stands = if height and height < STANDING then passer.Stands + dt else 0
+	local home = passer.Home
+	local isLost = home ~= nil and not height and place.Y < home.Y - LOST and velocity.Y < -FALLS
+	if home and isLost and Lift.IsFree(player, EFFECT) then
+		-- They were thrown off the map.
+		Characters.Teleport(player, home, "kept")
+		isOver = true
+	elseif passer.Stands >= STANDS or (not home and now - passer.HeadsAt > GIVES_UP) then
+		-- The latter when they never went in.
+		isOver = true
+	end
+	if isOver or not Lift.IsFree(player, EFFECT) then
+		passer.Home, passer.Carried = nil, 0
+		if passer.Allowed > 0 and (now - passer.HeadsAt > STANDS or not Lift.IsFree(player, EFFECT)) then
+			stopAllowing(player, passer)
 		end
-		Effects.Stop(player, EFFECT)
 	end
-	if not way and passer.Allowed == 0 and now - passer.ToldAt > 1 then
-		passers[player] = nil
-	end
-	passer.Allowed = 0
 end
 
 --- Closes the portals of somebody who went where others can't follow, see the top.
@@ -569,7 +729,19 @@ end
 
 ------------------------------------------------------------------------------------- copies and things
 
-local function passCopies(all: { { From: Open, To: Open } }, now: number, dt: number)
+--- Notes that a copy or a thing has gone through. The more often it does, the longer it waits until the next time, or something
+--- that falls from one into the other would do so for ever.
+local function rest(what: any, now: number)
+	local round = rounds[what]
+	if not round or now - round.At > NEW then
+		round = { Count = 0, At = now }
+		rounds[what] = round
+	end
+	rested[what] = now + math.min(RESTS * SLOWER ^ round.Count, SLOWEST)
+	round.Count, round.At = round.Count + 1, now
+end
+
+local function passCopies(all: { Way }, now: number, dt: number)
 	for _, copy in Copies.GetAll() do
 		if Copies.IsHeld(copy) then
 			copiesAt[copy] = nil
@@ -581,9 +753,11 @@ local function passCopies(all: { { From: Open, To: Open } }, now: number, dt: nu
 		if (rested[copy] or 0) > now then
 			continue
 		end
+		local thrown = if Copies.Stands(copy) then Vector3.zero else copy.Speed
 		local speed = (place - before) / dt
-		if copy.Speed.Magnitude > speed.Magnitude and not Copies.Stands(copy) then
-			speed = copy.Speed
+		if thrown.Magnitude > speed.Magnitude or speed.Magnitude > math.max(RUNS, thrown.Magnitude * 1.5) then
+			-- The latter when something has put it here.
+			speed = thrown
 		end
 		for _, way in all do
 			local frame = way.From.Portal.Frame
@@ -599,8 +773,10 @@ local function passCopies(all: { { From: Open, To: Open } }, now: number, dt: nu
 			if Holes.Enters(frame, walker, dt * 1.5) then
 				local exit = Holes.Exit(frame, way.To.Portal.Frame, walker)
 				local look = exit.Look
-				if Copies.Emerge(copy, exit.Place, math.atan2(-look.X, -look.Z), exit.Velocity) then
+				if not isFree(exit.Place, copy.Foot) then
 					rested[copy] = now + RESTS
+				elseif Copies.Emerge(copy, exit.Place, math.atan2(-look.X, -look.Z), exit.Velocity) then
+					rest(copy, now)
 					copiesAt[copy] = exit.Place
 					notePass(way.From, way.To)
 				end
@@ -610,7 +786,7 @@ local function passCopies(all: { { From: Open, To: Open } }, now: number, dt: nu
 	end
 end
 
-local function passThings(all: { { From: Open, To: Open } }, now: number)
+local function passThings(all: { Way }, now: number)
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Exclude
 	overlap.FilterDescendantsInstances = bodies()
@@ -642,7 +818,8 @@ local function passThings(all: { { From: Open, To: Open } }, now: number)
 			local ahead = other.LookVector
 			local new = through:VectorToWorldSpace(velocity)
 			local along = new:Dot(ahead)
-			new += ahead * (math.max(along, if ahead.Y > 0.6 then Holes.LEAVES * 0.8 else 8) - along)
+			new += ahead * (math.max(along, if ahead.Y > 0.6 then Holes.LEAVES else 8) - along)
+			new = Holes.Aside(other, new)
 			local place = other.Position
 				+ ahead * (half + 0.4)
 				- other.RightVector * spot.X * 0.6
@@ -654,7 +831,7 @@ local function passThings(all: { { From: Open, To: Open } }, now: number)
 				then new.Unit * Holes.FASTEST
 				else new
 			root.AssemblyAngularVelocity = spin
-			rested[root] = now + RESTS
+			rest(root, now)
 			notePass(way.From, way.To)
 			task.delay(RESTS, Loose.LetGo, root)
 		end
@@ -743,11 +920,12 @@ function step()
 		stepping:Disconnect()
 		stepping = nil
 		table.clear(copiesAt)
+		table.clear(rounds)
 	end
 end
 
 Players.PlayerRemoving:Connect(function(player)
-	passers[player] = nil
+	forget(player)
 	Portals.Close(player)
 end)
 

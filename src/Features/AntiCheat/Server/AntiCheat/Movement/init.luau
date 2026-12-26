@@ -372,7 +372,7 @@ local function noteTeleports(watch: Watch, body: Body, position: Vector3, now: n
 
 	-- The first position that is seen there can be a while after they arrived, and they went on meanwhile.
 	local gone = math.min(state.Limit, MAX_ARRIVING_SPEED) * (now - state.At)
-	local to = Allowances.TakeMove(player, position, Model.ARRIVED + gone, now, ARRIVING_DROP)
+	local to = Allowances.TakeMove(player, position, Model.ARRIVED + gone, now, ARRIVING_DROP, body.Position)
 	if to then
 		Walls.Drop(body.Walls)
 		Model.Arrive(state, to.X, to.Y, to.Z, followSeconds(player), false)
@@ -707,6 +707,14 @@ function Movement.HasBlinked(player: Player): boolean
 		and not body.Root.Anchored
 		and not Allowances.IsMoving(player, now)
 		and (body.Root.Position - body.Position).Magnitude > Model.GetJump(state, span)
+		and not Allowances.FindStep(
+			player,
+			body.Position,
+			body.Root.Position,
+			Model.ARRIVED + math.min(state.Limit, MAX_ARRIVING_SPEED) * span,
+			now,
+			ARRIVING_DROP
+		)
 end
 
 --- Whether the server can tell what its scripts do to somebody's character from what their device does.

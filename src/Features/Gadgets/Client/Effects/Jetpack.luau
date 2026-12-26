@@ -2,7 +2,7 @@
 --[[
 	Flies this player's character with the jetpack on their back, see Shared/Jetpack for how. Holding jump in the air lights it:
 	right away with a second press, or a moment after a jump that is still held. Everything else, such as walking and falling
-	without ever having lit it, is left to Roblox.
+	without ever having lit it, is left to Roblox. It leaves whoever hangs on a rope alone, and takes them when they have let go.
 
 	Client/Effects/Jets draws the fire for everybody, and is told by Ride/Own how much this one burns.
 
@@ -27,8 +27,8 @@ local LEVEL = Vector3.new(1, 0, 1)
 local UP = { Enum.KeyCode.Space, Enum.KeyCode.ButtonA }
 --- Studs over the ground from which on somebody is in the air, and at which they have landed.
 local AIR, LANDED = 1.2, 0.4
---- Seconds that jump has to be held after a jump from the ground, and in the air after a new press.
-local HELD, PRESSED = 0.32, 0.06
+--- Seconds that jump has to be held after a jump from the ground, in the air after a new press, and after the one that let go of a rope.
+local HELD, PRESSED, LEAVES = 0.32, 0.06, 0.2
 --- Studs per second of a fall that it brakes by itself, and how far down it looks for the ground.
 local FALLS, LOOKS = 45, 220
 --- Radians that it leans at most.
@@ -47,7 +47,7 @@ return function(params: { [string]: any }): () -> ()
 	scope:Add(LocalCharacter.Watch(function(own): () -> ()
 		local mine = Scope.new()
 		local humanoid, root = own.Humanoid, own.Root
-		local body = Body(mine, own, "KeystoneJetpack", {})
+		local body = Body(mine, own, "KeystoneJetpack", { "Swing" })
 		local flight = Jetpack.new(most)
 		local turn = Turn.new(root.CFrame)
 		local airSince, pressedSince, stillSince = 0, 0, 0
@@ -84,7 +84,7 @@ return function(params: { [string]: any }): () -> ()
 			local ground = body.Ground(if body.IsTaken() then LOOKS else AIR)
 			local isInAir = ground == nil or ground.Height > AIR
 			local flung = Own.EndFling
-			local isKept = body.IsKept()
+			local isKept = body.IsKept() or Own.Rope ~= nil
 			local isPressed = not isKept
 				and not MoveInput.IsTaken()
 				and (humanoid.Jump or MoveInput.IsDown(UP))
@@ -92,7 +92,21 @@ return function(params: { [string]: any }): () -> ()
 			wasFree = isInAir and (wasFree or not isPressed)
 			pressedSince = if isPressed then pressedSince + dt else 0
 
-			if flung and isPressed and Jetpack.CanStart(flight) then
+			--- Whether they fall so fast that it has to brake now.
+			local function mustBrake(): boolean
+				local fall = -root.AssemblyLinearVelocity.Y
+				if fall <= FALLS then
+					return false
+				end
+				local below = body.Ground(LOOKS)
+				ground = below
+				return below ~= nil and below.Height < Jetpack.BrakeAt(fall) + 2 * fall * dt + 4
+			end
+			if
+				flung
+				and not isKept
+				and ((pressedSince > LEAVES and Jetpack.CanStart(flight)) or mustBrake())
+			then
 				flung()
 				flung = nil
 			end
@@ -111,14 +125,7 @@ return function(params: { [string]: any }): () -> ()
 				local isLit = isPressed
 					and Jetpack.CanStart(flight)
 					and (if wasFree then pressedSince > PRESSED else airSince > HELD)
-				local fall = -root.AssemblyLinearVelocity.Y
-				local brakes = false
-				if not isLit and fall > FALLS then
-					local below = body.Ground(LOOKS)
-					brakes = below ~= nil and below.Height < Jetpack.BrakeAt(fall) + 2 * fall * dt + 4
-					ground = below
-				end
-				if isLit or brakes then
+				if isLit or mustBrake() then
 					turn = Turn.new(root.CFrame)
 					fly(isLit, ground, dt)
 					if isLit then

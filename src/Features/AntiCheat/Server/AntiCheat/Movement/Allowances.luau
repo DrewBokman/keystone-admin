@@ -22,6 +22,8 @@ local MOVE_SECONDS = 10
 local MAX_MOVES = 5
 --- Two destinations that are this close are the same one, announced twice.
 local SAME = 1
+--- How many steps somebody may take by themselves at most, and how much of the way between its ends has to be made at once.
+local MAX_WAYS, STEP = 6, 0.6
 --- What keys end with for an allowance that was replaced, which holds for a little longer.
 local EARLIER = " before "
 --- Seconds that staff are told as "about to end".
@@ -29,6 +31,8 @@ local ENDING = 5
 
 type Allowance = { Limits: Limits, Reason: string, Until: number? }
 type Move = { To: Vector3, Reason: string, Until: number }
+--- Somewhere that a player can get to at once by themselves, such as through a portal, and where from.
+type Way = { From: Vector3, To: Vector3, Until: number }
 
 --- Everything that is allowed at the moment, put together. Speed is infinite when it has no limit.
 export type Merged = {
@@ -48,6 +52,7 @@ local NONE: Merged = table.freeze({ Speed = 0, Rise = 0, FreeAir = false, Walls 
 
 local allowances: { [Player]: { [string]: Allowance } } = {}
 local moves: { [Player]: { Move } } = {}
+local ways: { [Player]: { Way } } = {}
 local lastEarlier = 0
 
 --- Seconds that an allowance holds after it was ended.
@@ -82,6 +87,58 @@ function Allowances.Moved(player: Player, to: Vector3, reason: string)
 		table.remove(list, 1)
 	end
 	table.insert(list, { To = to, Reason = reason, Until = os.clock() + MOVE_SECONDS })
+end
+
+--- Announces that a player who gets to one place may be at another at once, by what their own device does. Only a step from the
+--- one to the other is excused by that, and nothing else that they do near either. Good for 10 seconds, and as often as they like.
+function Allowances.MayGo(player: Player, from: Vector3, to: Vector3)
+	if not player.Parent or from ~= from or to ~= to then
+		return
+	end
+	local list = ways[player] or {}
+	ways[player] = list
+	local now = os.clock()
+	for index = #list, 1, -1 do
+		local way = list[index]
+		if way.Until <= now or ((way.From - from).Magnitude <= SAME and (way.To - to).Magnitude <= SAME) then
+			table.remove(list, index)
+		end
+	end
+	if #list >= MAX_WAYS then
+		table.remove(list, 1)
+	end
+	table.insert(list, { From = from, To = to, Until = now + MOVE_SECONDS })
+end
+
+--- Where a step leads that somebody may take at once, see MayGo, or nil. Both of its ends may be off by reach, and by drop more
+--- up or down.
+function Allowances.FindStep(
+	player: Player,
+	before: Vector3,
+	position: Vector3,
+	reach: number,
+	now: number,
+	drop: number
+): Vector3?
+	local function isAt(place: Vector3, at: Vector3): boolean
+		local way = place - at
+		return Vector3.new(way.X, math.max(0, math.abs(way.Y) - drop), way.Z).Magnitude <= reach
+	end
+	local step = (position - before).Magnitude
+	for _, way in ways[player] or {} do
+		if
+			way.Until > now
+			-- Most of it at once, or running along between the two would do as well.
+			and step >= STEP * (way.To - way.From).Magnitude
+			and (before - way.From).Magnitude < (before - way.To).Magnitude
+			and (position - way.To).Magnitude < (position - way.From).Magnitude
+			and isAt(before, way.From)
+			and isAt(position, way.To)
+		then
+			return way.To
+		end
+	end
+	return nil
 end
 
 --- Allows something until Revoke is called with the same key, or for so many seconds. Replaces an earlier one with
@@ -163,18 +220,33 @@ function Allowances.Get(player: Player, now: number): Merged
 	return merged
 end
 
+--- Studs per second that a player may go besides what is allowed for one reason, infinite when that has no limit. So whoever gives
+--- an allowance by how fast somebody is doesn't take it for a reason to give more.
+function Allowances.SpeedBesides(player: Player, now: number, reason: string): number
+	local most = 0
+	for _, allowance in allowances[player] or {} do
+		if allowance.Reason ~= reason and not (allowance.Until and allowance.Until <= now) then
+			most = math.max(most, allowance.Limits.Speed or if allowance.Limits.Any then math.huge else 0)
+		end
+	end
+	return most
+end
+
 --- The announced destination that a player is within so many studs of, which uses it up. The newest one when there
---- are several. They may be further above or below it by drop, since whoever jumps or falls keeps doing so there.
+--- are several. They may be further above or below it by drop, since whoever jumps or falls keeps doing so there. With where they
+--- were before, the end of a step that they may take by themselves counts as well.
 function Allowances.TakeMove(
 	player: Player,
 	position: Vector3,
 	reach: number,
 	now: number,
-	drop: number?
+	drop: number?,
+	before: Vector3?
 ): Vector3?
+	local step = if before then Allowances.FindStep(player, before, position, reach, now, drop or 0) else nil
 	local list = moves[player]
 	if not list then
-		return nil
+		return step
 	end
 	local reached: Vector3? = nil
 	for index = #list, 1, -1 do
@@ -192,7 +264,7 @@ function Allowances.TakeMove(
 	if #list == 0 then
 		moves[player] = nil
 	end
-	return reached
+	return reached or step
 end
 
 --- Whether a player is announced to be put somewhere and hasn't arrived.
@@ -253,6 +325,7 @@ end
 local function forget(player: Player)
 	allowances[player] = nil
 	moves[player] = nil
+	ways[player] = nil
 end
 
 -- Here and not in Movement, which doesn't run while the anti-cheat is off.

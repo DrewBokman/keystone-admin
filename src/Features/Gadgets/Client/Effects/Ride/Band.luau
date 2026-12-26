@@ -2,7 +2,7 @@
 --[[
 	A smooth trail behind something that moves. Unlike particles it has no gaps, however fast that moves. Smoke is a soft band whose
 	edges fade, a shorter one that is thickest right behind what moves, and a wider and fainter one around both. Light is a thin bright
-	line with a faint one around it.
+	line in a soft wide glow.
 
 		local band = Band(scope, part, { At = Vector3.zero, Side = Vector3.xAxis, Half = 0.5, ... })
 		band.Set(0.6)      -- 0 for none
@@ -47,16 +47,17 @@ return function(scope: Scope.Scope, part: BasePart, options: Options): Band
 	end
 	if not options.IsPlain then
 		table.insert(kinds, {
-			Wide = if light then 3 else 2.1,
-			Clear = 1 - (1 - options.Clear) * (if light then 0.2 else 0.45),
+			Wide = if light then 7 else 2.1,
+			Clear = 1 - (1 - options.Clear) * (if light then 0.6 else 0.45),
 			Lasts = 1,
 		})
 	end
-	for _, kind in kinds do
+	for index, kind in kinds do
+		local isLine = light and index == 1
 		local side = options.Side.Unit * options.Half * kind.Wide
 		local ends = {}
-		for index, sign in { 1, -1 } do
-			ends[index] = New(scope, "Attachment", { Position = options.At + side * sign, Parent = part })
+		for which, sign in { 1, -1 } do
+			ends[which] = New(scope, "Attachment", { Position = options.At + side * sign, Parent = part })
 		end
 		table.insert(bands, {
 			Clear = kind.Clear,
@@ -64,7 +65,7 @@ return function(scope: Scope.Scope, part: BasePart, options: Options): Band
 				Attachment0 = ends[1],
 				Attachment1 = ends[2],
 				-- Stretched along all of it, a soft spot fades out to both sides and both ends.
-				Texture = if light then "" else Lightning.SPOT,
+				Texture = if isLine then "" else Lightning.SPOT,
 				TextureMode = Enum.TextureMode.Stretch,
 				Color = options.Color,
 				WidthScale = NumberSequence.new(1, options.Grow),

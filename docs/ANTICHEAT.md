@@ -345,7 +345,7 @@ server allows exactly what that thing can do, and only while they have it:
 | Jetpack | 48 studs per second to the side, 35 up, 144 studs high, and 7.5 seconds in the air with a tank of 4 seconds. With an endless tank any height and time | While it is on their back |
 | Hoverboard | 55 studs per second and a jump of about 11 studs. Over water it may stay in the air | While they hold it |
 | Grapple hook | 98 studs per second and any time in the air, but only within the length of the rope and not above the hook for long | While the hook that the server placed holds on, and until they land after they let go |
-| Portal | The way to the other portal, and from there as fast as they went in, 160 studs per second at most | From the portal until they stand, 10 seconds at most |
+| Portal | One step from the one to the other, and from there as fast as they went in, 160 studs per second at most. How fast that is comes from how fast they can walk and how far they fell, not from what their device says | From the portal until they stand, 10 seconds at most |
 
 Two of the limits are only for Keystone itself, and not for `Expect`:
 
@@ -355,7 +355,9 @@ Two of the limits are only for Keystone itself, and not for `Expect`:
 
 **What that leaves to a cheater.** One who was given a jetpack can fly as far and as high as a jetpack can, without
 looking like it. A speed only a little over the limit takes some seconds to be noticed, as everywhere else. Whoever hangs on a rope can be
-anywhere within its length. So give these things to people as you would give `;fly`, and take them away after.
+anywhere within its length. Between the two portals of a pair that are less than
+about 25 studs apart, running too fast can't be told from going through, which would take them there as well. So give these
+things to people as you would give `;fly`, and take them away after.
 
 ### More for scripts
 

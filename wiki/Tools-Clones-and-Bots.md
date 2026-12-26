@@ -57,6 +57,8 @@ R (X on a gamepad) switches which one comes next, and C (down on the D-pad) clos
 
 **Where portals can be.** Only where the shooter could walk or fall to in a straight line, up to 220 studs away. That keeps them out of locked rooms. They don't open behind a door that a script of your game watches, such as one of a VIP room, and they close when their owner walks through such a door or is teleported. To keep them off a building altogether, select its model in Studio and add the attribute `NoPortals`, ticked. On Workspace it turns them off everywhere.
 
+Nobody goes through while something blocks the other side, or when they are too large for it. Whoever a portal throws off the map is put back.
+
 Everyone can go through. If only whoever shot them should, turn off **Everyone can go through portals** in the settings.
 
 ### Grapple hook, jetpack and hoverboard

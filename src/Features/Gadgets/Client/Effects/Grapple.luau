@@ -173,7 +173,15 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 		local function rest()
 			body.Rest()
 			fallsSince = nil
+			if Own.EndFling == rest then
+				Own.EndFling = nil
+			end
 			air.Set(0, Vector3.zero)
+		end
+		--- Flies on without the rope, until they land or a jetpack takes them.
+		local function fall()
+			fallsSince = os.clock()
+			Own.EndFling = rest
 		end
 		--- Which way they look: with the camera, where they steer, or along their way. Swinging back doesn't turn them around.
 		local function facingOf(velocity: Vector3): Vector3
@@ -204,7 +212,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 				-- One more push upwards, and all of their speed.
 				take(Swinging.Leave(velocity, true), Vector3.zero, dt)
 				drop()
-				fallsSince = os.clock()
+				fall()
 				return
 			end
 			local isSlack = (rope.Place - place).Magnitude < rope.Length - 0.5
@@ -248,7 +256,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 			if now and Own.PassedAt > startedAt then
 				-- The rope doesn't go through with them.
 				drop()
-				fallsSince = os.clock()
+				fall()
 				now = nil
 			end
 			if now and Workspace:GetServerTimeNow() >= now.Hook.Lands then
@@ -269,7 +277,7 @@ return function(params: { [string]: any }): (() -> (), (data: any) -> ())
 				end
 			elseif body.IsTaken() then
 				-- The server has cut it, or they put it away: they fly on.
-				fallsSince = os.clock()
+				fall()
 			end
 		end)
 		return function()

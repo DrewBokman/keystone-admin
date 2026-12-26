@@ -20,7 +20,8 @@ Look.SPRAY = ColorSequence.new(rgb(236, 250, 255))
 
 --- Speed lines, and the edges that a board draws behind it, by which of the two it is.
 Look.AIR = ColorSequence.new(rgb(255, 255, 255))
-Look.EDGES = { ColorSequence.new(Look.PALE, Look.GLOW), ColorSequence.new(Look.PALE, Look.PINK) }
+Look.EDGES =
+	{ ColorSequence.new(Look.GLOW, rgb(38, 120, 255)), ColorSequence.new(Look.PINK, rgb(170, 60, 255)) }
 --- A hook with its claws, and the two strands of its rope.
 Look.STEEL, Look.CLAW = rgb(178, 184, 194), rgb(236, 178, 62)
 Look.STRANDS = { ColorSequence.new(rgb(214, 188, 146)), ColorSequence.new(rgb(120, 94, 62)) }

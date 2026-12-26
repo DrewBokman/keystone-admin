@@ -75,6 +75,11 @@ return {
 }
 ```
 
+A button without a `Size` in `options.Props` has to be as wide as its label, usually with `AutomaticSize`. Nothing that you draw in
+one may then be larger than the button itself, also not in a frame between them. In Studio, a picture that reached 10 pixels
+past each edge made the button as wide as the whole row it was in. For light around it, use a `UIStroke` and a `UIShadow`,
+which don't count, or only draw the picture when there is a `Size`.
+
 `Terminal.luau` is a larger example. These can be replaced: Announcements, Avatar, Button, Checkbox, Chip, ChipRow,
 Choices, ColorField, ComboField, CommandBar, Confirm, Countdown, Counter, EmptyState, Icon, IconButton, KeyField,
 KeyHint, Label, Launcher, Legend, Listing, Marker, Meter, NumberField, Panel, Poll, ReportButton, ReportForm, Scroller,

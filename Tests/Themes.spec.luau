@@ -279,6 +279,80 @@ test("experiences can decide the look for everyone", function()
 	world:assertNoErrors()
 end)
 
+test("both buttons of a question can be seen and used, whatever a theme draws around them", function()
+	-- In Studio a button of a theme with light that reached past its edges grew until it was as wide as the row.
+	local function growing(scope, options, original)
+		local button = original(scope, options)
+		if not (options.Props and options.Props.Size) then
+			local size = button.Size
+			button.AutomaticSize = Harness.types.Enum.AutomaticSize.None
+			button.Size = Harness.types.UDim2.new(1, 0, 0, size.Y.Offset)
+		end
+		return button
+	end
+	for _, name in { "Graphite", "Paper", "Terminal", "growing" } do
+		for _, words in { { "Run", "Run flood" }, { "OK", "Run it for everybody in here" } } do
+			local world, client, get = start({ viewport = Vector2.new(1300, 900) })
+			local id = if name == "growing" then "Paper" else name
+			if name == "growing" then
+				client:require(world.game.ReplicatedStorage.Keystone.Themes.Paper).Components =
+					{ Button = growing }
+			end
+			client:run(function()
+				get("Theme").apply(get("Theme/Library").load(id))
+			end)
+			world:run(1)
+			for index, word in words do
+				local answer = nil
+				client:env().task.spawn(function()
+					answer = get("Stores/Questions").Ask({
+						Title = "Run flood?",
+						Text = "Water rises over the whole map.",
+						ConfirmLabel = word,
+						Danger = index == 1,
+					})
+				end)
+				world:run(1)
+				local row = client:gui().KeystoneConfirm:FindFirstChild("Buttons", true)
+				local left, right = row.AbsolutePosition.X, row.AbsolutePosition.X + row.AbsoluteSize.X
+				local buttons = {}
+				for _, child in row:GetChildren() do
+					if child:IsA("TextButton") then
+						table.insert(buttons, child)
+						local text = child:FindFirstChildWhichIsA("TextLabel", true) or child
+						local what = `{name}: the button "{text.Text}"`
+						local from, wide = child.AbsolutePosition.X, child.AbsoluteSize.X
+						expect(
+							child.AutomaticSize.Name,
+							"None",
+							`{what} has its width from what is in it, that`
+						)
+						assert(from >= left - 0.5 and from + wide <= right + 0.5, `{what} is out of its row`)
+						assert(
+							wide >= text.TextBounds.X + 8,
+							`{what} is {wide} wide, its text {text.TextBounds.X}`
+						)
+						assert(wide <= 0.7 * row.AbsoluteSize.X, `{what} takes the whole row, {wide}`)
+					end
+				end
+				expect(#buttons, 2, "buttons")
+				table.sort(buttons, function(a, b)
+					return a.LayoutOrder < b.LayoutOrder
+				end)
+				local cancel, confirm = buttons[1], buttons[2]
+				assert(
+					cancel.AbsolutePosition.X + cancel.AbsoluteSize.X <= confirm.AbsolutePosition.X,
+					`{name}: the buttons lie over each other`
+				)
+				client:click(if index == 1 then cancel else confirm)
+				world:run(1)
+				expect(answer, index == 2, `{name}: the answer`)
+			end
+			world:assertNoErrors({ allowWarnings = name == "growing" })
+		end
+	end
+end)
+
 test("a theme with components rebuilds the interface and keeps what is open", function()
 	local world, client, get = start()
 	local Windows, Toasts = get("Stores/Windows"), get("Stores/Toasts")

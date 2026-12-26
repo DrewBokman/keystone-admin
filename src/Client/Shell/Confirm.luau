@@ -7,6 +7,8 @@
 
 	Every part has a height that is known, and the window is as high as all of them. With AutomaticSize it was far too high
 	in Studio, with the buttons below its edge. Nothing in here may get its height from what is inside of it.
+	The buttons have known widths as well. With AutomaticSize, a theme that draws light around one made it as wide as the
+	whole row, which pushed the other one out of the window.
 ]]
 
 local UserInputService = game:GetService("UserInputService")
@@ -25,6 +27,7 @@ local Scope = require("@Client/Core/Scope")
 local Shape = require("@Client/Components/Shape")
 local State = require("@Client/Core/State")
 local TextHeight = require("@Client/Core/TextHeight")
+local TextWidth = require("@Client/Core/TextWidth")
 local Theme = require("../Theme")
 
 export type Options = { Layer: ScreenGui }
@@ -34,6 +37,8 @@ local WIDTH = 420
 local GUARD_SECONDS = 0.35
 --- Side of the warning sign, in pixels.
 local MARK = 28
+--- How wide a button is at least and at most.
+local LEAST_BUTTON, MOST_BUTTON = 72, 240
 
 --- Takes the keyboard while the dialog is open. A focused text box is the only way to stop
 --- Escape from also opening the Roblox menu, and keys from moving the character.
@@ -97,6 +102,27 @@ local function getSize(scope: Scope.Scope, height: State.State<number>, across: 
 	end)
 end
 
+--- A button that is as wide as its text is known to be.
+local function newButton(scope: Scope.Scope, options: Button.Options, height: State.State<number>): GuiObject
+	--- Of the text, which can only be measured in the button: themes choose the font, and may write in capitals.
+	local width = State.value(0)
+	local given = options.Props or {} :: New.Properties
+	given.Size = State.computed(
+		scope,
+		{ width, height, Theme.space(3.5) },
+		function(wide: number, tall: number, space: UDim)
+			return UDim2.fromOffset(math.clamp(wide + space.Offset * 2, LEAST_BUTTON, MOST_BUTTON), tall)
+		end
+	)
+	options.Props = given
+	local button = Button(scope, options)
+	local label = button:FindFirstChildWhichIsA("TextLabel", true) or button
+	scope:Add(TextWidth(scope, label):observe(function(wide)
+		width:set(wide)
+	end))
+	return button
+end
+
 local function show(
 	scope: Scope.Scope,
 	layer: ScreenGui,
@@ -116,23 +142,25 @@ local function show(
 	end
 
 	local rowHeight = if compact then State.value(Theme.TOUCH_TARGET) else Theme.Control
-	local buttonSize = if compact then UDim2.new(0.5, -4, 0, Theme.TOUCH_TARGET) else nil
-	local cancel = Button(scope, {
-		Label = "Cancel",
-		OnActivated = answer(false),
-		Props = { LayoutOrder = 2, Size = buttonSize },
-	})
+	local function makeButton(options: Button.Options): GuiObject
+		if not compact then
+			return newButton(scope, options, rowHeight)
+		end
+		(options.Props :: New.Properties).Size = UDim2.new(0.5, -4, 0, Theme.TOUCH_TARGET)
+		return Button(scope, options)
+	end
+	local cancel = makeButton({ Label = "Cancel", OnActivated = answer(false), Props = { LayoutOrder = 2 } })
 	local buttons: { Instance } = {
 		Shape.row(scope, 2, {
 			HorizontalAlignment = Enum.HorizontalAlignment.Right,
 			VerticalAlignment = Enum.VerticalAlignment.Bottom,
 		}),
 		cancel,
-		Button(scope, {
+		makeButton({
 			Label = question.ConfirmLabel or "Continue",
 			Variant = if danger then "danger" else "primary",
 			OnActivated = answer(true),
-			Props = { LayoutOrder = 3, Size = buttonSize },
+			Props = { LayoutOrder = 3 },
 		}),
 	}
 	if not compact then

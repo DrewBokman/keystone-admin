@@ -1155,11 +1155,18 @@ test("a body that a script takes apart ends with a new one, and the others don't
 	map.live(1)
 	expect(#map.bodies(), 2, "the number of bodies")
 	expect(#map.real(), 0, "what is left of the one")
-	local before = { bots[2].HumanoidRootPart.Position, bots[3].HumanoidRootPart.Position }
-	map.live(20)
+	-- They may stand together for half a minute, or end up where they were.
+	local walked, last = { 0, 0 }, {}
+	map.live(60, function()
+		for index in walked do
+			local place = bots[index + 1].HumanoidRootPart.Position
+			walked[index] += flat(place - (last[index] or place))
+			last[index] = place
+		end
+	end)
 	expect(#map.bodies(), 3, "the number of bodies some time later")
-	for index, place in before do
-		assert(flat(bots[index + 1].HumanoidRootPart.Position - place) > 2, `number {index} stands still`)
+	for index, studs in walked do
+		assert(studs > 10, `number {index} only walked {studs} studs`)
 	end
 	-- Whoever is defeated has no tag any more while they fall apart.
 	copies(map).Hold(bots[2].Copy, false, function() end)

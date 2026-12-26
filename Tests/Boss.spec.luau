@@ -1679,6 +1679,12 @@ test("a phone gets a button that is large enough, and nothing covers anything", 
 			end
 			assert(not covers(fire, own), "the button covers the health")
 			assert(not covers(bar, own), "its health covers that of the player")
+			local Top = client:require(Harness.tree(world).Client.Effects.Overlay.Top)
+			for _, one in { bar, own } do
+				local isAtTop = one.AbsolutePosition.X + one.AbsoluteSize.X > viewport.X / 2
+				local low = one.AbsolutePosition.Y + one.AbsoluteSize.Y
+				assert(not isAtTop or Top.Taken:get() >= low, `the banner of a battle would cover {one.Name}`)
+			end
 			-- The player is in the middle of the screen, and has to see what is on the ground around them.
 			assert(
 				own.AbsolutePosition.Y + own.AbsoluteSize.Y < 0.32 * viewport.Y,

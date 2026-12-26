@@ -42,7 +42,10 @@ local function deliver(record, side, eventName, arguments, reliable)
 		record.queues = record.queues or {}
 		local queue = record.queues[side] or {}
 		record.queues[side] = queue
-		if #queue >= QUEUE_LIMIT then
+		if #queue >= QUEUE_LIMIT and record.world.hasBareDevices then
+			-- Players that the test moves itself have no client that could listen.
+			return
+		elseif #queue >= QUEUE_LIMIT then
 			world:report(
 				"warn",
 				`Remote event invocation queue exhausted for {Instances.fullName(record)}; `

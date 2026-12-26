@@ -481,7 +481,10 @@ test(
 		local field = battle.Field
 		local away = field.Middle + field.Across * (field.Wide / 2 + 25) + Vector3.new(0, bot.Legs.Foot, 0)
 		server(world, "Services.Bots.Legs").Reset(bot.Legs, away, 0)
-		bot.Copy.MaxHealth, bot.Copy.Health = 1e6, 1e6
+		-- Or it could fall, or all be over, before it is back.
+		server(world, "Services.Army").Blow = function()
+			return 0, false
+		end
 		people.bob:Kick()
 		world:run(9)
 		assert(

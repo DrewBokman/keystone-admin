@@ -295,6 +295,10 @@ test("no bar comes or goes while the camera turns, and only the nearest have one
 		return 0, false
 	end
 	-- Everybody stays where they are.
+	battle.Troop.Think = function() end
+	battle.Troop.Step = function(bot)
+		return bot.Legs.Place, bot.Legs.Facing, 1
+	end
 	local Bots = server(world, "Services.Bots")
 	for _, side in battle.Up do
 		for _, bot in side do
@@ -335,7 +339,7 @@ test("no bar comes or goes while the camera turns, and only the nearest have one
 		end
 		changes += math.abs(#now - 30)
 	end
-	assert(changes <= 4, `{changes} bars came or went while it turned around once`)
+	assert(changes <= 1, `{changes} bars came or went while it turned around once`)
 	world:assertNoErrors()
 end)
 

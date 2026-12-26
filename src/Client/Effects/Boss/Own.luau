@@ -18,6 +18,7 @@ local Stage = require(script.Parent.Stage)
 local State = require(Client.Core.State)
 local Surface = require(Client.Components.Surface)
 local Theme = require(Client.Theme)
+local Top = require(script.Parent.Parent.Overlay.Top)
 
 --- Pixels: how wide and high it is, and how high above the bottom.
 local WIDTH, HEIGHT, OVER = 264, 50, 88
@@ -82,6 +83,12 @@ return function(
 	local spot = State.computed(scope, { Device.Viewport, Device.Input }, function(size: Vector2, input): any
 		return if size.Y < 480 then "beside" elseif input == "touch" then "below" else "bottom"
 	end) :: State.State<Spot>
+	Top.Take(
+		scope,
+		State.computed(scope, { there, spot }, function(value, where): number
+			return if where == "below" and value > 0.02 then BELOW + HEIGHT + 6 else 0
+		end)
+	)
 	local card = Surface(scope, {
 		Props = {
 			Name = "Own",

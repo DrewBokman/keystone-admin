@@ -82,7 +82,7 @@ After `all` come how many zombies there are at most, then the minutes. Without n
 
 A zombie that something has hurt shows a bar with how much health it has left.
 
-Zombies are [bots](Tools-Clones-and-Bots.md#bots). Everything that works on bots works on them, such as `;explode`, the gravity gun and tornadoes, and they count toward `Config.Limits.Bots`. New ones come for those that fall.
+Zombies are [bots](Tools-Clones-and-Bots.md#bots). Everything that works on bots works on them, such as the rocket launcher, the gravity gun and tornadoes, and they count toward `Config.Limits.Bots`. New ones come for those that fall.
 
 ## Race
 

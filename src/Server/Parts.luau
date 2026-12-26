@@ -205,7 +205,7 @@ return {
 	["Client/Effects/Boss/Look"] = "Client/Effects/Disaster/Kit",
 	["Client/Effects/Boss/Marks"] = "Client/Core/New Client/Core/Scope Client/Effects/Boss/Look Client/Effects/Boss/Stage Client/Effects/Disaster/Kit Client/Effects/Lightning/Flashes Shared/BossTimeline",
 	["Client/Effects/Boss/Numbers"] = "Client/Components/Label Client/Core/New Client/Core/Scope Client/Core/State Client/Theme Client/Theme/Motion",
-	["Client/Effects/Boss/Own"] = "Client/Components/Label Client/Components/Shape Client/Components/Surface Client/Core/Device Client/Core/New Client/Core/Scope Client/Core/State Client/Effects/Boss/Stage Client/Theme Client/Theme/Motion",
+	["Client/Effects/Boss/Own"] = "Client/Components/Label Client/Components/Shape Client/Components/Surface Client/Core/Device Client/Core/New Client/Core/Scope Client/Core/State Client/Effects/Boss/Stage Client/Effects/Overlay/Top Client/Theme Client/Theme/Motion",
 	["Client/Effects/Boss/Shots"] = "Client/Core/New Client/Core/Scope Client/Effects/Boss/Look Client/Effects/Boss/Stage Client/Effects/Disaster/Kit Client/Effects/Wield/Held Client/Sounds",
 	["Client/Effects/Boss/Stage"] = "Client/Effects/Boss/Tiers Shared/BossTimeline",
 	["Client/Effects/Boss/Tiers"] = "Client/Core/Device Client/Effects/Meteors/Tiers",

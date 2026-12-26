@@ -23,7 +23,6 @@ States.DefineShow("Boss", Boss.Get, Boss.Clear)
 return Registry.AllowUnattended({
 	{
 		Name = "boss",
-		Aliases = { "bossfight" },
 		Category = "Fun",
 		Description = "Starts a fight against a giant that looks like somebody. Everybody gets a blaster and nobody loses real health.",
 		Cooldown = COOLDOWN,

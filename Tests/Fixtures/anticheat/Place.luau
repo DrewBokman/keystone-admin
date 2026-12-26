@@ -22,6 +22,7 @@ Place.__index = Place
 
 function Place.new(options)
 	local world = Harness.new(options):bootServer()
+	world.hasBareDevices = true
 	local self = setmetatable({
 		world = world,
 		-- Every incident that a check handed in, whether or not it counted.

@@ -630,9 +630,11 @@ in `Services/PowerTools`, and `Services/ToolCommands` makes the two commands of 
   a script has dressed somebody, so `Bodies.CopyOld` copies them part by part. It leaves out what effects have changed:
   `Looks` tells it with `Bodies.Explain`, and something else that puts parts on people for a while calls `Bodies.Skip`.
   `;become` keeps such a copy, and `Bodies.Dress` puts everything back. R6 bodies have no values to stretch them by, so
-  `Features/Looks/Server/Stretch` changes the parts and their joints. Roblox remembers the first size of a body when it
-  scales it, so whoever scales a player calls `Bodies.ScaleTo`, which takes the stretch off meanwhile. The giant of
-  `;boss` is R15 everywhere, because its poses need elbows and knees.
+  `Features/Looks/Server/Stretch` changes the parts and their joints, and for `;headsize` the mesh of the head. Roblox
+  remembers the first size of a body when it scales it, so whoever scales a player calls `Bodies.ScaleTo`, which takes
+  the stretch off meanwhile. The giant of `;boss` is R15 everywhere, because its poses need elbows and knees. Roblox
+  colors an R6 body after its `BodyColors` whenever these come in or change, so whoever sets both does those first and
+  the parts last.
 - **Clones stay**, so they belong to the server and to nobody in it: `Features/Clones/Server/Clones` makes them, counts
   them against `Config.Limits.Clones` and ends them, whether whoever was copied is still here or not. They are no effect
   of a player, and `;refresh` or `;clearfx` leaves them alone. `Features/Clones/Server/Formation` finds their places on

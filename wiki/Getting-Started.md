@@ -134,7 +134,7 @@ There is nothing to set up. Keystone looks at the characters of the people who a
 
 <p align="center"><img src="images/r6.png" width="640" alt="An R6 army in red uniforms with swords and flags in the preview"></p>
 
-- **A character that is changed stays R6.** That goes for `;become`, `;size`, `;giant`, `;tiny`, `;width`, `;paper` and `;hat`. Afterwards they get back exactly what they had on, also what your scripts have dressed them in.
+- **A character that is changed stays R6.** That goes for `;become`, `;size`, `;giant`, `;tiny`, `;width`, `;paper`, `;headsize` and `;hat`. Afterwards they get back exactly what they had on, also what your scripts have dressed them in.
 - **In a game where players choose,** copies have the kind of whoever they look like. Soldiers and zombies that look like nobody have the kind that most people have right now.
 - **The giant of `;boss` always has fifteen parts.** It kneels, grabs and stomps, and R6 bodies have no elbows and knees for that. The small ones that it calls are R6.
 - **Animations of people larger than normal can look wrong.** That is a bug in Roblox that some games have. If you see it, set `Retargeting` of Workspace to `Disabled` in Studio.

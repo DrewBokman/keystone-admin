@@ -141,7 +141,7 @@ local SHOWN = {
 	BasePart = { "Size", "Color", "Material", "Transparency" },
 	JointInstance = { "C0", "C1" },
 	Attachment = { "CFrame" },
-	SpecialMesh = { "Scale", "MeshId", "TextureId", "MeshType", "VertexColor" },
+	SpecialMesh = { "Scale", "Offset", "MeshId", "TextureId", "MeshType", "VertexColor" },
 	Decal = { "Texture", "Transparency", "Color3" },
 	Shirt = { "ShirtTemplate", "Color3" },
 	Pants = { "PantsTemplate", "Color3" },
@@ -432,9 +432,74 @@ test(
 		end)
 		assert(not copy.Character:FindFirstChild("Piece"), "a soldier wears armor over the uniform")
 		assert(not copy.Character:FindFirstChildOfClass("Shirt"), "a soldier wears a shirt over the uniform")
+		-- Devices color a body after them again when they get it.
+		local colors = copy.Character:FindFirstChildOfClass("BodyColors")
+		for _, limb in { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
+			local value = colors[`{string.gsub(limb, " ", "")}Color3`]
+			near(value.R, copy.Character[limb].Color.R, `the red of the {limb} by the BodyColors`)
+		end
 		world:assertNoErrors()
 	end
 )
+
+test("scripts that look for tags and attributes don't take a copy for somebody", function()
+	local world, people = start()
+	local character = people.bob.Character
+	for _, instance in { character, character.Torso, character.Hair, character.Hair.Handle } do
+		instance:AddTag("Fighter")
+		instance:SetAttribute("Team", "Red")
+	end
+	local copy = nil
+	world:await(function()
+		local parts =
+			{ Character = character, Humanoid = character.Humanoid, Root = character.HumanoidRootPart }
+		copy = service(world, "Services.Copies").Build(parts)
+	end)
+	local all = copy.Character:GetDescendants()
+	table.insert(all, copy.Character)
+	for _, instance in all do
+		assert(not instance:HasTag("Fighter"), `{instance.Name} of a copy has a tag`)
+		expect(instance:GetAttribute("Team"), nil, `the attribute of {instance.Name} of a copy`)
+	end
+	assert(character:HasTag("Fighter") and character.Torso:HasTag("Fighter"), "Bob has lost his tag")
+	expect(character:GetAttribute("Team"), "Red", "the attribute of Bob")
+
+	-- What somebody gets back is their own, with all of that.
+	succeed(world, people.owner, "become bob Star")
+	world:run(1)
+	succeed(world, people.owner, "unbecome bob")
+	world:run(1)
+	assert(character.Hair:HasTag("Fighter"), "the hair of Bob has lost its tag")
+	expect(character.Hair.Handle:GetAttribute("Team"), "Red", "the attribute of the hair of Bob")
+	world:assertNoErrors()
+end)
+
+test("copies don't have the gadget that somebody wears or rides", function()
+	local world, people = start()
+	succeed(world, people.owner, "jetpack bob && hoverboard mod")
+	world:run(1)
+	local mod = people.mod
+	mod.Character.Humanoid:EquipTool(mod.Backpack:FindFirstChildOfClass("Tool"))
+	world:run(1)
+	assert(people.bob.Character:FindFirstChild("KeystoneJetpack"), "Bob has no jetpack")
+	assert(mod.Character:FindFirstChild("KeystoneHoverboard"), "Mod has no board")
+	succeed(world, people.owner, "clone bob,mod 1")
+	world:run(3)
+	local count = 0
+	for _, instance in world.game.Workspace:GetDescendants() do
+		if instance:IsA("Model") and instance.Name == "KeystoneCopy" then
+			count += 1
+			for _, part in instance:GetDescendants() do
+				assert(
+					not part.Name:find("Jet") and not part.Name:find("Board") and not part.Name:find("board"),
+					part.Name
+				)
+			end
+		end
+	end
+	expect(count, 2, "the clones")
+	world:assertNoErrors()
+end)
 
 test("where both kinds can join, copies keep their own and hats fit both", function()
 	local world, people = start({ Only = "Bob" })
@@ -537,6 +602,118 @@ test(
 	end
 )
 
+test("a size that changes while somebody gets another avatar is right in the end", function()
+	-- Roblox takes a moment for an avatar, in which it is built at the usual size.
+	for _, only in { "Bob", "Owner" } do
+		local world, people = start({ Only = only })
+		local owner, bob = people.owner, people.bob
+		local character = bob.Character
+		for _, name in { "become bob Star", "unbecome bob" } do
+			succeed(world, owner, "giant bob")
+			world:run(1)
+			succeed(world, owner, name)
+			succeed(world, owner, "unsize bob")
+			world:run(1)
+			near(character:GetScale(), 1, `the scale of a giant that ended during {name}`)
+			ShowWorld.run(
+				world,
+				owner,
+				if name == "become bob Star" then "unbecome bob" else "become bob Star"
+			)
+			world:run(1)
+			local height = character.HumanoidRootPart.Position.Y
+			succeed(world, owner, name)
+			succeed(world, owner, "giant bob")
+			world:run(1)
+			near(character:GetScale(), 3, `the scale of a giant that began during {name}`)
+			local root = character.HumanoidRootPart
+			near(root.Position.Y - height, root.Size.Y, "how much higher the giant is")
+			succeed(world, owner, "unsize bob")
+			world:run(1)
+			ShowWorld.put(bob, 40, 0)
+			ShowWorld.run(world, owner, if name == "become bob Star" then "unsize bob" else "unbecome bob")
+			world:run(1)
+		end
+		near(character:GetScale(), 1, "the scale in the end")
+		for _, child in character:GetChildren() do
+			if child:IsA("Accessory") and child:FindFirstChild("Handle") then
+				assert(child.Handle.Size.Magnitude < 3, `{child.Name} has the size of a giant`)
+			end
+		end
+		world:assertNoErrors()
+	end
+end)
+
+test("somebody whom only a script has colored gets those colors back", function()
+	local world, people = start({
+		Dress = function(model)
+			dressByScript(model)
+			Instances.destroy(Instances.childOfClass(model, "BodyColors"))
+		end,
+	})
+	local before = describe(people.bob.Character)
+	succeed(world, people.owner, "become bob Star")
+	world:run(1)
+	succeed(world, people.owner, "unbecome bob")
+	world:run(1)
+	settle(people.bob.Character)
+	same(before, describe(people.bob.Character), "after unbecome")
+	world:assertNoErrors()
+end)
+
+test("somebody who lies there limply gets their look back, and copies of them stand upright", function()
+	for _, isLoose in { false, true } do
+		local world, people = start({ Dress = dressByScript })
+		local owner, bob = people.owner, people.bob
+		local character = bob.Character
+		local before = describe(character)
+		local motors = {}
+		for _, joint in character:GetDescendants() do
+			if joint:IsA("Motor6D") and joint.Name ~= "RootJoint" and joint.Name ~= "Neck" then
+				-- Some experiences turn joints off for that, and others take them away. Without a neck people die.
+				if isLoose then
+					motors[joint] = joint.Parent
+					joint.Parent = nil
+				else
+					joint.Enabled = false
+				end
+			end
+		end
+		character["Left Arm"].CFrame *= CFrame.new(2, -1, 0.5)
+		local copy = nil
+		world:await(function()
+			local parts =
+				{ Character = character, Humanoid = character.Humanoid, Root = character.HumanoidRootPart }
+			copy = service(world, "Services.Copies").Build(parts)
+		end)
+		expect(copy.Humanoid.RigType, R6, "the kind of the copy")
+		for _, limb in OldBody.LIMBS do
+			assert(copy.Character:FindFirstChild(limb[1]), `the copy has no {limb[1]}`)
+		end
+		for _, joint in copy.Character:GetDescendants() do
+			assert(not joint:IsA("Motor6D") or joint.Enabled, `{joint.Name} of the copy holds nothing`)
+		end
+		if not isLoose then
+			same(before, describe(copy.Character), "a copy of somebody who lies there")
+		end
+		succeed(world, owner, "become bob Star")
+		world:run(1)
+		for joint, parent in motors do
+			joint.Parent = parent
+		end
+		for _, joint in character:GetDescendants() do
+			if joint:IsA("Motor6D") then
+				joint.Enabled = true
+			end
+		end
+		succeed(world, owner, "unbecome bob")
+		world:run(1)
+		settle(character)
+		same(before, describe(character), "after unbecome")
+		world:assertNoErrors()
+	end
+end)
+
 ---------------------------------------------------------------------------------------------- shapes
 
 test("width and paper stretch all of the body and nothing comes apart", function()
@@ -598,6 +775,60 @@ test("width and paper stretch all of the body and nothing comes apart", function
 	end
 end)
 
+test("a head grows up from the neck and takes along what is on it, also what comes later", function()
+	for name, kind in KINDS do
+		local options = table.clone(kind)
+		options.Dress = dressByScript
+		local world, people = start(options)
+		local owner, character = people.owner, people.bob.Character
+		local before = describe(character)
+		local usual = character.Head.Mesh.Scale
+		--- Where the drawn head ends below and where hair is, from the middle of the part.
+		local function look(what, factor, scale)
+			settle(character)
+			local head, hair = character.Head, character.Hair.Handle
+			near(head.Size, Vector3.new(2, 1, 1) * scale, `{name}: the part of the head with {what}`)
+			local half = head.Size.Y / 2
+			near(head.Mesh.Offset.Y - half * factor, -half, `{name}: the chin with {what}`)
+			near(hair.Size, Vector3.new(1.2, 1, 1.2) * factor * scale, `{name}: hair with {what}`)
+			near(
+				head.CFrame:PointToObjectSpace(hair.Position).Y,
+				((0.6 + 0.125) * factor + (factor - 1) / 2) * scale,
+				`{name}: the height of hair with {what}`
+			)
+			near(
+				character.Quiver.Handle.Size,
+				Vector3.new(1, 2, 0.6) * scale,
+				"the quiver, which isn't on it"
+			)
+			near(character.KeystoneCrown.Band.Size.Y, 1.3 * factor * scale, `{name}: the crown with {what}`)
+		end
+		succeed(world, owner, "crown bob && bighead bob")
+		world:run(0.2)
+		look("bighead", 2.5, 1)
+		near(character.Head.Mesh.Scale, usual * 2.5, "the mesh")
+		succeed(world, owner, "giant bob")
+		world:run(0.2)
+		look("both", 2.5, 3)
+		succeed(world, owner, "headsize bob 0.5")
+		world:run(0.2)
+		look("half of it", 0.5, 3)
+		succeed(world, owner, `unsize bob && hat bob {HAT}`)
+		world:run(0.5)
+		look("half of it again", 0.5, 1)
+		local hat = character:FindFirstChild("KeystoneHat")
+		near(hat.Handle.Size.X * 2, 1.2, "a hat that came later")
+		succeed(world, owner, "become bob Star && unbecome bob")
+		world:run(1)
+		look("their own avatar back", 0.5, 1)
+		succeed(world, owner, "unheadsize bob && unhat bob && uncrown bob")
+		world:run(0.5)
+		settle(character)
+		same(before, describe(character), `{name}: after all of it`)
+		world:assertNoErrors()
+	end
+end)
+
 test("a giant and a tiny one stand on the ground and are the same as before afterwards", function()
 	for name, kind in KINDS do
 		local world, people = start(table.clone(kind))
@@ -628,7 +859,10 @@ end)
 test("the eyes of the undead are in the face, whatever kind of mesh the head has", function()
 	local sizes = {}
 	for name, kind in KINDS do
-		local world, people = start(table.clone(kind))
+		local options = table.clone(kind)
+		-- A part that has another color than BodyColors say has to keep it.
+		options.Dress = dressByScript
+		local world, people = start(options)
 		local character = people.bob.Character
 		local before = describe(character)
 		local Undead = world:require(Harness.find(world.root.proxy, "Server", "Undead"))

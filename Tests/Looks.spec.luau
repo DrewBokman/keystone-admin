@@ -495,28 +495,28 @@ test("a head with a mesh gets its own size back, also as a giant", function()
 	local world, owner, bob = start()
 	humanoidOf(bob).HeadScale:Destroy()
 	local mesh = world:env().Instance.new("SpecialMesh")
+	-- The engine scales meshes of this kind together with the character.
+	mesh.MeshType = Harness.types.Enum.MeshType.FileMesh
 	mesh.Scale = Datatypes.Vector3.new(1.25, 1.25, 1.25)
 	mesh.Parent = bob.Character.Head
-	-- The engine scales meshes together with the character.
-	local function resize(line: string, factor: number)
-		succeed(world, owner, line)
-		mesh.Scale *= factor
-		world:run(0.2)
-	end
 	succeed(world, owner, "crown bob && headsize bob 2")
 	world:run(0.2)
 	local head = bob.Character.Head
 	near(
 		bob.Character.KeystoneCrown.Band.Position.Y - head.Position.Y,
-		head.Size.Y + 0.1,
+		-- The head grows up from the neck, not into the chest, and the crown fits it.
+		head.Size.Y * 1.5 + 0.2,
 		"the height of the crown"
 	)
-	resize("giant bob", 3)
+	near(bob.Character.KeystoneCrown.Band.Size.Y, 2.6, "the width of the crown")
+	succeed(world, owner, "giant bob")
+	world:run(0.2)
 	near(mesh.Scale.Y, 7.5, "a giant's big head")
 	succeed(world, owner, "unheadsize bob")
 	near(mesh.Scale.Y, 3.75, "a giant's head")
 	succeed(world, owner, "headsize bob 2")
-	resize("unsize bob", 1 / 3)
+	succeed(world, owner, "unsize bob")
+	world:run(0.2)
 	near(mesh.Scale.Y, 2.5, "the big head")
 	succeed(world, owner, "unheadsize bob")
 	near(mesh.Scale.Y, 1.25, "the head")

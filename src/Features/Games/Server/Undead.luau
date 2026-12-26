@@ -143,9 +143,10 @@ function Undead.AddEyes(parts: Characters.Parts): { Instance }
 	end
 	-- The head of an older body is a block that is wider than what is drawn, which is a mesh and somewhat taller.
 	local mesh = head:FindFirstChildOfClass("SpecialMesh")
+	-- A head that is larger for a while enlarges whatever is on it by itself.
 	local stretch = if not mesh
 		then 1
-		elseif mesh.MeshType == Enum.MeshType.Head then mesh.Scale.Y
+		elseif mesh.MeshType == Enum.MeshType.Head then Looks.Original(mesh, "Scale").Y
 		elseif head.Size.X > head.Size.Z * 1.5 then OLD_HEAD
 		else 1
 	local tall = head.Size.Y * stretch

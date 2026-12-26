@@ -119,11 +119,27 @@ local function applyStun(parts: Parts): () -> ()
 	end
 end
 
+--- Characters that have their usual size for a moment, because they get another avatar, and the scale that they have after it.
+local shrunk: { [Model]: number } = {}
+
+--- How large somebody is, or will be again in a moment.
+local function scaleOf(character: Model): number
+	return shrunk[character] or character:GetScale()
+end
+
+--- How far a character has to go up for its feet to stay where they are when it grows. The root of a standard one is one and a half
+--- times its own height above the ground.
+local function riseOf(root: BasePart, growth: number): number
+	return root.Size.Y * 1.5 * (growth - 1)
+end
+
 --- Scales a character and moves it so that its feet stay about where they were.
 local function scaleTo(player: Player, parts: Parts, scale: number)
-	local growth = scale / parts.Character:GetScale()
-	-- The root of a standard character is one and a half times its own height above the ground.
-	local rise = parts.Root.Size.Y * 1.5 * (growth - 1)
+	if shrunk[parts.Character] then
+		shrunk[parts.Character] = scale
+		return
+	end
+	local rise = riseOf(parts.Root, scale / parts.Character:GetScale())
 	Allowances.Moved(player, parts.Root.Position + Vector3.new(0, rise, 0), "size")
 	Bodies.ScaleTo(parts.Character, scale)
 	if rise > 0 then
@@ -172,7 +188,7 @@ local function keepBody(humanoid: Humanoid): Parts?
 		return nil
 	end
 	Bodies.Await(character)
-	local body = Bodies.CopyOld({ Character = character, Humanoid = humanoid, Root = root })
+	local body = Bodies.CopyOld({ Character = character, Humanoid = humanoid, Root = root }, true)
 	if body and body.Character:GetScale() ~= 1 then
 		body.Character:ScaleTo(1)
 	end
@@ -191,7 +207,8 @@ local function wear(humanoid: Humanoid, borrowed: HumanoidDescription?)
 	end
 	look.Busy = true
 	task.spawn(function()
-		if not look.Body then
+		if not known then
+			-- Only now. Later it would be the borrowed one.
 			look.Body = keepBody(humanoid)
 		end
 		local current: HumanoidDescription? = nil
@@ -208,19 +225,34 @@ local function wear(humanoid: Humanoid, borrowed: HumanoidDescription?)
 				local root, body = humanoid.RootPart, look.Body
 				if body and root and target == look.Own and humanoid:IsDescendantOf(game) then
 					-- Also when Roblox didn't answer.
-					Bodies.Dress({ Character = character :: Model, Humanoid = humanoid, Root = root }, body)
+					local parts: Parts = { Character = character :: Model, Humanoid = humanoid, Root = root }
+					local isDressed, reason = pcall(Bodies.Dress, parts, body)
+					if not isDressed then
+						ok, problem = false, reason
+					end
 				end
 			end
 			if character and character:IsA("Model") then
 				Bodies.Unstretched(character, function()
 					-- Avatars are built at normal size, so a scaled character shrinks for a moment.
-					local scale = character:GetScale()
-					if scale ~= 1 then
+					local before = character:GetScale()
+					shrunk[character] = before
+					if before ~= 1 then
 						character:ScaleTo(1)
 					end
 					change()
-					if scale ~= 1 and character:GetScale() == 1 then
-						character:ScaleTo(scale)
+					-- Which may be another one by now.
+					local scale = shrunk[character]
+					shrunk[character] = nil
+					if scale == 1 or character:GetScale() ~= 1 or not humanoid:IsDescendantOf(game) then
+						return
+					end
+					character:ScaleTo(scale)
+					local root = humanoid.RootPart
+					if root and scale > before then
+						-- It has grown by now, so this is from its size to the one before it.
+						local rise = -riseOf(root, before / scale)
+						character:PivotTo(character:GetPivot() + Vector3.new(0, rise, 0))
 					end
 				end)
 			end
@@ -659,10 +691,10 @@ local definitions: { Registry.Definition } = {
 					return
 				end
 				Effects.Start(player, "Size", function(parts)
-					local original = parts.Character:GetScale()
+					local original = scaleOf(parts.Character)
 					scaleTo(player, parts, original * scale)
 					return function()
-						if isStill(parts.Character:GetScale(), original * scale) then
+						if isStill(scaleOf(parts.Character), original * scale) then
 							scaleTo(player, parts, original)
 						end
 					end

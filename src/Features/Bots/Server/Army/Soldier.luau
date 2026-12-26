@@ -117,6 +117,10 @@ function Soldier.Dress(body: Characters.Parts, color: Color3, isBanner: boolean)
 		elseif child:IsA("BodyColors") then
 			child.TorsoColor3 = color
 			child.LeftLegColor3, child.RightLegColor3 = legs, legs
+			if Bodies.IsOld(body.Humanoid) then
+				-- Newer bodies have hands, which the sleeves leave free.
+				child.LeftArmColor3, child.RightArmColor3 = color, color
+			end
 		end
 	end
 	for _, names in { SHIRT, TROUSERS } do

@@ -61,6 +61,9 @@ local last: Enum.HumanoidRigType? = nil
 local explainers: { (character: Model, worn: Worn) -> () } = {}
 local looseners: { (character: Model) -> (() -> ())? } = {}
 
+--- Characters that have been waited for once. Roblox never says of some that they are dressed.
+local awaited: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 --- Things on people that don't belong to their looks.
 local skipped: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -273,8 +276,8 @@ local function strip(model: Model)
 end
 
 --- Puts every part to where the joints hold it while nothing is moved, and takes away what isn't joined to the body, as well as joints
---- that lead nowhere. Returns by part whether it is held.
-local function straighten(model: Model, root: BasePart): { [BasePart]: boolean }
+--- that lead nowhere. Returns by part whether it is held. With keepsAll, limbs that aren't joined stay as well, where they are.
+local function straighten(model: Model, root: BasePart, keepsAll: boolean?): { [BasePart]: boolean }
 	local links: { [BasePart]: { Link } } = {}
 	for _, joint in model:GetDescendants() do
 		local isJoint = joint:IsA("JointInstance") or joint:IsA("WeldConstraint") or joint:IsA("Constraint")
@@ -286,6 +289,10 @@ local function straighten(model: Model, root: BasePart): { [BasePart]: boolean }
 			links[first], links[second] = links[first] or {}, links[second] or {}
 			table.insert(links[first], { To = second, At = at, Joint = joint })
 			table.insert(links[second], { To = first, At = at:Inverse(), Joint = joint })
+			if joint:IsA("Motor6D") or joint:IsA("AnimationConstraint") then
+				-- Experiences that let people fall down limply turn these off for that time.
+				joint.Enabled = true
+			end
 		elseif not joint:IsA("BallSocketConstraint") then
 			joint:Destroy()
 		end
@@ -299,16 +306,26 @@ local function straighten(model: Model, root: BasePart): { [BasePart]: boolean }
 			loose[handle] = head.CFrame:ToObjectSpace(handle.CFrame)
 		end
 	end
-	local held: { [BasePart]: boolean } = { [root] = true }
-	local waiting = { root }
-	while #waiting > 0 do
-		local part = table.remove(waiting) :: BasePart
-		for _, link in links[part] or {} do
-			if not held[link.To] then
-				held[link.To] = true
-				link.To.CFrame = part.CFrame * link.At
-				table.insert(waiting, link.To)
+	local held: { [BasePart]: boolean } = {}
+	local function hold(first: BasePart)
+		held[first] = true
+		local waiting = { first }
+		while #waiting > 0 do
+			local part = table.remove(waiting) :: BasePart
+			for _, link in links[part] or {} do
+				if not held[link.To] then
+					held[link.To] = true
+					link.To.CFrame = part.CFrame * link.At
+					table.insert(waiting, link.To)
+				end
 			end
+		end
+	end
+	hold(root)
+	for _, name in if keepsAll then Bodies.OLD_LIMBS else {} do
+		local limb = model:FindFirstChild(name)
+		if limb and limb:IsA("BasePart") and not held[limb] then
+			hold(limb)
 		end
 	end
 	for handle, at in loose do
@@ -335,11 +352,26 @@ local function keepColors(model: Model)
 	end
 end
 
+--- Takes away what scripts of the experience may tell people by, so that they don't take a copy for one.
+local function unmark(model: Model)
+	local all = model:GetDescendants()
+	table.insert(all, model)
+	for _, instance in all do
+		for _, tag in instance:GetTags() do
+			instance:RemoveTag(tag)
+		end
+		for name in instance:GetAttributes() do
+			instance:SetAttribute(name, nil)
+		end
+	end
+end
+
 --- Waits until Roblox has dressed somebody who has just come to life, so that nobody is copied who isn't done yet. Yields then.
 function Bodies.Await(character: Model)
 	local player = Players:GetPlayerFromCharacter(character)
 	if
 		not player
+		or awaited[character]
 		or not player.CanLoadCharacterAppearance
 		or StarterPlayer:FindFirstChild("StarterCharacter")
 	then
@@ -350,14 +382,16 @@ function Bodies.Await(character: Model)
 	while player.Character == character and not player:HasAppearanceLoaded() and os.clock() < deadline do
 		task.wait()
 	end
+	awaited[character] = true
 end
 
 --[[
 	Makes another one of somebody with six parts, straight from the body that they have. So it has whatever the experience has dressed them
 	in, which a HumanoidDescription doesn't know, and it doesn't take Roblox's answer. It isn't in the world, stands upright, and has a
-	new Humanoid without any scripts. Nil when the body isn't whole.
+	new Humanoid without any scripts. Nil when the body isn't whole, such as after death. A copy that is only for Dress can be made of
+	it even then.
 ]]
-function Bodies.CopyOld(parts: Characters.Parts): Characters.Parts?
+function Bodies.CopyOld(parts: Characters.Parts, isForDress: boolean?): Characters.Parts?
 	local character = parts.Character
 	-- Clone returns nil for whatever isn't archivable, as the characters of players aren't.
 	local wasArchivable = character.Archivable
@@ -375,11 +409,17 @@ function Bodies.CopyOld(parts: Characters.Parts): Characters.Parts?
 	local hipHeight = if old then old.HipHeight else 0
 	strip(model)
 	keepColors(model)
+	if not isForDress then
+		unmark(model)
+	end
 	model.PrimaryPart = root
-	local held = straighten(model, root)
-	for _, name in { "Torso", "Head" } do
+	local held = straighten(model, root, isForDress)
+	for _, name in Bodies.OLD_LIMBS do
 		local part = model:FindFirstChild(name)
-		if not part or not part:IsA("BasePart") or not held[part] then
+		-- Somebody without an arm has copies without one, unless it is only not joined to them right now.
+		local isMissing = part == nil
+			and (name == "Torso" or name == "Head" or character:FindFirstChild(name) ~= nil)
+		if isMissing then
 			model:Destroy()
 			return nil
 		end

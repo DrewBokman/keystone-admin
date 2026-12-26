@@ -280,11 +280,6 @@ local AXES: { [string]: (factor: number) -> Vector3 } = {
 	end,
 }
 
-local function getHeadMesh(parts: Parts): SpecialMesh?
-	local head = parts.Character:FindFirstChild("Head")
-	return head and head:FindFirstChildOfClass("SpecialMesh")
-end
-
 --- Multiplies a scale of the body for as long as the effect lasts.
 local function stretch(
 	context: Context,
@@ -297,7 +292,7 @@ local function stretch(
 		local parts = Characters.Get(player)
 		return parts ~= nil
 			and not getScaleValue(parts, valueName)
-			and not (valueName == "HeadScale" and getHeadMesh(parts))
+			and not (valueName == "HeadScale" and Stretch.CanHead(parts))
 			and not (AXES[valueName] and Stretch.Can(parts))
 	end)
 	if #unable > 0 then
@@ -305,20 +300,15 @@ local function stretch(
 	end
 	return CharacterActions.Each(context, able, function(player)
 		Looks.Start(player, effect, function(parts, layer)
-			local target: Instance? = getScaleValue(parts, valueName)
-			local property = "Value"
+			local target = getScaleValue(parts, valueName)
 			local axis = AXES[valueName]
-			if not target and axis and Stretch.Can(parts) then
-				Stretch.Apply(parts, layer, effect, axis(factor))
-				return
-			end
-			-- Heads of R6 avatars have no value, but a mesh that can be scaled.
-			if not target and valueName == "HeadScale" then
-				target, property = getHeadMesh(parts), "Scale"
-			end
 			if target then
-				local value = Looks.Original(target, property) * factor
-				Looks.Change(layer, { { Instance = target, Property = property, Value = value } })
+				local value = Looks.Original(target, "Value") * factor
+				Looks.Change(layer, { { Instance = target, Property = "Value", Value = value } })
+			elseif axis and Stretch.Can(parts) then
+				Stretch.Apply(parts, layer, effect, axis(factor))
+			elseif valueName == "HeadScale" and Stretch.CanHead(parts) then
+				Stretch.ApplyToHead(parts, layer, factor)
 			end
 		end)
 	end)
@@ -346,18 +336,21 @@ local function getHead(parts: Parts): BasePart
 	return if head and head:IsA("BasePart") then head else parts.Root
 end
 
---- Studs from the middle of the head to its top. The effect is applied anew when that changes.
-local function followHeadTop(parts: Parts, layer: Layer): number
+--- Studs from the middle of the head to its top, and how large it is drawn for its part, which older heads with six parts keep. The
+--- effect is applied anew when that changes.
+local function followHeadTop(parts: Parts, layer: Layer): (number, number)
 	local head = getHead(parts)
 	Looks.Follow(layer, head, "Size")
 	local half = head.Size.Y / 2
+	local growth = 1
 	local mesh = head:FindFirstChildOfClass("SpecialMesh")
 	if mesh then
 		-- Heads with a mesh keep the size of the part when headsize enlarges them.
 		Looks.Follow(layer, mesh, "Scale")
-		half *= mesh.Scale.Y / Looks.Original(mesh, "Scale").Y
+		growth = mesh.Scale.Y / Looks.Original(mesh, "Scale").Y
+		half = half * growth + mesh.Offset.Y - Looks.Original(mesh, "Offset").Y
 	end
-	return half
+	return half, growth
 end
 
 --- Keeps what an effect adds together in the character, where invisible hides it and size
@@ -510,8 +503,9 @@ end
 
 --- A ring of four beams, each bent into a quarter of a circle.
 local function addHalo(parts: Parts, layer: Layer)
-	local head, scale = getHead(parts), parts.Character:GetScale()
-	local top = followHeadTop(parts, layer)
+	local head = getHead(parts)
+	local top, growth = followHeadTop(parts, layer)
+	local scale = parts.Character:GetScale() * growth
 	local folder = addFolder(layer, "Halo")
 	local radius = 0.9 * scale
 	local corners: { Attachment } = {}
@@ -558,10 +552,11 @@ local function isOnHead(handle: BasePart, head: BasePart, top: number, scale: nu
 	return bottom < top + 0.2 * scale
 end
 
---- Studs from the middle of the head to where a crown rests: on the hair or hat, or on the head itself. The
---- effect is applied anew when they change.
-local function followCrownSeat(parts: Parts, layer: Layer, head: BasePart, scale: number): number
-	local top = followHeadTop(parts, layer)
+--- Studs from the middle of the head to where a crown rests: on the hair or hat, or on the head itself, and how large
+--- it has to be. The effect is applied anew when they change.
+local function followCrownSeat(parts: Parts, layer: Layer, head: BasePart): (number, number)
+	local top, growth = followHeadTop(parts, layer)
+	local scale = parts.Character:GetScale() * growth
 	local worn: { Instance } = {}
 	for _, child in parts.Character:GetChildren() do
 		local handle = child:IsA("Accoutrement") and child:FindFirstChild("Handle")
@@ -584,7 +579,7 @@ local function followCrownSeat(parts: Parts, layer: Layer, head: BasePart, scale
 		end)
 	end
 	if #worn == 0 then
-		return top
+		return top, scale
 	end
 
 	-- Hair is rarely even, and its box says nothing about its shape. So it is felt from above, all around
@@ -601,14 +596,15 @@ local function followCrownSeat(parts: Parts, layer: Layer, head: BasePart, scale
 		local hit = Workspace:Raycast(from, head.CFrame.UpVector * (top - height), params)
 		sum += if hit then height - hit.Distance - CROWN_DEPTH * scale else top
 	end
-	return math.max(top, sum / count)
+	return math.max(top, sum / count), scale
 end
 
 local function addCrown(parts: Parts, layer: Layer)
-	local head, scale = getHead(parts), parts.Character:GetScale()
+	local head = getHead(parts)
 	local folder = addFolder(layer, "Crown")
 	local gold = Color3.fromRGB(240, 190, 60)
-	local top = CFrame.new(0, followCrownSeat(parts, layer, head, scale), 0)
+	local height, scale = followCrownSeat(parts, layer, head)
+	local top = CFrame.new(0, height, 0)
 
 	local band = newPart("Band", Vector3.new(0.3, CROWN_WIDTH, CROWN_WIDTH) * scale, gold)
 	band.Shape = Enum.PartType.Cylinder

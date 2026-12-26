@@ -426,6 +426,12 @@ Instances.define("methods", "Model", {
 			elseif class == "Attachment" and child.parent and child.parent.class.name ~= "Terrain" then
 				local frame = read(child, "CFrame")
 				store(child, "CFrame", frame.Rotation + frame.Position * factor)
+			elseif class == "SpecialMesh" then
+				-- Other shapes are as large as their part. A file has a size of its own.
+				if read(child, "MeshType") == Enum.MeshType.FileMesh then
+					Instances.set(child, "Scale", read(child, "Scale") * factor)
+				end
+				Instances.set(child, "Offset", read(child, "Offset") * factor)
 			end
 		end)
 		-- Scaling a character keeps it standing at the right height.

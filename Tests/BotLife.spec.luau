@@ -236,6 +236,7 @@ test(
 		map.world:run(0.5)
 		map.put(late, 70, 10)
 		map.devices.late = map.world:bootClient(late)
+		map.made[map.devices.late] = HordeSender.watch(map.world, map.devices.late)
 		map.live(2, nil, 1 / 60)
 		map.live(2, look, 1 / 60)
 		map.world:assertNoErrors()
